@@ -2,12 +2,11 @@ schema: spec-driven
 
 # Project context (optional)
 # This is shown to AI when creating artifacts.
-# Add your tech stack, conventions, style guides, domain knowledge, etc.
-# Example:
-#   context: |
-#     Tech stack: TypeScript, React, Node.js
-#     We use conventional commits
-#     Domain: e-commerce platform
+# The editable constitution lives in openspec/constitution.md.
+context: |
+  Domain: perfume shop.
+  The project constitution is openspec/constitution.md.
+  Read that file before creating or updating any OpenSpec artifact, and treat its principles as governing constraints for proposals, specs, design, and tasks.
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.
