@@ -1,9 +1,10 @@
 <!--
 Sync Impact Report
-Version change: 1.2.0 → 1.3.0
-Modified principles: X (Pinia is shared client state; remote data is Principle XI)
-Added principles: XI. Same-Origin API and Vue Query
-Modified sections: Technology Stack (Vue Query; public API boundary), Development Workflow
+Version change: 1.3.0 → 2.0.0
+Modified principles: III (bottle counts plus perfume stock in ml replace independent variant stock; shared ml deduction is in scope)
+Modified sections: none beyond Principle III
+Added specs: openspec/specs/products/spec.md
+Updated specs: openspec/specs/inventory/spec.md
 Prior relocation (unchanged):
   openspec/specs/catalog-browsing/spec.md
   openspec/specs/authentication/spec.md
@@ -42,19 +43,21 @@ Session handling, password hashing, and cookie flags are specified in
 `openspec/specs/cart/spec.md`, and public catalog access in
 `openspec/specs/catalog-browsing/spec.md`.
 
-### III. Variant-Level Inventory Integrity
+### III. Perfume and Bottle Stock Integrity
 
-Every perfume product MUST decompose into independently stocked variants. Stock
-for one variant selling out MUST NOT affect the availability of any other variant
-of the same product.
+Every perfume has a stock measured in millilitres and one stock count per
+offered bottle size. A purchase MUST reduce that bottle's count by one and
+reduce the perfume's millilitre stock by that bottle's volume. A bottle MUST
+NOT be selectable when its count is zero or the perfume does not have enough
+millilitres for that volume.
 
 Stock MUST be mutated only through atomic, conditional operations inside a
 transaction — never a read-then-write pair in application code. Every mutation
 MUST be recorded in an append-only stock-movement ledger with a reason code.
 
-The concrete variant set, columns, and SQL shape live in
-`openspec/specs/inventory/spec.md` and the data-model specs that follow
-Principle IX. Bulk-to-decant conversion stays out of scope for v1 per Principle I.
+Product fields live in `openspec/specs/products/spec.md`. Counts, millilitre
+stock, and purchase rules live in `openspec/specs/inventory/spec.md`. Column-level
+models follow Principle IX.
 
 ### IV. Explicit Order State Machine
 
@@ -260,4 +263,4 @@ Feature behavior that used to sit in this file now lives in the specs listed in
 the sync report. Those specs keep the original requirements. They do not replace
 this constitution.
 
-**Version**: 1.3.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-09-26
+**Version**: 2.0.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-09-26

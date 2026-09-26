@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How admins are created, which roles and permissions they hold, and how admins and normal users are disabled or deleted. The shared sign-in page and the seeded admin phone number stay in the authentication spec.
+How admins are created and demoted, which roles and permissions they hold, and how admins and normal users are disabled or deleted. Permissions are seeded, not created in the panel. The shared sign-in page and the seeded admin phone number stay in the authentication spec.
 
 ## Requirements
 
@@ -24,6 +24,44 @@ The system MUST have a default super role that has every admin-panel permission.
 
 - **WHEN** a delete of the super role is requested
 - **THEN** the role remains
+
+### Requirement: Permissions are seeded
+
+Permissions MUST be seeded into the permissions table at startup. The admin panel MUST NOT create permissions. A new permission MUST be added by inserting it into the permissions table, and the super role MUST then include it.
+
+#### Scenario: Admin tries to create a permission
+
+- **WHEN** anyone attempts to add a permission through the admin panel
+- **THEN** no new permission is created
+
+#### Scenario: A permission row is added
+
+- **WHEN** a new permission is inserted into the permissions table
+- **THEN** the super role includes that permission
+
+### Requirement: Roles can be created, edited, and deleted
+
+An admin who has the corresponding permission MUST be able to create a role, assign permissions to it, edit it, and delete it. Deleting or editing the super role MUST still obey the super-role rules: it cannot be deleted, and its permission set cannot be reduced. Deleting a role MUST NOT leave an admin with no roles.
+
+#### Scenario: Permitted admin creates a role
+
+- **WHEN** an admin with the role-management permission creates a role and assigns permissions to it
+- **THEN** the role exists with those permissions
+
+#### Scenario: Permitted admin edits a role
+
+- **WHEN** an admin with the role-management permission edits a role other than the super role
+- **THEN** the role's name and permission assignments change to the submitted values
+
+#### Scenario: Permitted admin deletes a role
+
+- **WHEN** an admin with the role-management permission deletes a role other than the super role, and every admin who held it still has another role
+- **THEN** the role is deleted
+
+#### Scenario: Delete would remove an admin's last role
+
+- **WHEN** deleting a role would leave an admin with no roles
+- **THEN** the delete is rejected and that admin still has at least one role
 
 ### Requirement: Each admin action has a permission
 
@@ -62,6 +100,20 @@ An admin whose roles include the corresponding permission MUST be able to create
 
 - **WHEN** an admin with the corresponding permission creates a user as a normal user
 - **THEN** the account is a normal user and is not an admin
+
+### Requirement: An admin can be changed into a normal user
+
+An admin who has the corresponding permission MUST be able to change another admin into a normal user. The default admin MUST NOT be changed into a normal user. A demoted admin MUST lose admin-panel access and MUST keep the ability to use the shop as a customer.
+
+#### Scenario: Permitted admin demotes another admin
+
+- **WHEN** an admin with the corresponding permission changes an admin who is not the default admin into a normal user
+- **THEN** that account is a normal user and can no longer use the admin panel
+
+#### Scenario: Demote is requested for the default admin
+
+- **WHEN** a request would change the default admin into a normal user
+- **THEN** the default admin remains an admin
 
 ### Requirement: Default admin cannot be deleted or disabled
 

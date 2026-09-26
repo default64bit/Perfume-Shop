@@ -12,8 +12,8 @@ Initiating checkout — selecting an address and being redirected to payment —
 
 #### Scenario: Guest starts checkout
 
-- **WHEN** a shopper without an authenticated session tries to select an address or continue to payment
-- **THEN** checkout does not start until the shopper has an authenticated session
+- **WHEN** a shopper without an authenticated session continues to checkout
+- **THEN** checkout does not start until the shopper has an authenticated session, and the cart spec chooses a login dialog or a redirect to the login page
 
 ### Requirement: Server-side session cookies
 
