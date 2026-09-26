@@ -1,13 +1,19 @@
 <!--
 Sync Impact Report
-Version change: N/A → 1.0.0 (initial ratification)
-Modified principles: N/A (new document)
-Added sections: Core Principles (I–VIII), Technology Stack, Design System Governance,
-  Development Workflow, Governance
-Removed sections: none
-Deferred/TODO placeholders: none — all values below were confirmed in conversation.
-Follow-up: when the Figma design system arrives, Principle VI requires re-deriving
-  tokens from it and recording that as an amendment (MINOR bump).
+Version change: 1.2.0 → 1.3.0
+Modified principles: X (Pinia is shared client state; remote data is Principle XI)
+Added principles: XI. Same-Origin API and Vue Query
+Modified sections: Technology Stack (Vue Query; public API boundary), Development Workflow
+Prior relocation (unchanged):
+  openspec/specs/catalog-browsing/spec.md
+  openspec/specs/authentication/spec.md
+  openspec/specs/cart/spec.md
+  openspec/specs/inventory/spec.md
+  openspec/specs/orders/spec.md
+  openspec/specs/payments/spec.md
+  openspec/specs/design-system/spec.md
+  openspec/specs/seo-and-performance/spec.md
+Deferred to the next spec pass: entity columns, relations, and TypeScript interfaces.
 -->
 
 # Perfume Retailer Constitution
@@ -28,162 +34,230 @@ tasks → implement loop fast, and keeps each review small enough to actually re
 ### II. Guest Browsing, Authenticated Purchase
 
 Product browsing, search, and filtering MUST work without an account. Adding items
-to a cart MAY work for guests (cart persisted client-side or to an anonymous
-session). Initiating checkout — selecting an address and being redirected to
-payment — MUST require an authenticated session.
+to a cart should work for guests. Initiating checkout — selecting an address and
+being redirected to payment — MUST require an authenticated session.
 
-Auth MUST use `nuxt-auth-utils` with server-side session cookies
-(`httpOnly`, `secure`, `sameSite=lax` at minimum). Passwords MUST be hashed with a
-memory-hard algorithm (argon2id).
+Session handling, password hashing, and cookie flags are specified in
+`openspec/specs/authentication/spec.md`, cart persistence in
+`openspec/specs/cart/spec.md`, and public catalog access in
+`openspec/specs/catalog-browsing/spec.md`.
 
 ### III. Variant-Level Inventory Integrity
 
-Every perfume `Product` MUST decompose into independently stocked `Variant` rows:
-one `full_bottle` variant (size fixed per product, as sold by the brand) plus five
-`decant` variants at 10 / 20 / 30 / 50 / 100 ml. Stock for one variant selling out
-MUST NOT affect the availability of any other variant of the same product.
+Every perfume product MUST decompose into independently stocked variants. Stock
+for one variant selling out MUST NOT affect the availability of any other variant
+of the same product.
 
-Stock MUST be mutated only through atomic, conditional operations — a single
-`UPDATE ... SET stock_qty = stock_qty - :qty WHERE stock_qty >= :qty` inside a
+Stock MUST be mutated only through atomic, conditional operations inside a
 transaction — never a read-then-write pair in application code. Every mutation
-MUST be recorded in an append-only `stock_movements` ledger with a reason code
-(`reservation`, `commit`, `release`, `admin_adjustment`).
+MUST be recorded in an append-only stock-movement ledger with a reason code.
 
-Bulk-to-decant conversion (deriving decant stock from a shared pool of raw ml) is
-explicitly **out of scope for v1** per Principle I, and MUST be introduced only as
-a dedicated, separately reviewed spec.
+The concrete variant set, columns, and SQL shape live in
+`openspec/specs/inventory/spec.md` and the data-model specs that follow
+Principle IX. Bulk-to-decant conversion stays out of scope for v1 per Principle I.
 
 ### IV. Explicit Order State Machine
 
-Orders MUST move through one centrally defined state machine:
+Orders MUST move through one centrally defined state machine. All transitions
+MUST happen through a single server-side function — never direct database writes
+from multiple call sites. Stock MUST be reserved (not committed) when an order
+enters the awaiting-payment state, and released when payment fails, checkout
+times out, or the order is cancelled.
 
-```
-pending_payment → paid → processing → shipped → delivered
-       ↓
- payment_failed    (branches: cancelled, refunded)
-```
-
-All transitions MUST happen through a single server-side function — never direct
-database writes from multiple call sites. Stock MUST be **reserved** (not
-committed) when an order enters `pending_payment`, and automatically released on
-`payment_failed`, checkout timeout, or `cancelled`. Reservations MUST carry a TTL
-(default 15 minutes) and be cleaned up by a scheduled job.
+States, reservation TTL, and cleanup are specified in
+`openspec/specs/orders/spec.md`.
 
 ### V. Payment Provider Abstraction
 
-All gateway calls MUST go through an internal `PaymentProvider` interface
-(`createPayment`, `verifyPayment`, `handleCallback`) — route handlers and
-components MUST NOT call Zarinpal's API directly. Zarinpal is the only
-implementation in v1; this interface exists specifically so additional gateways
-can be added later (per the project owner's stated intent) without touching
-checkout or order code.
+All gateway calls MUST go through an internal payment-provider interface. Route
+handlers and components MUST NOT call a gateway API directly. v1 has one
+implementation; the interface exists so later gateways can be added without
+touching checkout or order code.
 
-Non-negotiable, based on how Zarinpal's flow actually works:
-
-- Payment MUST be verified server-to-server via the `verify` call; the client-side
-  redirect (`Status=OK`) is never trusted on its own.
-- The callback handler MUST be idempotent — Zarinpal returns code `101` for a
-  transaction that was already verified; this MUST be treated as a normal
-  duplicate-callback case, not an error, and MUST NOT re-fulfill the order.
-- The amount sent to `request` and later to `verify` MUST reference one
-  consistently stored currency unit end-to-end (Zarinpal distinguishes Rial and
-  Toman; mixing them silently fails verification).
-- The merchant ID/secret MUST live server-side only, never in client code.
+Verification, idempotent callbacks, currency units, secrets, and PCI scope are
+specified in `openspec/specs/payments/spec.md`.
 
 ### VI. Accessible, Mobile-First, Token-Driven UI
 
 UI MUST be built from shadcn-vue components (installed via the `shadcn-nuxt`
-module, built on Reka UI primitives) rather than hand-rolled interactive elements,
-to inherit WAI-ARIA-compliant behavior by default. Layouts MUST be designed
+module, built on Reka UI primitives) rather than hand-rolled interactive
+elements, so WAI-ARIA behavior is inherited by default. Layouts MUST be
 mobile-first: base styles target the smallest breakpoint, and larger breakpoints
 add to that layout rather than override it.
 
 All visual customization MUST happen through Tailwind design tokens (CSS
 variables for color, radius, spacing, and type scale) rather than one-off,
-per-component style overrides, so that updating tokens updates the whole app
-consistently.
+per-component style overrides.
 
-Figma designs do not exist yet. Until they do, **this constitution's token values
-(see Design System Governance) are the source of truth**. When Figma designs
-arrive, tokens MUST be re-derived from them and that change recorded as a
-constitution amendment (MINOR version bump) — not silently drifted into.
+Figma, reached through the Figma MCP server, is the source of truth for visual
+design. The design system MUST be imported from Figma and applied so it updates
+the project's default Tailwind theme and shadcn-vue settings. Components MUST
+consume those tokens. They MUST NOT keep the untouched shadcn or Tailwind
+defaults once the imported system exists, and they MUST NOT hardcode a parallel
+palette in component code.
+
+Import, token injection, and restyling rules are specified in
+`openspec/specs/design-system/spec.md`.
 
 ### VII. Production-Grade Security by Default
 
-Non-negotiable for v1, not deferred to "later hardening":
+Non-negotiable for v1, not deferred to later hardening:
 
 - HTTPS-only; secure cookie flags on all session cookies.
 - CSRF protection on all state-changing routes.
-- Server-side input validation (zod schemas) on every Nitro route — never trust
-  client-supplied data, including prices/quantities at checkout.
-- Parameterized queries only, via Drizzle; no raw string concatenation into SQL.
+- Server-side input validation with Zod on every Nitro route — never trust
+  client-supplied data, including prices and quantities at checkout.
+- Parameterized queries only, via Prisma; no raw string concatenation into SQL.
 - Rate limiting on auth and payment-adjacent endpoints.
-- Secrets (DB credentials, Zarinpal merchant ID) live in server-only env vars —
-  never in client bundles or committed to version control.
-- No card data ever touches our servers — Zarinpal's hosted redirect flow keeps
-  PCI scope minimal by construction; this MUST NOT be undermined by later adding
-  an embedded/iframe checkout without re-evaluating PCI scope.
+- Secrets (database credentials, payment merchant secrets) live in server-only
+  environment variables — never in client bundles or committed to version control.
+- Card data MUST NOT touch our servers. The hosted payment redirect keeps PCI
+  scope minimal; an embedded or iframe checkout MUST NOT be added without
+  re-evaluating PCI scope.
 
-### VIII. Performance & SEO as Requirements
+Gateway-specific security rules stay in `openspec/specs/payments/spec.md`.
 
-Product and category pages MUST be server-rendered (Nuxt SSR) for both SEO and
-first-paint speed. Images MUST go through `@nuxt/image` with responsive sizing.
-Lists MUST be paginated, and columns used for filtering/search MUST be indexed at
-the database level. Product pages MUST emit Product/Offer structured data
-(schema.org) and per-page meta via `useSeoMeta`; a sitemap and `robots.txt` MUST
-be generated. Core Web Vitals (LCP, CLS, INP) are acceptance criteria on relevant
-specs, not optional polish.
+### VIII. Performance and SEO as Requirements
+
+Public pages MUST be rendered on the server with performance in mind. Product
+and category pages MUST be server-rendered for both SEO and first-paint speed.
+The landing page and other SEO-sensitive pages MUST use incremental static
+regeneration, or another Nuxt rendering mode that keeps the HTML crawlable and
+avoids rebuilding that page on every request.
+
+Lists MUST be paginated. Columns used for filtering and search MUST be indexed.
+Core Web Vitals (LCP, CLS, INP) are acceptance criteria on relevant specs, not
+optional polish.
+
+A page MUST NOT repeat a request whose result is already available and still
+valid. Data fetched during server rendering MUST be reused on the client. A
+second request is allowed only when the data is stale or a user action requires
+fresh data.
+
+Image, metadata, and sitemap requirements are specified in
+`openspec/specs/seo-and-performance/spec.md`.
+
+### IX. Data Models Before Implementation
+
+No feature that reads or writes the database MAY be implemented until its
+entities, columns, relations, and TypeScript interfaces are specified.
+
+Each database entity MUST have a model with explicitly defined columns. Relations
+between entities MUST be specified before the Prisma schema or application code
+for that area is written. Interfaces that cross the Nitro boundary MUST be
+defined in the same spec pass and validated with Zod where they accept input.
+
+Those model specs are the next planning step. They are not part of this
+constitution.
+
+### X. TypeScript and Nuxt Frontend Architecture
+
+The whole project MUST be written in TypeScript. That includes Vue pages and
+components, composables, Pinia stores, Prisma client usage, and every Nitro
+server route, server utility, and middleware. New source files MUST NOT be
+JavaScript.
+
+The frontend MUST follow current Nuxt practices:
+
+- Reused logic and functions MUST live in composables. Pages and components
+  call those composables instead of copying the logic.
+- Shared client state MUST live in Pinia stores so every part of the project
+  can read it. A page-local value is only for state that no other part needs.
+  Remote request data is cached by Vue Query (Principle XI), not copied into a
+  store unless another part of the app needs it as client state.
+- Pages and components that load their own data MUST use Suspense so each
+  region loads independently. One slow region MUST NOT block the rest of the
+  page.
+- Each of those regions MUST handle its own failure and render the failure
+  state defined for that region. A failed component MUST NOT replace the whole
+  page with a single error unless the page itself cannot be rendered.
+
+### XI. Same-Origin API and Vue Query
+
+Frontend requests MUST go through Vue Query (`@tanstack/vue-query`). Pages and
+components MUST NOT call `fetch` or a raw HTTP client for application data.
+
+The browser MUST call only the shop origin. A product list whose server route
+is `GET /api/v1/products` is requested as `https://shop.com/api/v1/products`
+when the public site is `shop.com`. The same path shape applies to every
+`/api/v1` route.
+
+The upstream backend base URL MUST NOT appear in browser network traffic, page
+source, or client bundles. It lives only in server-side proxy configuration.
+The server proxy receives the same-origin `/api/v1` request and forwards it to
+the current backend.
+
+v1 implements that API with Nitro. Replacing Nitro with a separate backend,
+including a Django service, MUST keep the frontend URLs on the shop origin.
+Only the proxy target changes. Frontend Vue Query calls stay on `/api/v1/...`.
 
 ## Technology Stack (locked for v1)
 
-| Concern       | Choice                                                                |
-| ------------- | --------------------------------------------------------------------- |
-| Framework     | Nuxt 3, Nitro server routes as the only backend (no separate service) |
-| Database      | PostgreSQL via Drizzle ORM                                            |
-| Auth          | `nuxt-auth-utils`, server-side sessions                               |
-| UI components | shadcn-vue via `shadcn-nuxt` (Reka UI underneath)                     |
-| Styling       | Tailwind CSS, mobile-first, CSS-variable design tokens                |
-| Client state  | Pinia                                                                 |
-| Payments      | Zarinpal, behind the `PaymentProvider` interface (Principle V)        |
-| Hosting       | Self-hosted Docker container(s) on a VPS                              |
-| Testing       | Vitest (unit/server routes), Playwright (e2e)                         |
+| Concern | Choice |
+| --- | --- |
+| Language | TypeScript for the whole project, including Nitro server code |
+| Framework | Nuxt. v1 API is Nitro. The browser calls only the shop origin |
+| Public API | Same-origin `/api/v1/...`, proxied server-side to the current backend |
+| Data fetching | Vue Query (`@tanstack/vue-query`) |
+| Database | PostgreSQL via Prisma |
+| Validation | Zod, on Nitro inputs and on specified interfaces |
+| Internationalization | Nuxt i18n |
+| Auth | `nuxt-auth-utils`, server-side sessions |
+| UI components | shadcn-vue via `shadcn-nuxt` (Reka UI underneath) |
+| Styling | Tailwind CSS, mobile-first, CSS-variable design tokens imported from Figma |
+| Design source | Figma, through the Figma MCP server |
+| Client state | Pinia stores for shared client state |
+| Frontend structure | Nuxt composables for reused logic; Suspense per data region |
+| Payments | One v1 gateway behind the payment-provider interface (Principle V); details in `openspec/specs/payments/spec.md` |
+| Hosting | Self-hosted Docker container(s) on a VPS |
+| Testing | Vitest (unit and server routes), Playwright (end to end) |
 
 Changing anything in this table is a constitution amendment, not a per-feature
 decision made in passing.
 
 ## Design System Governance
 
-- Interim tokens (pre-Figma) MUST be defined once, in the Tailwind theme /
-  `:root` CSS variables, and referenced everywhere — never hardcoded hex values
-  or pixel sizes in components.
-- shadcn-vue components MAY be visually restyled (via tokens, not forked logic)
-  to diverge from their default look; behavior/accessibility primitives from
-  Reka UI MUST be preserved.
-- When Figma designs are ready: tokens are re-extracted from Figma (e.g. via Dev
-  Mode / a tokens plugin), diffed against the interim token set, and the
-  resulting change is proposed as a constitution amendment before components are
-  restyled.
+- The imported Figma design system is the token source of truth.
+- Tokens MUST be defined once in the Tailwind theme and `:root` CSS variables,
+  then referenced everywhere. Components MUST NOT hardcode hex values or pixel
+  sizes.
+- Importing the design system MUST update the default Tailwind theme and the
+  default shadcn-vue theme settings in this project.
+- shadcn-vue components MAY be visually restyled through those tokens. Behavior
+  and accessibility primitives from Reka UI MUST be preserved.
+- A later Figma change that alters tokens is a reviewed spec update before
+  components are restyled again.
 
 ## Development Workflow
 
-1. **Figma → Spec**: once a design exists for a feature, `/specify` references the
-   relevant Figma frame(s). Until then, the spec describes layout and behavior in
-   words, governed by Principle VI's token system.
-2. **Spec → Plan → Tasks → Implement**, per spec-kit conventions. Every plan MUST
-   include a "Constitution Check" section confirming it doesn't conflict with the
-   principles above.
-3. Any feature touching inventory MUST include a test exercising the
-   concurrency-safe stock update path (Principle III) before merge.
-4. Any feature touching payments MUST include a test for the callback/verify
-   idempotency case (Principle V) before merge.
+OpenSpec spec-driven development is the only planning path: proposal, then
+specs, then design, then tasks, then implementation. Every design MUST include
+a Constitution Check confirming it does not conflict with the principles above.
+
+1. Data models, relations, and interfaces are specified before implementation
+   of the area they describe (Principle IX).
+2. UI work references the relevant Figma frames through the Figma MCP server
+   and consumes the imported design system (Principle VI).
+3. Frontend and Nitro code follows Principle X: TypeScript, composables,
+   shared Pinia client state, independent Suspense regions, and a failure
+   state per region. Remote data uses Vue Query and same-origin `/api/v1`
+   URLs (Principle XI). Rendering follows Principle VIII.
+4. Any feature touching inventory MUST include a test of the concurrency-safe
+   stock update path (Principle III) before merge.
+5. Any feature touching payments MUST include a test of callback and verify
+   idempotency (Principle V) before merge.
 
 ## Governance
 
 This constitution supersedes ad hoc decisions made during implementation. Specs
 and plans MUST be checked against the current version before implementation
-begins. Amendments require: a stated rationale, a semantic version bump — MAJOR
+begins. Amendments require a stated rationale, a semantic version bump — MAJOR
 for incompatible principle changes or removals, MINOR for new principles or
-materially expanded guidance, PATCH for wording/clarification — and an updated
-"Last Amended" date below.
+materially expanded guidance, PATCH for wording or clarification — and an
+updated Last Amended date below.
 
-**Version**: 1.0.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-09-23
+Feature behavior that used to sit in this file now lives in the specs listed in
+the sync report. Those specs keep the original requirements. They do not replace
+this constitution.
+
+**Version**: 1.3.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-09-26
