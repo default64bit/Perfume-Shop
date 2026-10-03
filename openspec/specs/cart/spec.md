@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A browser-persisted cart of perfume and bottle-size lines. Opening the cart checks stock and removes unavailable lines. Checkout asks a guest to log in. Sign-in itself stays in the authentication spec.
+A browser-persisted cart of perfume and bottle-size lines. Any perfume can be added in any offered bottle size. Checkout asks a guest to log in. Sign-in itself stays in the authentication spec. Stock rules live in the inventory spec.
 
 ## Requirements
 
@@ -12,7 +12,7 @@ A visitor MUST be able to add a perfume and a bottle size to the cart. The same 
 
 #### Scenario: Visitor adds a bottle
 
-- **WHEN** a visitor adds an in-stock bottle size of a perfume
+- **WHEN** a visitor adds any offered bottle size of any perfume
 - **THEN** the cart has a line for that perfume and that bottle size
 
 #### Scenario: Visitor adds another size of the same perfume
@@ -43,19 +43,14 @@ The cart MUST be stored in the visitor's browser and MUST still be there after a
 - **WHEN** a visitor opens a cart whose last save was more than one week ago
 - **THEN** the cart is empty
 
-### Requirement: Opening the cart checks availability
+### Requirement: Cart lines are not limited by stock
 
-Opening the cart MUST send a request that checks each line's perfume and bottle size. A line MUST be removed when that bottle is out of stock or that perfume is out of stock. The visitor MUST be notified that some products are out of stock and were removed. Lines that are still available MUST stay in the cart.
+Opening the cart MUST NOT remove a line because a perfume or bottle size is out of stock, and MUST NOT tell the visitor that a product is out of stock. A saved line for a perfume and an offered bottle size MUST stay in the cart.
 
-#### Scenario: A picked bottle is out of stock
+#### Scenario: Visitor opens the cart
 
-- **WHEN** a visitor opens the cart and a line's bottle size or perfume is out of stock
-- **THEN** that line is removed, the remaining lines stay, and the visitor is told that some products are out of stock and were removed
-
-#### Scenario: Every line is still available
-
-- **WHEN** a visitor opens the cart and every line's perfume and bottle size are still available
-- **THEN** no line is removed and no out-of-stock notice is shown
+- **WHEN** a visitor opens the cart
+- **THEN** every saved line is still there and no out-of-stock notice is shown
 
 ### Requirement: Checkout asks a guest to log in
 

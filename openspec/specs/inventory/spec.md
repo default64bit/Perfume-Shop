@@ -2,85 +2,52 @@
 
 ## Purpose
 
-Perfume stock in millilitres and a count for each offered bottle size. A purchase reduces both. Admins with permission can add or subtract stock, and shoppers see the result. Product fields live in the products spec.
+The shop does not track stock. Perfume and bottle sizes are unlimited, and a purchase does not reduce a balance. Product fields and bottle sizes live in the products spec.
 
 ## Requirements
 
-### Requirement: Perfume stock and bottle counts
+### Requirement: No stock of any kind
 
-Every perfume MUST have a stock measured in millilitres. Every offered bottle size of that perfume MUST have its own stock count. The standard sizes are 10, 20, 30, 50, and 100 ml, plus any size added under the products spec.
+The system MUST NOT store a quantity on hand, a bottle count, a millilitre balance, a reservation, or a stock-movement ledger for a perfume or a bottle size.
 
-#### Scenario: Perfume is offered in two sizes
+#### Scenario: A perfume is added
 
-- **WHEN** a perfume is offered in 10 ml and 50 ml
-- **THEN** the perfume has one millilitre balance and a separate count for each of those sizes
+- **WHEN** an admin adds a perfume
+- **THEN** the perfume has no stock balance and no per-size count
 
-### Requirement: Out-of-stock bottles cannot be selected
+#### Scenario: A bottle size is added
 
-A bottle size MUST NOT be selectable when its count is zero or the perfume's millilitre stock is less than that bottle's volume. A perfume MUST be out of stock when no offered bottle size can be selected.
+- **WHEN** an admin adds a bottle size
+- **THEN** that size has no count
 
-#### Scenario: A size count reaches zero
+### Requirement: Purchases do not change a balance
 
-- **WHEN** the 10 ml count for a perfume is zero and the 50 ml count is above zero and the perfume has at least 50 ml
-- **THEN** shoppers cannot select 10 ml and can still select 50 ml
-
-#### Scenario: Perfume millilitres cannot fill a size
-
-- **WHEN** a size still has a count above zero but the perfume has fewer millilitres than that size
-- **THEN** shoppers cannot select that size
-
-#### Scenario: No size can be selected
-
-- **WHEN** every offered size has a count of zero or needs more millilitres than the perfume has
-- **THEN** the perfume is out of stock and no bottle can be selected
-
-### Requirement: A purchase reduces both stocks
-
-Buying a bottle MUST reduce that bottle's count by one and MUST reduce the perfume's millilitre stock by that bottle's volume. Both reductions MUST happen in one transaction. If either stock is insufficient, neither reduction MUST be applied.
+Buying a perfume in a bottle size MUST NOT reduce any quantity. Two purchases of the same perfume and size MUST both succeed.
 
 #### Scenario: Shopper buys a 30 ml bottle
 
-- **WHEN** a shopper buys one 30 ml bottle and that size has a count of at least one and the perfume has at least 30 ml
-- **THEN** that size's count decreases by one and the perfume's millilitre stock decreases by 30
+- **WHEN** a shopper buys one 30 ml bottle of a perfume
+- **THEN** no perfume balance and no bottle count changes
 
-#### Scenario: Two purchases compete for the last bottle
+#### Scenario: Two purchases of the same size
 
-- **WHEN** two purchases try to take the last count of the same size, or the last sufficient millilitres, at the same time
-- **THEN** only one purchase reduces both stocks, and the other does not oversell
+- **WHEN** two shoppers buy the same perfume in the same bottle size
+- **THEN** both purchases succeed
 
-### Requirement: Atomic conditional stock mutation
+### Requirement: Nothing is out of stock
 
-Stock MUST be mutated only through atomic, conditional operations inside a transaction — never a read-then-write pair in application code. A bottle decrement MUST match `count >= 1`. A perfume decrement MUST match `millilitres >= volume`.
+A perfume or bottle size MUST NOT be treated as out of stock. A size MUST NOT be hidden or refused because a count is zero or a millilitre balance is too small.
 
-#### Scenario: Conditional update fails
+#### Scenario: Shopper selects a size
 
-- **WHEN** a decrement runs and the bottle count is already zero or the millilitre stock is below the bottle volume
-- **THEN** that decrement changes nothing
+- **WHEN** a shopper selects any offered bottle size of any perfume
+- **THEN** that size can be selected
 
-### Requirement: Append-only stock ledger
+### Requirement: Admins do not adjust stock
 
-Every mutation MUST be recorded in an append-only `stock_movements` ledger with a reason code (`reservation`, `commit`, `release`, `admin_adjustment`). A purchase MUST record the bottle-count change and the millilitre change.
+The admin panel MUST NOT offer an action that adds, subtracts, or sets a stock balance.
 
-#### Scenario: Stock changes
+#### Scenario: Admin manages a perfume
 
-- **WHEN** stock is reserved, committed, released, or adjusted by an admin
-- **THEN** an append-only `stock_movements` row records that reason code
-
-### Requirement: Admins adjust stock
-
-An admin who has the corresponding permission MUST be able to add to or subtract from a perfume's millilitre stock and from a bottle size's count. A subtraction MUST NOT drive either balance below zero. The shop catalog MUST show the updated balances on the next read.
-
-#### Scenario: Permitted admin adds stock
-
-- **WHEN** an admin with the stock permission adds millilitres or bottle count
-- **THEN** that balance increases and the next shopper read shows the new balance
-
-#### Scenario: Permitted admin subtracts stock
-
-- **WHEN** an admin with the stock permission subtracts an amount that the balance can cover
-- **THEN** that balance decreases by that amount
-
-#### Scenario: Subtraction would go below zero
-
-- **WHEN** an admin subtracts more than the current millilitres or bottle count
-- **THEN** the balance is left unchanged
+- **WHEN** an admin edits a perfume or a bottle size
+- **THEN** there is no stock balance to change

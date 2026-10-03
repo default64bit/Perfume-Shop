@@ -1,19 +1,19 @@
 <!--
 Sync Impact Report
-Version change: 1.3.0 → 2.0.0
-Modified principles: III (bottle counts plus perfume stock in ml replace independent variant stock; shared ml deduction is in scope)
-Modified sections: none beyond Principle III
-Added specs: openspec/specs/products/spec.md
-Updated specs: openspec/specs/inventory/spec.md
-Prior relocation (unchanged):
-  openspec/specs/catalog-browsing/spec.md
-  openspec/specs/authentication/spec.md
-  openspec/specs/cart/spec.md
+Version change: 2.0.0 → 3.0.0
+Modified principles:
+  III (unlimited supply replaces perfume millilitre stock and per-size bottle counts)
+  IV (stock reservation removed from the order state machine)
+Modified sections:
+  I (inventory conversion and multi-warehouse dropped from deferred complexity)
+  Development Workflow (concurrency-safe stock test removed)
+Updated specs:
   openspec/specs/inventory/spec.md
+  openspec/specs/products/spec.md
+  openspec/specs/cart/spec.md
   openspec/specs/orders/spec.md
-  openspec/specs/payments/spec.md
-  openspec/specs/design-system/spec.md
-  openspec/specs/seo-and-performance/spec.md
+Rationale: The shop does not track stock. Perfume and bottle sizes are unlimited,
+so a shopper can order any perfume in any offered bottle size.
 Deferred to the next spec pass: entity columns, relations, and TypeScript interfaces.
 -->
 
@@ -24,10 +24,10 @@ Deferred to the next spec pass: entity columns, relations, and TypeScript interf
 ### I. Minimal First, Complexity on Demand
 
 The system MUST launch with the smallest model that satisfies the current spec.
-Speculative complexity — bulk-to-decant inventory conversion, multi-warehouse
-support, event-driven/saga order pipelines, additional payment gateways — MUST NOT
-be built until a concrete spec calls for it. Every spec and plan MUST declare which
-phase it belongs to (MVP vs. Phase 2+) so scope creep is visible at review time.
+Speculative complexity — event-driven/saga order pipelines, additional payment
+gateways — MUST NOT be built until a concrete spec calls for it. Every spec and
+plan MUST declare which phase it belongs to (MVP vs. Phase 2+) so scope creep
+is visible at review time. Principle III forbids stock in every phase.
 
 **Rationale**: explicitly requested by the project owner; keeps the spec → plan →
 tasks → implement loop fast, and keeps each review small enough to actually review.
@@ -43,32 +43,31 @@ Session handling, password hashing, and cookie flags are specified in
 `openspec/specs/cart/spec.md`, and public catalog access in
 `openspec/specs/catalog-browsing/spec.md`.
 
-### III. Perfume and Bottle Stock Integrity
+### III. Unlimited Supply
 
-Every perfume has a stock measured in millilitres and one stock count per
-offered bottle size. A purchase MUST reduce that bottle's count by one and
-reduce the perfume's millilitre stock by that bottle's volume. A bottle MUST
-NOT be selectable when its count is zero or the perfume does not have enough
-millilitres for that volume.
+The system MUST NOT track stock of any kind. Perfume and bottle sizes are
+unlimited. There MUST be no quantity on hand, bottle count, millilitre balance,
+reservation, or stock-movement ledger.
 
-Stock MUST be mutated only through atomic, conditional operations inside a
-transaction — never a read-then-write pair in application code. Every mutation
-MUST be recorded in an append-only stock-movement ledger with a reason code.
+A shopper MUST be able to order any perfume in any bottle size the shop offers.
+A purchase MUST NOT be refused, a size MUST NOT be hidden, and a cart line MUST
+NOT be removed because a quantity is insufficient. A purchase MUST NOT reduce
+any balance.
 
-Product fields live in `openspec/specs/products/spec.md`. Counts, millilitre
-stock, and purchase rules live in `openspec/specs/inventory/spec.md`. Column-level
-models follow Principle IX.
+Which bottle sizes exist, and that every perfume can be ordered in every one of
+them, live in `openspec/specs/products/spec.md`. The no-stock rules live in
+`openspec/specs/inventory/spec.md`. Cart and order behavior that used to depend
+on stock lives in `openspec/specs/cart/spec.md` and
+`openspec/specs/orders/spec.md`. Column-level models follow Principle IX.
 
 ### IV. Explicit Order State Machine
 
 Orders MUST move through one centrally defined state machine. All transitions
 MUST happen through a single server-side function — never direct database writes
-from multiple call sites. Stock MUST be reserved (not committed) when an order
-enters the awaiting-payment state, and released when payment fails, checkout
-times out, or the order is cancelled.
+from multiple call sites. An order MUST NOT reserve, commit, or release stock
+in any state.
 
-States, reservation TTL, and cleanup are specified in
-`openspec/specs/orders/spec.md`.
+States are specified in `openspec/specs/orders/spec.md`.
 
 ### V. Payment Provider Abstraction
 
@@ -245,9 +244,7 @@ a Constitution Check confirming it does not conflict with the principles above.
    shared Pinia client state, independent Suspense regions, and a failure
    state per region. Remote data uses Vue Query and same-origin `/api/v1`
    URLs (Principle XI). Rendering follows Principle VIII.
-4. Any feature touching inventory MUST include a test of the concurrency-safe
-   stock update path (Principle III) before merge.
-5. Any feature touching payments MUST include a test of callback and verify
+4. Any feature touching payments MUST include a test of callback and verify
    idempotency (Principle V) before merge.
 
 ## Governance
@@ -263,4 +260,4 @@ Feature behavior that used to sit in this file now lives in the specs listed in
 the sync report. Those specs keep the original requirements. They do not replace
 this constitution.
 
-**Version**: 2.0.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-09-26
+**Version**: 3.0.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-10-03

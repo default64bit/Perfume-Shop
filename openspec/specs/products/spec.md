@@ -2,22 +2,22 @@
 
 ## Purpose
 
-Perfume records created by admins: required name, description, and image, a unique slug, a details table, and the bottle sizes a perfume can be sold in. Stock counts and millilitre balances live in the inventory spec.
+Perfume records created by admins. A perfume has Persian and English names, a brand, a description, images, scent notes, a price for every bottle size, and details for gender, scent, and occasions. Every perfume can be sold in every offered bottle size. Supply is unlimited; stock rules live in the inventory spec. Category membership that uses these fields lives in the catalog-browsing spec.
 
 ## Requirements
 
 ### Requirement: Admins add perfumes
 
-An admin who has the corresponding permission MUST be able to add a perfume. A perfume MUST have a name, a description, and at least one image. The name and description MUST NOT be empty. Additional images MAY be stored. A perfume MUST have a unique slug.
+An admin who has the corresponding permission MUST be able to add a perfume. A perfume MUST have a Persian name, an English name, a brand, a description, at least one scent note, the required details, a price for every offered bottle size, and at least one image. The names, brand, and description MUST NOT be empty. Additional images MAY be stored. A perfume MUST have a unique slug.
 
 #### Scenario: Permitted admin adds a complete perfume
 
-- **WHEN** an admin with the add-perfume permission submits a name, a description, at least one image, and a slug that no other perfume uses
+- **WHEN** an admin with the add-perfume permission submits a Persian name, an English name, a brand, a description, at least one scent note, the required details, a price for every offered bottle size, at least one image, and a slug that no other perfume uses
 - **THEN** the perfume is stored and can be shown to shoppers
 
 #### Scenario: A required field is missing
 
-- **WHEN** an admin submits a perfume without a name, without a description, or without an image
+- **WHEN** an admin submits a perfume without a Persian name, without an English name, without a brand, without a description, without a scent note, without the required details, without a price for an offered bottle size, or without an image
 - **THEN** the perfume is not created
 
 #### Scenario: Slug is already used
@@ -25,34 +25,96 @@ An admin who has the corresponding permission MUST be able to add a perfume. A p
 - **WHEN** an admin submits a slug that another perfume already uses
 - **THEN** the perfume is not created
 
-### Requirement: Perfume details table
+### Requirement: Names in Persian and English
 
-A perfume MUST have a details table. The table is an ordered set of rows. Shoppers MUST be able to read it with the perfume.
+A perfume MUST have a shopper-facing name in Persian and a shopper-facing name in English. The catalog MUST show the name that matches the shopper's language.
+
+#### Scenario: Shopper reads Persian
+
+- **WHEN** a shopper whose language is Persian views a perfume
+- **THEN** the name shown is the Persian name
+
+#### Scenario: Shopper reads English
+
+- **WHEN** a shopper whose language is English views a perfume
+- **THEN** the name shown is the English name
+
+### Requirement: Description and images
+
+A shopper who opens a perfume MUST see its description and its images.
 
 #### Scenario: Shopper opens a perfume
 
-- **WHEN** a shopper opens a perfume that has detail rows
-- **THEN** those rows are shown with the perfume
+- **WHEN** a shopper opens a perfume
+- **THEN** the description and the images are shown
 
-### Requirement: Bottle sizes
+### Requirement: Perfume details
 
-A perfume MAY be offered in bottle sizes of 10, 20, 30, 50, and 100 ml. An admin who has the corresponding permission MUST be able to add a new bottle size. A size that has not been added MUST NOT be offered.
+A perfume MUST have details a shopper can read with the perfume. The required details are:
 
-#### Scenario: Perfume uses the standard sizes
+- gender: women, men, or both
+- scent, including a classification of cold or warm
+- the occasions the perfume suits
 
-- **WHEN** an admin offers a perfume in one or more of 10, 20, 30, 50, and 100 ml
-- **THEN** shoppers can see those offered sizes
+Further detail rows MAY be stored. Those rows are an ordered set. Gender both means the perfume belongs to the women category and the men category. Cold or warm is exactly one of those two values.
+
+#### Scenario: Shopper reads the details
+
+- **WHEN** a shopper opens a perfume
+- **THEN** the gender, scent, cold or warm classification, occasions, and any further detail rows are shown
+
+### Requirement: Scent notes
+
+A perfume MUST list the scent notes that describe it, such as lemon or mint. A shopper MUST be able to read those notes with the perfume. The list MUST contain at least one note.
+
+#### Scenario: Shopper reads the notes
+
+- **WHEN** a shopper opens a perfume
+- **THEN** its scent notes are shown
+
+### Requirement: Price for every bottle size
+
+Every offered bottle size of a perfume MUST have a price greater than zero, in the currency unit used by the payments spec. The cheapest and most expensive sorts in the catalog-browsing spec use these prices.
+
+#### Scenario: Shopper views a size
+
+- **WHEN** a shopper views an offered bottle size of a perfume
+- **THEN** that size shows its price
+
+### Requirement: Any perfume in any bottle size
+
+The shop offers bottle sizes of 10, 20, 30, 50, and 100 ml. An admin who has the corresponding permission MUST be able to add a new bottle size. Every perfume MUST be orderable in every offered bottle size. A size the shop has not added MUST NOT be offered. A new size MUST NOT be offered until every perfume has a price for it. Which sizes a perfume is sold in MUST NOT be chosen per perfume.
+
+#### Scenario: Shopper orders a standard size
+
+- **WHEN** a shopper orders any perfume in 10, 20, 30, 50, or 100 ml
+- **THEN** that perfume can be ordered in that size
 
 #### Scenario: Permitted admin adds a bottle size
 
-- **WHEN** an admin with the add-bottle-size permission adds a new size in millilitres
-- **THEN** that size can be offered on perfumes
+- **WHEN** an admin with the add-bottle-size permission adds a new size in millilitres and a price for that size on every perfume
+- **THEN** that size can be ordered for every perfume
+
+#### Scenario: New size has no price
+
+- **WHEN** an admin adds a bottle size and at least one perfume has no price for it
+- **THEN** that size is not offered
+
+#### Scenario: Size has not been added
+
+- **WHEN** a shopper requests a bottle size the shop does not offer
+- **THEN** that size is not available
 
 ### Requirement: Catalog shows the latest perfume
 
-Adding a perfume, changing its name, description, images, details, slug, or offered sizes MUST be visible to shoppers on their next read. There is no separate publish step.
+Adding a perfume, changing its Persian or English name, brand, description, images, scent notes, details, prices, or slug, and adding a bottle size, MUST be visible to shoppers on their next read. There is no separate publish step.
 
 #### Scenario: Admin changes a perfume
 
 - **WHEN** an admin saves a change to a perfume
 - **THEN** the next shopper read of that perfume returns the saved values
+
+#### Scenario: Admin adds a bottle size
+
+- **WHEN** an admin adds a bottle size
+- **THEN** the next shopper read can order that size for every perfume

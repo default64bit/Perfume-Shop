@@ -2,17 +2,17 @@
 
 ## Purpose
 
-Server rendering, images, pagination, indexes, structured data, and Core Web Vitals for public perfume pages. Relocated from constitution 1.0.0 Principle VIII.
+Server rendering, images, pagination, indexes, structured data, and Core Web Vitals for public perfume pages, including the about page. Relocated from constitution 1.0.0 Principle VIII. The landing page uses the rendering mode in constitution Principle VIII.
 
 ## Requirements
 
 ### Requirement: Server-rendered catalog pages
 
-Product and category pages MUST be server-rendered (Nuxt SSR) for both SEO and first-paint speed.
+Product, category, and about pages MUST be server-rendered (Nuxt SSR) for both SEO and first-paint speed. The landing page follows constitution Principle VIII.
 
 #### Scenario: Product page is requested
 
-- **WHEN** a client requests a product or category page
+- **WHEN** a client requests a product, category, or about page
 - **THEN** Nuxt server-renders that page
 
 ### Requirement: Responsive images

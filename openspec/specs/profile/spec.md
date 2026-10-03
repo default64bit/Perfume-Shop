@@ -1,0 +1,77 @@
+# profile
+
+## Purpose
+
+The signed-in shopper's profile: wallet balance and charging, placed orders with status and payment transaction, and favorite perfumes. Charging the wallet uses the payment provider in the payments spec. Order states live in the orders spec. Favorite counts feed the popular and suggested orders in the catalog-browsing spec.
+
+## Requirements
+
+### Requirement: Profile requires a session
+
+An authenticated user MUST have a profile page. A visitor without an authenticated session MUST NOT open that page until they have signed in.
+
+#### Scenario: Signed-in shopper opens the profile
+
+- **WHEN** an authenticated user opens the profile page
+- **THEN** the profile page is shown
+
+#### Scenario: Guest opens the profile
+
+- **WHEN** a visitor without an authenticated session opens the profile page
+- **THEN** the profile page is not shown until the visitor has an authenticated session
+
+### Requirement: Wallet balance
+
+The profile MUST show that user's wallet balance. A new user MUST start at a zero balance.
+
+#### Scenario: Shopper reads the balance
+
+- **WHEN** a signed-in shopper opens the profile
+- **THEN** the profile shows that shopper's wallet balance
+
+### Requirement: Charge the wallet
+
+The profile MUST let the user add funds to the wallet. The charge MUST be paid through the payment provider in the payments spec. The balance MUST increase only after that payment is verified. A failed or unverified charge MUST leave the balance unchanged. Card data MUST NOT be collected by the shop.
+
+#### Scenario: Charge is verified
+
+- **WHEN** a signed-in shopper charges the wallet and the payment provider verification succeeds
+- **THEN** the wallet balance increases by the charged amount
+
+#### Scenario: Charge is not verified
+
+- **WHEN** a signed-in shopper starts a wallet charge and verification does not succeed
+- **THEN** the wallet balance stays the same
+
+### Requirement: Orders and their transactions
+
+The profile MUST list the orders that user placed. Each order MUST show its state from the order state machine and the payment transaction for that order.
+
+#### Scenario: Shopper reviews an order
+
+- **WHEN** a signed-in shopper opens the profile and that shopper has placed an order
+- **THEN** the order is listed with its current state and its payment transaction
+
+#### Scenario: Another shopper's order
+
+- **WHEN** a signed-in shopper opens the profile
+- **THEN** orders placed by other users are not listed
+
+### Requirement: Favorite perfumes
+
+A signed-in shopper MUST be able to save a perfume as a favorite and remove that favorite. The profile MUST list the shopper's current favorites. A visitor without a session MUST sign in before a favorite is saved.
+
+#### Scenario: Shopper saves a favorite
+
+- **WHEN** a signed-in shopper marks a perfume as a favorite
+- **THEN** that perfume appears in the favorite list on the profile
+
+#### Scenario: Shopper removes a favorite
+
+- **WHEN** a signed-in shopper removes a favorite
+- **THEN** that perfume is no longer in the favorite list on the profile
+
+#### Scenario: Guest tries to save a favorite
+
+- **WHEN** a visitor without an authenticated session tries to save a favorite
+- **THEN** the favorite is not saved until the visitor has an authenticated session

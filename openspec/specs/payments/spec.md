@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Payment-provider abstraction and the v1 Zarinpal rules for verify, duplicate callbacks, currency units, secrets, and PCI scope. Relocated from constitution 1.0.0 Principle V and the payment clauses of Principle VII.
+Payment-provider abstraction and the v1 Zarinpal rules for verify, duplicate callbacks, currency units, secrets, and PCI scope. Wallet charges use the same provider. Relocated from constitution 1.0.0 Principle V and the payment clauses of Principle VII. The profile spec owns the balance display.
 
 ## Requirements
 
@@ -59,3 +59,19 @@ No card data ever touches our servers — Zarinpal's hosted redirect flow keeps 
 
 - **WHEN** a shopper pays in v1
 - **THEN** card data is collected by Zarinpal's hosted flow and is not posted to our Nitro routes
+
+### Requirement: Wallet charges use the payment provider
+
+Adding funds to a shopper's wallet MUST go through `PaymentProvider`. The wallet balance MUST increase only after server-side verification succeeds. A duplicate callback MUST NOT increase the balance twice. Card data MUST NOT be posted to our Nitro routes.
+
+The profile spec owns where the balance is shown and how the shopper starts a charge.
+
+#### Scenario: Wallet charge is verified
+
+- **WHEN** a wallet charge is verified server-to-server
+- **THEN** that shopper's wallet balance increases by the verified amount
+
+#### Scenario: Wallet charge callback is duplicated
+
+- **WHEN** a wallet charge that was already verified is verified again
+- **THEN** the wallet balance does not increase a second time
