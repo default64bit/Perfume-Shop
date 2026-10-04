@@ -60,6 +60,18 @@ _Avoid_: Rial
 The Toman balance held for a logged-in user.
 _Avoid_: credit, account balance
 
+**Wallet transaction**:
+A recorded increase or decrease of a wallet, with a direction and a reason.
+_Avoid_: split payment, partial payment
+
+**Payment**:
+The settlement of an order's full payable amount in one moment. It may use the wallet, Zarinpal, or both together.
+_Avoid_: split payment, partial payment
+
+**Hold**:
+The wallet portion set aside for an order while that order is at the Zarinpal gateway. It is not yet a wallet transaction.
+_Avoid_: reservation, block
+
 **Discount code**:
 A percentage reduction defined by an admin user. A logged-in user can apply a given code to only one order.
 _Avoid_: coupon, voucher
