@@ -1,20 +1,16 @@
 <!--
 Sync Impact Report
-Version change: 2.0.0 → 3.0.0
+Version change: 3.0.0 → 3.1.0
 Modified principles:
-  III (unlimited supply replaces perfume millilitre stock and per-size bottle counts)
-  IV (stock reservation removed from the order state machine)
+  II (verified reviews are readable without an account; submitting a review requires a session)
 Modified sections:
-  I (inventory conversion and multi-warehouse dropped from deferred complexity)
-  Development Workflow (concurrency-safe stock test removed)
+  none
 Updated specs:
-  openspec/specs/inventory/spec.md
+  openspec/specs/reviews/spec.md
   openspec/specs/products/spec.md
-  openspec/specs/cart/spec.md
-  openspec/specs/orders/spec.md
-Rationale: The shop does not track stock. Perfume and bottle sizes are unlimited,
-so a shopper can order any perfume in any offered bottle size.
-Deferred to the next spec pass: entity columns, relations, and TypeScript interfaces.
+Rationale: A logged-in user can submit a ranking and a text about a perfume.
+An admin verifies each review before it is shown. Shoppers see the verified
+reviews and the average ranking as five stars.
 -->
 
 # Perfume Retailer Constitution
@@ -34,14 +30,17 @@ tasks → implement loop fast, and keeps each review small enough to actually re
 
 ### II. Guest Browsing, Authenticated Purchase
 
-Product browsing, search, and filtering MUST work without an account. Adding items
-to a cart should work for guests. Initiating checkout — selecting an address and
-being redirected to payment — MUST require an authenticated session.
+Product browsing, search, and filtering MUST work without an account. Reading a
+perfume's verified reviews and its average ranking MUST work without an account.
+Adding items to a cart should work for guests. Initiating checkout — selecting
+an address and being redirected to payment — and submitting a review MUST require
+an authenticated session.
 
 Session handling, password hashing, and cookie flags are specified in
 `openspec/specs/authentication/spec.md`, cart persistence in
-`openspec/specs/cart/spec.md`, and public catalog access in
-`openspec/specs/catalog-browsing/spec.md`.
+`openspec/specs/cart/spec.md`, public catalog access in
+`openspec/specs/catalog-browsing/spec.md`, and reviews in
+`openspec/specs/reviews/spec.md`.
 
 ### III. Unlimited Supply
 
@@ -260,4 +259,4 @@ Feature behavior that used to sit in this file now lives in the specs listed in
 the sync report. Those specs keep the original requirements. They do not replace
 this constitution.
 
-**Version**: 3.0.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-10-03
+**Version**: 3.1.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-10-05

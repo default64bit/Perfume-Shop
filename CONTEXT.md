@@ -50,6 +50,18 @@ _Avoid_: wishlist, like
 A perfume an admin user has withdrawn from purchase. It is not a stock count.
 _Avoid_: out of stock
 
+**Review**:
+A logged-in user's ranking and text about one perfume. It stays hidden until an admin user verifies it.
+_Avoid_: rating, comment, testimonial
+
+**Ranking**:
+A whole number from 1 to 5 on a review.
+_Avoid_: score, stars, rating
+
+**Average ranking**:
+The mean of a perfume's verified rankings, shown as five stars.
+_Avoid_: score, rating
+
 ## Money and delivery
 
 **Toman**:

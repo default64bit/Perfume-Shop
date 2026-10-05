@@ -1,0 +1,106 @@
+# reviews
+
+## Purpose
+
+Reviews written by logged-in users about a perfume. A review is a ranking and a text. An admin verifies each review before any shopper sees it. The perfume shows the verified reviews and the average ranking as five stars. Reading them does not require an account. Submitting one does.
+
+## Requirements
+
+### Requirement: A review is a ranking and a text
+
+A review belongs to one perfume and one logged-in user. It MUST include a ranking and a text. The ranking MUST be a whole number from 1 to 5. The text MUST NOT be empty, and it MUST NOT be longer than 1,000 characters. A review is about the perfume, not a bottle size. The user does not need an order of that perfume to submit a review.
+
+#### Scenario: Logged-in user submits a review
+
+- **WHEN** a logged-in user submits a ranking from 1 to 5 and a non-empty text of at most 1,000 characters for a perfume, and that user has no pending or verified review for that perfume
+- **THEN** the review is stored as pending and is not shown to other shoppers
+
+#### Scenario: Ranking is missing or out of range
+
+- **WHEN** a logged-in user submits a review without a ranking, or with a ranking that is not a whole number from 1 to 5
+- **THEN** the review is not stored
+
+#### Scenario: Text is empty or too long
+
+- **WHEN** a logged-in user submits a review whose text is empty or longer than 1,000 characters
+- **THEN** the review is not stored
+
+### Requirement: Submitting a review requires a session
+
+A guest MUST be able to read a perfume's verified reviews and its average ranking. A guest MUST NOT submit a review. Choosing to write a review without a session MUST open the same sign-in as the authentication spec. A review MUST NOT be stored until that sign-in has succeeded and the user has submitted a ranking and a text.
+
+#### Scenario: Guest reads reviews
+
+- **WHEN** a guest opens a perfume
+- **THEN** the verified reviews and the average ranking are shown
+
+#### Scenario: Guest tries to write a review
+
+- **WHEN** a guest chooses to write a review
+- **THEN** no review is stored and the sign-in is opened
+
+### Requirement: One current review per user and perfume
+
+A logged-in user MUST NOT have more than one pending or verified review for the same perfume. A rejected review MUST stay hidden, MUST NOT count toward the average ranking, and MUST NOT block that user from submitting a new review for that perfume.
+
+#### Scenario: User already has a pending or verified review
+
+- **WHEN** a logged-in user submits another review for a perfume they already have a pending or verified review for
+- **THEN** the new review is not stored
+
+#### Scenario: Earlier review was rejected
+
+- **WHEN** a logged-in user whose earlier review of that perfume was rejected submits a new ranking and text
+- **THEN** the new review is stored as pending
+
+### Requirement: An admin verifies each review
+
+A review MUST stay hidden until an admin verifies it. An admin who has the verify-review permission MUST be able to verify a pending review or reject it. Verifying MUST show the review and include it in the average ranking. Rejecting MUST keep the review hidden. An admin without that permission MUST NOT verify or reject a review. The author of a pending review MUST see that it is waiting for verification, and MUST NOT be offered a second submission for that perfume while it is pending. The verify-review permission follows the seeded-permission rules in the admin-accounts spec, including membership in the super role.
+
+#### Scenario: Admin verifies a review
+
+- **WHEN** an admin with the verify-review permission verifies a pending review
+- **THEN** the review is shown with the perfume and counts toward the average ranking
+
+#### Scenario: Admin rejects a review
+
+- **WHEN** an admin with the verify-review permission rejects a pending review
+- **THEN** the review stays hidden and does not count toward the average ranking
+
+#### Scenario: Admin lacks the permission
+
+- **WHEN** an admin without the verify-review permission tries to verify or reject a review
+- **THEN** the review stays pending
+
+#### Scenario: Author is waiting
+
+- **WHEN** a logged-in user who has a pending review opens that perfume
+- **THEN** the user sees that the review is waiting for verification, and no second review can be submitted
+
+### Requirement: Verified reviews and a five-star average
+
+Opening a perfume MUST list only its verified reviews. Each listed review MUST show its ranking as five stars and its text. The perfume MUST show the average ranking of those verified reviews as five stars, filled in proportion to the average. The average ranking is the sum of the verified rankings divided by the number of verified reviews. A pending or rejected review MUST NOT appear in the list and MUST NOT change the average. When a perfume has no verified review, the five stars MUST be empty and no average number is shown.
+
+#### Scenario: Shopper reads the verified reviews
+
+- **WHEN** a shopper opens a perfume that has verified reviews
+- **THEN** only the verified reviews are listed, each with its ranking and its text, and the average ranking is shown as five stars
+
+#### Scenario: A pending review is hidden
+
+- **WHEN** a perfume has a pending review
+- **THEN** that review is absent from the list and from the average ranking
+
+#### Scenario: No verified reviews yet
+
+- **WHEN** a shopper opens a perfume that has no verified review
+- **THEN** five empty stars are shown and no average number is shown
+
+### Requirement: An unavailable perfume can still be reviewed
+
+Marking a perfume unavailable MUST NOT hide its verified reviews, MUST NOT hide its average ranking, and MUST NOT stop a logged-in user from submitting a review.
+
+#### Scenario: Shopper opens an unavailable perfume
+
+- **WHEN** a shopper opens a perfume an admin has marked unavailable
+- **THEN** its verified reviews and its average ranking are still shown

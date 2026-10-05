@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Perfume records created by admins. A perfume has Persian and English names, a brand, a description, images, scent notes, a price for every bottle size, and details for gender, scent, and occasions. Every perfume can be sold in every offered bottle size. Supply is unlimited; stock rules live in the inventory spec. Category membership that uses these fields lives in the catalog-browsing spec.
+Perfume records created by admins. A perfume has Persian and English names, a brand, a description, images, scent notes, a price for every bottle size, and details for gender, scent, and occasions. Every perfume can be sold in every offered bottle size. Supply is unlimited; stock rules live in the inventory spec. Category membership that uses these fields lives in the catalog-browsing spec. Verified reviews and the average ranking live in the reviews spec.
 
 ## Requirements
 
@@ -118,3 +118,12 @@ Adding a perfume, changing its Persian or English name, brand, description, imag
 
 - **WHEN** an admin adds a bottle size
 - **THEN** the next shopper read can order that size for every perfume
+
+### Requirement: A perfume shows its reviews
+
+A shopper who opens a perfume MUST see that perfume's verified reviews and its average ranking. Who may submit a review, which reviews are verified, and how the average is shown are specified in `openspec/specs/reviews/spec.md`.
+
+#### Scenario: Shopper opens a perfume
+
+- **WHEN** a shopper opens a perfume
+- **THEN** its verified reviews and its average ranking are shown
