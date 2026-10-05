@@ -32,19 +32,38 @@ Entering or leaving any order state, including `pending_payment`, `payment_faile
 - **WHEN** an order enters `pending_payment` and then hits `payment_failed` or `cancelled`
 - **THEN** no stock is reserved or released
 
-### Requirement: Order contact and address
+### Requirement: Order contact
 
-Placing an order MUST collect the shopper's given name, family name, phone number, state, city, postal code, and address. It MUST also offer a telephone number, which the shopper MAY omit. An order MUST NOT be placed while any required field is missing. The telephone number is optional.
+Placing an order MUST collect the shopper's given name, family name, and phone number. It MUST also offer a telephone number, which the shopper MAY omit. An order MUST NOT be placed while a required contact field is missing. The telephone number is optional.
 
 #### Scenario: Required contact field is missing
 
-- **WHEN** a shopper submits an order without a given name, family name, phone number, state, city, postal code, or address
+- **WHEN** a shopper submits an order without a given name, family name, or phone number
 - **THEN** the order is not placed
 
 #### Scenario: Telephone is omitted
 
-- **WHEN** a shopper submits an order with every required contact and address field and leaves the telephone number empty
-- **THEN** the order can be placed
+- **WHEN** a shopper submits an order with a given name, family name, and phone number, and leaves the telephone number empty
+- **THEN** the missing telephone number does not block the order
+
+### Requirement: An address is created, then selected
+
+An address is created and saved on the logged-in user before checkout can use it. Creating an address MUST collect a state, a city, a postal code, and an address. Checkout MUST NOT ask the shopper to type those fields. Checkout MUST list that user's saved addresses and the shopper MUST select one. Checkout MUST include an add control that opens the form for a new address. An order MUST NOT be placed until one saved address is selected. One saved address is the default, and checkout selects that address when the user has one.
+
+#### Scenario: Shopper selects a saved address
+
+- **WHEN** a shopper selects one of their saved addresses and places the order
+- **THEN** the order uses that address
+
+#### Scenario: Shopper has not selected an address
+
+- **WHEN** a shopper submits an order without a selected address
+- **THEN** the order is not placed
+
+#### Scenario: Shopper adds an address from checkout
+
+- **WHEN** a shopper uses the add control at checkout
+- **THEN** the form for a new address opens, and the address is saved only after state, city, postal code, and address are given
 
 ### Requirement: Discount code
 
