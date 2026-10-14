@@ -7,9 +7,13 @@
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
-    "postinstall": "nuxt prepare",
+    "postinstall": "prisma generate && nuxt prepare",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "db:ensure": "bash scripts/db-ensure.sh",
+    "db:migrate": "bash scripts/db-migrate.sh",
+    "db:seed": "node scripts/db-seed.mjs",
+    "db:verify": "node scripts/db-verify.mjs"
   },
   "dependencies": {
     "@nuxt/a11y": "^1.0.0-alpha.1",
@@ -19,6 +23,7 @@
     "@nuxtjs/seo": "^5.3.16",
     "@nuxtjs/tailwindcss": "^6.14.0",
     "@pinia/nuxt": "^1.0.2",
+    "@prisma/client": "^6.19.3",
     "@prisma/nuxt": "^0.3.0",
     "@tanstack/vue-query": "^5.104.2",
     "@vueuse/core": "^15.0.0",
@@ -27,6 +32,7 @@
     "lucide-vue-next": "^1.0.0",
     "nuxt": "^4.5.2",
     "nuxt-auth-utils": "^0.5.31",
+    "pg": "^8.23.1",
     "pinia": "^4.0.3",
     "reka-ui": "^2.11.0",
     "shadcn-nuxt": "^2.8.2",
@@ -38,7 +44,8 @@
   },
   "devDependencies": {
     "@types/pg": "^8.23.1",
-    "prisma": "^8.0.0-rc.22",
+    "magicast": "^0.3.5",
+    "prisma": "^6.19.3",
     "typescript": "^6.0.3",
     "vitest": "^5.0.4"
   }
