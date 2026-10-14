@@ -32,7 +32,14 @@
   --radius-md: 1rem; /* 16 */
   --radius-lg: 1.75rem; /* 28 */
   --radius-full: 999px;
+  /* Default locale is fa — Vazirmatn for Farsi text and numerals */
+  --font-sans: 'Vazirmatn', 'Inter', ui-sans-serif, system-ui, sans-serif;
 }
+
+html[lang='en'] {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
+
 
 .dark {
   --background: 0 0% 9%;
