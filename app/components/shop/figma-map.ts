@@ -5,7 +5,7 @@
 export const FIGMA_NODES = {
   componentsPage: '33:12',
   landingDesktop: '9:2',
-  header: '33:62', // variants 33:13, 33:14, 35:4, 77:197 — also 33:15 family
+  header: '33:62',
   mobileNav: '102:393',
   productCard: '39:2',
   productFeatured: '39:10',
@@ -19,4 +19,9 @@ export const FIGMA_NODES = {
   emptyStates: '170:513',
   signInDialog: '44:106',
   profileNav: '116:404',
+  landingHero: '9:2',
+  landingPopular: '9:2',
+  landingNotes: '9:2',
+  landingFaq: '9:2',
+  landingFooter: '9:2',
 } as const

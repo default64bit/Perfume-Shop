@@ -7,6 +7,7 @@ useSeoMeta({ title: () => t('nav.shop') })
 
 const q = computed(() => String(route.query.q ?? ''))
 const category = computed(() => String(route.query.category ?? ''))
+const note = computed(() => String(route.query.note ?? ''))
 const availability = ref<'all' | 'available' | 'unavailable'>('all')
 const priceMin = ref<number | undefined>()
 const priceMax = ref<number | undefined>()
@@ -16,12 +17,13 @@ const { data, refresh } = await useFetch('/api/v1/products', {
   query: computed(() => ({
     q: q.value || undefined,
     category: category.value || undefined,
+    note: note.value || undefined,
     availability: availability.value,
     min: priceMin.value,
     max: priceMax.value,
     sort: sort.value,
   })),
-  watch: [q, category, availability, priceMin, priceMax, sort],
+  watch: [q, category, note, availability, priceMin, priceMax, sort],
 })
 
 const items = computed(() => data.value?.items ?? [])
@@ -34,25 +36,30 @@ watch([availability, priceMin, priceMax, sort], () => refresh())
     <h1 class="text-2xl font-semibold">{{ t('nav.shop') }}</h1>
 
     <div class="mt-6 flex flex-wrap gap-2">
-      <FilterChip label="All" :selected="availability === 'all'" @click="availability = 'all'" />
-      <FilterChip label="Available" :selected="availability === 'available'" @click="availability = 'available'" />
-      <FilterChip :label="t('product.unavailable')" :selected="availability === 'unavailable'" @click="availability = 'unavailable'" />
+      <ShopFilterChip label="All" :selected="availability === 'all'" @click="availability = 'all'" />
+      <ShopFilterChip label="Available" :selected="availability === 'available'" @click="availability = 'available'" />
+      <ShopFilterChip :label="t('product.unavailable')" :selected="availability === 'unavailable'" @click="availability = 'unavailable'" />
     </div>
 
     <div class="mt-4 grid gap-3 sm:grid-cols-3">
       <Input v-model.number="priceMin" type="number" placeholder="Min price" />
       <Input v-model.number="priceMax" type="number" placeholder="Max price" />
-      <select v-model="sort" class="h-11 rounded-md border border-input bg-card px-3 text-sm">
-        <option value="newest">Newest</option>
-        <option value="oldest">Oldest</option>
-        <option value="cheapest">Cheapest</option>
-        <option value="expensive">Most expensive</option>
-        <option value="seller">Most seller</option>
-        <option value="suggested">Suggested</option>
-      </select>
+      <Select v-model="sort">
+        <SelectTrigger>
+          <SelectValue placeholder="Sort" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="newest">Newest</SelectItem>
+          <SelectItem value="oldest">Oldest</SelectItem>
+          <SelectItem value="cheapest">Cheapest</SelectItem>
+          <SelectItem value="expensive">Most expensive</SelectItem>
+          <SelectItem value="seller">Most seller</SelectItem>
+          <SelectItem value="suggested">Suggested</SelectItem>
+        </SelectContent>
+      </Select>
     </div>
 
-    <EmptyState
+    <ShopEmptyState
       v-if="items.length === 0"
       class="mt-10"
       :title="t('empty.products')"
@@ -60,7 +67,7 @@ watch([availability, priceMin, priceMax, sort], () => refresh())
     />
 
     <div v-else class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <ProductCard
+      <ShopProductCard
         v-for="item in items"
         :key="item.slug"
         :slug="item.slug"

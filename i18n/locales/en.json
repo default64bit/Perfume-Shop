@@ -4,6 +4,8 @@
   "nav": {
     "home": "Home",
     "shop": "Shop",
+    "about": "About",
+    "faq": "FAQ",
     "cart": "Cart",
     "profile": "Profile",
     "login": "Login"
@@ -16,20 +18,36 @@
     "brands": "Brands",
     "popular": "Popular"
   },
-  "search": { "placeholder": "Search perfume or brand" },
+  "search": { "placeholder": "Search perfumes, brands, and notes" },
   "landing": {
+    "heroEyebrow": "The house edit",
     "heroTitle": "A quieter way to wear a memory",
-    "heroBody": "Carefully chosen fragrances for moments you want to keep.",
-    "heroCta": "Browse the shop",
-    "popular": "Popular",
-    "whyTitle": "Why pick us",
+    "heroBody": "Browse by note, mood, and bottle size. Every scent is ready, in every size we pour.",
+    "heroCta": "Shop the edit",
+    "fromPrice": "From {price}",
+    "carouselPrev": "Previous",
+    "carouselNext": "Next",
+    "popularEyebrow": "Most popular",
+    "popular": "Scents people keep opening",
+    "whyTitle": "Why this house",
     "why": {
-      "1": { "title": "Thoughtful picks", "body": "Each perfume is framed for character and occasion." },
-      "2": { "title": "Simple checkout", "body": "From bottle size to payment, the path stays clear." },
-      "3": { "title": "Order tracking", "body": "Follow status from your profile after you place an order." }
+      "1": { "title": "Every size", "body": "Ten millilitres through one hundred, and any size the house adds later." },
+      "2": { "title": "Start from a note", "body": "Lemon, rose, oud, mint. Pick the note that comes to mind, then open the perfumes that carry it." },
+      "3": { "title": "An order you can follow", "body": "Pay in one step. Then watch it move from paid to delivered." }
     },
-    "notes": "Notes",
-    "faq": "FAQ",
+    "notes": "Choose a note",
+    "notesBody": "The impression a perfume brings to mind.",
+    "noteNames": {
+      "lemon": "Lemon",
+      "mint": "Mint",
+      "rose": "Rose",
+      "oud": "Oud",
+      "bergamot": "Bergamot",
+      "vanilla": "Vanilla",
+      "cedar": "Cedar",
+      "musk": "Musk"
+    },
+    "faq": "Questions",
     "faqItems": {
       "what": {
         "q": "What is this website?",
@@ -51,6 +69,11 @@
   },
   "footer": {
     "tagline": "Fragrances for quieter memories.",
+    "shop": "Shop",
+    "visit": "Visit",
+    "account": "Account",
+    "notes": "Notes",
+    "faq": "FAQ",
     "contact": "Contact",
     "contactDetails": "Support: support{'@'}atrr.shop",
     "about": "About",

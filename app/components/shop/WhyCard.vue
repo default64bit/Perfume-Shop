@@ -8,9 +8,13 @@ defineProps<{
 </script>
 
 <template>
-  <article class="space-y-3 rounded-lg bg-card p-6">
-    <p class="text-sm font-medium text-muted-foreground">{{ number }}</p>
-    <h3 class="text-lg font-semibold text-foreground">{{ title }}</h3>
-    <p class="text-sm leading-relaxed text-muted-foreground">{{ body }}</p>
-  </article>
+  <Card class="border-0 shadow-none">
+    <CardHeader>
+      <p class="text-sm font-medium text-muted-foreground">{{ number }}</p>
+      <CardTitle>{{ title }}</CardTitle>
+    </CardHeader>
+    <CardContent>
+      <p class="text-sm leading-relaxed text-muted-foreground">{{ body }}</p>
+    </CardContent>
+  </Card>
 </template>

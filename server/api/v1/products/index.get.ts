@@ -5,6 +5,7 @@ export default defineEventHandler((event) => {
   const q = String(query.q ?? '').trim().toLowerCase()
   const availability = String(query.availability ?? 'all')
   const category = String(query.category ?? '')
+  const note = String(query.note ?? '').trim().toLowerCase()
   const sort = String(query.sort ?? 'newest')
   const min = query.min != null ? Number(query.min) : null
   const max = query.max != null ? Number(query.max) : null
@@ -36,6 +37,10 @@ export default defineEventHandler((event) => {
   if (category === 'warm') list = list.filter(p => p.scentClass === 'warm')
   if (category === 'popular') {
     list = [...list].sort((a, b) => b.favoriteCount - a.favoriteCount || b.createdAt.localeCompare(a.createdAt))
+  }
+
+  if (note) {
+    list = list.filter(p => p.notes.some(n => n.toLowerCase() === note || n.toLowerCase().includes(note)))
   }
 
   if (min != null && !Number.isNaN(min)) {

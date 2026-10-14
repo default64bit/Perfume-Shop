@@ -1,19 +1,31 @@
 <script setup lang="ts">
-/** Figma Note chip 39:22 / 39:18 */
-defineProps<{
+/** Figma Note chip 39:22 — links to note filter */
+const localePath = useLocalePath()
+
+const props = defineProps<{
   label: string
+  noteKey: string
   selected?: boolean
 }>()
+
+const to = computed(() => localePath(`/shop?note=${encodeURIComponent(props.noteKey)}`))
 </script>
 
 <template>
-  <button
-    type="button"
-    class="inline-flex items-center rounded-full border px-4 py-2 text-sm transition-colors"
-    :class="selected
-      ? 'border-primary bg-primary text-primary-foreground'
-      : 'border-border bg-card text-foreground hover:bg-muted'"
+  <Button
+    as-child
+    size="sm"
+    :variant="selected ? 'default' : 'outline'"
+    class="rounded-full"
   >
-    {{ label }}
-  </button>
+    <NuxtLink :to="to">
+      <span
+        class="me-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-semibold"
+        :class="selected ? 'bg-primary-foreground/15' : 'bg-muted'"
+      >
+        {{ label.slice(0, 1).toUpperCase() }}
+      </span>
+      {{ label }}
+    </NuxtLink>
+  </Button>
 </template>
