@@ -124,8 +124,35 @@
     "orders": "سفارش‌ها",
     "reviews": "نظرات",
     "users": "کاربران",
-    "roles": "نقش‌ها"
+    "roles": "نقش‌ها",
+    "discounts": "تخفیف‌ها",
+    "appearance": "ظاهر",
+    "dashboardBody": "مدیریت کاتالوگ، سفارش‌ها، نظرات و حساب‌ها.",
+    "paginationPrevious": "صفحه قبل",
+    "paginationNext": "صفحه بعد",
+    "tableEmpty": "ردیفی نیست",
+    "tableEmptyBody": "موردی در این فهرست نیست.",
+    "name": "نام",
+    "actions": "اقدامات",
+    "phone": "تلفن",
+    "kind": "نوع",
+    "permissions": "مجوزها",
+    "filterOrders": "فیلتر سفارش‌ها",
+    "notifications": {
+      "menu": "اعلان‌ها",
+      "title": "اعلان‌ها",
+      "empty": "اعلانی نیست"
+    },
+    "profile": {
+      "menu": "منوی حساب",
+      "admin": "مدیر",
+      "logout": "خروج",
+      "logoutTitle": "خروج از حساب؟",
+      "logoutBody": "برای ورود دوباره به پنل باید دوباره وارد شوید.",
+      "cancel": "انصراف"
+    }
   },
+
   "empty": {
     "products": "محصولی یافت نشد",
     "productsBody": "عبارت یا فیلتر دیگری را امتحان کنید.",

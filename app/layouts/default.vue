@@ -15,7 +15,7 @@ const cartCount = computed(() => lines.value.reduce((sum, line) => sum + line.qu
 </script>
 
 <template>
-  <div class="flex min-h-dvh flex-col bg-background text-foreground">
+  <div class="theme-shop flex min-h-dvh flex-col bg-background text-foreground">
     <ShopHeader
       :signed-in="loggedIn"
       :cart-count="cartCount"

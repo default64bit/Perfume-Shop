@@ -124,8 +124,35 @@
     "orders": "Orders",
     "reviews": "Reviews",
     "users": "Users",
-    "roles": "Roles"
+    "roles": "Roles",
+    "discounts": "Discounts",
+    "appearance": "Appearance",
+    "dashboardBody": "Manage catalog, orders, reviews, and accounts.",
+    "paginationPrevious": "Previous page",
+    "paginationNext": "Next page",
+    "tableEmpty": "No rows yet",
+    "tableEmptyBody": "Nothing to show in this list.",
+    "name": "Name",
+    "actions": "Actions",
+    "phone": "Phone",
+    "kind": "Kind",
+    "permissions": "Permissions",
+    "filterOrders": "Filter orders",
+    "notifications": {
+      "menu": "Notifications",
+      "title": "Notifications",
+      "empty": "No notifications yet"
+    },
+    "profile": {
+      "menu": "Account menu",
+      "admin": "Admin",
+      "logout": "Log out",
+      "logoutTitle": "Log out?",
+      "logoutBody": "You will need to sign in again to open the admin panel.",
+      "cancel": "Cancel"
+    }
   },
+
   "empty": {
     "products": "No products found",
     "productsBody": "Try another query or clear filters.",

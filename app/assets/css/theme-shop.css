@@ -1,0 +1,96 @@
+/**
+ * Storefront (Figma Atrr) token overrides.
+ * Applied only under `.theme-shop` so admin keeps default shadcn.
+ * Source: Figma Components 33:12 / Landing 9:2.
+ */
+.theme-shop {
+  --radius: 1rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.75rem;
+  --radius-full: 999px;
+
+  --background: 36 14% 95%; /* #f3f1ee */
+  --foreground: 0 0% 9%; /* #161616 */
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 9%;
+  --primary: 0 0% 9%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 36 20% 96%;
+  --secondary-foreground: 0 0% 9%;
+  --muted: 36 20% 96%;
+  --muted-foreground: 24 5% 41%; /* #6e6964 */
+  --accent: 36 20% 96%;
+  --accent-foreground: 0 0% 9%;
+  --destructive: 5 51% 40%; /* #9c3b32 */
+  --destructive-foreground: 0 0% 100%;
+  --success: 148 55% 40%;
+  --success-foreground: 0 0% 100%;
+  --warning: 36 68% 50%;
+  --warning-foreground: 0 0% 9%;
+  --info: 221 65% 54%;
+  --info-foreground: 0 0% 100%;
+  --border: 33 16% 87%; /* #e4e0da */
+  --input: 33 16% 87%;
+  --ring: 0 0% 9%;
+  --sidebar: 0 0% 98%;
+  --sidebar-foreground: 0 0% 9%;
+  --sidebar-primary: 0 0% 9%;
+  --sidebar-primary-foreground: 0 0% 98%;
+  --sidebar-accent: 36 20% 96%;
+  --sidebar-accent-foreground: 0 0% 9%;
+  --sidebar-border: 33 16% 87%;
+  --sidebar-ring: 0 0% 9%;
+}
+
+/* Figma storefront control chrome on inherited shadcn primitives */
+.theme-shop [data-slot='button'] {
+  border-radius: var(--radius-full);
+}
+
+.theme-shop [data-slot='button'][data-size='default'] {
+  height: 2.75rem;
+  padding-inline: 1.5rem;
+}
+
+.theme-shop [data-slot='button'][data-size='icon'] {
+  height: 2.75rem;
+  width: 2.75rem;
+}
+
+.theme-shop [data-slot='input'],
+.theme-shop [data-slot='select-trigger'] {
+  border-radius: var(--radius-full);
+  height: 2.75rem;
+}
+
+.dark .theme-shop {
+  --background: 0 0% 9%;
+  --foreground: 36 14% 95%;
+  --card: 0 0% 12%;
+  --card-foreground: 36 14% 95%;
+  --popover: 0 0% 12%;
+  --popover-foreground: 36 14% 95%;
+  --primary: 36 14% 95%;
+  --primary-foreground: 0 0% 9%;
+  --secondary: 0 0% 16%;
+  --secondary-foreground: 36 14% 95%;
+  --muted: 0 0% 16%;
+  --muted-foreground: 33 10% 65%;
+  --accent: 0 0% 16%;
+  --accent-foreground: 36 14% 95%;
+  --destructive: 5 51% 45%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 0% 20%;
+  --input: 0 0% 20%;
+  --ring: 36 14% 95%;
+  --sidebar: 0 0% 12%;
+  --sidebar-foreground: 36 14% 95%;
+  --sidebar-primary: 36 14% 95%;
+  --sidebar-primary-foreground: 0 0% 9%;
+  --sidebar-accent: 0 0% 16%;
+  --sidebar-accent-foreground: 36 14% 95%;
+  --sidebar-border: 0 0% 20%;
+  --sidebar-ring: 36 14% 95%;
+}

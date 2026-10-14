@@ -5,10 +5,10 @@ useSeoMeta({ title: () => t('admin.title') })
 </script>
 
 <template>
-  <div>
-    <h1 class="text-2xl font-semibold">{{ t('admin.title') }}</h1>
-    <p class="mt-2 text-sm text-muted-foreground">
-      Shared Figma tokens + shadcn-vue. Undesigned admin-only controls use stock shadcn-vue.
+  <div class="space-y-2">
+    <h1 class="text-2xl font-semibold tracking-tight">{{ t('admin.title') }}</h1>
+    <p class="text-sm text-muted-foreground">
+      {{ t('admin.dashboardBody') }}
     </p>
   </div>
 </template>

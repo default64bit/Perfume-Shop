@@ -11,8 +11,9 @@ const forwarded = useForwardProps(props)
 <template>
   <SelectTrigger
     v-bind="forwarded"
+    data-slot="select-trigger"
     :class="cn(
-      'flex h-9 w-full items-center justify-between gap-2 rounded-full border border-border bg-card px-3 text-xs text-foreground ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-muted-foreground [&>span]:line-clamp-1',
+      'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-3 text-sm text-foreground ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-muted-foreground [&>span]:line-clamp-1',
       props.class,
     )"
   >
