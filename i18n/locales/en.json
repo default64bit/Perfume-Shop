@@ -1,0 +1,114 @@
+{
+  "brand": "Atrr",
+  "locale": { "label": "Language" },
+  "nav": {
+    "home": "Home",
+    "shop": "Shop",
+    "cart": "Cart",
+    "profile": "Profile",
+    "login": "Login"
+  },
+  "categories": {
+    "women": "Women",
+    "men": "Men",
+    "cold": "Cold",
+    "warm": "Warm",
+    "brands": "Brands",
+    "popular": "Popular"
+  },
+  "search": { "placeholder": "Search perfume or brand" },
+  "landing": {
+    "heroTitle": "A quieter way to wear a memory",
+    "heroBody": "Carefully chosen fragrances for moments you want to keep.",
+    "heroCta": "Browse the shop",
+    "popular": "Popular",
+    "whyTitle": "Why pick us",
+    "why": {
+      "1": { "title": "Thoughtful picks", "body": "Each perfume is framed for character and occasion." },
+      "2": { "title": "Simple checkout", "body": "From bottle size to payment, the path stays clear." },
+      "3": { "title": "Order tracking", "body": "Follow status from your profile after you place an order." }
+    },
+    "notes": "Notes",
+    "faq": "FAQ",
+    "faqItems": {
+      "what": {
+        "q": "What is this website?",
+        "a": "A perfume shop for discovering and ordering fragrances in Farsi and English."
+      },
+      "order": {
+        "q": "How do I place an order?",
+        "a": "Add a perfume and bottle size to the cart, sign in, choose an address, and complete payment."
+      },
+      "track": {
+        "q": "How do I track an order?",
+        "a": "After signing in, open Orders on your profile to see the current state."
+      },
+      "choose": {
+        "q": "How can I choose a perfume?",
+        "a": "Use categories, notes, popular lists, filters, or search."
+      }
+    }
+  },
+  "footer": {
+    "tagline": "Fragrances for quieter memories.",
+    "contact": "Contact",
+    "contactDetails": "Support: support{'@'}atrr.shop",
+    "about": "About",
+    "social": "Social",
+    "instagram": "Instagram",
+    "telegram": "Telegram"
+  },
+  "product": {
+    "unavailable": "Unavailable",
+    "addToCart": "Add to cart"
+  },
+  "cart": {
+    "title": "Cart",
+    "emptyTitle": "Your cart is empty",
+    "emptyDescription": "Find a perfume you love and add it to the cart.",
+    "checkout": "Continue to checkout"
+  },
+  "auth": {
+    "phoneTitle": "Sign in with phone",
+    "phoneBody": "We will send a one-time code by SMS.",
+    "phoneLabel": "Phone number",
+    "sendCode": "Send code",
+    "codeTitle": "Enter the code",
+    "codeBody": "The code is valid for two minutes.",
+    "verify": "Verify",
+    "wrong": "That code is incorrect",
+    "expired": "The code has expired",
+    "tooMany": "Too many attempts — request a new code"
+  },
+  "profile": {
+    "account": "Account",
+    "addresses": "Addresses",
+    "wallet": "Wallet",
+    "orders": "Orders",
+    "favorites": "Favorites",
+    "emptyAddresses": "No addresses yet",
+    "emptyOrders": "No orders yet",
+    "emptyFavorites": "No favorites yet",
+    "emptyWallet": "No wallet activity yet"
+  },
+  "about": {
+    "title": "About the shop",
+    "body": "We treat perfume as a wearable memory. This page carries the longer account of the brand, our choices, and how we work."
+  },
+  "admin": {
+    "title": "Admin",
+    "perfumes": "Perfumes",
+    "orders": "Orders",
+    "reviews": "Reviews",
+    "users": "Users",
+    "roles": "Roles"
+  },
+  "empty": {
+    "products": "No products found",
+    "productsBody": "Try another query or clear filters.",
+    "reviews": "No reviews yet"
+  },
+  "payment": {
+    "redirecting": "Redirecting to the payment gateway…"
+  }
+}

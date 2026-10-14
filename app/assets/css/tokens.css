@@ -1,0 +1,57 @@
+/**
+ * Design tokens imported from Figma Atrr Components page (node 33:12).
+ * Source of truth: Figma MCP / Components canvas — do not hardcode hex in components.
+ */
+:root {
+  --background: 36 14% 95%; /* #f3f1ee */
+  --foreground: 0 0% 9%; /* #161616 */
+  --card: 0 0% 100%; /* #ffffff */
+  --card-foreground: 0 0% 9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 9%;
+  --primary: 0 0% 9%; /* #161616 */
+  --primary-foreground: 0 0% 100%; /* #ffffff */
+  --secondary: 36 20% 96%; /* #f7f5f2 approx muted surface */
+  --secondary-foreground: 0 0% 9%;
+  --muted: 36 20% 96%; /* #f7f5f2 */
+  --muted-foreground: 24 5% 41%; /* #6e6964 */
+  --accent: 36 20% 96%;
+  --accent-foreground: 0 0% 9%;
+  --destructive: 5 51% 40%; /* #9c3b32 */
+  --destructive-foreground: 0 0% 100%;
+  --success: 148 55% 40%; /* #2e9e61 */
+  --success-foreground: 0 0% 100%;
+  --warning: 36 68% 50%; /* #d49129 */
+  --warning-foreground: 0 0% 9%;
+  --info: 221 65% 54%; /* #3b6ed9 */
+  --info-foreground: 0 0% 100%;
+  --border: 33 16% 87%; /* #e4e0da */
+  --input: 33 16% 87%;
+  --ring: 0 0% 9%;
+  --radius: 1rem; /* 16px — radius-md */
+  --radius-md: 1rem; /* 16 */
+  --radius-lg: 1.75rem; /* 28 */
+  --radius-full: 999px;
+}
+
+.dark {
+  --background: 0 0% 9%;
+  --foreground: 36 14% 95%;
+  --card: 0 0% 12%;
+  --card-foreground: 36 14% 95%;
+  --popover: 0 0% 12%;
+  --popover-foreground: 36 14% 95%;
+  --primary: 36 14% 95%;
+  --primary-foreground: 0 0% 9%;
+  --secondary: 0 0% 16%;
+  --secondary-foreground: 36 14% 95%;
+  --muted: 0 0% 16%;
+  --muted-foreground: 33 10% 65%;
+  --accent: 0 0% 16%;
+  --accent-foreground: 36 14% 95%;
+  --destructive: 5 51% 45%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 0% 20%;
+  --input: 0 0% 20%;
+  --ring: 36 14% 95%;
+}

@@ -1,0 +1,268 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserKind {
+  NORMAL
+  ADMIN
+}
+
+enum OrderState {
+  pending_payment
+  paid
+  processing
+  shipped
+  delivered
+  payment_failed
+  cancelled
+  refunded
+}
+
+enum ReviewStatus {
+  pending
+  verified
+  rejected
+}
+
+enum WalletDirection {
+  increase
+  decrease
+}
+
+model User {
+  id           String    @id @default(cuid())
+  phone        String    @unique
+  name         String?
+  kind         UserKind  @default(NORMAL)
+  disabledAt   DateTime?
+  deletedAt    DateTime?
+  isDefaultAdmin Boolean @default(false)
+  walletBalance Int      @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  roles       AdminRoleAssignment[]
+  addresses   Address[]
+  orders      Order[]
+  favorites   Favorite[]
+  reviews     Review[]
+  walletTx    WalletTransaction[]
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  key         String           @unique
+  roles       RolePermission[]
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  isSuper     Boolean          @default(false)
+  permissions RolePermission[]
+  admins      AdminRoleAssignment[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model AdminRoleAssignment {
+  userId String
+  roleId String
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+}
+
+model Brand {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  iconUrl  String?
+  perfumes Perfume[]
+}
+
+model Note {
+  id       String        @id @default(cuid())
+  name     String        @unique
+  iconUrl  String?
+  perfumes PerfumeNote[]
+}
+
+model BottleSize {
+  id           String         @id @default(cuid())
+  millilitres  Int            @unique
+  prices       PerfumePrice[]
+}
+
+model Perfume {
+  id           String    @id @default(cuid())
+  slug         String    @unique
+  nameFa       String
+  nameEn       String
+  description  String
+  brandId      String
+  brand        Brand     @relation(fields: [brandId], references: [id])
+  gender       String
+  scentClass   String
+  occasions    String[]
+  imageUrls    String[]
+  /// Admin withdrawal from purchase — not a stock count
+  isUnavailable Boolean  @default(false)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  notes      PerfumeNote[]
+  prices     PerfumePrice[]
+  favorites  Favorite[]
+  reviews    Review[]
+  orderLines OrderLine[]
+
+  @@index([nameFa])
+  @@index([nameEn])
+  @@index([gender])
+  @@index([scentClass])
+  @@index([isUnavailable])
+  @@index([createdAt])
+}
+
+model PerfumeNote {
+  perfumeId String
+  noteId    String
+  perfume   Perfume @relation(fields: [perfumeId], references: [id], onDelete: Cascade)
+  note      Note    @relation(fields: [noteId], references: [id], onDelete: Cascade)
+
+  @@id([perfumeId, noteId])
+}
+
+model PerfumePrice {
+  perfumeId    String
+  bottleSizeId String
+  amount       Int
+  perfume      Perfume    @relation(fields: [perfumeId], references: [id], onDelete: Cascade)
+  bottleSize   BottleSize @relation(fields: [bottleSizeId], references: [id], onDelete: Cascade)
+
+  @@id([perfumeId, bottleSizeId])
+  @@index([amount])
+}
+
+model Favorite {
+  userId    String
+  perfumeId String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  perfume   Perfume @relation(fields: [perfumeId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@id([userId, perfumeId])
+}
+
+model Review {
+  id        String       @id @default(cuid())
+  userId    String
+  perfumeId String
+  ranking   Int
+  text      String
+  status    ReviewStatus @default(pending)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  perfume   Perfume      @relation(fields: [perfumeId], references: [id], onDelete: Cascade)
+
+  @@index([perfumeId, status])
+  @@index([userId, perfumeId])
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  userId     String
+  state      String
+  city       String
+  postalCode String
+  line       String
+  isDefault  Boolean  @default(false)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders     Order[]
+}
+
+model DiscountCode {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  reduction Int
+  createdAt DateTime @default(now())
+  orders    Order[]
+}
+
+model Order {
+  id              String     @id @default(cuid())
+  userId          String
+  state           OrderState @default(pending_payment)
+  givenName       String
+  familyName      String
+  phone           String
+  telephone       String?
+  addressId       String
+  discountCodeId  String?
+  giftWrap        Boolean    @default(false)
+  payableAmount   Int
+  currencyUnit    String     @default("TOMAN")
+  paymentRef      String?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  user         User          @relation(fields: [userId], references: [id])
+  address      Address       @relation(fields: [addressId], references: [id])
+  discountCode DiscountCode? @relation(fields: [discountCodeId], references: [id])
+  lines        OrderLine[]
+
+  @@index([userId, state])
+}
+
+model OrderLine {
+  id           String  @id @default(cuid())
+  orderId      String
+  perfumeId    String
+  bottleSizeMl Int
+  unitPrice    Int
+  quantity     Int
+  order        Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  perfume      Perfume @relation(fields: [perfumeId], references: [id])
+
+  @@index([perfumeId])
+}
+
+model WalletTransaction {
+  id        String          @id @default(cuid())
+  userId    String
+  amount    Int
+  direction WalletDirection
+  reason    String
+  createdAt DateTime        @default(now())
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model PaymentIntent {
+  id           String   @id @default(cuid())
+  kind         String
+  referenceId  String
+  amount       Int
+  currencyUnit String   @default("TOMAN")
+  authority    String?  @unique
+  verified     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([referenceId, kind])
+}

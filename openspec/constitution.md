@@ -1,16 +1,34 @@
 <!--
 Sync Impact Report
-Version change: 3.0.0 → 3.1.0
+Version change: 3.1.0 → 3.2.0
 Modified principles:
-  II (verified reviews are readable without an account; submitting a review requires a session)
+  III (unavailable flag is not stock; available perfumes remain unlimited)
+  VI (Figma node SoT Landing 9:2 / Components 33:12; responsive without full mobile frames)
+  New XII (Farsi default, English supported, RTL/LTR)
+  New XIII (admin panel UI without Figma; shared tokens; stock shadcn-vue when undesigned)
 Modified sections:
-  none
-Updated specs:
-  openspec/specs/reviews/spec.md
+  Technology Stack (i18n locales; admin UI note)
+  Design System Governance (Figma node SoT; admin undesigned controls)
+  Development Workflow (i18n + admin UI checks)
+Updated / new specs (via change figma-design-system-and-i18n):
+  openspec/specs/design-system/spec.md
+  openspec/specs/landing/spec.md
   openspec/specs/products/spec.md
-Rationale: A logged-in user can submit a ranking and a text about a perfume.
-An admin verifies each review before it is shown. Shoppers see the verified
-reviews and the average ranking as five stars.
+  openspec/specs/inventory/spec.md
+  openspec/specs/catalog-browsing/spec.md
+  openspec/specs/reviews/spec.md
+  openspec/specs/seo-and-performance/spec.md
+  openspec/specs/authentication/spec.md
+  openspec/specs/cart/spec.md
+  openspec/specs/profile/spec.md
+  openspec/specs/orders/spec.md
+  openspec/specs/payments/spec.md
+  openspec/specs/admin-accounts/spec.md
+  openspec/specs/internationalization/spec.md (new)
+  openspec/specs/admin-panel/spec.md (new)
+Rationale: Align constitution with Atrr Figma Landing and Components, Farsi-first
+RTL, derived mobile layouts, admin shadcn-vue without a Figma admin file, and
+perfume unavailable as a non-stock flag.
 -->
 
 # Perfume Retailer Constitution
@@ -48,15 +66,22 @@ The system MUST NOT track stock of any kind. Perfume and bottle sizes are
 unlimited. There MUST be no quantity on hand, bottle count, millilitre balance,
 reservation, or stock-movement ledger.
 
-A shopper MUST be able to order any perfume in any bottle size the shop offers.
-A purchase MUST NOT be refused, a size MUST NOT be hidden, and a cart line MUST
-NOT be removed because a quantity is insufficient. A purchase MUST NOT reduce
-any balance.
+A shopper MUST be able to order any **available** perfume in any bottle size the
+shop offers. A purchase MUST NOT be refused, a size MUST NOT be hidden, and a
+cart line MUST NOT be removed because a quantity is insufficient. A purchase
+MUST NOT reduce any balance.
 
-Which bottle sizes exist, and that every perfume can be ordered in every one of
-them, live in `openspec/specs/products/spec.md`. The no-stock rules live in
-`openspec/specs/inventory/spec.md`. Cart and order behavior that used to depend
-on stock lives in `openspec/specs/cart/spec.md` and
+An admin MAY mark a perfume unavailable. Unavailable is a withdrawal from
+purchase — not a stock count. Unavailable perfumes remain visible in lists in an
+unavailable state, MUST NOT be orderable, and MUST NOT introduce stock fields.
+Details live in `openspec/specs/products/spec.md`,
+`openspec/specs/catalog-browsing/spec.md`, and
+`openspec/specs/inventory/spec.md`.
+
+Which bottle sizes exist, and that every available perfume can be ordered in
+every one of them, live in `openspec/specs/products/spec.md`. The no-stock rules
+live in `openspec/specs/inventory/spec.md`. Cart and order behavior that used to
+depend on stock lives in `openspec/specs/cart/spec.md` and
 `openspec/specs/orders/spec.md`. Column-level models follow Principle IX.
 
 ### IV. Explicit Order State Machine
@@ -91,14 +116,23 @@ variables for color, radius, spacing, and type scale) rather than one-off,
 per-component style overrides.
 
 Figma, reached through the Figma MCP server, is the source of truth for visual
-design. The design system MUST be imported from Figma and applied so it updates
-the project's default Tailwind theme and shadcn-vue settings. Components MUST
+design. For the Atrr file, the Components page (node `33:12`) is the source of
+truth for the design system and storefront components; Landing / Desktop / Light
+(node `9:2`) is the source of truth for the landing composition. The design
+system MUST be imported from that Components page and applied so it updates the
+project's default Tailwind theme and shadcn-vue settings. Components MUST
 consume those tokens. They MUST NOT keep the untouched shadcn or Tailwind
 defaults once the imported system exists, and they MUST NOT hardcode a parallel
 palette in component code.
 
-Import, token injection, and restyling rules are specified in
-`openspec/specs/design-system/spec.md`.
+When Figma provides only desktop frames, public UI MUST still ship responsive,
+mobile-first layouts derived from those frames (including Mobile nav and Compact
+variants when present). Absence of a full mobile page frame MUST NOT block
+acceptance.
+
+Import, token injection, restyling, and responsive-derivation rules are
+specified in `openspec/specs/design-system/spec.md`. Landing composition is
+specified in `openspec/specs/landing/spec.md`.
 
 ### VII. Production-Grade Security by Default
 
@@ -192,6 +226,32 @@ v1 implements that API with Nitro. Replacing Nitro with a separate backend,
 including a Django service, MUST keep the frontend URLs on the shop origin.
 Only the proxy target changes. Frontend Vue Query calls stay on `/api/v1/...`.
 
+### XII. Farsi Default, English Supported, Directional Layout
+
+The shop MUST support locales `fa` (Farsi) and `en` (English). The default
+locale MUST be `fa`. On a first visit with no saved preference, the shop MUST
+NOT choose the locale from the browser `Accept-Language` header.
+
+When the active locale is `fa`, the document MUST use right-to-left layout.
+When the active locale is `en`, the document MUST use left-to-right layout.
+The admin panel MUST share the same locales and direction rules.
+
+Locale bootstrap, RTL/LTR, and chrome strings are specified in
+`openspec/specs/internationalization/spec.md`. Bilingual perfume names remain
+in `openspec/specs/products/spec.md`.
+
+### XIII. Admin Panel Without Figma
+
+The admin panel has no Figma design file. It MUST reuse the imported design
+tokens and shadcn-vue. Layout MAY be functional (tables, forms, navigation)
+without matching a Figma admin frame. When an admin-only control is not used
+on the public shop and has no specific Figma design, it MUST use stock
+shadcn-vue under those tokens as-is — no invented parallel visual system.
+
+Admin panel UI rules are specified in `openspec/specs/admin-panel/spec.md`.
+Access control remains in `openspec/specs/authentication/spec.md` and
+`openspec/specs/admin-accounts/spec.md`.
+
 ## Technology Stack (locked for v1)
 
 | Concern | Choice |
@@ -202,11 +262,11 @@ Only the proxy target changes. Frontend Vue Query calls stay on `/api/v1/...`.
 | Data fetching | Vue Query (`@tanstack/vue-query`) |
 | Database | PostgreSQL via Prisma |
 | Validation | Zod, on Nitro inputs and on specified interfaces |
-| Internationalization | Nuxt i18n |
+| Internationalization | Nuxt i18n — default `fa`, also `en`; RTL for `fa`, LTR for `en` |
 | Auth | `nuxt-auth-utils`, server-side sessions |
-| UI components | shadcn-vue via `shadcn-nuxt` (Reka UI underneath) |
+| UI components | shadcn-vue via `shadcn-nuxt` (Reka UI underneath); admin uses same library |
 | Styling | Tailwind CSS, mobile-first, CSS-variable design tokens imported from Figma |
-| Design source | Figma, through the Figma MCP server |
+| Design source | Figma via MCP — Components `33:12`, Landing `9:2`; admin has no Figma |
 | Client state | Pinia stores for shared client state |
 | Frontend structure | Nuxt composables for reused logic; Suspense per data region |
 | Payments | One v1 gateway behind the payment-provider interface (Principle V); details in `openspec/specs/payments/spec.md` |
@@ -218,7 +278,8 @@ decision made in passing.
 
 ## Design System Governance
 
-- The imported Figma design system is the token source of truth.
+- The imported Figma design system (Components page `33:12`) is the token source
+  of truth. Landing composition follows Landing / Desktop / Light (`9:2`).
 - Tokens MUST be defined once in the Tailwind theme and `:root` CSS variables,
   then referenced everywhere. Components MUST NOT hardcode hex values or pixel
   sizes.
@@ -226,6 +287,10 @@ decision made in passing.
   default shadcn-vue theme settings in this project.
 - shadcn-vue components MAY be visually restyled through those tokens. Behavior
   and accessibility primitives from Reka UI MUST be preserved.
+- Admin-only undesigned controls keep stock shadcn-vue appearance under the
+  imported tokens (Principle XIII).
+- Responsive layouts MAY be derived from desktop Figma when mobile frames are
+  missing (Principle VI).
 - A later Figma change that alters tokens is a reviewed spec update before
   components are restyled again.
 
@@ -238,11 +303,13 @@ a Constitution Check confirming it does not conflict with the principles above.
 1. Data models, relations, and interfaces are specified before implementation
    of the area they describe (Principle IX).
 2. UI work references the relevant Figma frames through the Figma MCP server
-   and consumes the imported design system (Principle VI).
+   (Components `33:12`, Landing `9:2`) and consumes the imported design system
+   (Principle VI). Admin UI follows Principle XIII.
 3. Frontend and Nitro code follows Principle X: TypeScript, composables,
    shared Pinia client state, independent Suspense regions, and a failure
    state per region. Remote data uses Vue Query and same-origin `/api/v1`
-   URLs (Principle XI). Rendering follows Principle VIII.
+   URLs (Principle XI). Rendering follows Principle VIII. Locales and
+   direction follow Principle XII.
 4. Any feature touching payments MUST include a test of callback and verify
    idempotency (Principle V) before merge.
 
@@ -259,4 +326,4 @@ Feature behavior that used to sit in this file now lives in the specs listed in
 the sync report. Those specs keep the original requirements. They do not replace
 this constitution.
 
-**Version**: 3.1.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-10-05
+**Version**: 3.2.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-10-14
