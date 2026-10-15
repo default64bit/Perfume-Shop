@@ -1,103 +1,157 @@
 # orders
 
+## Scope
+
+Phase: **v1**. This feature is included in the first release.
+
+
 ## Purpose
 
-The single order state machine, plus the contact, address, discount code, and gift-wrap fields collected when an order is placed. An order does not reserve or release stock. Relocated from constitution 1.0.0 Principle IV; stock reservation was removed in constitution 3.0.0.
+The order state machine and the data captured at checkout: contact, saved delivery address, discount code, gift-wrap choice, payable amount, and payment deadline. Orders never reserve product stock. Wallet holds are payment funds and are distinct from inventory reservations; their lifecycle is specified in the payments spec. For v1, a new pending order has a 15-minute payment deadline, and each newly created Zarinpal redirect adds 10 minutes. A failed gateway attempt leaves the order pending and does not release its active wallet hold.
 
 ## Requirements
 
 ### Requirement: Central order state machine
 
-Orders MUST move through one centrally defined state machine:
+Every order MUST use one centrally defined state machine. All state changes MUST pass through one server-side transition function; feature handlers MUST NOT write order state directly.
 
-```
-pending_payment → paid → processing → shipped → delivered
-       ↓
- payment_failed    (branches: cancelled, refunded)
-```
+The confirmed forward path is `pending_payment → paid → processing → shipped → delivered`. A `pending_payment` order may terminate as expired or cancelled. A paid or processing order may be cancelled only before it transitions to `shipped`. A failed individual gateway attempt MUST NOT transition an order out of `pending_payment`.
 
-All transitions MUST happen through a single server-side function — never direct database writes from multiple call sites.
+The following modeling choices remain open and MUST be settled before the related state transitions are implemented:
+
+- Whether timeout uses a distinct terminal `expired` state or `cancelled` with an expiration reason.
+- Whether `refunded` is an order state or a separate refund/payment status, especially when a cancelled order has been refunded.
+- The post-shipment return/refund policy.
+
+See `.specs/decision-log.md`. Do not invent independent order-state transitions in feature handlers.
 
 #### Scenario: Order advances
 
 - **WHEN** an order changes state
-- **THEN** the change goes through the single server-side transition function and lands on a state in that machine
+- **THEN** the change passes through the central transition function and the requested transition is allowed by the state machine
 
-### Requirement: Orders do not reserve stock
+#### Scenario: Gateway attempt fails
 
-Entering or leaving any order state, including `pending_payment`, `payment_failed`, and `cancelled`, MUST NOT reserve, commit, or release stock.
+- **WHEN** a Zarinpal attempt for a `pending_payment` order fails verification or is abandoned
+- **THEN** the order remains `pending_payment`, the failed attempt is recorded separately, and the shopper may not be told that the order is paid
+
+### Requirement: Payment deadline
+
+A newly created order in `pending_payment` MUST initially expire 15 minutes after its creation time. Each time the server successfully creates a new Zarinpal redirect for that order, the order's deadline MUST be extended by 10 minutes. The server MUST enforce the authoritative deadline; client clocks MUST NOT determine whether an order is payable.
+
+#### Scenario: Initial order deadline
+
+- **WHEN** a new order enters `pending_payment`
+- **THEN** its initial payment deadline is 15 minutes after server-side creation time
+
+#### Scenario: Shopper is redirected to Zarinpal
+
+- **WHEN** the server creates a new Zarinpal redirect for a pending order
+- **THEN** the payment deadline is extended by 10 minutes and the updated deadline is stored server-side
+
+#### Scenario: Payment deadline passes
+
+- **WHEN** a pending order reaches its payment deadline without a successfully verified payment
+- **THEN** it can no longer start a new payment attempt and it enters the configured expired-order outcome
+
+The server MUST record every payment attempt separately, and retries MUST NOT create a duplicate wallet hold for the same order. Late verified callbacks are handled according to `.specs/decision-log.md`.
+
+### Requirement: Orders do not reserve product stock
+
+Entering or leaving any order state MUST NOT reserve, commit, or release perfume stock, bottle counts, millilitre balances, or stock movements. Wallet holds are a separate payment mechanism and MUST NOT be represented as inventory.
 
 #### Scenario: Payment does not complete
 
-- **WHEN** an order enters `pending_payment` and then hits `payment_failed` or `cancelled`
-- **THEN** no stock is reserved or released
+- **WHEN** an order remains pending after a failed payment attempt or is later cancelled/expired
+- **THEN** no product-stock data is reserved, changed, or released
 
 ### Requirement: Order contact
 
-Placing an order MUST collect the shopper's given name, family name, and phone number. It MUST also offer a telephone number, which the shopper MAY omit. An order MUST NOT be placed while a required contact field is missing. The telephone number is optional.
+Placing an order MUST collect the logged-in user's given name, family name, and phone number for this order. It MUST offer a separate telephone number, which may be omitted. The server MUST reject order creation if a required contact field is missing.
 
 #### Scenario: Required contact field is missing
 
 - **WHEN** a shopper submits an order without a given name, family name, or phone number
-- **THEN** the order is not placed
+- **THEN** the order is not created
 
 #### Scenario: Telephone is omitted
 
-- **WHEN** a shopper submits an order with a given name, family name, and phone number, and leaves the telephone number empty
-- **THEN** the missing telephone number does not block the order
+- **WHEN** a shopper supplies the required contact fields but no telephone number
+- **THEN** the order is still created if its other requirements are satisfied
 
 ### Requirement: An address is created, then selected
 
-An address is created and saved on the logged-in user before checkout can use it. Creating an address MUST collect a state, a city, a postal code, and an address. Checkout MUST NOT ask the shopper to type those fields. Checkout MUST list that user's saved addresses and the shopper MUST select one. Checkout MUST include an add control that opens the form for a new address. An order MUST NOT be placed until one saved address is selected. One saved address is the default, and checkout selects that address when the user has one.
+An address MUST be saved to the logged-in user before it can be used at checkout. Creating an address MUST collect a state/province, city, postal code, and street/address text. Checkout MUST list only the current user's saved addresses, MUST allow adding an address, and MUST require selecting one before order creation. If the user has a default address, checkout MUST preselect it. The order's delivery destination MUST remain stable after order placement. The recommended implementation is to store a snapshot of the selected address; confirmation of the exact data model is tracked in `.specs/decision-log.md`.
 
 #### Scenario: Shopper selects a saved address
 
-- **WHEN** a shopper selects one of their saved addresses and places the order
-- **THEN** the order uses that address
+- **WHEN** a shopper selects one of their saved addresses and places an order
+- **THEN** the order is associated with that address and captures the delivery details as they were at order placement
 
 #### Scenario: Shopper has not selected an address
 
-- **WHEN** a shopper submits an order without a selected address
-- **THEN** the order is not placed
+- **WHEN** a shopper submits an order without a selected saved address
+- **THEN** the order is not created
 
 #### Scenario: Shopper adds an address from checkout
 
-- **WHEN** a shopper uses the add control at checkout
-- **THEN** the form for a new address opens, and the address is saved only after state, city, postal code, and address are given
+- **WHEN** a shopper uses the add-address control
+- **THEN** the address form opens and the address is saved only after all required address fields validate
 
 ### Requirement: Discount code
 
-The order form MUST include a discount code field. The shopper MAY leave it empty. An empty or unrecognized code MUST NOT change the payable amount. A recognized code MUST be stored on the order and MUST reduce the payable amount by the reduction that code defines. The amount sent to the payment provider MUST be that reduced payable amount.
+The order form MUST provide an optional discount-code field. The server MUST calculate discounts using the stored code rules and current authoritative prices; it MUST NOT trust a client-calculated total. An empty or unrecognized code MUST NOT reduce the amount. A recognized and eligible code MUST be stored on the order and MUST reduce the payable amount by its configured percentage. The final amount sent to the payment provider MUST equal the server-calculated payable amount.
 
-#### Scenario: Recognized code is applied
+A logged-in user MUST NOT successfully redeem the same discount code on more than one order. Whether a pending, expired, or cancelled order consumes that one use is still open. Whether the discount applies to delivery or gift wrapping, the rounding rule, code case sensitivity, and interaction with other promotions MUST be settled before implementation.
 
-- **WHEN** a shopper submits a discount code the shop recognizes
-- **THEN** the order stores that code and the payable amount is reduced by the reduction that code defines
+#### Scenario: Recognized eligible code is applied
+
+- **WHEN** a shopper submits a recognized and eligible discount code
+- **THEN** the server calculates the discount from authoritative prices, stores the applied code and discount amount on the order, and uses the resulting payable amount for payment
 
 #### Scenario: Code is empty or unrecognized
 
-- **WHEN** a shopper leaves the discount code empty or submits a code the shop does not recognize
-- **THEN** the payable amount is unchanged
+- **WHEN** a shopper leaves the code empty or submits an unrecognized code
+- **THEN** the discount is zero and the payable amount is unchanged by a discount
+
+#### Scenario: Client tampers with an amount
+
+- **WHEN** a shopper submits a client-supplied subtotal, discount, or payable amount that differs from the server's calculation
+- **THEN** the server ignores the client-calculated amount and calculates the order from authoritative data
 
 ### Requirement: Admins define discount codes
 
-An admin who has the corresponding permission MUST be able to add a discount code and the reduction it defines.
+An admin with the corresponding permission MUST be able to create and manage a percentage discount code. The code's validity rules and usage limits MUST be represented explicitly; the exact fields and policies are pending the decisions listed in `.specs/decision-log.md`.
 
 #### Scenario: Permitted admin adds a code
 
-- **WHEN** an admin with the corresponding permission adds a discount code and the reduction it defines
-- **THEN** a shopper can use that code on an order
+- **WHEN** an admin with the required permission creates a valid percentage discount code
+- **THEN** it can be applied only to orders that satisfy that code's eligibility rules
 
 ### Requirement: Gift wrap
 
-The order form MUST ask whether the order is gift wrapped. The shopper MUST choose yes or no. The choice MUST be stored on the order. The choice MUST NOT by itself change the payable amount.
+Checkout MUST ask the shopper to choose whether the order is gift wrapped and MUST store that choice on the order. Whether gift wrapping is free, fixed-price, or conditionally priced is unresolved. Do not calculate or collect a gift-wrap fee until the decision in `.specs/decision-log.md` is confirmed.
 
 #### Scenario: Shopper requests gift wrap
 
-- **WHEN** a shopper chooses gift wrap and places the order
-- **THEN** the order records that it is gift wrapped
+- **WHEN** a shopper chooses gift wrap and places an order
+- **THEN** the order records the choice and applies only the gift-wrap pricing rule confirmed by the product owner
 
 #### Scenario: Shopper declines gift wrap
 
-- **WHEN** a shopper chooses not to gift wrap and places the order
-- **THEN** the order records that it is not gift wrapped
+- **WHEN** a shopper declines gift wrap and places an order
+- **THEN** the order records that choice and no gift-wrap fee is applied
+
+### Requirement: Cancellation before shipment
+
+A paid order MUST be eligible for cancellation before it has been shipped. This includes an order that has entered `processing` but has not transitioned to `shipped`, unless the product owner specifies a narrower rule. Refunds MUST be initiated and processed through an admin-controlled action. Whether a shopper may initiate cancellation directly and how cancellation status relates to refund status remain to be confirmed. An order MUST NOT be marked refunded before the refund destination and refund result are recorded.
+
+#### Scenario: Paid order is cancelled before shipment
+
+- **WHEN** a paid order that has not shipped is approved for cancellation
+- **THEN** its order state changes through the central transition function and the refund workflow is initiated by an admin
+
+#### Scenario: Cancellation requested after shipment
+
+- **WHEN** cancellation is requested after the order has shipped
+- **THEN** the system MUST NOT treat it as a pre-shipment cancellation; a separate return/refund policy is required

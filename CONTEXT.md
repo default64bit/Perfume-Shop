@@ -35,16 +35,20 @@ A scent impression defined by an admin user, with a name and an icon. A perfume 
 _Avoid_: accord, ingredient
 
 **Popular**:
-A perfume's standing from how often its page is opened and how often it appears in search.
+A perfume's standing based on page views and appearances in search. The time window, weighting, bot filtering, and tie-break rules still need a product decision.
 _Avoid_: trending, favorite
 
 **Best seller**:
-A perfume's standing from how many of its bottles were purchased on orders that were paid and not refunded.
+A perfume's standing from the number of bottles purchased on orders that were paid and not refunded. This is a bottle quantity metric, not merely the number of orders containing the perfume.
 _Avoid_: most seller
 
 **Favorite**:
 A perfume a logged-in user has saved.
 _Avoid_: wishlist, like
+
+**Suggested**:
+A perfume's standing based on how often logged-in users have saved it as a favorite. This is distinct from Popular and Best seller.
+_Avoid_: recommended (unless recommendation logic is separately defined)
 
 **Unavailable**:
 A perfume an admin user has withdrawn from purchase. It is not a stock count.
@@ -80,9 +84,9 @@ _Avoid_: split payment, partial payment
 The settlement of an order's full payable amount in one moment. It may use the wallet, Zarinpal, or both together.
 _Avoid_: split payment, partial payment
 
-**Hold**:
-The wallet portion set aside for an order while that order is at the Zarinpal gateway. It is not yet a wallet transaction.
-_Avoid_: reservation, block
+**Wallet hold**:
+The wallet portion set aside for a pending order before/during its Zarinpal payment attempt. It is not a posted wallet transaction, but it reduces funds available for another order. A failed gateway attempt leaves the order in `pending_payment`, keeps the posted balance unchanged, and leaves the hold active. Release behavior when an order expires or is cancelled remains an open product decision.
+_Avoid_: inventory reservation, stock reservation
 
 **Discount code**:
 A percentage reduction defined by an admin user. A logged-in user can apply a given code to only one order.
@@ -93,7 +97,7 @@ The shop-wide amount an admin user sets for sending an order.
 _Avoid_: shipping rate, postage
 
 **Gift wrap**:
-Optional wrapping of an order, at a price an admin user sets.
+Optional wrapping of an order. Whether it is free, fixed-price, or conditionally priced is still an open product decision; do not calculate a fee until the decision log resolves it.
 _Avoid_: packaging fee
 
 ## Orders

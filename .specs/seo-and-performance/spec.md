@@ -1,5 +1,10 @@
 # seo-and-performance
 
+## Scope
+
+Phase: **v1**. This feature is included in the first release.
+
+
 ## Purpose
 
 Server rendering, images, pagination, indexes, structured data, and Core Web Vitals for public perfume pages, including the about page. Relocated from constitution 1.0.0 Principle VIII. The landing page uses the rendering mode in constitution Principle VIII.
@@ -17,7 +22,7 @@ Product, category, and about pages MUST be server-rendered (Nuxt SSR) for both S
 
 ### Requirement: Responsive images
 
-Images MUST go through `@nuxt/image` with responsive sizing.
+Images MUST go through `@nuxt/image` with responsive sizing. This package is not currently declared in `package.json`; add it intentionally with a compatible version and update the lockfile before importing it, or revise this requirement before using a different approach.
 
 #### Scenario: A product image is rendered
 
@@ -35,7 +40,7 @@ Lists MUST be paginated, and columns used for filtering/search MUST be indexed a
 
 ### Requirement: Product metadata and crawler files
 
-Product pages MUST emit Product/Offer structured data (schema.org) and per-page meta via `useSeoMeta`; a sitemap and `robots.txt` MUST be generated.
+Product pages MUST emit Product/Offer structured data (schema.org) and per-page metadata via `useSeoMeta`; a sitemap and `robots.txt` MUST be generated. The existing `@nuxtjs/seo` module is declared in `package.json` and should be configured rather than duplicating sitemap/robots generation.
 
 #### Scenario: A product page is crawled
 

@@ -1,5 +1,10 @@
 # products
 
+## Scope
+
+Phase: **v1**. This feature is included in the first release.
+
+
 ## Purpose
 
 Perfume records created by admins. A perfume has Persian and English names, a brand, a description, images, scent notes, a price for every bottle size, and details for gender, scent, and occasions. Every perfume can be sold in every offered bottle size. Supply is unlimited; stock rules live in the inventory spec. Category membership that uses these fields lives in the catalog-browsing spec. Verified reviews and the average ranking live in the reviews spec.
@@ -83,11 +88,12 @@ Every offered bottle size of a perfume MUST have a price greater than zero, in t
 
 ### Requirement: Any perfume in any bottle size
 
-The shop offers bottle sizes of 10, 20, 30, 50, and 100 ml. An admin who has the corresponding permission MUST be able to add a new bottle size. Every perfume MUST be orderable in every offered bottle size. A size the shop has not added MUST NOT be offered. A new size MUST NOT be offered until every perfume has a price for it. Which sizes a perfume is sold in MUST NOT be chosen per perfume.
+The current proposed global bottle-size set is 10, 20, 30, 50, and 100 ml; the product owner has not yet confirmed that list. Once the set is confirmed, an admin with the corresponding permission MUST be able to add a global bottle size. Every perfume MUST be orderable in every enabled bottle size. A size not enabled globally MUST NOT be offered. A new size MUST NOT become purchasable until every perfume has a valid price for it. Which sizes a perfume is sold in MUST NOT be chosen separately per perfume. Resolve the initial size set and the atomicity of adding a size/prices in `.specs/decision-log.md` before implementing bottle-size administration.
 
-#### Scenario: Shopper orders a standard size
+#### Scenario: Shopper orders an enabled standard size
 
-- **WHEN** a shopper orders any perfume in 10, 20, 30, 50, or 100 ml
+- **GIVEN** the proposed standard size set has been confirmed and the size is enabled
+- **WHEN** a shopper orders any perfume in that size
 - **THEN** that perfume can be ordered in that size
 
 #### Scenario: Permitted admin adds a bottle size
@@ -121,7 +127,7 @@ Adding a perfume, changing its Persian or English name, brand, description, imag
 
 ### Requirement: A perfume shows its reviews
 
-A shopper who opens a perfume MUST see that perfume's verified reviews and its average ranking. Who may submit a review, which reviews are verified, and how the average is shown are specified in `openspec/specs/reviews/spec.md`.
+A shopper who opens a perfume MUST see that perfume's verified reviews and its average ranking. Who may submit a review, which reviews are verified, and how the average is shown are specified in `.specs/reviews/spec.md`.
 
 #### Scenario: Shopper opens a perfume
 

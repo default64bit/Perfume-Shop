@@ -1,16 +1,36 @@
 <!--
 Sync Impact Report
-Version change: 3.0.0 → 3.1.0
+Version change: 3.2.0 → 3.3.0
 Modified principles:
-  II (verified reviews are readable without an account; submitting a review requires a session)
-Modified sections:
-  none
-Updated specs:
-  openspec/specs/reviews/spec.md
-  openspec/specs/products/spec.md
-Rationale: A logged-in user can submit a ranking and a text about a perfume.
-An admin verifies each review before it is shown. Shoppers see the verified
-reviews and the average ranking as five stars.
+  VII (Drizzle ORM replaces stale Prisma references)
+  IX (Drizzle schema replaces stale Prisma references)
+  X–XI (Vue Query is the mandated frontend server-state tool)
+Modified technology stack:
+  Database: PostgreSQL via Drizzle ORM
+  Data fetching: Vue Query (`@tanstack/vue-query`)
+Updated specifications and supporting documents:
+  All .specs/*/spec.md (explicit v1 scope declaration)
+  .specs/orders/spec.md
+  .specs/payments/spec.md
+  .specs/catalog-browsing/spec.md
+  .specs/products/spec.md
+  .specs/decision-log.md
+  CONTEXT.md
+  docs/adr/0004-strict-typescript.md
+  docs/adr/0006-postgresql-drizzle.md
+  docs/adr/0011-data-fetching-state-management.md
+  docs/architecture.md
+  docs/adr/0003-feature-oriented-organization.md
+  docs/adr/0009-api-design-conventions.md
+  .specs/landing/spec.md
+Additional changes in 3.3.0:
+  VI (explicit precedence between behavioral specs and evolving Figma designs)
+  X–XI (clarified app state ownership and v1 same-origin Nitro API)
+  Development Workflow (repository truth is .specs/; OpenSpec CLI/config is not assumed)
+  Added root AGENTS.md with agent handoff rules and Figma completion guidance
+  Updated .specs/design-system/spec.md and .specs/decision-log.md
+Rationale: Align the agent workflow with the actual repository and clarify how to finish
+incomplete or conflicting designs without inventing product behavior.
 -->
 
 # Perfume Retailer Constitution
@@ -36,11 +56,11 @@ Adding items to a cart should work for guests. Initiating checkout — selecting
 an address and being redirected to payment — and submitting a review MUST require
 an authenticated session.
 
-Session handling, password hashing, and cookie flags are specified in
-`openspec/specs/authentication/spec.md`, cart persistence in
-`openspec/specs/cart/spec.md`, public catalog access in
-`openspec/specs/catalog-browsing/spec.md`, and reviews in
-`openspec/specs/reviews/spec.md`.
+Session handling, OTP verification, and cookie flags are specified in
+`.specs/authentication/spec.md`, cart persistence in
+`.specs/cart/spec.md`, public catalog access in
+`.specs/catalog-browsing/spec.md`, and reviews in
+`.specs/reviews/spec.md`.
 
 ### III. Unlimited Supply
 
@@ -54,10 +74,10 @@ NOT be removed because a quantity is insufficient. A purchase MUST NOT reduce
 any balance.
 
 Which bottle sizes exist, and that every perfume can be ordered in every one of
-them, live in `openspec/specs/products/spec.md`. The no-stock rules live in
-`openspec/specs/inventory/spec.md`. Cart and order behavior that used to depend
-on stock lives in `openspec/specs/cart/spec.md` and
-`openspec/specs/orders/spec.md`. Column-level models follow Principle IX.
+them, live in `.specs/products/spec.md`. The no-stock rules live in
+`.specs/inventory/spec.md`. Cart and order behavior that used to depend
+on stock lives in `.specs/cart/spec.md` and
+`.specs/orders/spec.md`. Column-level models follow Principle IX.
 
 ### IV. Explicit Order State Machine
 
@@ -66,7 +86,7 @@ MUST happen through a single server-side function — never direct database writ
 from multiple call sites. An order MUST NOT reserve, commit, or release stock
 in any state.
 
-States are specified in `openspec/specs/orders/spec.md`.
+States are specified in `.specs/orders/spec.md`.
 
 ### V. Payment Provider Abstraction
 
@@ -76,7 +96,7 @@ implementation; the interface exists so later gateways can be added without
 touching checkout or order code.
 
 Verification, idempotent callbacks, currency units, secrets, and PCI scope are
-specified in `openspec/specs/payments/spec.md`.
+specified in `.specs/payments/spec.md`.
 
 ### VI. Accessible, Mobile-First, Token-Driven UI
 
@@ -90,15 +110,28 @@ All visual customization MUST happen through Tailwind design tokens (CSS
 variables for color, radius, spacing, and type scale) rather than one-off,
 per-component style overrides.
 
-Figma, reached through the Figma MCP server, is the source of truth for visual
-design. The design system MUST be imported from Figma and applied so it updates
-the project's default Tailwind theme and shadcn-vue settings. Components MUST
-consume those tokens. They MUST NOT keep the untouched shadcn or Tailwind
-defaults once the imported system exists, and they MUST NOT hardcode a parallel
-palette in component code.
+Figma, reached through the Figma MCP server when available, is the primary visual
+reference for this project. Designs are actively evolving and MAY be incomplete,
+missing states/pages, or visually inconsistent with the written specifications.
+Written specifications govern product behavior, validation, permissions, business
+rules, and acceptance criteria. Figma governs visual direction: design tokens,
+typography, spacing, color, component styling, density, layout, and interaction
+appearance. A Figma frame MUST NOT override a written business rule.
 
-Import, token injection, and restyling rules are specified in
-`openspec/specs/design-system/spec.md`.
+When a required page or state has no Figma frame, agents MUST complete it using
+the existing design language and the closest relevant frames/components. Missing
+design coverage MUST NOT be interpreted as permission to omit a specified feature.
+When a frame conflicts with a spec, preserve the established visual style while
+implementing the specified behavior, and record the discrepancy in the decision
+log or implementation handoff. Agents MUST NOT silently change the product rule
+to match a mockup or invent new business behavior from a visual alone.
+
+The design system MUST be applied through the project's Tailwind theme and
+shadcn-vue settings. Components MUST consume shared tokens. They MUST NOT keep
+untouched framework defaults as a parallel design system after the Figma tokens
+are established, and they MUST NOT hardcode a parallel palette in component code.
+Import, token injection, missing-design completion, and conflict handling are
+specified in `.specs/design-system/spec.md` and `AGENTS.md`.
 
 ### VII. Production-Grade Security by Default
 
@@ -108,7 +141,7 @@ Non-negotiable for v1, not deferred to later hardening:
 - CSRF protection on all state-changing routes.
 - Server-side input validation with Zod on every Nitro route — never trust
   client-supplied data, including prices and quantities at checkout.
-- Parameterized queries only, via Prisma; no raw string concatenation into SQL.
+- Parameterized queries only, via Drizzle ORM; no raw string concatenation into SQL.
 - Rate limiting on auth and payment-adjacent endpoints.
 - Secrets (database credentials, payment merchant secrets) live in server-only
   environment variables — never in client bundles or committed to version control.
@@ -116,7 +149,7 @@ Non-negotiable for v1, not deferred to later hardening:
   scope minimal; an embedded or iframe checkout MUST NOT be added without
   re-evaluating PCI scope.
 
-Gateway-specific security rules stay in `openspec/specs/payments/spec.md`.
+Gateway-specific security rules stay in `.specs/payments/spec.md`.
 
 ### VIII. Performance and SEO as Requirements
 
@@ -136,7 +169,7 @@ second request is allowed only when the data is stale or a user action requires
 fresh data.
 
 Image, metadata, and sitemap requirements are specified in
-`openspec/specs/seo-and-performance/spec.md`.
+`.specs/seo-and-performance/spec.md`.
 
 ### IX. Data Models Before Implementation
 
@@ -144,7 +177,7 @@ No feature that reads or writes the database MAY be implemented until its
 entities, columns, relations, and TypeScript interfaces are specified.
 
 Each database entity MUST have a model with explicitly defined columns. Relations
-between entities MUST be specified before the Prisma schema or application code
+between entities MUST be specified before the Drizzle schema or application code
 for that area is written. Interfaces that cross the Nitro boundary MUST be
 defined in the same spec pass and validated with Zod where they accept input.
 
@@ -154,7 +187,7 @@ constitution.
 ### X. TypeScript and Nuxt Frontend Architecture
 
 The whole project MUST be written in TypeScript. That includes Vue pages and
-components, composables, Pinia stores, Prisma client usage, and every Nitro
+components, composables, Pinia stores, Drizzle ORM usage, and every Nitro
 server route, server utility, and middleware. New source files MUST NOT be
 JavaScript.
 
@@ -162,10 +195,11 @@ The frontend MUST follow current Nuxt practices:
 
 - Reused logic and functions MUST live in composables. Pages and components
   call those composables instead of copying the logic.
-- Shared client state MUST live in Pinia stores so every part of the project
-  can read it. A page-local value is only for state that no other part needs.
-  Remote request data is cached by Vue Query (Principle XI), not copied into a
-  store unless another part of the app needs it as client state.
+- Shared client-owned domain state MUST live in Pinia when it needs a store and
+  has multiple consumers. Small SSR-safe values MAY use Nuxt `useState` when a
+  Pinia store would add needless structure. A page-local value is only for state
+  no other part needs. Remote request data is cached by Vue Query (Principle XI)
+  and MUST NOT be mirrored into Pinia.
 - Pages and components that load their own data MUST use Suspense so each
   region loads independently. One slow region MUST NOT block the rest of the
   page.
@@ -183,14 +217,11 @@ is `GET /api/v1/products` is requested as `https://shop.com/api/v1/products`
 when the public site is `shop.com`. The same path shape applies to every
 `/api/v1` route.
 
-The upstream backend base URL MUST NOT appear in browser network traffic, page
-source, or client bundles. It lives only in server-side proxy configuration.
-The server proxy receives the same-origin `/api/v1` request and forwards it to
-the current backend.
-
-v1 implements that API with Nitro. Replacing Nitro with a separate backend,
-including a Django service, MUST keep the frontend URLs on the shop origin.
-Only the proxy target changes. Frontend Vue Query calls stay on `/api/v1/...`.
+The v1 API is implemented by Nuxt Nitro routes under `server/api/v1/` and runs
+on the same origin as the shop. A separate upstream backend/proxy is NOT required
+for v1. If a separate backend is introduced later, it MUST be reached server-side
+without exposing its base URL or credentials to the browser. Frontend Vue Query
+calls stay on same-origin `/api/v1/...` URLs in either architecture.
 
 ## Technology Stack (locked for v1)
 
@@ -198,9 +229,9 @@ Only the proxy target changes. Frontend Vue Query calls stay on `/api/v1/...`.
 | -------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Language             | TypeScript for the whole project, including Nitro server code                                                    |
 | Framework            | Nuxt. v1 API is Nitro. The browser calls only the shop origin                                                    |
-| Public API           | Same-origin `/api/v1/...`, proxied server-side to the current backend                                            |
+| Public API           | Same-origin `/api/v1/...`, implemented by Nuxt Nitro in v1                                                     |
 | Data fetching        | Vue Query (`@tanstack/vue-query`)                                                                                |
-| Database             | PostgreSQL via Prisma                                                                                            |
+| Database             | PostgreSQL via Drizzle ORM                                                                                            |
 | Validation           | Zod, on Nitro inputs and on specified interfaces                                                                 |
 | Internationalization | Nuxt i18n                                                                                                        |
 | Auth                 | `nuxt-auth-utils`, server-side sessions                                                                          |
@@ -209,7 +240,7 @@ Only the proxy target changes. Frontend Vue Query calls stay on `/api/v1/...`.
 | Design source        | Figma, through the Figma MCP server                                                                              |
 | Client state         | Pinia stores for shared client state                                                                             |
 | Frontend structure   | Nuxt composables for reused logic; Suspense per data region                                                      |
-| Payments             | One v1 gateway behind the payment-provider interface (Principle V); details in `openspec/specs/payments/spec.md` |
+| Payments             | One v1 gateway behind the payment-provider interface (Principle V); details in `.specs/payments/spec.md` |
 | Hosting              | Self-hosted Docker container(s) on a VPS                                                                         |
 | Testing              | Vitest (unit and server routes), Playwright (end to end)                                                         |
 
@@ -231,20 +262,26 @@ decision made in passing.
 
 ## Development Workflow
 
-OpenSpec spec-driven development is the only planning path: proposal, then
-specs, then design, then tasks, then implementation. Every design MUST include
-a Constitution Check confirming it does not conflict with the principles above.
+Spec-first development is the required workflow. The repository's source of truth
+is `.specs/`; do not assume an OpenSpec CLI, configuration, or directory layout
+exists unless it is explicitly added to the repository. For a meaningful change,
+move through: understand the current spec → identify gaps/conflicts → record
+product decisions → update spec/acceptance criteria → specify data contracts and
+architecture → break work into tasks → implement → test against the criteria.
+Every implementation plan MUST include a constitution check.
 
-1. Data models, relations, and interfaces are specified before implementation
-   of the area they describe (Principle IX).
-2. UI work references the relevant Figma frames through the Figma MCP server
-   and consumes the imported design system (Principle VI).
-3. Frontend and Nitro code follows Principle X: TypeScript, composables,
-   shared Pinia client state, independent Suspense regions, and a failure
-   state per region. Remote data uses Vue Query and same-origin `/api/v1`
+1. Data models, relations, invariants, and interfaces are specified before
+   database-backed implementation of the area they describe (Principle IX).
+2. UI work inspects relevant Figma frames, but follows the design/spec precedence
+   in Principle VI when designs are incomplete or conflict with requirements.
+3. Frontend and Nitro code follows Principle X: TypeScript, composables, deliberate
+   shared-state ownership, independent Suspense regions where appropriate, and a
+   failure state per region. Remote data uses Vue Query and same-origin `/api/v1`
    URLs (Principle XI). Rendering follows Principle VIII.
-4. Any feature touching payments MUST include a test of callback and verify
-   idempotency (Principle V) before merge.
+4. Any feature touching payments MUST test gateway callbacks, concurrent settlement,
+   and idempotency before merge (Principle V).
+5. Unknown or conflicting business rules MUST be added to `.specs/decision-log.md`.
+   Agents MUST NOT silently decide them in code.
 
 ## Governance
 
@@ -259,4 +296,4 @@ Feature behavior that used to sit in this file now lives in the specs listed in
 the sync report. Those specs keep the original requirements. They do not replace
 this constitution.
 
-**Version**: 3.1.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-10-05
+**Version**: 3.3.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-10-15

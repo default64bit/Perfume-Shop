@@ -1,5 +1,10 @@
 # reviews
 
+## Scope
+
+Phase: **v1**. This feature is included in the first release.
+
+
 ## Purpose
 
 Reviews written by logged-in users about a perfume. A review is a ranking and a text. An admin verifies each review before any shopper sees it. The perfume shows the verified reviews and the average ranking as five stars. Reading them does not require an account. Submitting one does.

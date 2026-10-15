@@ -1,5 +1,10 @@
 # landing
 
+## Scope
+
+Phase: **v1**. This feature is included in the first release.
+
+
 ## Purpose
 
 The public landing page: a product slider first, then search, categories, popular and best-seller sections, FAQ, about, contact, and social links. Search and category behavior live in the catalog-browsing spec. The page stays crawlable under the seo-and-performance spec and constitution Principle VIII.
@@ -51,12 +56,12 @@ The landing page MUST link to each catalog category: women, men, cold, warm, bra
 
 The landing page MUST include a most-popular section and a best-seller section.
 
-Most popular uses the popular-perfumes order from the catalog-browsing spec. Best sellers use the most-seller order from that spec.
+Most popular uses the Popular metric and ordering defined by the catalog-browsing spec. Best sellers use the Best seller metric defined there; neither section may substitute a favorite count or order count for a different metric without an explicit decision.
 
 #### Scenario: Visitor reads the two sections
 
 - **WHEN** a visitor views the landing page and perfumes exist
-- **THEN** the most-popular section is ordered by favorite count and the best-seller section is ordered by how many orders include each perfume
+- **THEN** the most-popular section uses the agreed Popular metric and the best-seller section orders perfumes by bottle quantity sold on paid, non-refunded orders
 
 ### Requirement: FAQ
 

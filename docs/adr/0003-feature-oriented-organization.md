@@ -15,7 +15,7 @@ We will group by feature inside each Nuxt directory, using the same feature name
 app/components/product/ProductCard.vue
 app/composables/product/useProducts.ts
 app/pages/products/index.vue
-server/api/products/index.get.ts
+server/api/v1/products/index.get.ts
 server/services/product.service.ts
 server/repositories/product.repository.ts
 server/database/schema/product.ts

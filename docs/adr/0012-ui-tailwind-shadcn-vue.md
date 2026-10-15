@@ -11,7 +11,8 @@
 - Accessibility: use the primitives' keyboard and ARIA behavior; every interactive element reachable by keyboard; images have alt text; visible focus styles. Check pages with axe in E2E (ADR-0017).
 - Icons: one icon set via Nuxt Icon (Iconify) to keep the bundle lean.
 - Dark mode via `@nuxtjs/color-mode`.
-- Fonts via `@nuxt/fonts`; images via `@nuxt/image`.
+- Fonts: use the declared Fontsource packages (`@fontsource/inter` and `@fontsource/vazirmatn`) unless a separate decision adds `@nuxt/fonts`.
+- Images: use `@nuxt/image` for responsive image delivery; add it to `package.json` and the lockfile before importing it because it is not in the current manifest.
 
 ## Alternatives considered
 

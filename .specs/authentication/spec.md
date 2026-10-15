@@ -1,5 +1,10 @@
 # authentication
 
+## Scope
+
+Phase: **v1**. This feature is included in the first release.
+
+
 ## Purpose
 
 Phone-number sign-in for guests becoming normal users or admins, with a short-lived SMS code, a swappable SMS provider, and a seeded admin. Session cookies stay server-side. Password hashing from the earlier draft is withdrawn: sign-in is phone and OTP only.
@@ -17,7 +22,7 @@ Initiating checkout — selecting an address and being redirected to payment —
 
 ### Requirement: Server-side session cookies
 
-Auth MUST use `nuxt-auth-utils` with server-side session cookies (`httpOnly`, `secure`, `sameSite=lax` at minimum).
+Auth MUST use `nuxt-auth-utils` with server-side session cookies (`httpOnly`, `secure`, `sameSite=lax` at minimum). This package is not currently declared in `package.json`; it MUST be added intentionally with a compatible version and lockfile update before code imports it, or the spec/ADR must be revised before an alternative is used.
 
 #### Scenario: Session cookie is issued
 

@@ -1,5 +1,10 @@
 # catalog-browsing
 
+## Scope
+
+Phase: **v1**. This feature is included in the first release.
+
+
 ## Purpose
 
 Public catalog access for the perfume shop: browsing, search, categories, filtering, and sorting without an account. Category membership uses the perfume fields in the products spec. Supply is unlimited, so availability is not a stock state; that rule lives in the inventory spec.
@@ -17,7 +22,7 @@ Product browsing, search, filtering, and sorting MUST work without an account. T
 
 ### Requirement: Catalog categories
 
-The catalog MUST offer these categories: women, men, cold, warm, brand list, and popular perfumes. Women lists gender women or both. Men lists gender men or both. Cold and warm follow that classification. Brand list lists each brand, then that brand's perfumes. Popular perfumes orders by favorite count, highest first, and breaks a tie with newest first.
+The catalog MUST offer these categories: women, men, cold, warm, brand list, and popular perfumes. Women lists gender women or both. Men lists gender men or both. Cold and warm follow that classification. Brand list lists each brand, then that brand's perfumes. Popular perfumes MUST use the Popular metric defined in `CONTEXT.md`; its calculation window, weighting of page views versus search appearances, bot filtering, and tie-breaks are an open decision in `.specs/decision-log.md`. It MUST NOT silently use favorite count as a substitute.
 
 #### Scenario: Shopper opens women
 
@@ -32,7 +37,7 @@ The catalog MUST offer these categories: women, men, cold, warm, brand list, and
 #### Scenario: Shopper opens popular perfumes
 
 - **WHEN** a shopper opens the popular perfumes category
-- **THEN** perfumes are ordered by favorite count, highest first, and a tie is broken by newest first
+- **THEN** perfumes are ordered by the agreed Popular metric, with its calculation and tie-break rules defined before implementation in `.specs/decision-log.md`
 
 ### Requirement: Search products and categories
 
@@ -53,21 +58,19 @@ The landing page and the product list MUST each include a search box. A search M
 - **WHEN** a shopper submits a query that matches no perfume, brand, or category
 - **THEN** the search result is empty
 
-### Requirement: Filter by category and availability
+### Requirement: Filter by category and admin-controlled purchase availability
 
-The product list MUST let a shopper filter by the catalog categories. The product list MUST also offer an availability filter.
-
-Every offered perfume is available. The availability filter MUST NOT hide a perfume or a bottle size because a quantity is missing, and it MUST NOT offer an out-of-stock value. This follows the inventory spec.
+The product list MUST let a shopper filter by the catalog categories. Because stock is unlimited, the list MUST NOT offer an in-stock/out-of-stock filter based on quantity. The glossary defines `Unavailable` as a separate admin-controlled state that withdraws a perfume from purchase; whether such perfumes remain discoverable in the main catalog and whether a shopper-facing availability filter should expose this state are unresolved and tracked in `.specs/decision-log.md`.
 
 #### Scenario: Shopper filters by a category
 
 - **WHEN** a shopper filters the product list to one category
 - **THEN** the list shows only perfumes in that category
 
-#### Scenario: Shopper filters by availability
+#### Scenario: Catalog does not invent stock availability
 
-- **WHEN** a shopper applies the availability filter
-- **THEN** every offered perfume that also matches the other active filters remains listed, and no out-of-stock choice is offered
+- **WHEN** a shopper views catalog filters
+- **THEN** no filter implies that bottle counts or stock quantities are tracked
 
 ### Requirement: Sort the product list by price and age
 
@@ -93,14 +96,14 @@ The product list MUST let a shopper sort by cheapest, most expensive, newest, an
 - **WHEN** a shopper sorts the product list by oldest
 - **THEN** the earliest added perfume is first
 
-### Requirement: Sort the product list by sales and suggestions
+### Requirement: Sort the product list by best seller and suggestions
 
-The product list MUST let a shopper sort by most seller and by suggested. Most seller orders by how many orders include the perfume, highest first, and breaks a tie with newest first. Suggested orders by how often shoppers have saved the perfume as a favorite, highest first, and breaks a tie with newest first.
+The product list MUST let a shopper sort by Best seller and Suggested. Best seller orders by the number of bottles sold on paid orders that have not been refunded, highest first; it MUST NOT count refunded orders or count an order as only one bottle regardless of quantity. Suggested orders by how often logged-in users have saved the perfume as a favorite, highest first. Tie-break rules for each sort are to be confirmed in `.specs/decision-log.md`.
 
-#### Scenario: Shopper sorts by most seller
+#### Scenario: Shopper sorts by Best seller
 
-- **WHEN** a shopper sorts the product list by most seller
-- **THEN** the perfume included in the most orders is first
+- **WHEN** a shopper sorts the product list by Best seller
+- **THEN** the perfume with the most bottles sold on paid, non-refunded orders is first
 
 #### Scenario: Shopper sorts by suggested
 

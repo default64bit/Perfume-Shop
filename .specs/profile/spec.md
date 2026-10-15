@@ -1,5 +1,10 @@
 # profile
 
+## Scope
+
+Phase: **v1**. This feature is included in the first release.
+
+
 ## Purpose
 
 The signed-in shopper's profile: wallet balance and charging, placed orders with status and payment transaction, and favorite perfumes. Charging the wallet uses the payment provider in the payments spec. Order states live in the orders spec. Favorite counts feed the popular and suggested orders in the catalog-browsing spec.

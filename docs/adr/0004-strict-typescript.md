@@ -11,7 +11,7 @@ Type errors caught in the editor are far cheaper than in production. Nuxt can in
 
 - TypeScript `strict` is on (Nuxt default). Additionally enable `noUncheckedIndexedAccess`.
 - No `any` without a justifying comment; `@ts-expect-error` over `@ts-ignore`.
-- Types flow from a single source: the Drizzle schema → zod schemas in `shared/schemas/` → API handler return types → `useFetch` / `$fetch` inference on the client. We do not hand-write duplicate interfaces for these.
+- Types flow from a single source: the Drizzle schema → zod schemas in `shared/schemas/` → API handler response types → Vue Query query/mutation functions (using typed same-origin transport). We do not hand-write duplicate interfaces for these.
 - `nuxt typecheck` runs in CI and fails the build.
 - Use `import type` for type-only imports.
 

@@ -1,5 +1,10 @@
 # inventory
 
+## Scope
+
+Phase: **v1**. This feature is included in the first release.
+
+
 ## Purpose
 
 The shop does not track stock. Perfume and bottle sizes are unlimited, and a purchase does not reduce a balance. Product fields and bottle sizes live in the products spec.

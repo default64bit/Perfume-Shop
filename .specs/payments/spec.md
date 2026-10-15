@@ -1,77 +1,142 @@
 # payments
 
+## Scope
+
+Phase: **v1**. This feature is included in the first release.
+
+
 ## Purpose
 
-Payment-provider abstraction and the v1 Zarinpal rules for verify, duplicate callbacks, currency units, secrets, and PCI scope. Wallet charges use the same provider. Relocated from constitution 1.0.0 Principle V and the payment clauses of Principle VII. The profile spec owns the balance display.
+Payment-provider abstraction, v1 Zarinpal verification, idempotency, currency consistency, server-only secrets, hosted checkout, wallet charging, and combined wallet-plus-gateway order payment. Order deadlines and order states are specified in `.specs/orders/spec.md`.
 
 ## Requirements
 
 ### Requirement: Payment provider interface
 
-All gateway calls MUST go through an internal `PaymentProvider` interface (`createPayment`, `verifyPayment`, `handleCallback`) — route handlers and components MUST NOT call Zarinpal's API directly. Zarinpal is the only implementation in v1; this interface exists specifically so additional gateways can be added later (per the project owner's stated intent) without touching checkout or order code.
+All gateway calls MUST go through an internal `PaymentProvider` interface (`createPayment`, `verifyPayment`, `handleCallback`). Route handlers and frontend components MUST NOT call Zarinpal's API directly. Zarinpal is the only v1 implementation; the interface prevents provider-specific behavior from leaking across checkout, wallet, and order code.
 
 #### Scenario: Checkout starts a payment
 
-- **WHEN** checkout creates, verifies, or handles a callback for a payment
-- **THEN** it calls `PaymentProvider` and does not call Zarinpal from a route handler or component
+- **WHEN** checkout creates, verifies, or handles a gateway callback
+- **THEN** it uses `PaymentProvider` rather than calling Zarinpal from a handler or component
 
 ### Requirement: Server-side payment verification
 
-Payment MUST be verified server-to-server via the `verify` call; the client-side redirect (`Status=OK`) is never trusted on its own.
+A gateway redirect or client-supplied status MUST NOT prove payment. The server MUST verify each payment with the provider and MUST match the verified transaction to the expected order/wallet charge and amount before applying it.
 
 #### Scenario: Shopper returns from the gateway
 
 - **WHEN** the browser returns with `Status=OK`
-- **THEN** the order is not treated as paid until the server-to-server `verify` call succeeds
+- **THEN** the order is not treated as paid until server-to-server verification succeeds and the verified amount matches the expected amount
 
-### Requirement: Idempotent payment callback
+### Requirement: Idempotent gateway callbacks
 
-The callback handler MUST be idempotent — Zarinpal returns code `101` for a transaction that was already verified; this MUST be treated as a normal duplicate-callback case, not an error, and MUST NOT re-fulfill the order.
+Callback handling and payment settlement MUST be idempotent. A duplicate callback, repeated verification, or provider response indicating an already-verified transaction MUST NOT debit a wallet twice, add wallet credit twice, or transition/fulfill an order twice. The provider's duplicate-verification response (including Zarinpal code `101` where applicable) MUST be treated as an already-processed case only after the transaction is matched to the previously recorded payment.
 
-#### Scenario: Duplicate verify callback
+#### Scenario: Duplicate order-payment callback
 
-- **WHEN** Zarinpal returns code `101` for a transaction that was already verified
-- **THEN** the handler treats it as a duplicate and does not fulfill the order again
+- **WHEN** the provider callback for an already-settled order payment is received again
+- **THEN** the handler returns a safe duplicate outcome and makes no second ledger or order-state change
+
+#### Scenario: Duplicate wallet-charge callback
+
+- **WHEN** a previously verified wallet charge callback is received again
+- **THEN** the wallet balance is not increased a second time
 
 ### Requirement: Consistent currency unit
 
-The amount sent to `request` and later to `verify` MUST reference one consistently stored currency unit end-to-end (Zarinpal distinguishes Rial and Toman; mixing them silently fails verification).
+The application MUST store and calculate money in integer Toman units, consistent with `CONTEXT.md`. The Zarinpal adapter MUST convert to the provider's required unit at the integration boundary, and the exact conversion MUST be applied consistently for both payment request and verification. The provider amount MUST be derived from server-calculated order totals, never from client input.
 
 #### Scenario: Payment is requested and verified
 
-- **WHEN** an amount is sent to `request` and later to `verify`
-- **THEN** both calls use the same stored currency unit
+- **WHEN** an amount is sent to Zarinpal's request endpoint and later to verification
+- **THEN** both operations refer to the same persisted payment amount and use a consistent provider-unit conversion
 
 ### Requirement: Server-only merchant secret
 
-The merchant ID/secret MUST live server-side only, never in client code.
+The Zarinpal merchant identifier/secret and other payment credentials MUST be available only to server runtime code, through server-only environment variables. They MUST NOT appear in client bundles, public runtime config, source control, or logs.
 
 #### Scenario: Client bundle is built
 
 - **WHEN** the client bundle is produced
-- **THEN** it does not contain the Zarinpal merchant ID or secret
+- **THEN** it contains no payment secret or private merchant credential
 
 ### Requirement: No card data on our servers
 
-No card data ever touches our servers — Zarinpal's hosted redirect flow keeps PCI scope minimal by construction; this MUST NOT be undermined by later adding an embedded/iframe checkout without re-evaluating PCI scope.
+Card number, CVV, and other card authentication data MUST be collected by Zarinpal's hosted payment page and MUST NOT be submitted to Nitro routes or persisted by the shop. An embedded/iframe flow MUST NOT be introduced without a separate security and PCI-scope review.
 
 #### Scenario: Checkout redirects to the gateway
 
 - **WHEN** a shopper pays in v1
-- **THEN** card data is collected by Zarinpal's hosted flow and is not posted to our Nitro routes
+- **THEN** the shopper is redirected to Zarinpal's hosted flow and card data does not pass through the shop's server
 
 ### Requirement: Wallet charges use the payment provider
 
-Adding funds to a shopper's wallet MUST go through `PaymentProvider`. The wallet balance MUST increase only after server-side verification succeeds. A duplicate callback MUST NOT increase the balance twice. Card data MUST NOT be posted to our Nitro routes.
-
-The profile spec owns where the balance is shown and how the shopper starts a charge.
+Adding money to the wallet MUST use `PaymentProvider`. Wallet credit MUST be written only after successful server-side verification, and a unique provider transaction/reference MUST prevent duplicate credits.
 
 #### Scenario: Wallet charge is verified
 
-- **WHEN** a wallet charge is verified server-to-server
-- **THEN** that shopper's wallet balance increases by the verified amount
+- **WHEN** a wallet charge is verified server-to-server and matches the expected amount and user
+- **THEN** one credit transaction is committed to that user's wallet
 
-#### Scenario: Wallet charge callback is duplicated
+#### Scenario: Wallet charge is not verified
 
-- **WHEN** a wallet charge that was already verified is verified again
-- **THEN** the wallet balance does not increase a second time
+- **WHEN** a wallet charge is failed, cancelled, or cannot be verified
+- **THEN** no wallet credit is created
+
+### Requirement: Combined wallet and Zarinpal order payment
+
+The system MUST always apply the order owner's spendable wallet funds first, up to the order's full payable total. If the spendable wallet balance covers the full total, the order can be settled from the wallet without a Zarinpal redirect. If the wallet does not cover the full total, only the remaining amount is requested from Zarinpal. For an order total of 2,000,000 Toman and 500,000 Toman spendable in the wallet, 500,000 Toman is the wallet contribution and Zarinpal is asked to collect 1,500,000 Toman. Amounts MUST be calculated server-side and persisted against the order/payment attempt.
+
+Before the shopper is redirected to Zarinpal, the wallet portion MUST be placed on an active hold linked to that order. The hold MUST reduce the amount available for other purchases. It MUST NOT itself change the wallet's posted ledger balance. If the Zarinpal attempt fails, the order MUST remain `pending_payment` and the active wallet hold MUST remain in place, so the held funds cannot be spent on another order. This prevents a second tab or concurrent request from spending the same funds twice.
+
+Once full payment is verified, the held wallet amount MUST be converted exactly once into a wallet debit transaction as part of atomic order settlement. The implementation MUST use a database transaction or equivalent concurrency-safe mechanism so that two simultaneous checkouts cannot hold more than the wallet's spendable funds. A retry for the same pending order MUST reuse its existing active hold rather than creating another hold.
+
+If Zarinpal fails or the shopper abandons a gateway attempt, the order MUST remain `pending_payment`, the wallet's posted balance MUST remain unchanged, and the wallet contribution MUST remain held. The hold prevents a second tab or concurrent order from spending those funds. The owner has not yet decided whether the hold is automatically released on order expiry or cancellation; resolve this before implementing those terminal paths. Whether the UI shows posted, held, and spendable balances separately is also still open in `.specs/decision-log.md`.
+
+#### Scenario: Wallet and gateway are combined
+
+- **WHEN** a 2,000,000-Toman order is paid with 500,000 Toman available in the wallet
+- **THEN** 500,000 Toman is held for this order and the Zarinpal request is for 1,500,000 Toman
+
+#### Scenario: Shopper starts another order while funds are held
+
+- **WHEN** a 500,000-Toman wallet amount is held for a pending Zarinpal payment and the shopper opens another tab to place a 200,000-Toman order
+- **THEN** the 500,000 Toman cannot be reused; the second order can use only the remaining spendable wallet amount and must not overspend the wallet
+
+#### Scenario: Gateway attempt fails
+
+- **WHEN** the Zarinpal attempt for a combined payment fails
+- **THEN** the order remains `pending_payment`, the wallet's posted balance is not debited, and the hold remains active while the order is pending
+
+#### Scenario: Combined payment succeeds
+
+- **WHEN** the gateway verifies the remaining amount successfully
+- **THEN** the wallet hold is converted into one wallet debit and the order becomes `paid` exactly once
+
+### Requirement: Refunds are admin-controlled
+
+Refunds MUST be initiated and processed through an authenticated admin action with the required permission and MUST be associated with the original order/payment. The confirmed destinations are the user's wallet or a bank card provided for the refund. The application MUST record the chosen destination and the refund outcome, and MUST NOT mark an order as refunded before the outcome is known. Full card numbers, CVV, and other card-authentication data MUST NOT be submitted to Nitro, logged, or stored by the shop. If a card refund is performed manually outside an approved provider integration, it MUST be handled through a secure operational process outside the application; the app may retain only masked/reference information needed for audit. Whether refunds can be partial, whether “provided bank card” means the original or another card, and the exact card-refund and audit workflow remain unresolved in `.specs/decision-log.md`.
+
+#### Scenario: Admin issues a wallet refund
+
+- **WHEN** an admin with refund permission approves a refund to the user's wallet
+- **THEN** one wallet credit is recorded against the original order and repeated submissions cannot credit the wallet twice
+
+#### Scenario: Admin chooses a bank-card refund
+
+- **WHEN** an admin chooses a bank-card refund
+- **THEN** the selected destination and refund outcome are auditable without storing full card details or marking the order refunded before the outcome is known
+
+### Requirement: Payment attempt history is distinct from order state
+
+Each attempt to pay an order MUST be recorded separately from the order's state. A failed attempt MUST NOT move the order to a `payment_failed` order state; the order remains `pending_payment` until successful payment, cancellation, or its deadline outcome. Each attempt MUST be correlated to its expected amount, provider reference, creation time, and outcome.
+
+#### Scenario: Retry follows a failed attempt
+
+- **WHEN** an order has a failed Zarinpal attempt
+- **THEN** the failed attempt is retained for audit, while the order's state stays `pending_payment`
+
+## Implementation note
+
+Before implementation, resolve wallet-hold release on expiry/cancellation, late-success callback handling, bank-card refund operations, and refund/order-status modeling in `.specs/decision-log.md`. Implement the confirmed rules in a single payment/order settlement path rather than independently in multiple routes.

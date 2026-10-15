@@ -28,7 +28,7 @@ Companion to the ADRs in `docs/adr/`. This file shows the target repository layo
 │  ├─ stores/                     # Pinia, only if needed (ADR-0011)
 │  └─ utils/
 ├─ server/                        # Nitro backend (ADR-0005)
-│  ├─ api/<resource>/             # index.get.ts, [id].patch.ts ...
+│  ├─ api/v1/<resource>/          # index.get.ts, [id].patch.ts ...
 │  ├─ services/                   # <feature>.service.ts
 │  ├─ repositories/               # <feature>.repository.ts
 │  ├─ database/
@@ -87,14 +87,20 @@ shared/    ──►  (nothing in the repo)
 - Handlers never touch the database directly; repositories never contain business rules.
 - These rules are enforced by ESLint `no-restricted-imports` (ADR-0018).
 
+## API deployment boundary
+
+The v1 browser-facing API is implemented directly by Nuxt Nitro under `server/api/v1/` and is available on the shop's origin. The client uses same-origin `/api/v1/...` URLs. A separate upstream proxy/backend is not required for v1; adding one requires an explicit architecture decision and must not expose the upstream base URL or credentials to the browser.
+
+`package.json` is the dependency source of truth. If an accepted spec requires a package not yet declared there, add it intentionally with a compatible version and update the lockfile before importing it. Do not silently use an undeclared package.
+
 ## Request flow (example: create product)
 
-1. Page submits a form validated by `shared/schemas/product.ts`.
-2. `$fetch('/api/products', { method: 'POST' })` hits `server/api/products/index.post.ts`.
-3. Handler calls `requireUser`, validates the body with the same schema, calls `productService.create(user, input)`.
-4. Service checks authorization and business rules, opens a transaction if needed, calls `productRepository.insert(...)`.
-5. Service maps the row to a response type and returns it; the handler returns it with status 201.
-6. Errors are thrown as domain errors and mapped to the standard error body (ADR-0015).
+1. The page submits a form validated by `shared/schemas/product.ts`.
+2. A feature composable's Vue Query `useMutation` uses a typed same-origin transport (`$fetch('/api/v1/products', { method: 'POST', body: input })`) and owns pending/error/success behavior. Pages and components do not call `$fetch` directly.
+3. The Nitro handler in `server/api/v1/products/index.post.ts` validates the body with the shared schema, enforces authorization, and calls `productService.create(user, input)`.
+4. The service checks business rules, opens a transaction if needed, and calls `productRepository.insert(...)`.
+5. The service maps the row to a response type; the handler returns status 201.
+6. Domain errors are mapped to the standard error body (ADR-0015), and the composable invalidates affected Vue Query keys.
 
 ## Suggested adoption order
 

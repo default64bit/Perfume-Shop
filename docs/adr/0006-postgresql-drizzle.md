@@ -1,6 +1,6 @@
 # ADR-0006: PostgreSQL with Drizzle ORM
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-10-15
 
 ## Context
