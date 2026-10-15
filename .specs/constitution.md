@@ -1,36 +1,28 @@
 <!--
 Sync Impact Report
-Version change: 3.2.0 → 3.3.0
+Version change: 3.3.0 → 3.4.0
 Modified principles:
-  VII (Drizzle ORM replaces stale Prisma references)
-  IX (Drizzle schema replaces stale Prisma references)
-  X–XI (Vue Query is the mandated frontend server-state tool)
-Modified technology stack:
-  Database: PostgreSQL via Drizzle ORM
-  Data fetching: Vue Query (`@tanstack/vue-query`)
+  VI (separate shadcn-vue admin presentation from Figma storefront design system;
+      define composition, token, dark-mode, Figma-governance, and no-hardcoded-style rules)
+Modified technology/design governance:
+  ADR-0012 is accepted with isolated admin/storefront theme contracts
 Updated specifications and supporting documents:
-  All .specs/*/spec.md (explicit v1 scope declaration)
-  .specs/orders/spec.md
-  .specs/payments/spec.md
-  .specs/catalog-browsing/spec.md
-  .specs/products/spec.md
+  .specs/design-system/spec.md
+  .specs/design-system/component-architecture.md
+  .specs/design-system/token-implementation.md
+  .specs/design-system/component-inventory.md
   .specs/decision-log.md
+  AGENTS.md
   CONTEXT.md
-  docs/adr/0004-strict-typescript.md
-  docs/adr/0006-postgresql-drizzle.md
-  docs/adr/0011-data-fetching-state-management.md
+  docs/adr/0012-ui-tailwind-shadcn-vue.md
+  docs/adr/README.md
   docs/architecture.md
-  docs/adr/0003-feature-oriented-organization.md
-  docs/adr/0009-api-design-conventions.md
-  .specs/landing/spec.md
-Additional changes in 3.3.0:
-  VI (explicit precedence between behavioral specs and evolving Figma designs)
-  X–XI (clarified app state ownership and v1 same-origin Nitro API)
-  Development Workflow (repository truth is .specs/; OpenSpec CLI/config is not assumed)
-  Added root AGENTS.md with agent handoff rules and Figma completion guidance
-  Updated .specs/design-system/spec.md and .specs/decision-log.md
-Rationale: Align the agent workflow with the actual repository and clarify how to finish
-incomplete or conflicting designs without inventing product behavior.
+  SPECIFICATION_HANDOFF.md
+  SPEC_REVISION_NOTES.md
+Rationale: The product owner selected isolated default shadcn-vue styling for the admin
+and a separate Figma-derived design system for the storefront. The change prevents
+Figma token import from unintentionally restyling admin screens, defines the Vue
+component composition boundary, and makes light/dark modes and token ownership explicit.
 -->
 
 # Perfume Retailer Constitution
@@ -103,40 +95,75 @@ touching checkout or order code.
 Verification, idempotent callbacks, currency units, secrets, and PCI scope are
 specified in `.specs/payments/spec.md`.
 
-### VI. Accessible, Mobile-First, Token-Driven UI
+### VI. Accessible, Mobile-First, Surface-Aware, Token-Driven UI
 
-UI MUST be built from shadcn-vue components (installed via the `shadcn-nuxt`
-module, built on Reka UI primitives) rather than hand-rolled interactive
-elements, so WAI-ARIA behavior is inherited by default. Layouts MUST be
-mobile-first: base styles target the smallest breakpoint, and larger breakpoints
-add to that layout rather than override it.
+Interactive UI MUST use shadcn-vue components and their Reka UI primitives where
+suitable rather than duplicating accessible interaction logic. Layouts MUST be
+mobile-first. Custom components MUST preserve keyboard behavior, focus visibility,
+semantic labels, accessible state announcements, and relevant ARIA semantics.
 
-All visual customization MUST happen through Tailwind design tokens (CSS
-variables for color, radius, spacing, and type scale) rather than one-off,
-per-component style overrides.
+The application has two deliberately isolated visual surfaces:
 
-Figma, reached through the Figma MCP server when available, is the primary visual
-reference for this project. Designs are actively evolving and MAY be incomplete,
-missing states/pages, or visually inconsistent with the written specifications.
-Written specifications govern product behavior, validation, permissions, business
-rules, and acceptance criteria. Figma governs visual direction: design tokens,
-typography, spacing, color, component styling, density, layout, and interaction
-appearance. A Figma frame MUST NOT override a written business rule.
+- **Admin surface:** use the existing/default shadcn-vue appearance and components
+  directly wherever possible. Importing Figma storefront tokens MUST NOT overwrite
+  the shadcn semantic token values used by admin screens.
+- **Storefront surface:** implement the Figma-derived design system through shared
+  tokens and reusable components composed from the shadcn-vue primitives. Storefront
+  wrappers may change presentation; they MUST NOT copy or reimplement the base
+  primitive's interaction/accessibility logic.
 
-When a required page or state has no Figma frame, agents MUST complete it using
-the existing design language and the closest relevant frames/components. Missing
-design coverage MUST NOT be interpreted as permission to omit a specified feature.
-When a frame conflicts with a spec, preserve the established visual style while
-implementing the specified behavior, and record the discrepancy in the decision
-log or implementation handoff. Agents MUST NOT silently change the product rule
-to match a mockup or invent new business behavior from a visual alone.
+The two surfaces MUST have isolated token contracts. Keep the default shadcn semantic
+variables (for example, background, foreground, primary, border, input, ring, and
+radius) as the admin theme contract. Map storefront tokens through a distinct,
+clearly named token namespace. Do not make Figma brand values global overrides of
+shadcn variables when that would restyle the admin.
 
-The design system MUST be applied through the project's Tailwind theme and
-shadcn-vue settings. Components MUST consume shared tokens. They MUST NOT keep
-untouched framework defaults as a parallel design system after the Figma tokens
-are established, and they MUST NOT hardcode a parallel palette in component code.
-Import, token injection, missing-design completion, and conflict handling are
-specified in `.specs/design-system/spec.md` and `AGENTS.md`.
+The project uses Tailwind CSS v4 with CSS-first theme configuration in the stylesheet
+referenced by `nuxt.config.ts` (`app/assets/css/tailwind.css` in the repository layout).
+Use `@theme` / `@theme inline` and CSS custom properties for Tailwind theme mapping.
+Do not add a competing legacy `tailwind.config.*` token source unless an actual
+required integration cannot be configured in CSS and the reason is documented.
+Actual token values MUST be defined once; Tailwind theme declarations should map
+utilities to the canonical CSS variables rather than duplicate token values.
+
+Use Figma MCP as the primary source for variables, modes, components, component
+properties, typography, and frames. Figma is the visual source of truth, but it may
+be incomplete or inconsistent with written specifications. Written specs govern
+behavior, business rules, validation, permissions, and acceptance criteria. Figma
+governs visual direction only. A Figma frame MUST NOT override a written requirement.
+
+The storefront MUST support light and dark modes using Figma's mode-specific tokens
+where available. The admin MUST retain the default shadcn theme contract, including
+its own light/dark token values. Mode changes MUST NOT leak storefront colors into
+admin screens or vice versa. The implementation MUST account for overlays/popovers
+rendered through portals so their tokens and mode match the active surface.
+
+New branded components MUST compose existing `components/ui/` primitives, use
+reusable variants (for example, the repository's existing class-variance-authority
+pattern) when appropriate, and live under `components/design-system/`. Domain-level
+storefront compositions belong under `components/shop/`; admin-specific compositions
+belong under `components/admin/`. The `components/ui/` directory remains the shared
+shadcn-vue primitive layer and the admin's default component source. Do not copy
+primitive logic into wrapper components or change shared base visuals just to style
+the storefront.
+
+Components MUST consume shared tokens and variants instead of hardcoded hex colors
+or arbitrary one-off styles where a shared token or variant expresses the design.
+A unique, genuinely required Figma value may be added to the token map rather than
+repeated ad hoc across components. Accessibility fixes to a base primitive are allowed
+when needed, with tests and a clear explanation of the change.
+
+Figma may omit pages, variants, empty/loading/error/validation/disabled/success states,
+responsive states, or one of the color modes. Agents MUST inspect the closest existing
+frame/component, reuse its design language, and complete required states without
+changing product behavior. Materially inferred visual decisions or conflicts MUST be
+recorded in the design inventory, `.specs/decision-log.md`, or implementation handoff.
+A component showcase page and Storybook are explicitly out of v1 scope.
+
+Detailed requirements live in `.specs/design-system/spec.md`; component boundaries in
+`.specs/design-system/component-architecture.md`; Tailwind/token details in
+`.specs/design-system/token-implementation.md`; and Figma-to-code coverage in
+`.specs/design-system/component-inventory.md`.
 
 ### VII. Production-Grade Security by Default
 
@@ -230,40 +257,55 @@ calls stay on same-origin `/api/v1/...` URLs in either architecture.
 
 ## Technology Stack (locked for v1)
 
-| Concern              | Choice                                                                                                           |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Language             | TypeScript for the whole project, including Nitro server code                                                    |
-| Framework            | Nuxt. v1 API is Nitro. The browser calls only the shop origin                                                    |
-| Public API           | Same-origin `/api/v1/...`, implemented by Nuxt Nitro in v1                                                     |
-| Data fetching        | Vue Query (`@tanstack/vue-query`)                                                                                |
-| Database             | PostgreSQL via Drizzle ORM                                                                                            |
-| Validation           | Zod, on Nitro inputs and on specified interfaces                                                                 |
-| Internationalization | Nuxt i18n                                                                                                        |
-| Auth                 | `nuxt-auth-utils`, server-side sessions                                                                          |
-| UI components        | shadcn-vue via `shadcn-nuxt` (Reka UI underneath)                                                                |
-| Styling              | Tailwind CSS, mobile-first, CSS-variable design tokens imported from Figma                                       |
-| Design source        | Figma, through the Figma MCP server                                                                              |
-| Client state         | Pinia stores for shared client state                                                                             |
-| Frontend structure   | Nuxt composables for reused logic; Suspense per data region                                                      |
+| Concern              | Choice                                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------------------------- |
+| Language             | TypeScript for the whole project, including Nitro server code                                            |
+| Framework            | Nuxt. v1 API is Nitro. The browser calls only the shop origin                                            |
+| Public API           | Same-origin `/api/v1/...`, implemented by Nuxt Nitro in v1                                               |
+| Data fetching        | Vue Query (`@tanstack/vue-query`)                                                                        |
+| Database             | PostgreSQL via Drizzle ORM                                                                               |
+| Validation           | Zod, on Nitro inputs and on specified interfaces                                                         |
+| Internationalization | Nuxt i18n                                                                                                |
+| Auth                 | `nuxt-auth-utils`, server-side sessions                                                                  |
+| UI components        | shadcn-vue via `shadcn-nuxt` (Reka UI underneath)                                                        |
+| Styling              | Tailwind CSS, mobile-first, CSS-variable design tokens imported from Figma                               |
+| Design source        | Figma, through the Figma MCP server                                                                      |
+| Client state         | Pinia stores for shared client state                                                                     |
+| Frontend structure   | Nuxt composables for reused logic; Suspense per data region                                              |
 | Payments             | One v1 gateway behind the payment-provider interface (Principle V); details in `.specs/payments/spec.md` |
-| Hosting              | Self-hosted Docker container(s) on a VPS                                                                         |
-| Testing              | Vitest (unit and server routes), Playwright (end to end)                                                         |
+| Hosting              | Self-hosted Docker container(s) on a VPS                                                                 |
+| Testing              | Vitest (unit and server routes), Playwright (end to end)                                                 |
 
 Changing anything in this table is a constitution amendment, not a per-feature
 decision made in passing.
 
 ## Design System Governance
 
-- The imported Figma design system is the token source of truth.
-- Tokens MUST be defined once in the Tailwind theme and `:root` CSS variables,
-  then referenced everywhere. Components MUST NOT hardcode hex values or pixel
-  sizes.
-- Importing the design system MUST update the default Tailwind theme and the
-  default shadcn-vue theme settings in this project.
-- shadcn-vue components MAY be visually restyled through those tokens. Behavior
-  and accessibility primitives from Reka UI MUST be preserved.
-- A later Figma change that alters tokens is a reviewed spec update before
-  components are restyled again.
+- Figma is the source of truth for storefront visual tokens and component intent. Its
+  current variables, modes, and component definitions MUST be inspected through Figma
+  MCP before the token/component inventory is treated as complete.
+- The admin keeps the default shadcn-vue visual token contract. Figma storefront tokens
+  MUST be namespaced/mapped separately and MUST NOT globally restyle admin screens.
+- Storefront light/dark tokens and admin light/dark tokens are separate. Portal-rendered
+  content MUST inherit the active surface and mode.
+- Tailwind CSS v4 uses CSS-first theme configuration in `app/assets/css/tailwind.css`.
+  Canonical CSS variable values live once; `@theme inline` mappings expose them as
+  utilities without duplicating values. A legacy Tailwind config is not a second source
+  of truth.
+- `components/ui/` contains the shared shadcn-vue primitives. Storefront design-system
+  components compose them under `components/design-system/`; domain compositions live
+  under `components/shop/`; admin compositions live under `components/admin/`.
+- Agents MUST NOT copy primitive interaction logic. Avoid hardcoded hex colors and
+  one-off style values whenever an existing shared token or variant expresses the need.
+- Dark mode is part of v1. Use Figma mode variants for storefront when available and
+  retain shadcn defaults for admin. The implementation must not invent different
+  product behavior to fill an absent design.
+- Figma coverage is tracked in `.specs/design-system/component-inventory.md`. The
+  initial inventory must be populated from the live Figma file during implementation.
+- A component showcase or Storybook is not required or authorized for v1 unless a later
+  explicit scope decision adds one.
+- A later Figma token or recurring-pattern change is reviewed and recorded before broad
+  restyling. See `.specs/design-system/spec.md` and `AGENTS.md`.
 
 ## Development Workflow
 
@@ -277,8 +319,9 @@ Every implementation plan MUST include a constitution check.
 
 1. Data models, relations, invariants, and interfaces are specified before
    database-backed implementation of the area they describe (Principle IX).
-2. UI work inspects relevant Figma frames, but follows the design/spec precedence
-   in Principle VI when designs are incomplete or conflict with requirements.
+2. UI work inspects relevant Figma frames through MCP and follows the separate admin/storefront
+   theme boundary and design/spec precedence in Principle VI. Populate the design inventory
+   before claiming the shared design system is complete.
 3. Frontend and Nitro code follows Principle X: TypeScript, composables, deliberate
    shared-state ownership, independent Suspense regions where appropriate, and a
    failure state per region. Remote data uses Vue Query and same-origin `/api/v1`
@@ -301,4 +344,4 @@ Feature behavior that used to sit in this file now lives in the specs listed in
 the sync report. Those specs keep the original requirements. They do not replace
 this constitution.
 
-**Version**: 3.3.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-10-15
+**Version**: 3.4.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-10-15

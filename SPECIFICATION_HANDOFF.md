@@ -33,6 +33,26 @@ This repository is ready for iterative spec-driven implementation, but several b
 
 See `.specs/decision-log.md`, especially exact initial bottle sizes, Iranian address validation, delivery-fee rules, optional manual tracking fields, unavailable-product behavior, hold release on expiry/cancellation, late gateway callbacks, refund details, cancellation permissions/statuses, discounts, cart quantities/merge, ranking metrics, and missing dependencies.
 
+## Design-system decisions
+
+- Admin keeps the default shadcn-vue appearance; Figma storefront tokens must not overwrite
+  its semantic variables.
+- Storefront receives an isolated Figma-derived design system with both light/dark modes.
+- Tailwind CSS v4 CSS-first config in `app/assets/css/tailwind.css` is canonical; `@theme`
+  mappings refer to CSS variables instead of duplicating values in a legacy config.
+- Branded components compose primitives in `components/ui/`; they live in
+  `components/design-system/`. Storefront-domain compositions live in `components/shop/`,
+  admin compositions in `components/admin/`.
+- Agents must inspect Figma MCP and populate `.specs/design-system/component-inventory.md`
+  before declaring design-system work complete. A showcase and Storybook are out of v1.
+
+Start design-system implementation using this order:
+1. `.specs/design-system/spec.md`
+2. `.specs/design-system/component-architecture.md`
+3. `.specs/design-system/token-implementation.md`
+4. `.specs/design-system/component-inventory.md`
+5. `docs/adr/0012-ui-tailwind-shadcn-vue.md`
+
 ## Current package gaps
 
 The selected stack/specs require `@tanstack/vue-query`, `nuxt-auth-utils`, and `@nuxt/image`, but the current manifest does not declare them. Do not import them until they are deliberately added and the lockfile is updated. Fontsource packages are already declared; ADR-0012 now uses them by default rather than assuming `@nuxt/fonts`.

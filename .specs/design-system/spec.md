@@ -2,91 +2,212 @@
 
 ## Scope
 
-Phase: **v1**. The design system and completion of required UI states/pages are part of the first release.
+Phase: **v1**. Implementing the storefront design system, keeping the admin on the
+standard shadcn-vue visual system, and completing required UI states are all v1 work.
+A dedicated component showcase or Storybook is **out of scope**.
 
-## Purpose
+## Goal
 
-Use the evolving Figma file as the visual reference for the perfume shop. The design work may be incomplete or inconsistent with written specifications. Agents must preserve the established style while completing all specified flows and must not infer product rules from mockups.
+Translate the live Figma design system into a maintainable Tailwind CSS v4 token layer
+and reusable Vue components. Figma may be incomplete or occasionally inconsistent
+with written specifications. Agents must preserve the design language, complete
+missing visual states, and never infer product behavior from visuals alone.
 
-## Source-of-truth rules
+## Authority and surfaces
 
-- **Written specs define behavior.** Business rules, permissions, validation, calculations, data displayed, and acceptance criteria are governed by `.specs/` and the constitution.
-- **Figma defines visual direction.** Use it for visual tokens and patterns: typography, colors, spacing, radius, borders, elevation, component density, layout, navigation, icons, image treatment, responsive composition, and interaction appearance.
-- **Existing design frames are examples, not a complete feature inventory.** An absent screen, missing state, or unconnected prototype flow does not remove a feature required by a spec.
-- If a Figma frame conflicts with a written behavioral requirement, implement the written behavior and preserve the visual style. Record the conflict and the resolution in `.specs/decision-log.md` or the change handoff. Do not silently rewrite requirements to match a mockup.
-- Do not invent a new visual system when a nearby pattern already exists. Reuse established patterns where suitable; extend them consistently for missing states.
-- Do not invent product behavior from visuals alone. For behavior not specified in either the relevant spec or a confirmed decision, record an open question instead of guessing.
+### Behavioral authority
+
+- `.specs/` and the constitution govern product behavior, routes, permissions,
+  validation, calculations, data displayed, and acceptance criteria.
+- Figma governs visual direction: tokens, typography, color, spacing, radius, borders,
+  elevation, component appearance, density, layouts, iconography, imagery, responsive
+  composition, and visual interaction treatment.
+- Existing implementation is evidence of current behavior, not authority when it
+  conflicts with an accepted spec.
+- Record a material Figma/spec conflict in `.specs/decision-log.md` or the implementation
+  handoff. Do not silently change written behavior to match a mockup.
+
+### Visual surface A: admin
+
+- The admin uses shadcn-vue's existing/default appearance and `components/ui/` primitives
+  directly wherever they meet requirements.
+- Figma storefront token import MUST NOT replace the default shadcn semantic token values
+  or globally restyle admin pages.
+- Admin-specific compositions may live in `components/admin/`, but they should be built
+  from existing shadcn primitives and preserve the established admin appearance.
+- Admin light/dark rendering follows the project's existing color-mode behavior and the
+  corresponding default shadcn theme variables.
+
+### Visual surface B: storefront
+
+- The storefront follows Figma's branded design system for both light and dark modes.
+- Storefront colors and other branded values use an isolated, clearly named token
+  namespace rather than replacing global shadcn semantic tokens.
+- New brand-specific components live in `components/design-system/`; perfume-shop/domain
+  compositions live in `components/shop/`.
+- Brand wrappers compose the base primitives. They MUST NOT duplicate keyboard handling,
+  focus management, state transitions, or ARIA logic supplied by shadcn-vue/Reka UI.
+
+The theme boundary must also cover portal/teleport content such as dialogs, selects,
+menus, and popovers so overlays match the active surface and color mode. The exact
+root-scoping mechanism is an implementation detail, but it must work during SSR and
+client-side route changes without a visible theme flash or cross-surface leakage.
+
+## Figma access and inventory
+
+Figma MCP is configured for this project and is the primary design-inspection path.
+Before implementation, agents MUST inspect the live Figma file, including relevant
+variable collections/modes, text styles, components/component properties, and relevant
+frames. If the MCP connection is temporarily unavailable, state that limitation and
+use an owner-approved export/Dev Mode source; never claim a frame or token was inspected
+when it was not.
+
+The initial implementation task MUST populate `.specs/design-system/component-inventory.md`
+from the actual Figma file. The inventory must map each relevant reusable Figma component
+and meaningful variant/state to its intended surface, code location, theme coverage,
+responsive requirements, and implementation/verification status. Do not fabricate token
+values or component names from assumptions.
 
 ## Requirements
 
-### Requirement: Import the Figma design system into Tailwind and shadcn-vue
+### Requirement: Separate token contracts
 
-Design tokens MUST be extracted from the Figma source via Figma MCP when available, or via Dev Mode/export/a token tool if MCP access is unavailable. The canonical tokens MUST be represented once in Tailwind theme configuration and CSS variables and then consumed by components. When a complete token set is imported, update the default Tailwind theme and shadcn-vue theme settings rather than maintaining a parallel default theme.
+The project MUST preserve shadcn's default semantic token contract for the admin while
+adding the Figma-derived storefront tokens in an isolated namespace. The canonical value
+for each token MUST be defined once in CSS custom properties. Tailwind theme entries MUST
+reference those properties rather than duplicate their literal values.
 
-#### Scenario: Design tokens are available
+#### Scenario: Figma tokens are imported
 
-- **WHEN** an agent implements or restyles a component
-- **THEN** it uses the shared token system for color, typography, spacing, radii, and other available design tokens instead of introducing ad hoc values
+- **WHEN** storefront tokens are added or updated
+- **THEN** the storefront receives the Figma values while admin pages using default
+  shadcn tokens retain their existing appearance
 
-### Requirement: Preserve accessible component behavior
+### Requirement: Use Tailwind CSS v4 CSS-first theme configuration
 
-Use shadcn-vue components and their Reka UI primitives for interactive patterns where suitable. Visual restyling MUST preserve keyboard interaction, focus visibility, semantic labels, and accessible state announcements. Any custom component MUST provide equivalent behavior.
+Use the CSS file referenced by `nuxt.config.ts` (`app/assets/css/tailwind.css` in the
+repository layout) as the canonical Tailwind/theme entry. Use Tailwind v4 `@theme` or
+`@theme inline` mappings as appropriate. Do not add a competing legacy `tailwind.config.*`
+for the same tokens unless a concrete integration requirement makes it necessary and the
+reason is recorded.
 
-#### Scenario: A component is restyled
+#### Scenario: A component needs a design token
 
-- **WHEN** a shadcn-vue component is restyled to match the design
-- **THEN** its expected keyboard and accessibility behavior remains intact
+- **WHEN** an agent applies a Figma-defined color, radius, typography, spacing, border,
+  elevation, or other design token
+- **THEN** the component uses the shared token/utility rather than repeating the raw
+  value in a Vue component or a one-off stylesheet
 
-### Requirement: Complete missing pages and states using the existing style
+### Requirement: Light and dark modes
 
-Every UI state required by the feature spec MUST be implemented even when Figma has no dedicated frame for it. Before creating a new pattern, agents MUST inspect the nearest existing frames and reusable components, including the equivalent page or state in another feature. Missing states commonly include loading, empty, error, disabled, validation, confirmation, success, and responsive/mobile states where relevant.
+Both visual surfaces MUST continue to work in light and dark modes. The admin uses its
+existing/default shadcn light/dark token values; the storefront uses Figma's corresponding
+mode-specific tokens. Storefront variables MUST NOT overwrite admin variables. If Figma's
+dark-mode coverage is incomplete, agents must complete it from nearby design patterns,
+record inferred values in the inventory/handoff, and ask for a product-owner decision if
+multiple materially different visual directions are plausible.
 
-For a missing design, agents MUST:
+#### Scenario: Color mode changes
 
-1. Find the closest existing Figma frame or implemented component with similar structure and purpose.
-2. Reuse its tokens, spacing, typography, component style, and interaction conventions.
-3. Keep the specified workflow and business behavior unchanged.
-4. Make reasonable layout decisions needed to complete the page, using the existing system.
-5. Record any material assumption or unresolvable conflict in the decision log/handoff.
+- **WHEN** the configured color mode changes
+- **THEN** both the active page and any teleported overlays use the correct surface-specific
+  light/dark tokens without leaking brand colors into the admin
 
-#### Scenario: A required page has no Figma frame
+### Requirement: Compose, do not duplicate, component behavior
 
-- **WHEN** a feature spec requires a page that is absent from the current Figma file
-- **THEN** the page is still implemented using existing design patterns and all behavior in the spec is preserved
+Use shadcn-vue/Reka UI primitives for interactive behavior where suitable. Build new
+storefront visual components by composition/wrapping and reusable variants. Preserve the
+base primitive's relevant props, attributes, events, slots, disabled state, keyboard
+behavior, focus styles, and accessibility semantics. Use the project's existing variant
+and class-merging conventions (including `class-variance-authority` where appropriate).
 
-#### Scenario: Figma conflicts with a business requirement
+#### Scenario: A branded control is created
 
-- **WHEN** a design suggests a behavior that contradicts an explicit feature requirement
-- **THEN** the explicit requirement governs behavior, the existing Figma visual language is retained where possible, and the discrepancy is recorded rather than silently changing the requirement
+- **WHEN** a Figma component is a visual variation of an existing shadcn control
+- **THEN** the implementation composes the existing primitive, expresses repeated visual
+  choices through tokens/variants, and does not copy its interaction logic into another
+  component
 
-#### Scenario: A required state has no mockup
+### Requirement: No avoidable hardcoded design values
 
-- **WHEN** a required loading, empty, error, validation, success, or disabled state has no dedicated frame
-- **THEN** the agent designs the state from established visual patterns and tests its behavior against the feature spec
+Vue components MUST NOT hardcode hex colors. Agents MUST avoid arbitrary one-off style
+values when a shared token or variant can express the requirement. If an actual Figma
+value is unique and cannot reasonably be represented by an existing token, add it to the
+canonical token layer or document a narrowly scoped exception; do not scatter the value
+across components.
+
+#### Scenario: Repeated visual value appears
+
+- **WHEN** the same visual value or semantic role appears in multiple places
+- **THEN** it is represented by one shared token or reusable variant and consumed by all
+  relevant components
+
+### Requirement: Complete missing designs without changing behavior
+
+For any required page, component variant, or state missing in Figma, agents MUST:
+
+1. Inspect the closest relevant Figma frame/component and existing code counterpart.
+2. Reuse its design tokens, spacing, typography, component shape, and interaction style.
+3. Preserve the written feature spec's behavior and validation.
+4. Complete applicable loading, empty, error, validation, disabled, confirmation, success,
+   responsive, and dark-mode states.
+5. Record material visual assumptions or unresolved conflicts in the inventory/handoff.
+
+#### Scenario: A required state is not designed
+
+- **WHEN** a written spec requires a state with no dedicated Figma frame
+- **THEN** the state is implemented using the nearest established pattern and verified
+  against the feature spec; the missing mockup does not remove the requirement
 
 ### Requirement: Responsive and bidirectional layouts
 
-UI MUST be mobile-first and MUST support the locales configured by the project, including Persian RTL and English LTR. Text direction MUST affect layout and alignment where appropriate; it MUST not be implemented by simply translating strings while leaving directional layout incorrect. Pages MUST remain usable at narrow mobile widths and at desktop widths.
+The UI MUST be mobile-first and support configured Persian RTL and English LTR locales.
+Layout, alignment, directional icons/affordances, overflow, and interaction placement
+must respond appropriately to locale direction rather than merely translating strings.
 
-#### Scenario: User changes language
+#### Scenario: User switches locale
 
-- **WHEN** a user switches between Persian and English
-- **THEN** text, document direction, alignment, and directional affordances follow the selected locale without breaking the established design
+- **WHEN** a user changes between Persian and English
+- **THEN** the layout and directional treatment adapt to RTL/LTR without breaking the
+  established visual system
 
-### Requirement: Figma changes are reviewed
+### Requirement: Review Figma updates
 
-When tokens or recurring visual patterns change, agents MUST record the relevant Figma source/frame and summarize the meaningful difference. A change that materially alters the shared design system MUST update this spec or the corresponding design decision before applying the new system broadly. Routine page-level completion may reuse current tokens without requiring a constitution amendment.
+Changes to shared tokens, typography, component variants, or recurring visual patterns
+MUST be recorded in the inventory and the relevant specification before broad roll-out.
+Routine page-level implementation may reuse existing tokens without a constitution
+amendment. Product-owner approval is required for behavior changes, not for every
+straightforward visual completion consistent with existing patterns.
 
-#### Scenario: Design tokens change
+## Verification criteria
 
-- **WHEN** a new Figma token set differs from the current set
-- **THEN** the difference is reviewed and the canonical token system is updated before components are restyled to match it
+- The inventory covers the reusable Figma components/variants needed by v1; unimplemented
+  and blocked items are explicit rather than silently omitted.
+- Admin screens that use `components/ui/` retain the default shadcn appearance after the
+  storefront token implementation.
+- Storefront tokens visibly match relevant Figma references in light and dark modes.
+- Dialogs, menus, selects, and popovers match their active surface and mode, including
+  teleported content.
+- No avoidable hardcoded hex colors or duplicated primitive interaction logic appear in
+  the new branded components.
+- Core flows remain usable in RTL and LTR and at narrow/mobile and desktop widths.
+- Keyboard navigation, visible focus, accessible names/states, and relevant axe checks
+  continue to pass.
+- No showcase page or Storybook dependency is added as part of this v1 scope.
 
-## Implementation checklist
+## Implementation sequence
 
-- Inspect Figma before implementing a new user-facing surface when access is available.
-- Follow specs for behavior, permissions, validation, and business outcomes.
-- Follow Figma/current components for styling and visual rhythm.
-- Implement empty/loading/error/disabled/success states required by the context, even without mocks.
-- Reuse tokens and accessible primitives.
-- Log material design/spec conflicts and unresolved behavior questions.
+1. Inspect Figma via MCP and populate the component/token inventory.
+2. Map and implement token variables and Tailwind v4 aliases, including both color modes.
+3. Build or adapt the core branded controls in `components/design-system/` from the base
+   primitives; validate them in real storefront pages rather than a separate showcase.
+4. Implement remaining reusable components needed by v1, as scoped feature work requires.
+5. Compare implemented screens with the relevant Figma frames and verify behavior,
+   responsiveness, accessibility, dark mode, and RTL/LTR.
+
+## Related specs
+
+- `.specs/design-system/component-architecture.md`
+- `.specs/design-system/token-implementation.md`
+- `.specs/design-system/component-inventory.md`
+- `docs/adr/0012-ui-tailwind-shadcn-vue.md`

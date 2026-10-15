@@ -11,8 +11,10 @@ Read the following, in this order:
 3. `.specs/decision-log.md`
 4. `CONTEXT.md`
 5. The feature specs for the change under `.specs/<feature>/spec.md`
-6. Relevant decisions under `docs/adr/` and `docs/architecture.md`
-7. Relevant Figma frames/components, when Figma access is available
+6. For UI work, read `.specs/design-system/spec.md`, `component-architecture.md`,
+   `token-implementation.md`, and `component-inventory.md`
+7. Relevant decisions under `docs/adr/` and `docs/architecture.md`
+8. Relevant Figma frames/components through the configured Figma MCP
 
 The current release target is **v1**, and all features currently present in `.specs/*/spec.md` are in v1 scope.
 
@@ -24,8 +26,10 @@ Use this precedence:
 2. Confirmed product decisions in `.specs/decision-log.md` and explicit requirements in the relevant feature spec. If a confirmed decision and a stale spec sentence conflict, correct the spec before implementation.
 3. Relevant ADRs for accepted technical choices.
 4. `CONTEXT.md` for domain terminology.
-5. Figma for visual style and visual interaction treatment only.
+5. Figma for storefront visual style and visual interaction treatment only.
 6. Existing code as evidence of current behavior, not as authority when it conflicts with specs.
+7. For theme ownership, follow Principle VI and accepted ADR-0012; admin shadcn defaults
+   must not be globally replaced by storefront Figma tokens.
 
 Do not silently resolve contradictions by choosing whichever source is easiest to implement. Update the specs/decision log or raise the smallest question that unblocks the work.
 
@@ -42,6 +46,36 @@ Figma is actively evolving. Its frames may be incomplete, absent for some requir
 - Preserve shadcn-vue/Reka UI keyboard and accessibility behavior while restyling.
 - If visual style or layout is genuinely ambiguous, choose the most consistent low-surprise pattern and record the assumption. If business behavior is ambiguous, do not guess: record it in `.specs/decision-log.md` and ask a targeted question.
 - Record material mockup/spec conflicts and how they were resolved in the handoff/decision log.
+
+## UI theme and component boundaries
+
+The application has separate admin and storefront visual systems. Do not treat the Figma
+storefront theme as a global replacement for shadcn-vue:
+
+- **Admin:** use `components/ui/` shadcn-vue primitives directly wherever possible and
+  preserve their default shadcn visual token contract, including its light/dark behavior.
+- **Storefront:** use Figma-aligned wrappers/components from `components/design-system/`
+  and domain compositions from `components/shop/`; use Figma light/dark tokens.
+- **Admin compositions:** put reusable admin-specific compositions in `components/admin/`
+  and build them from `components/ui/` primitives.
+- Use the configured Figma MCP to inspect live variables/modes, text styles, components,
+  properties, and frames before implementing design-system work. Populate and maintain
+  `.specs/design-system/component-inventory.md`; do not fabricate Figma details.
+- The canonical Tailwind v4 stylesheet is `app/assets/css/tailwind.css` (configured by
+  `nuxt.config.ts`). Use CSS-first `@theme`/`@theme inline` mappings. Do not add a parallel
+  legacy Tailwind config for the same tokens. Define canonical values once as CSS variables;
+  Tailwind mappings should reference those variables.
+- Keep storefront tokens in a distinct namespace. Do not overwrite default shadcn variables
+  to brand the storefront. Ensure the chosen surface/mode scope reaches portal/teleport
+  content such as dialogs, menus, selects, and popovers.
+- Compose new visual components from existing primitives; do not copy primitive interaction
+  logic. Preserve props, slots, events, focus/keyboard behavior, ARIA semantics, and disabled
+  state. Use existing variant/class-merging conventions for repeated styling.
+- Avoid hardcoded hex colors and arbitrary one-off styles when a shared token or variant can
+  express the visual requirement. Do not create a showcase or Storybook for v1.
+- Complete missing frames/states from the closest Figma/code pattern, while preserving
+  written behavior. Record inferred tokens and material visual assumptions in the inventory
+  or handoff. If a business rule is missing, ask rather than infer it from Figma.
 
 ## Spec-first implementation loop
 
@@ -85,7 +119,8 @@ For each change, cover as applicable:
 - loading, empty, success, and error UI states;
 - retries, duplicate submissions, idempotency, and concurrency for payments/orders;
 - RTL and LTR rendering for UI changes;
-- a missing or conflicting Figma frame and the pattern used to complete it.
+- a missing or conflicting Figma frame and the pattern used to complete it;
+- the admin/storefront theme boundary, token mapping, and component-composition rules for UI work.
 
 ## Required handoff format
 

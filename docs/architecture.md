@@ -15,11 +15,12 @@ Companion to the ADRs in `docs/adr/`. This file shows the target repository layo
 ├─ app/                           # client / universal code (ADR-0002)
 │  ├─ app.vue
 │  ├─ error.vue
-│  ├─ assets/css/main.css         # Tailwind + design tokens
+│  ├─ assets/css/tailwind.css    # Tailwind v4 + design tokens (nuxt.config.ts)
 │  ├─ components/
-│  │  ├─ ui/                      # shadcn-vue primitives (vendored)
-│  │  ├─ common/                  # feature-agnostic composites
-│  │  └─ <feature>/               # e.g. product/ProductCard.vue
+│  │  ├─ ui/                      # shadcn-vue primitives; default admin appearance
+│  │  ├─ design-system/           # Figma-aligned storefront wrappers/controls
+│  │  ├─ admin/                   # admin-specific compositions from ui/ primitives
+│  │  └─ shop/                    # storefront/domain compositions
 │  ├─ composables/<feature>/      # e.g. product/useProducts.ts
 │  ├─ layouts/
 │  ├─ middleware/                 # UX-only route guards
@@ -73,6 +74,20 @@ Companion to the ADRs in `docs/adr/`. This file shows the target repository layo
 ├─ tsconfig.json
 └─ vitest.config.ts
 ```
+
+## UI and design-system boundaries
+
+- `app/assets/css/tailwind.css` is the Tailwind CSS v4 entry configured by Nuxt. CSS-first
+  `@theme` / `@theme inline` mappings and CSS variables are the canonical theme mechanism.
+- `components/ui/` preserves shadcn-vue's default visual contract for admin use.
+- `components/design-system/` composes those primitives into Figma-aligned storefront
+  components; `components/shop/` holds domain-specific storefront compositions and
+  `components/admin/` holds admin-specific compositions.
+- Storefront Figma tokens are namespaced separately from default shadcn semantic variables.
+  Both surfaces support light/dark modes, and overlay/portal content follows the active
+  surface. See ADR-0012 and `.specs/design-system/` for acceptance criteria.
+- Do not introduce a showcase or Storybook in v1. The component/token inventory is
+  `.specs/design-system/component-inventory.md` and must be populated from live Figma MCP.
 
 ## Dependency rules
 

@@ -16,6 +16,33 @@ Last updated: 2026-10-15
 - Gift wrapping is optional and paid. An authorized admin configures its fee. When selected, the configured fee is added to the order total and its exact amount is snapshotted on the order. Gift wrapping not selected means no gift-wrap fee.
 - Order fulfillment is manual in v1. Authorized admins update fulfillment states. A shipping-provider integration is not required.
 
+### Design system and Figma
+
+- The admin panel uses shadcn-vue's default visual appearance and base primitives. The
+  storefront uses a separate Figma-derived design system; importing storefront tokens must
+  not globally restyle admin screens.
+- The two visual surfaces have isolated token contracts. Keep default shadcn semantic
+  variables for admin and use a distinct namespace for storefront/Figma tokens.
+- The project uses Tailwind CSS v4 through `@tailwindcss/vite`; CSS-first theme configuration
+  in `app/assets/css/tailwind.css` (the path referenced by `nuxt.config.ts`) is canonical.
+  Use `@theme` / `@theme inline` to map Tailwind utilities to CSS variables instead of adding
+  a competing legacy Tailwind token configuration.
+- Figma MCP is configured and is the primary inspection source for actual variables, modes,
+  typography, components, and frames. The initial Figma-to-code inventory must be populated
+  from the live file before the design system can be declared complete.
+- The storefront supports both light and dark mode with Figma-derived tokens. Admin retains
+  the default shadcn light/dark token values. Theme scoping must cover portal/teleport UI.
+- Reusable Figma-aligned components live in `components/design-system/`; domain storefront
+  compositions live in `components/shop/`; admin-specific compositions live in
+  `components/admin/`; shadcn-vue primitives remain in `components/ui/`.
+- New branded components compose existing primitives and must not copy their interaction or
+  accessibility logic. Use shared tokens/variants; avoid hardcoded hex colors and arbitrary
+  one-off styles when a shared token or variant can express the design.
+- A standalone component showcase and Storybook are explicitly out of v1 scope. Validate
+  the design system on real product/admin pages and through relevant tests/visual review.
+- Design implementation must be staged: inventory Figma, map tokens and both modes, build
+  core wrappers, then deliver higher-level v1 components alongside relevant feature work.
+
 ### Stack and workflow
 
 - Database: PostgreSQL with Drizzle ORM. Prisma is not part of v1.

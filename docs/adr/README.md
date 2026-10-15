@@ -25,7 +25,7 @@ An ADR captures one architecturally significant decision: the context, the choic
 | 0009 | API design conventions                              | Proposed |
 | 0010 | Authentication and authorization                    | Proposed |
 | 0011 | Data fetching and state management                  | Accepted |
-| 0012 | UI: Tailwind CSS and shadcn-vue                     | Proposed |
+| 0012 | UI: Tailwind CSS v4 and shadcn-vue, isolated surfaces | Accepted |
 | 0013 | Rendering strategy with route rules                 | Proposed |
 | 0014 | Configuration and secrets                           | Proposed |
 | 0015 | Error handling, logging, observability              | Proposed |

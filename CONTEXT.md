@@ -113,3 +113,27 @@ _Avoid_: buyer, customer
 **Order**:
 A logged-in user's purchase of bottles for one recipient and one address.
 _Avoid_: purchase, checkout
+
+## UI and design system
+
+**Admin surface**: The administrator-facing UI. It uses the default shadcn-vue visual
+contract and base components.
+_Avoid_: storefront theme, branded theme
+
+**Storefront surface**: The customer-facing shop UI. It uses the Figma-derived design
+system and its isolated tokens for light and dark modes.
+_Avoid_: admin theme
+
+**shadcn primitive**: A reusable base component in `app/components/ui/`, generally built
+on Reka UI where interactive behavior is needed. It provides shared semantics, keyboard
+interaction, and accessibility behavior.
+_Avoid_: copied component, custom clone
+
+**Design-system component**: A Figma-aligned reusable storefront component in
+`app/components/design-system/` composed from existing primitives and shared tokens.
+_Avoid_: forked primitive
+
+**Design token**: A named shared visual value/role extracted from Figma and represented by
+a canonical CSS custom property with a Tailwind CSS v4 theme mapping. The literal value is
+owned in one place; theme aliases do not duplicate it.
+_Avoid_: scattered style literal
