@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { IconCheck, IconChevronDown } from "@tabler/icons-vue";
-import { settleSavedLanguage } from "~~/shared/saved-language";
 import {
   Popover,
   PopoverContent,
@@ -8,7 +7,6 @@ import {
 } from "@/components/ui/popover";
 
 const { locale, setLocale } = useI18n();
-const { rememberLanguage } = useScreenPreferences();
 const { data, token } = useAuth();
 
 const open = ref(false);
@@ -23,33 +21,6 @@ const selected = computed(
 );
 
 let pending: ReturnType<typeof setTimeout> | undefined;
-
-function pick(language: "fa" | "en") {
-  if (language === locale.value) return;
-  open.value = false;
-  rememberLanguage(language);
-  void setLocale(language);
-  const stoppedAt = Date.now();
-  const signedIn = data.value != null;
-  clearTimeout(pending);
-  if (!signedIn) return;
-  pending = setTimeout(() => {
-    void settleSavedLanguage({
-      signedIn: data.value != null,
-      selected: language,
-      stoppedAt,
-      now: Math.max(Date.now(), stoppedAt + 2000),
-      save: async (selectedLanguage) => {
-        if (!token.value) return;
-        await $fetch("/api/auth/language", {
-          method: "PUT",
-          headers: { Authorization: token.value },
-          body: { language: selectedLanguage },
-        });
-      },
-    });
-  }, 2000);
-}
 
 onUnmounted(() => clearTimeout(pending));
 </script>
@@ -84,7 +55,7 @@ onUnmounted(() => clearTimeout(pending));
           size="sm"
           class="w-full justify-start gap-2 px-2"
           :disabled="locale === option.code"
-          @click="pick(option.code)"
+          @click="setLocale(option.code)"
         >
           <img
             :src="option.flag"

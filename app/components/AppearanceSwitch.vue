@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { IconMoon, IconSun } from "@tabler/icons-vue";
+import { useScreenPreferences } from "~/composables/useScreenPreferences";
 
 const { screen, rememberAppearance } = useScreenPreferences();
 
