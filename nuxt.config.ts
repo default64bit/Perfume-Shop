@@ -21,11 +21,22 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     databaseUrl: process.env.DATABASE_URL,
+    zarinpalMerchantId: process.env.ZARINPAL_MERCHANT_ID || "",
   },
 
   shadcn: {
     prefix: "",
     componentDir: "@/components/ui",
+  },
+
+  colorMode: {
+    classSuffix: "",
+    preference: "system",
+    fallback: "light",
+  },
+
+  typescript: {
+    strict: true,
   },
 
   i18n: {
