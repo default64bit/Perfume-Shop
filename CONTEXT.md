@@ -69,7 +69,7 @@ _Avoid_: score, rating
 ## Money and delivery
 
 **Toman**:
-The shop's unit of money.
+The shop's unit of money. V1 sells and delivers within Iran only. Money is stored and calculated as integer Toman values.
 _Avoid_: Rial
 
 **Wallet**:
@@ -93,17 +93,17 @@ A percentage reduction defined by an admin user. A logged-in user can apply a gi
 _Avoid_: coupon, voucher
 
 **Delivery charge**:
-The shop-wide amount an admin user sets for sending an order.
+The amount charged for delivery and stored on an order. An admin user configures the charge. Whether v1 uses one shop-wide fee or region-dependent fees is still open in `.specs/decision-log.md`.
 _Avoid_: shipping rate, postage
 
 **Gift wrap**:
-Optional wrapping of an order. Whether it is free, fixed-price, or conditionally priced is still an open product decision; do not calculate a fee until the decision log resolves it.
+Optional paid wrapping of an order. An authorized admin configures the fee, and the fee is added to the order total when selected. The exact fee is snapshotted on the order. Discount applicability to this fee follows the still-open discount policy.
 _Avoid_: packaging fee
 
 ## Orders
 
 **Address**:
-A delivery place saved on a logged-in user. One of their addresses is the default.
+An Iranian delivery place saved on a logged-in user. It includes province, city, postal code, and full address text. One of the user's addresses is the default. An order stores a snapshot of its selected address. The precise postal-code validation and recipient-phone field placement are tracked in `.specs/decision-log.md`.
 _Avoid_: shipping address
 
 **Recipient**:

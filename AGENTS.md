@@ -65,7 +65,9 @@ Use a spec-first workflow inspired by Matt Pocock's spec-driven practice; the re
 - Do not mirror remote API cache data into Pinia. Use Pinia for shared client-owned state when appropriate.
 - All database access belongs in repositories; business rules belong in services; route handlers validate/authenticate/authorize and translate results/errors.
 - Never trust client-provided prices, totals, payment statuses, permissions, or wallet balances.
-- Use integer Toman values internally. Convert currency units only at the Zarinpal integration boundary, according to the payment spec.
+- V1 serves Iran only. Use integer Toman values internally and in stored calculations; convert currency units only at the Zarinpal integration boundary, according to the payment spec.
+- Fulfillment is manual in v1; do not introduce a shipping-provider integration without an approved spec change. Optional gift wrapping is paid, admin-configured, added to the order total when selected, and snapshotted at order creation.
+- Never introduce stock quantity tracking, inventory reservations, or stock movement records. Product purchase availability, if enabled, is a separate catalog rule.
 - Payment callbacks and settlement must be idempotent and concurrency-safe. A failed individual gateway attempt does not by itself fail/cancel an order.
 - Wallet holds are not inventory reservations. Never introduce stock tracking: the inventory spec intentionally defines unlimited supply.
 - Do not import a package that is not declared in `package.json`. If an explicit spec requires a missing package, add it intentionally and update the lockfile in the same change, or revise the spec/decision with approval.

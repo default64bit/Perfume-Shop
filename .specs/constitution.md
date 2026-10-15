@@ -64,17 +64,22 @@ Session handling, OTP verification, and cookie flags are specified in
 
 ### III. Unlimited Supply
 
+V1 serves customers in Iran only. Customer-facing money values and persisted calculations MUST use integer Toman units; conversion to the payment provider's unit happens only at the provider integration boundary. Delivery fulfillment is manual in v1; no shipping-provider integration is required.
+
 The system MUST NOT track stock of any kind. Perfume and bottle sizes are
 unlimited. There MUST be no quantity on hand, bottle count, millilitre balance,
 reservation, or stock-movement ledger.
 
-A shopper MUST be able to order any perfume in any bottle size the shop offers.
-A purchase MUST NOT be refused, a size MUST NOT be hidden, and a cart line MUST
-NOT be removed because a quantity is insufficient. A purchase MUST NOT reduce
-any balance.
+A shopper MUST be able to order any available perfume in any globally enabled
+bottle size the shop offers. An admin-controlled `Unavailable` purchase state MAY
+withdraw a perfume from sale, but it MUST remain separate from stock and quantity
+tracking. A purchase MUST NOT be refused, a size MUST NOT be hidden, and a cart
+line MUST NOT be removed because a quantity is insufficient. A purchase MUST NOT
+reduce any stock balance.
 
-Which bottle sizes exist, and that every perfume can be ordered in every one of
-them, live in `.specs/products/spec.md`. The no-stock rules live in
+Which bottle sizes exist, the requirement that every perfume has a price for every
+enabled size, and the separate purchase-availability state live in
+`.specs/products/spec.md`. The no-stock rules live in
 `.specs/inventory/spec.md`. Cart and order behavior that used to depend
 on stock lives in `.specs/cart/spec.md` and
 `.specs/orders/spec.md`. Column-level models follow Principle IX.

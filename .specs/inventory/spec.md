@@ -7,7 +7,7 @@ Phase: **v1**. This feature is included in the first release.
 
 ## Purpose
 
-The shop does not track stock. Perfume and bottle sizes are unlimited, and a purchase does not reduce a balance. Product fields and bottle sizes live in the products spec.
+The shop does not track stock. Supply of all enabled perfumes and bottle sizes is unlimited, and a purchase does not reduce a balance. An explicit admin-controlled Unavailable state may withdraw a perfume from sale, but this is a catalog/purchasing control—not stock tracking. Product fields, purchase availability, and bottle sizes live in the products spec.
 
 ## Requirements
 
@@ -41,7 +41,7 @@ Buying a perfume in a bottle size MUST NOT reduce any quantity. Two purchases of
 
 ### Requirement: Nothing is out of stock
 
-A perfume or bottle size MUST NOT be treated as out of stock. A size MUST NOT be hidden or refused because a count is zero or a millilitre balance is too small.
+A perfume or bottle size MUST NOT be treated as out of stock based on a count. A size MUST NOT be hidden or refused because a count is zero or a millilitre balance is too small. An admin-controlled Unavailable state, if applied to a perfume, is separate from inventory and may prevent purchase as specified in the products spec.
 
 #### Scenario: Shopper selects a size
 
