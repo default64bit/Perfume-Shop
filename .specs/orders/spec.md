@@ -4,7 +4,6 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-
 ## Purpose
 
 The order state machine and the data captured at checkout: contact, saved Iranian delivery address, discount code, gift-wrap choice and fee, delivery charge, item prices, payable amount, and payment deadline. V1 serves Iran only and fulfillment is handled manually by the shop; no shipping-provider integration is required. Orders never reserve product stock. Wallet holds are payment funds and are distinct from inventory reservations; their lifecycle is specified in the payments spec. For v1, a new pending order has a 15-minute payment deadline, and each newly created Zarinpal redirect adds 10 minutes. A failed gateway attempt leaves the order pending and does not release its active wallet hold.

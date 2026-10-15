@@ -4,7 +4,6 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-
 ## Purpose
 
 Public catalog access for the perfume shop: browsing, search, categories, filtering, and sorting without an account. Category membership uses the perfume fields in the products spec. Supply is unlimited, so availability is not a stock state; that rule lives in the inventory spec.

@@ -12,27 +12,27 @@ An ADR captures one architecturally significant decision: the context, the choic
 
 ## Index
 
-| #    | Title                                               | Status   |
-| ---- | --------------------------------------------------- | -------- |
-| 0001 | Record architecture decisions                       | Proposed |
-| 0002 | Nuxt 4 with the `app/`, `server/`, `shared/` layout | Proposed |
-| 0003 | Feature-oriented organization                       | Proposed |
-| 0004 | Strict TypeScript and end-to-end types              | Proposed |
-| 0005 | Layered server architecture                         | Proposed |
-| 0006 | PostgreSQL with Drizzle ORM                         | Accepted |
-| 0007 | Database migration workflow                         | Proposed |
-| 0008 | Schema validation at every boundary                 | Proposed |
-| 0009 | API design conventions                              | Proposed |
-| 0010 | Authentication and authorization                    | Proposed |
-| 0011 | Data fetching and state management                  | Accepted |
+| #    | Title                                                 | Status   |
+| ---- | ----------------------------------------------------- | -------- |
+| 0001 | Record architecture decisions                         | Proposed |
+| 0002 | Nuxt 4 with the `app/`, `server/`, `shared/` layout   | Proposed |
+| 0003 | Feature-oriented organization                         | Proposed |
+| 0004 | Strict TypeScript and end-to-end types                | Proposed |
+| 0005 | Layered server architecture                           | Proposed |
+| 0006 | PostgreSQL with Drizzle ORM                           | Accepted |
+| 0007 | Database migration workflow                           | Proposed |
+| 0008 | Schema validation at every boundary                   | Proposed |
+| 0009 | API design conventions                                | Proposed |
+| 0010 | Authentication and authorization                      | Proposed |
+| 0011 | Data fetching and state management                    | Accepted |
 | 0012 | UI: Tailwind CSS v4 and shadcn-vue, isolated surfaces | Accepted |
-| 0013 | Rendering strategy with route rules                 | Proposed |
-| 0014 | Configuration and secrets                           | Proposed |
-| 0015 | Error handling, logging, observability              | Proposed |
-| 0016 | Security baseline                                   | Proposed |
-| 0017 | Testing strategy                                    | Proposed |
-| 0018 | Code quality tooling and git workflow               | Proposed |
-| 0019 | Runtime, package manager, dependencies              | Proposed |
-| 0020 | CI/CD and deployment                                | Proposed |
+| 0013 | Rendering strategy with route rules                   | Proposed |
+| 0014 | Configuration and secrets                             | Proposed |
+| 0015 | Error handling, logging, observability                | Proposed |
+| 0016 | Security baseline                                     | Proposed |
+| 0017 | Testing strategy                                      | Proposed |
+| 0018 | Code quality tooling and git workflow                 | Proposed |
+| 0019 | Runtime, package manager, dependencies                | Proposed |
+| 0020 | CI/CD and deployment                                  | Proposed |
 
 ADRs 0006 and 0011 reflect choices confirmed by the product owner and are marked `Accepted`. Other ADRs remain proposed defaults until reviewed and explicitly accepted.

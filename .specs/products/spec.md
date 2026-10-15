@@ -4,7 +4,6 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-
 ## Purpose
 
 Perfume records created by admins. V1 serves Iran only and prices are maintained in integer Toman units. A perfume has Persian and English names, a brand, a description, images, scent notes, a price for every globally enabled bottle size, and details for gender, scent, and occasions. Every perfume must support every enabled size. Supply is unlimited: the system does not track quantities or stock. The domain glossary also defines an admin-controlled Unavailable state that withdraws a perfume from purchase; whether unavailable perfumes remain visible in the catalog and how existing cart lines behave are still product decisions. Category membership lives in the catalog-browsing spec. Verified reviews and the average ranking live in the reviews spec.

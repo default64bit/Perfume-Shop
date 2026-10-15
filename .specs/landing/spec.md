@@ -4,7 +4,6 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-
 ## Purpose
 
 The public landing page: a product slider first, then search, categories, popular and best-seller sections, FAQ, about, contact, and social links. Search and category behavior live in the catalog-browsing spec. The page stays crawlable under the seo-and-performance spec and constitution Principle VIII.

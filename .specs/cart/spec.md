@@ -4,7 +4,6 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-
 ## Purpose
 
 A browser-persisted cart of perfume and bottle-size lines. Any available perfume can be added in any globally enabled bottle size. Product availability is separate from stock; unavailable-product behavior for existing cart lines is tracked in `.specs/decision-log.md`. Checkout asks a guest to log in. Sign-in itself stays in the authentication spec. Stock rules live in the inventory spec.

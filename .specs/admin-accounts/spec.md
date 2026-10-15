@@ -4,7 +4,6 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-
 ## Purpose
 
 How admins are created and demoted, which roles and permissions they hold, and how admins and normal users are disabled or deleted. Permissions are seeded, not created in the panel. The shared sign-in page and the seeded admin phone number stay in the authentication spec.

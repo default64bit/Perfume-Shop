@@ -4,7 +4,6 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-
 ## Purpose
 
 Payment-provider abstraction, v1 Zarinpal verification, idempotency, currency consistency, server-only secrets, hosted checkout, wallet charging, and combined wallet-plus-gateway order payment. Order deadlines and order states are specified in `.specs/orders/spec.md`.
