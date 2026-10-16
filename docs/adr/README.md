@@ -34,5 +34,6 @@ An ADR captures one architecturally significant decision: the context, the choic
 | 0018 | Code quality tooling and git workflow                 | Proposed |
 | 0019 | Runtime, package manager, dependencies                | Proposed |
 | 0020 | CI/CD and deployment                                  | Proposed |
+| 0021 | Provider-agnostic payment gateway interface           | Accepted |
 
-ADRs 0006 and 0011 reflect choices confirmed by the product owner and are marked `Accepted`. Other ADRs remain proposed defaults until reviewed and explicitly accepted.
+ADRs 0006, 0011, 0012, and 0021 record accepted decisions. Other ADRs remain proposed defaults until reviewed and explicitly accepted.

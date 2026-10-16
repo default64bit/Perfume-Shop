@@ -1,0 +1,76 @@
+# discounts
+
+## Scope
+
+Phase: **v1**. This feature is included in the first release.
+
+## Purpose
+
+Admin-managed percentage discount codes with authoritative server calculation, eligibility validation, concurrency-safe reservations, and idempotent redemption integrated with order/payment state transitions.
+
+## Requirements
+
+### Requirement: Discount code configuration
+
+An admin with discount-management permission MUST be able to create, edit, enable/disable, and inspect discount codes. V1 supports percentage codes only. The percentage MUST be an integer from 1 through 99. Each code MUST have start and end timestamps and MUST be active only when the current time is within the configured validity window, using the single explicitly configured shop timezone. Start/end values, if present, MUST satisfy start < end; both window boundaries are required for an active code. The specific shop timezone is still a technical configuration decision and MUST be settled before discount implementation.
+
+A code MAY configure a minimum qualifying merchandise subtotal and a global successful-redemption limit. The minimum is evaluated against merchandise subtotal before discount, excluding delivery and gift wrap. No configured redemption limit means no global numeric cap. V1 has no fixed/top-up-like code min/max settings beyond the percentage bounds; no automatic promotions exist and multiple discount codes MUST NOT be stacked.
+
+Codes MUST be normalized by trimming leading/trailing whitespace and matching case-insensitively. The stored canonical value MUST be unique under this normalization.
+
+### Requirement: Discount calculation
+
+A code applies only to merchandise subtotal. It MUST NOT discount delivery or gift wrapping. The discount amount is `floor(eligibleMerchandiseSubtotalToman * percentage / 100)` as an integer Toman value. It MUST be calculated on the server from authoritative line prices and quantity. Client-supplied totals or discounts MUST be ignored. One order may use at most one code.
+
+#### Scenario: Eligible code applies
+
+- **WHEN** a logged-in shopper applies an enabled code within its validity window, meets its minimum if configured, and usage limits permit it
+- **THEN** the server calculates the discount from the authoritative pre-discount merchandise subtotal and snapshots the code, percentage, qualifying subtotal, and discount amount on the order
+
+#### Scenario: Ineligible or unknown code
+
+- **WHEN** a code is unknown, disabled, not yet valid, expired, below its minimum, or at its usage limit
+- **THEN** it is not applied, the server returns a stable validation error, and no discount reservation is created
+
+#### Scenario: Client changes the discount amount
+
+- **WHEN** a client submits a manipulated subtotal or discount value
+- **THEN** the server recalculates the order and discount using authoritative data
+
+### Requirement: Successful redemption limit is per user and per code
+
+A logged-in user MUST NOT have more than one successfully paid order using the same code. For a user whose order is pending payment, an active reservation for that code MUST block applying that code to a second pending order for the same user. The application MUST enforce this rule server-side with concurrency-safe persistence, not by a client check.
+
+### Requirement: Reservations protect global and per-user limits
+
+When an eligible order is created with a code, the order MUST reserve one unit of global redemption capacity (if a global limit is configured) and the user's one-use eligibility while the order is pending payment. Creating a reservation MUST be atomic with order creation. Concurrent order creation MUST NOT exceed the global limit or allow the same user to reserve the same code for multiple orders.
+
+A reservation becomes a successful redemption when payment is successfully settled, including an order paid entirely by wallet. Successful redemptions remain consumed if the order is later cancelled or fully refunded. A reservation MUST be released after the order is safely expired or cancelled only when the payment outcome is known not to have succeeded. If payment outcome is unknown or a late success requires reconciliation, the reservation remains active until that case is resolved.
+
+#### Scenario: Payment succeeds
+
+- **WHEN** an order with a reserved code becomes paid through verified gateway payment or a complete wallet payment
+- **THEN** its reservation becomes one successful redemption and cannot be consumed again
+
+#### Scenario: Order expires with definite non-payment
+
+- **WHEN** an order using a code expires and its payment outcome is definitively unsuccessful
+- **THEN** its reservation is released, restoring the available global capacity and per-user eligibility
+
+#### Scenario: Payment outcome is unknown
+
+- **WHEN** a reserved order has an uncertain provider outcome or a verified late success requiring reconciliation
+- **THEN** the reservation remains in place until reconciliation records a definitive outcome
+
+#### Scenario: Later refund
+
+- **WHEN** an order with a successful discount redemption is subsequently refunded
+- **THEN** the code redemption remains consumed
+
+### Requirement: Discount management is permission-protected and auditable
+
+Only admins with the relevant permission may manage codes. Code creation, changes to percentage, validity window, minimum, limit, and enabled status MUST be audit logged with actor and timestamp. Existing orders MUST retain their immutable discount snapshots when a code changes later.
+
+### Requirement: Discount data uses stable outcomes
+
+The application MUST return a stable validation error for each code failure reason needed by the UI (for example unknown/disabled, not active, below minimum, already redeemed/reserved by user, or usage limit reached). It MUST NOT reveal information about another user's orders; user-specific redemption details must be phrased without exposing other customers' data.

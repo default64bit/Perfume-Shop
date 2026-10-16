@@ -134,3 +134,8 @@ The v1 browser-facing API is implemented directly by Nuxt Nitro under `server/ap
 ## Migrating the current setup
 
 The current Drizzle setup uses `server/utils/db.ts` with an auto-imported `useDb()`. To follow ADR-0005 and ADR-0006, move the pool and drizzle instance to `server/database/client.ts`, export `db`, and import it explicitly in repositories only. The schema path in `drizzle.config.ts` stays `./server/database/schema.ts` until you split it into `schema/` (then point it at `./server/database/schema`).
+
+
+## Wallet, discounts, and payments
+
+The canonical wallet, discount, and payment contracts are `.specs/wallet/spec.md`, `.specs/discounts/spec.md`, and `.specs/payments/spec.md`, with the domain vocabulary in `CONTEXT.md`. All provider integrations must conform to ADR-0021. Order/payment settlement, wallet holds/ledger entries, and discount reservations must be concurrency-safe and idempotent. Do not duplicate business rules in route handlers.

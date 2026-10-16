@@ -20,7 +20,7 @@ The catalog MUST offer women, men, cold, warm, brand list, and popular perfumes.
 
 ### Requirement: Bilingual normalized search
 
-The landing page and product-list page MUST each include a search box. Search MUST consider published perfumes and match their Persian and English names/descriptions, localized brand names, scent-note labels, occasion labels, and relevant category names (women, men, cold, warm, brand list, popular perfumes). A match against a brand, note, or occasion MUST be capable of returning the related perfumes; matching category/brand/note/occasion navigation entries MAY be shown alongside perfume results.
+The landing page and product-list page MUST each include a search box. Search MUST consider published perfumes and match their Persian and English names, localized brand names, scent-note labels, occasion labels, and relevant category names (women, men, cold, warm, brand list, popular perfumes). A match against a brand, note, or occasion MUST be capable of returning the related perfumes; matching category/brand/note/occasion navigation entries MAY be shown alongside perfume results.
 
 Before matching, search text and indexed fields MUST be normalized consistently for Persian/Arabic variants of Yeh and Kaf, whitespace, diacritics, and English letter case. Search uses normalized partial matching; typo-tolerant fuzzy matching is not required for v1. Search normalization MUST be shared between query handling and indexed/searchable data representation so behavior is consistent. Unavailable published perfumes remain in results with an unavailable label; drafts and archived perfumes never appear.
 
@@ -51,7 +51,7 @@ The product list MUST support these filter groups:
 - minimum and maximum price in integer Toman;
 - category where the current catalog view supports categories.
 
-Multiple filter groups MUST combine with AND semantics. When multiple values are selected within the same multi-select group, those values MUST combine with OR semantics. The price range is inclusive. Filter behavior MUST be identical on server-rendered initial requests and subsequent infinite-scroll requests. A filter MUST NOT imply stock quantity tracking. The interpretation of gender filter value `both` and the price-range basis for multi-size perfumes are tracked as unresolved decisions in `.specs/decision-log.md`; resolve them before implementing these filters.
+Multiple filter groups MUST combine with AND semantics. When multiple values are selected within the same multi-select group, those values MUST combine with OR semantics. The price range is inclusive. Filter behavior MUST be identical on server-rendered initial requests and subsequent infinite-scroll requests. A filter MUST NOT imply stock quantity tracking. Gender and multi-size price-range semantics are confirmed in `.specs/decision-log.md`: Women includes `women` and `both`, Men includes `men` and `both`, a standalone Unisex filter returns only `both`; without a size selection, price range uses the lowest enabled-size price, and with a size selected it uses that size price.
 
 ### Requirement: Filters and sorting are reflected in the URL
 

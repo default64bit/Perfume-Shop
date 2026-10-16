@@ -6,18 +6,20 @@ Phase: **v1**. This feature is included in the first release.
 
 ## Purpose
 
-A browser-persisted cart of perfume-and-bottle-size lines. Any available perfume can be added in any globally enabled bottle size. Each unique perfume-size combination has a maximum quantity of one. The cart remains browser-only for seven days after its most recent save; v1 MUST NOT add server-side cart persistence or cross-device synchronization. The browser maintains a guest cart and, when needed, a browser-local cart namespace for the currently signed-in account so a guest cart can merge with that account's prior local cart on sign-in. Every browser-local cart expires seven days after its most recent save.
+A single browser-local cart of perfume-and-bottle-size lines. The cart is not owned by a user account and does not change when a person signs in, signs out, or signs into a different account in the same browser profile. It persists for seven days after its most recent save. It is not stored server-side and is not synchronized across browsers/devices.
+
+This is an intentional product choice: people using the same browser profile see the same cart. No account-specific cart is fetched or merged. An order is associated with the authenticated account that completes checkout, not with ownership of the browser cart.
 
 ## Requirements
 
 ### Requirement: Visitors add perfume bottles to the cart
 
-A visitor MUST be able to add an available perfume and a globally enabled bottle size to the cart. Each line MUST represent one unique perfume plus one bottle size, and its quantity MUST be exactly one. The same perfume MUST be able to appear in one cart as more than one line when bottle sizes differ. A perfume marked unavailable MUST NOT be added to a new cart. A repeat add of an already-present perfume-size combination MUST NOT create a duplicate line or increase quantity above one. The precise feedback shown for a repeated add remains an open UX decision in `.specs/decision-log.md`.
+A visitor MUST be able to add a published, available perfume and a globally enabled bottle size to the cart. Each line MUST represent one unique perfume plus one bottle size, and its quantity MUST be exactly one. The same perfume MUST be able to appear in one cart as more than one line when bottle sizes differ. An unavailable or archived perfume MUST NOT be newly added. A repeated add of an already-present perfume-size combination MUST NOT create a duplicate line or increase quantity above one. The exact user-visible feedback for repeated add remains unresolved in `.specs/decision-log.md`.
 
 #### Scenario: Visitor adds a bottle
 
-- **WHEN** a visitor adds any globally enabled bottle size of an available perfume
-- **THEN** the cart has one line for that perfume and that bottle size, with quantity one
+- **WHEN** a visitor adds any globally enabled bottle size of a published, available perfume
+- **THEN** the cart has one line for that perfume and bottle size, with quantity one
 
 #### Scenario: Visitor adds another size of the same perfume
 
@@ -36,65 +38,67 @@ A visitor MUST be able to add an available perfume and a globally enabled bottle
 
 ### Requirement: Cart page
 
-The cart MUST have its own page. That page MUST show each line's perfume, bottle size, and current authoritative price. Each line has quantity one; a quantity increment/decrement control MUST NOT be shown unless the product owner changes this rule.
+The cart MUST have its own page. It MUST show each line's perfume, bottle size, and current authoritative price. Each line has quantity one; a quantity increment/decrement control MUST NOT be shown. The total shown in the cart is a current estimate; the server MUST recalculate authoritative prices, configured fees, discounts, and delivery at order creation.
 
-#### Scenario: Visitor opens the cart page
+### Requirement: Cart is stored in one browser-local key for one week
 
-- **WHEN** a visitor opens the cart page and the cart has lines
-- **THEN** each line shows the perfume, bottle size, and price
+The cart MUST be stored in the browser and MUST still be there after refresh. It MUST be independent of authentication state and MUST remain unchanged when the user signs in, signs out, or changes accounts in the same browser profile. It MUST expire seven days after its most recent save; an expired cart becomes empty. V1 MUST NOT store cart lines server-side, synchronize cart contents across browsers/devices, or create separate account-specific carts/namespaces.
 
-### Requirement: Cart is stored in the browser for one week
-
-The cart MUST be stored in the visitor's browser and MUST still be there after a refresh. Each guest or account-namespaced browser cart MUST expire one week after it was last saved. An expired browser cart MUST be empty. V1 MUST NOT store cart lines server-side and MUST NOT synchronize cart contents between browsers/devices.
+Because the cart is browser-local and intentionally shared by browser sessions, any person using the same browser profile can see its cart contents. The application MUST NOT describe the cart as private to a user account. Order history and account-owned data remain protected and MUST be fetched only for the authenticated order owner.
 
 #### Scenario: Visitor refreshes the cart page
 
 - **WHEN** a visitor refreshes the cart page before the cart expires
-- **THEN** the same lines are still in the cart
+- **THEN** the same cart lines remain
+
+#### Scenario: Visitor signs in or out
+
+- **WHEN** a user signs in, signs out, or signs into a different account in the same browser profile
+- **THEN** the browser-local cart contents do not change and no account-specific cart is fetched or merged
 
 #### Scenario: Cart is older than one week
 
 - **WHEN** a visitor opens a cart whose last save was more than one week ago
 - **THEN** the browser cart is empty
 
-### Requirement: Cart behavior for unavailable perfumes
+### Requirement: Cart handles unavailable or archived perfumes
 
-Opening the cart MUST NOT remove an unavailable perfume line automatically. If a perfume in the cart is marked unavailable, the line MUST remain visible with a clear warning and an explicit remove action. Checkout MUST be blocked until the shopper removes all unavailable lines. This is a catalog/purchasing rule, never a stock rule.
+Opening the cart MUST NOT automatically remove an unavailable perfume line. If a perfume in the cart is marked unavailable, the line MUST remain visible with a clear warning and explicit remove action. Checkout MUST be blocked until all unavailable lines are removed. If a perfume becomes archived or is otherwise no longer purchasable, checkout MUST also be blocked for that line and provide a clear remove action. This is a catalog/purchasing rule, never a stock rule.
 
 #### Scenario: A perfume becomes unavailable while in the cart
 
-- **WHEN** an admin marks a perfume unavailable after it was added to the cart
-- **THEN** its line remains visible with an unavailable warning, can be removed, and prevents checkout while it remains
+- **WHEN** an admin marks a perfume unavailable after it was added
+- **THEN** the line remains visible with a warning, can be removed, and prevents checkout while it remains
 
-#### Scenario: Shopper removes an unavailable line
+#### Scenario: Shopper removes unavailable lines
 
-- **WHEN** the shopper removes every unavailable line from the cart
+- **WHEN** the shopper removes every non-purchasable line
 - **THEN** checkout may continue if all other checkout requirements are satisfied
 
-### Requirement: Guest cart merges on sign-in
+### Requirement: Checkout requires authentication without changing the cart
 
-When a guest signs in, the guest cart MUST merge with the user's existing cart. Lines are keyed by perfume and bottle size. Since the maximum quantity is one, a matching combination remains one line and a non-matching combination is retained as a separate line. The resulting cart MUST contain no duplicate perfume-size combinations. The account cart is browser-local and keyed to the currently authenticated user; it is not stored server-side and does not synchronize across browsers/devices. The merge MUST be written locally and the guest cart MUST NOT be cleared until the merge has succeeded.
-
-#### Scenario: Guest signs in with matching cart lines
-
-- **WHEN** the guest cart and user's existing cart both contain the same perfume-size combination
-- **THEN** the merged cart contains one line for that combination with quantity one
-
-#### Scenario: Guest signs in with different bottle sizes
-
-- **WHEN** the guest cart and user's existing cart contain different sizes of the same perfume
-- **THEN** the merged cart retains one line for each distinct perfume-size combination
-
-### Requirement: Checkout asks a guest to log in
-
-A visitor who is not logged in and continues to checkout MUST be asked to log in before checkout continues. The design chooses whether that ask is a login dialog or a redirect to the login page. Checkout MUST NOT continue until the visitor has an authenticated session.
+A guest who continues to checkout MUST be asked to sign in through the authentication flow before an order can be created. Opening the sign-in dialog or completing sign-in MUST NOT clear, namespace, merge, or otherwise change the browser-local cart. The server MUST associate the order with the authenticated account that submits checkout and MUST not infer order ownership from browser storage.
 
 #### Scenario: Guest continues to checkout
 
-- **WHEN** a visitor without an authenticated session continues to checkout
-- **THEN** the visitor is shown a login dialog or sent to the login page, according to the design, and checkout does not continue
+- **WHEN** a guest continues to checkout
+- **THEN** the sign-in dialog/page is shown and order creation is blocked until authentication succeeds; the cart remains unchanged
 
-#### Scenario: Logged-in visitor continues to checkout
+#### Scenario: Shopper completes sign-in
 
-- **WHEN** a visitor with an authenticated session continues to checkout
-- **THEN** checkout continues without asking them to log in again
+- **WHEN** a guest successfully signs in and returns to checkout
+- **THEN** the same browser-local cart is still available for checkout
+
+### Requirement: Cart clears purchased lines only after order creation succeeds
+
+When the server successfully creates an order and persists its immutable item/price snapshot, the client MUST remove the lines included in that created order from the browser cart. If order creation fails, validation fails, or the server reports a configuration error before creating the order, the cart MUST remain unchanged. Payment failure after order creation MUST NOT recreate cart lines automatically; the pending order owns that purchase attempt.
+
+#### Scenario: Order creation succeeds
+
+- **WHEN** an authenticated checkout request successfully creates an order from the current cart
+- **THEN** the included cart lines are removed locally only after the client receives the created order response
+
+#### Scenario: Order creation fails
+
+- **WHEN** server validation or order creation fails without creating an order
+- **THEN** the cart remains unchanged

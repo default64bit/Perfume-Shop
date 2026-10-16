@@ -345,3 +345,11 @@ the sync report. Those specs keep the original requirements. They do not replace
 this constitution.
 
 **Version**: 3.4.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-10-15
+
+
+## Additional v1 domain contracts
+
+- `.specs/cart/spec.md` is authoritative for browser-local cart semantics; `.specs/wallet/spec.md` defines wallet balances, holds, adjustments, and top-ups; `.specs/discounts/spec.md` defines discount calculations and reservations; `.specs/payments/spec.md` and ADR-0021 define provider abstraction and payment verification. Orders must call these contracts rather than duplicate business rules.
+- The cart is one browser-local basket independent of authentication, not owned by an account. It remains unchanged across login/logout and expires seven days after last save; the resulting order is owned by the authenticated checkout account.
+- V1 refunds are full-only. Wallet refunds are idempotent ledger credits; external bank card/IBAN transfers are performed manually by an authorized admin, and the order reaches `refunded` only once the transfer is recorded as complete.
+- Every payment-provider outcome is normalized. Only verified success matched to the persisted payment attempt, amount, and order/user may settle. Unknown or late results are reconciled manually; do not automatically fulfill expired/cancelled orders or add automatic provider polling/retries. The distinction between fresh user-initiated redirects and automated retries remains open in the decision log.

@@ -23,7 +23,7 @@ A fragrance in the catalog. Its bottle size is not part of the perfume.
 _Avoid_: product
 
 **Bottle**:
-One perfume in one bottle size. A cart line represents one unique perfume-size combination and has a maximum quantity of one in v1.
+One perfume in one bottle size. A cart line represents one unique perfume-size combination and has a maximum quantity of one in v1. The single cart is browser-local for seven days after its last save and independent of login state. It is not owned by an account, does not merge or synchronize, and is unchanged across sign-in/sign-out; the authenticated account completing checkout owns the resulting order. People sharing the same browser profile see the same cart.
 _Avoid_: SKU, variant, line item
 
 **Brand**:
@@ -77,7 +77,7 @@ The shop's unit of money. V1 sells and delivers within Iran only. Money is store
 _Avoid_: Rial
 
 **Wallet**:
-The Toman balance held for a logged-in user.
+A ledger-backed Toman balance held for a logged-in user. Posted balance, active held funds, and available-to-spend balance are shown separately; available-to-spend equals posted balance minus active holds.
 _Avoid_: credit, account balance
 
 **Wallet transaction**:
@@ -85,7 +85,7 @@ A recorded increase or decrease of a wallet, with a direction and a reason.
 _Avoid_: split payment, partial payment
 
 **Payment**:
-The settlement of an order's full payable amount in one moment. It may use the wallet, Zarinpal, or both together.
+The settlement of an order's full payable amount in one moment. It may use the wallet, the active provider adapter (Zarinpal in v1), or both together. Provider outcomes are normalized by the internal payment-provider contract; only verified, matched success settles an order.
 _Avoid_: split payment, partial payment
 
 **Wallet hold**:
@@ -93,15 +93,19 @@ The wallet portion set aside for a pending order before/during its Zarinpal paym
 _Avoid_: inventory reservation, stock reservation
 
 **Discount code**:
-A percentage reduction defined by an admin user. A logged-in user can apply a given code to only one order.
+An admin-defined percentage reduction from 1% to 99%, applied only to merchandise subtotal and rounded down to whole Toman. Codes are case-insensitive after trimming, cannot be stacked, and allow at most one successful paid order per user. Pending orders reserve use/limit capacity until safely released or consumed.
 _Avoid_: coupon, voucher
+
+**Refund**:
+A full-order repayment managed by an admin in v1. It is sent either as one wallet credit or as a manual bank-card/IBAN transfer outside the app. A refund destination may be provided by the user and is sensitive financial data; it must not be logged and is visible only to refund-authorized admins while needed. Gateway authentication data such as CVV is never collected. Once completed and recorded, the order enters `refunded`; partial refunds and provider refund APIs are out of scope.
+_Avoid_: partial refund
 
 **Delivery charge**:
 The amount charged for delivery and stored on an order. An authorized admin configures both a delivery fee and a free-delivery threshold. Both must be set before order creation is enabled; the application must not invent defaults. Delivery is free when merchandise subtotal after discounts meets or exceeds the threshold. Gift wrapping and delivery itself are excluded from this qualifying subtotal. The amounts are runtime admin configuration, not hardcoded product rules.
 _Avoid_: shipping rate, postage
 
 **Gift wrap**:
-Optional paid wrapping of an order. An authorized admin configures the fee, and the fee is added to the order total when selected. The exact fee is snapshotted on the order. Discount applicability to this fee follows the still-open discount policy.
+Optional paid wrapping of an order. An authorized admin configures the fee, and the fee is added to the order total when selected. The exact fee is snapshotted on the order. Discount codes apply only to merchandise subtotal and do not discount gift wrapping or delivery.
 _Avoid_: packaging fee
 
 ## Orders

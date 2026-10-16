@@ -101,7 +101,7 @@ Use a spec-first workflow inspired by Matt Pocock's spec-driven practice; the re
 - Do not mirror remote API cache data into Pinia. Use Pinia for shared client-owned state when appropriate.
 - All database access belongs in repositories; business rules belong in services; route handlers validate/authenticate/authorize and translate results/errors.
 - Never trust client-provided prices, totals, payment statuses, permissions, or wallet balances.
-- V1 serves Iran only. Use integer Toman values internally and in stored calculations; convert currency units only at the Zarinpal integration boundary, according to the payment spec.
+- V1 serves Iran only. Use integer Toman values internally and in stored calculations; convert currency units only inside the relevant provider adapter, according to the payment spec.
 - Fulfillment is manual in v1; do not introduce a shipping-provider integration without an approved spec change. Optional gift wrapping is paid, admin-configured, added to the order total when selected, and snapshotted at order creation.
 - Never introduce stock quantity tracking, inventory reservations, or stock movement records. Product purchase availability, if enabled, is a separate catalog rule.
 - Payment callbacks and settlement must be idempotent and concurrency-safe. A failed individual gateway attempt does not by itself fail/cancel an order.
@@ -133,3 +133,12 @@ At the end of a task, report:
 - **Design:** Figma frames/components consulted, or how missing designs were completed.
 - **Verification:** commands run and their results; say explicitly when tests were not run.
 - **Open decisions:** unresolved product questions and any assumptions not yet approved.
+
+## Confirmed cart, discount, wallet, and payment rules
+
+- Cart data is one browser-local basket, independent of authentication, saved for seven days after last save. Do not add account namespaces, server-side cart persistence, cart merge, or cross-device sync. The current browser cart remains the same across sign-in/sign-out; only an authenticated checkout owner owns the resulting order.
+- Discount-code behavior is defined in `.specs/discounts/spec.md`; do not reimplement a different formula or redemption lifecycle inside orders/payment handlers.
+- Wallet balances distinguish posted, held, and available-to-spend amounts. Holds, order settlement, ledger movements, and discount reservations must use transaction-safe idempotent transitions.
+- All payment-provider calls go through the accepted `PaymentProvider` abstraction in ADR-0021. Zarinpal is the only v1 adapter. Only a server-verified, reference/amount-matched normalized success can settle payment. Do not add automatic polling/retry loops. Unknown/late results require manual reconciliation and cannot fulfill an expired/cancelled order automatically.
+- Full refunds only in v1. Wallet refunds are posted once; bank card/IBAN transfers are performed manually outside the app and recorded by an authorized admin. Never log sensitive refund destinations or collect CVV/card-authentication data.
+- If cart/payout/payment requirements conflict, `.specs/decision-log.md` identifies the remaining blocker. Do not infer a resolution from old prose; ask before implementing affected work.
