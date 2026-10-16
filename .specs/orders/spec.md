@@ -4,6 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
+
 ## Purpose
 
 The order state machine and the data captured at checkout: contact, saved Iranian delivery address, discount code and reservation, gift-wrap choice and fee, threshold-based delivery charge, item prices, payable amount, and payment deadline. V1 serves Iran only and fulfillment is handled manually by the shop; no shipping-provider integration is required. Authorized admins may optionally record a shipment tracking code when marking an order shipped. The customer sees the copyable code and a link to the configured external Iran Post tracking page; no postal API integration is used. Orders never reserve product stock. Wallet holds are payment funds and are distinct from inventory reservations; their lifecycle is specified in `.specs/payments/spec.md` and `.specs/wallet/spec.md`. For v1, a new pending order has a base payment deadline 15 minutes after server-side order creation. The shopper may initiate at most three gateway redirects for that order. Each user-initiated redirect extends the order deadline by 10 minutes; there are no automatic provider-call retries or payment-status polling. See `.specs/payments/spec.md` for the provider flow.
@@ -14,7 +15,7 @@ The order state machine and the data captured at checkout: contact, saved Irania
 
 Every order MUST use one centrally defined state machine. All state changes MUST pass through one server-side transition function; feature handlers MUST NOT write order state directly.
 
-The normal fulfillment path is `pending_payment → paid → processing → shipped → delivered`. A `pending_payment` order may terminate as `expired` when its extended server-side deadline passes. A shopper may request cancellation of a `paid` or `processing` order before it transitions to `shipped`; an admin approves or rejects the request. A request does not itself change the order state. An approved request transitions the order to `cancelled`. V1 supports full refunds only and has no separate refund state machine: after a full wallet credit or manual external transfer is completed and recorded, the order transitions to `refunded`. An authorized admin may also move a delivered order to `refunded` after completing and recording an approved full-refund exception. A failed individual gateway attempt MUST NOT transition an order out of `pending_payment`.
+The normal fulfillment path is `pending_payment → paid → processing → shipped → delivered`. While `pending_payment`, the shopper may directly cancel their own order; no admin approval/request workflow is used for this unpaid order state. A `pending_payment` order may also terminate as `expired` when its extended server-side deadline passes. Either direct cancellation or expiry releases active wallet holds and unconsumed discount reservations atomically, even if a provider outcome remains unknown; the unknown payment is tracked separately for manual reconciliation. A shopper may request cancellation of a `paid` or `processing` order before it transitions to `shipped`; an admin approves or rejects the request. A request does not itself change the order state. An approved request transitions the order to `cancelled`. V1 supports full refunds only and has no separate refund state machine: after a full wallet credit or manual external transfer is completed and recorded, the order transitions to `refunded`. An authorized admin may also move a delivered order to `refunded` after completing and recording an approved full-refund exception. A failed individual gateway attempt MUST NOT transition an order out of `pending_payment`.
 
 One central state-transition function MUST enforce the confirmed lifecycle. Do not invent new terminal transitions in feature handlers.
 
@@ -39,10 +40,10 @@ A newly created order in `pending_payment` MUST have a base deadline 15 minutes 
 
 #### Scenario: Payment deadline passes
 
-- **WHEN** a pending order reaches its payment deadline without a successfully verified payment
-- **THEN** it can no longer start a new payment attempt and it enters the terminal `expired` state, with wallet-hold release governed by `.specs/payments/spec.md`
+- **WHEN** a pending order reaches its payment deadline without a successfully settled payment
+- **THEN** it can no longer start a new payment attempt and enters terminal `expired`; any active wallet hold and unconsumed discount reservation are released atomically, while unknown provider outcomes remain in a separate reconciliation case
 
-The server MUST record every payment attempt separately. A shopper may initiate up to three redirects for the same pending order; every newly initiated redirect extends the server-side deadline by 10 minutes and reuses the existing wallet hold and discount reservation. This is a user-initiated action, not an automatic retry. No automatic provider verification retries or payment-status polling are allowed. A late verified callback is recorded and flagged for admin reconciliation; it MUST NOT automatically fulfill an expired or cancelled order. See `.specs/payments/spec.md` for the canonical provider contract.
+The server MUST record every payment attempt separately. A shopper may initiate up to three redirects for the same pending order; every newly initiated redirect extends the server-side deadline by 10 minutes and reuses the existing wallet hold and discount reservation. For Zarinpal, a new authority supersedes the previous authority and only the latest is valid; the previous attempt is marked superseded. This is a user-initiated action, not an automatic retry. No automatic provider verification retries or payment-status polling are allowed. A late verified callback is recorded and flagged for admin reconciliation; it MUST NOT automatically fulfill an expired or cancelled order. Holds and unconsumed discount reservations are already released on cancellation/expiry and MUST NOT be reactivated by reconciliation. See `.specs/payments/spec.md` for the canonical provider contract.
 
 ### Requirement: Orders do not reserve product stock
 
@@ -52,6 +53,20 @@ Entering or leaving any order state MUST NOT reserve, commit, or release perfume
 
 - **WHEN** an order remains pending after a failed payment attempt or is later cancelled/expired
 - **THEN** no product-stock data is reserved, changed, or released
+
+### Requirement: Shopper may directly cancel a pending-payment order
+
+A shopper MUST be able to directly cancel their own `pending_payment` order before it is paid or expired. This is not a cancellation-request workflow and does not require admin approval. The server MUST make the order terminal as `cancelled`, record order-state history, release its active wallet hold and any unconsumed discount reservation atomically, and invalidate the current gateway authority where supported. If a previously initiated attempt is later confirmed paid, it becomes a manual reconciliation case and MUST NOT reopen or fulfill the cancelled order automatically. Another user's order MUST never be cancellable by the shopper.
+
+#### Scenario: Shopper cancels a pending-payment order
+
+- **WHEN** the owner cancels their own pending-payment order
+- **THEN** the order becomes `cancelled`, any active wallet hold and unconsumed discount reservation are released exactly once, and the order is no longer payable
+
+#### Scenario: Old authority is reported successful after cancellation
+
+- **WHEN** a provider reports a verified successful receipt for an order already cancelled
+- **THEN** the receipt is recorded for manual reconciliation and the order is not automatically paid or fulfilled
 
 ### Requirement: Order contact
 
@@ -181,7 +196,7 @@ Checkout MUST let the shopper choose whether the order is gift wrapped and MUST 
 
 ### Requirement: Cancellation before shipment
 
-A shopper MUST be able to request cancellation of a paid or `processing` order that has not transitioned to `shipped`. The request MUST include a reason and MAY include a note. An admin MUST approve or reject the request; a rejection MUST include a reason that is shown to the shopper. The request itself does not change the order state, but the order MUST be visibly flagged in the admin dashboard and shipment MUST be blocked while the request is pending. On rejection, the flag is cleared and normal fulfillment may resume. On approval, the order transitions through the central state machine to `cancelled`. A shopper MUST NOT be able to withdraw a cancellation request after submission; the pending request remains until an authorized admin approves or rejects it. This request workflow applies only to paid/processing orders before shipment. A `pending_payment` order has no separate cancellation-request flow in V1 and instead expires at its server-side payment deadline if it is not successfully settled. Refunds MUST be initiated and processed through an admin-controlled action. V1 supports full refunds only, performed to the wallet or through a manual bank-card/IBAN transfer. No separate refund state machine is used. The order remains in its current state while a manual transfer is pending and transitions to `refunded` only after the full refund has been completed and recorded. For an external bank transfer, the user provides a card or IBAN/Sheba destination after refund approval. The full destination is encrypted at rest and retained with the order/refund record for future operational reference; reads are limited to and audited for admins with `view-refund-destinations`. The value must never be logged or copied into audit payloads. An order MUST NOT be marked refunded before the transfer result and its transaction/reference are recorded.
+A shopper MUST be able to request cancellation of a paid or `processing` order that has not transitioned to `shipped`. The request MUST include a reason and MAY include a note. An admin MUST approve or reject the request; a rejection MUST include a reason that is shown to the shopper. The request itself does not change the order state, but the order MUST be visibly flagged in the admin dashboard and shipment MUST be blocked while the request is pending. On rejection, the flag is cleared and normal fulfillment may resume. On approval, the order transitions through the central state machine to `cancelled`. A shopper MUST NOT be able to withdraw a cancellation request after submission; the pending request remains until an authorized admin approves or rejects it. This request workflow applies only to paid/processing orders before shipment. A `pending_payment` order may be directly cancelled by its owner without admin approval; there is no cancellation-request flow for that state. If the shopper does not directly cancel and the order is not successfully settled, it expires at its server-side payment deadline. Refunds MUST be initiated and processed through an admin-controlled action. V1 supports full refunds only, performed to the wallet or through a manual bank-card/IBAN transfer. No separate refund state machine is used. The order remains in its current state while a manual transfer is pending and transitions to `refunded` only after the full refund has been completed and recorded. For an external bank transfer, the user provides a card or IBAN/Sheba destination after refund approval. The full destination is encrypted at rest and retained with the order/refund record for future operational reference; reads are limited to and audited for admins with `view-refund-destinations`. The value must never be logged or copied into audit payloads. An order MUST NOT be marked refunded before the transfer result and its transaction/reference are recorded.
 
 #### Scenario: Shopper requests cancellation before shipment
 
@@ -212,6 +227,7 @@ A shopper MUST be able to request cancellation of a paid or `processing` order t
 
 - **WHEN** a shopper requests cancellation after the order has shipped
 - **THEN** the system MUST NOT treat it as a pre-shipment cancellation or create a self-service return workflow; the shopper is directed to contact the shop, and any exception is handled manually by an admin
+
 
 ## Tax, receipt, gift-message, and payment-fee scope
 

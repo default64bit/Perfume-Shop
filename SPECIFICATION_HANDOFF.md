@@ -23,7 +23,7 @@ This is the current entry point for coding agents and ticket generation. The can
 
 ## Ready for ticket generation versus operational validation
 
-All product-policy questions from Rounds 1–10 are resolved and incorporated. A deeper audit opened seven Round 11 questions listed in `.specs/decision-log.md`: fully wallet-funded checkout, gateway redirect without callback, multiple successful attempts for one order, wallet top-up with no callback, default catalog sort, product-card price presentation, and Persian/English digit formatting. Tickets dependent on these decisions must wait for answers; unrelated work may proceed. If implementation uncovers another material ambiguity, record it and ask the owner rather than inventing a rule.
+All product-policy questions from Rounds 1–11 are resolved and incorporated except the two Round 12 payment-reconciliation questions explicitly listed in `.specs/decision-log.md`. The seven Round 11 questions are resolved and incorporated: full wallet settlement, terminal hold/reservation release, latest Zarinpal authority wins, top-up deadline/redirect rules, default newest sort, From-price cards, and locale-specific digits/date/currency formatting. Round 12 contains three remaining policy decisions: how to resolve a merchant-confirmed late wallet top-up, the required disposition of a late successful payment for an expired/cancelled order, and whether admin hard-delete of customer accounts remains in scope or disabling is the only v1 action. If implementation uncovers another material ambiguity, record it and ask the owner rather than inventing a rule.
 
 Tickets may now be generated from accepted specs, but keep prerequisites and dependencies explicit:
 
@@ -38,3 +38,5 @@ Tickets may now be generated from accepted specs, but keep prerequisites and dep
 ## Validation status of this handoff
 
 The supplied archive has passed ZIP integrity checking; JSON/YAML and selected script syntax have been checked. Dependency installation, lockfile resolution, Nuxt build, automated tests, migrations, and Docker Compose runtime have not been validated in this environment because the full application source, lockfile, package registry access, and Docker/Just runtime were unavailable. Agents must run and report these checks in the full repository; they must not infer success from configuration files alone.
+
+Localization conventions are now specified in `.specs/localization/spec.md`: default Persian unprefixed routes, English `/en/` routes, Persian/Jalali formatting, Western/Gregorian English formatting, explicit localized currency labels, UTC storage and `Asia/Tehran` business time.

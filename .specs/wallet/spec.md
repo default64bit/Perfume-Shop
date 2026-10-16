@@ -25,7 +25,7 @@ The wallet history MUST show posted top-ups, order debits, wallet refunds, and a
 
 ### Requirement: Wallet top-ups are provider-verified
 
-A logged-in user MUST be able to request a wallet top-up through the payment provider interface in `.specs/payments/spec.md`. The amount MUST be a positive integer Toman and MUST satisfy provider-specific limitations. There are no shop-configured minimum or maximum top-up settings in v1. A wallet credit MUST be posted only after a server-verified successful gateway result matches the expected user, attempt, provider reference, and amount. Failed, cancelled, ambiguous, or duplicate callbacks MUST NOT post a credit more than once.
+A logged-in user MUST be able to request a wallet top-up through the payment provider interface in `.specs/payments/spec.md`. The amount MUST be a positive integer Toman and MUST satisfy provider-specific limitations. There are no shop-configured minimum or maximum top-up settings in v1. Each top-up intent has a 15-minute initial deadline; each new shopper-initiated redirect extends it by 10 minutes up to three redirects, and the newest authority supersedes the previous one. A wallet credit MUST be posted only after a server-verified successful gateway result matches the expected user, payment intent, current attempt, provider reference, and amount. Failed, cancelled, expired, unknown, superseded, or duplicate callbacks MUST NOT automatically post a credit. No-callback/unknown outcomes remain visible for manual reconciliation and never create a credit based only on a browser return.
 
 #### Scenario: A top-up succeeds
 
@@ -58,7 +58,7 @@ An admin MUST NOT directly overwrite a wallet balance. An admin with a dedicated
 
 ### Requirement: Holds are concurrency-safe and have explicit terminal behavior
 
-An active wallet hold is associated with one pending order and reduces available-to-spend without reducing posted balance. Creating a hold MUST be concurrency-safe and MUST NOT reserve more than available funds. A hold is consumed exactly once by successful order settlement. On order expiry/cancellation, it is released atomically if the payment outcome is known not to have succeeded. When a gateway outcome is unknown or late, the hold remains until an authorized reconciliation action resolves the case. A hold MUST never be both consumed and released.
+An active wallet hold is associated with one `pending_payment` order and reduces available-to-spend without reducing posted balance. Creating a hold MUST be concurrency-safe and MUST NOT reserve more than available funds. A hold is consumed exactly once by successful order settlement. When the shopper directly cancels a pending-payment order or the order expires, the hold is released atomically with that terminal transition even if a gateway result remains unknown. Admin reconciliation MUST NOT keep the customer's wallet funds held after cancellation/expiry. The unresolved payment is tracked separately. A hold MUST never be both consumed and released.
 
 #### Scenario: Two orders compete for the same wallet funds
 
@@ -70,10 +70,10 @@ An active wallet hold is associated with one pending order and reduces available
 - **WHEN** order settlement succeeds
 - **THEN** the active hold converts to exactly one posted debit and cannot later be released
 
-#### Scenario: Hold is released after safe expiry
+#### Scenario: Hold is released on expiry with an unknown provider outcome
 
-- **WHEN** an order expires and the payment outcome is definitively not successful
-- **THEN** the hold is released once and available-to-spend increases by the released amount
+- **WHEN** an order expires without a settled payment, whether the provider result is definitively failed or still unknown
+- **THEN** the hold is released exactly once and available-to-spend increases by the released amount; any unknown payment remains a separate reconciliation case
 
 ### Requirement: Wallet refunds are full-order and idempotent
 

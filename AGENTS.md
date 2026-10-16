@@ -101,6 +101,10 @@ Use a spec-first workflow inspired by Matt Pocock's spec-driven practice; the re
 - Do not mirror remote API cache data into Pinia. Use Pinia for shared client-owned state when appropriate.
 - All database access belongs in repositories; business rules belong in services; route handlers validate/authenticate/authorize and translate results/errors.
 - Never trust client-provided prices, totals, payment statuses, permissions, or wallet balances.
+- For Zarinpal, a new user-initiated redirect supersedes the previous authority; only the latest authority may settle. Limit to three redirects per order/top-up, each extending its deadline by 10 minutes; never add automatic verification retries or payment polling.
+- A pending order cancellation/expiry releases active wallet holds and unconsumed discount reservations even if a provider result remains unknown. Keep the reconciliation case separate; do not hold funds for the admin queue or auto-fulfill late success.
+- Fully wallet-funded orders settle atomically without a gateway redirect.
+- `fa` displays Persian digits/Jalali dates/`تومان`; `en` displays Western digits/Gregorian dates/`Toman`; persisted timestamps are UTC and money is integer Toman.
 - Cart is one browser-local cart, shared across sign-in/sign-out in that browser, expires seven days after its most recent save, is not stored server-side, and has one line per perfume-size pair with quantity 1–5. Quantity must be validated at checkout.
 - Payment v1 permits at most three shopper-initiated gateway redirects per order, extends the server-side deadline by 10 minutes for each new redirect, and forbids automatic provider verification retries or payment-status polling. An unknown result is resolved through audited manual reconciliation using authoritative provider evidence.
 - V1 serves Iran only. Use integer Toman values internally and in stored calculations; convert currency units only inside the relevant provider adapter, according to the payment spec.
@@ -145,7 +149,6 @@ At the end of a task, report:
 - Full refunds only in v1. Wallet refunds are posted once; bank card/IBAN transfers are performed manually outside the app and recorded by an authorized admin. Never log sensitive refund destinations or collect CVV/card-authentication data.
 - If cart/payout/payment requirements conflict, `.specs/decision-log.md` identifies the remaining blocker. Do not infer a resolution from old prose; ask before implementing affected work.
 
-
 ## Content and notifications
 
 - Read `.specs/shop-content/spec.md` and `.specs/notifications/spec.md` before changing public content or notification behavior.
@@ -153,7 +156,7 @@ At the end of a task, report:
 - FAQ uses a non-paginated admin list/table with drag-and-drop ordering; new entries append to the end and become public immediately after a valid bilingual save. V1 has no FAQ draft/hidden/publish states. The FAQ list starts empty; database seed scripts MUST NOT create FAQ rows. Admins may add/edit/reorder/delete all entries. The app MUST NOT enforce mandatory topic coverage. If no entries exist, omit the public FAQ section entirely. About/policy bodies use sanitized constrained rich text; FAQ answers use plain/simple text.
 - Never render an unconfigured phone, email, physical address, business hour, messaging link, social link, postal tracking code, or tracking URL as a placeholder or invented value.
 - Customer order SMS is distinct from authentication OTP and always goes to the purchaser's verified account phone, not the delivery recipient phone.
-- Cancellation requests for eligible paid/processing orders cannot be withdrawn by shoppers. Pending-payment orders do not have a separate cancellation-request flow and expire if not paid by the deadline.
+- Cancellation requests for eligible paid/processing orders cannot be withdrawn by shoppers. A pending-payment order can be directly cancelled by its owner without an admin request/review workflow; if left unsettled and uncancelled, it expires at the server deadline.
 - Shoppers cannot edit/delete pending or verified reviews. Admins with `moderate-reviews` may hide verified reviews with a reason, retaining history and excluding them from public lists/averages.
 - Admin alerts use the persisted in-app inbox and an opt-in Telegram Bot. A typed phone number alone is not proof of Telegram account ownership; require the verified shared-contact identity or another challenge. Never send secrets/full refund destinations or unnecessary personal data to Telegram.
 - Transport failure (SMS or Telegram) must never roll back an order, payment, refund, content mutation, or other business state. Use idempotent notification events and report actual delivery/test status accurately.
@@ -171,7 +174,6 @@ At the end of a task, report:
 - Monitoring uses self-hosted GlitchTip in Compose plus structured redacted JSON logs, log rotation, correlation IDs and health/readiness endpoints. App startup, readiness, and CI MUST NOT depend on GlitchTip being available or DSNs being configured.
 - Do not report build, test, lockfile, Compose, migrations, Figma inspection or infrastructure verification as passed unless the command/file/service was actually available and checked. The current spec handoff archive does not include all app source, so treat missing files as prerequisites to implement/verify, not proof that the full repository lacks them.
 
-
 ## Runtime operations and deployment invariants
 
 - Node.js 24 LTS + repository-pinned pnpm 12 are required. Use `just` for database lifecycle, checks, deployment and common Compose operations.
@@ -180,3 +182,7 @@ At the end of a task, report:
 - GlitchTip is self-hosted and Sentry-compatible. The SDK must redact PII/secrets; GlitchTip availability and missing local/test DSNs must not block application behavior or CI.
 - An external backup destination is optional for initial operation. Missing backup settings must produce a warning and MUST NOT block CI, `just predeploy-check`, app startup, readiness, or deployment. Never claim backup RPO/RTO coverage active until the destination and restoration path are configured and tested.
 - The initial FAQ list is empty; never seed FAQ rows. Deleting all FAQs must remain effective after restarts and deployment.
+
+## Localization contract
+
+All coding agents MUST follow `.specs/localization/spec.md`: Persian routes are unprefixed, English routes use `/en/`, `fa` uses Persian digits/Jalali dates/`تومان`, `en` uses Western digits/Gregorian dates/`Toman`, stored money is integer Toman, persisted timestamps are UTC, and business timezone is `Asia/Tehran`.

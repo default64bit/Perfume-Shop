@@ -85,9 +85,23 @@ The storefront product grid MUST initially request up to 24 results and request 
 
 Published unavailable perfumes remain discoverable in relevant catalog and search results, and their product pages remain accessible. The UI MUST clearly indicate unavailability and disable purchase actions; cart and checkout handling is specified in `.specs/cart/spec.md`. The catalog MUST NOT offer an in-stock/out-of-stock filter based on quantity because v1 has no stock tracking.
 
+### Requirement: Product-card price presentation
+
+When no bottle size has been selected, each product card MUST display a localized “From [lowest enabled-size price] Toman/تومان” price. The lowest price is derived from the perfume's current prices for globally enabled bottle sizes. On the product detail page, the displayed price MUST correspond to the currently selected size. The UI MUST NOT imply that all bottle sizes have the same price.
+
+#### Scenario: Product card has multiple size prices
+
+- **WHEN** a published perfume has different prices across enabled sizes
+- **THEN** its card displays the lowest current enabled-size price with a localized “From” label and explicit currency
+
+#### Scenario: Shopper selects a bottle size
+
+- **WHEN** a shopper selects a bottle size on the product detail page
+- **THEN** the displayed price updates to that size's current price
+
 ### Requirement: Sort by price and age
 
-The product list MUST support cheapest, most expensive, newest, oldest, Popular, Best seller, and Suggested. Cheapest orders by the lowest price among a perfume's enabled bottle sizes, lowest first. Most expensive orders by the highest price among a perfume's enabled bottle sizes, highest first. Newest orders by publication timestamp descending; oldest orders by publication timestamp ascending. Popular, Best seller, and Suggested MUST use the canonical ranking definitions below. All sorts MUST have the defined ranking tie-breaks or a deterministic final tie-break by canonical slug ascending.
+The product list MUST support cheapest, most expensive, newest, oldest, Popular, Best seller, and Suggested. When no sort is specified, default to Newest: publication timestamp descending, then canonical slug ascending. Cheapest orders by the lowest price among a perfume's enabled bottle sizes, lowest first. Most expensive orders by the highest price among a perfume's enabled bottle sizes, highest first. Newest orders by publication timestamp descending; oldest orders by publication timestamp ascending. Popular, Best seller, and Suggested MUST use the canonical ranking definitions below. All sorts MUST have deterministic tie-breaks or a final tie-break by canonical slug ascending.
 
 ### Requirement: Popular ranking
 

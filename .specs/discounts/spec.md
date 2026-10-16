@@ -45,22 +45,23 @@ A logged-in user MUST NOT have more than one successfully paid order using the s
 
 When an eligible order is created with a code, the order MUST reserve one unit of global redemption capacity (if a global limit is configured) and the user's one-use eligibility while the order is pending payment. Creating a reservation MUST be atomic with order creation. Concurrent order creation MUST NOT exceed the global limit or allow the same user to reserve the same code for multiple orders.
 
-A reservation becomes a successful redemption when payment is successfully settled, including an order paid entirely by wallet. Successful redemptions remain consumed if the order is later cancelled or fully refunded. A reservation MUST be released after the order is safely expired or cancelled only when the payment outcome is known not to have succeeded. If payment outcome is unknown or a late success requires reconciliation, the reservation remains active until that case is resolved.
+A reservation becomes a successful redemption when payment is successfully settled, including an order paid entirely by wallet. Successful redemptions remain consumed if the order is later cancelled or fully refunded. An unconsumed reservation MUST be released atomically when the pending order is directly cancelled by the shopper or reaches `expired`, even if an external payment outcome remains unknown. Unresolved/late/duplicate successful receipts are tracked separately for manual reconciliation and do not keep discount capacity reserved after the order becomes terminal.
+
+#### Scenario: Wallet-only order uses a code
+
+- **GIVEN** the shopper's available-to-spend wallet funds cover the entire server-calculated total and a valid discount code is applied
+- **WHEN** checkout confirms the order
+- **THEN** the code's global/per-user limits are checked under the same transaction and its redemption is consumed atomically with the wallet debit and the order's `paid` transition; no visible pending reservation remains
 
 #### Scenario: Payment succeeds
 
 - **WHEN** an order with a reserved code becomes paid through verified gateway payment or a complete wallet payment
 - **THEN** its reservation becomes one successful redemption and cannot be consumed again
 
-#### Scenario: Order expires with definite non-payment
+#### Scenario: Order expires while payment outcome is unknown
 
-- **WHEN** an order using a code expires and its payment outcome is definitively unsuccessful
-- **THEN** its reservation is released, restoring the available global capacity and per-user eligibility
-
-#### Scenario: Payment outcome is unknown
-
-- **WHEN** a reserved order has an uncertain provider outcome or a verified late success requiring reconciliation
-- **THEN** the reservation remains in place until reconciliation records a definitive outcome
+- **WHEN** an order using a code reaches `expired` without successful settlement, including when the latest provider outcome is unknown
+- **THEN** its reservation is released atomically, restoring global capacity and per-user eligibility; a separate payment-reconciliation case remains open if needed
 
 #### Scenario: Later refund
 

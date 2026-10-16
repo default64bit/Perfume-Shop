@@ -10,7 +10,6 @@ The products, inventory, orders, glossary, constitution, and decision-log files 
 
 No application feature code was changed. This archive is a specification/architecture handoff for coding agents.
 
-
 ## Design-system revision — 2026-10-15
 
 The product owner's design-system answers are now incorporated across the constitution,
@@ -26,7 +25,6 @@ No application feature code or actual Figma token values were changed/extracted 
 documentation update; the initial inventory must be populated by an agent using configured
 Figma MCP before implementation can be marked complete.
 
-
 ## Commerce discovery round 1 — 2026-10-16
 
 At the end of this first discovery round, the owner confirmed initial globally enabled bottle sizes (10, 20, 30, 50, 100 ml); unavailable-perfume visibility and cart blocking; one bottle per unique perfume-size line; guest-cart merge intent; Iranian address labels and recipient-phone placement with a 10-digit postal code; optional manual tracking; uncertainty-aware wallet-hold release; late-success reconciliation; a distinct `expired` state; admin review of pre-shipment cancellation requests; manual post-shipment exceptions; and a maximum of three Zarinpal redirects. Delivery threshold calculation/values and some address/cart policies were still unresolved at that point; the next discovery round resolved delivery configuration behavior and recipient-phone requiredness. No application implementation code was changed.
@@ -39,16 +37,13 @@ The owner confirmed the product lifecycle (`draft`, `published`, `archived`) sep
 
 Open decisions are maintained in `.specs/decision-log.md`. Remaining items include discount-code policy, refund and wallet policies, gateway uncertainty evidence, cart duplicate-add/sign-out behavior, two catalog filter semantics, OTP abuse limits, disabled-admin sign-in behavior, buyer-badge edge cases, shopper-facing behavior when gift wrapping is not configured, and technical readiness contracts. RustFS is the selected S3-compatible image object store, but the detailed storage contract remains for the technical round. No implementation source, dependency manifest, lockfile, or live Figma values were changed in this discovery round.
 
-
 ## Commerce discovery round 3 — 2026-10-16
 
 Added `.specs/discounts/spec.md` and `.specs/wallet/spec.md`; rewrote the cart spec to reflect one browser-local cart independent of login state, without per-account namespaces/merge or server persistence; expanded payment specification for a normalized provider abstraction, Zarinpal request→redirect→callback→server-verification flow, no automatic verification retries/polling, manual reconciliation, full-only manual refunds, and provider-independent results. Added accepted ADR-0021. Updated order discount/refund references, CONTEXT.md, AGENTS.md, decision log, ADR index, and handoff notes. Confirmed filter semantics and price-range basis, wallet balance display, no shop-configured top-up bounds, audited adjustments, discount limits/rounding/reservation lifecycle, and Buyer badge policy. Unresolved: interpretation of prior three-redirect rule vs “no retries,” manual reconciliation action, refund destination data retention, repeated-add feedback, OTP rate limits, disabled-admin behavior, shop timezone, technical readiness, RustFS contract, Popular event model, and measurable release thresholds. No application code or package manifest was changed.
 
-
 ## Commerce discovery round 3 — corrections incorporated, 2026-10-16
 
 This latest update supersedes earlier historical notes that described account-namespaced browser carts or sign-in merge. The current rule is a single browser-local cart shared across login/logout states and accounts using that browser profile; no account cart, merge, server persistence, or cross-device sync exists. Added dedicated wallet and discount specs and accepted ADR-0021 for a normalized provider abstraction; updated payments/orders/decision log/glossary/agent guidance. Confirmed full-only refunds using `refunded` order state after completion, manual external card/IBAN transfer or one wallet credit, no automatic verification polling/retry loops, wallet display and audited adjustment policy, and discount calculation/reservation rules. The prior three-user-redirect allowance is explicitly unresolved against the owner's latest “no retries” wording rather than silently changed. Refund-destination retention, manual reconciliation mechanism, repeated-add feedback, OTP rate limits, disabled-admin behavior, timezone, and technical readiness remain open. No application source code or package dependencies were changed.
-
 
 ## Round 4 — authentication, admin security, and updated cart behavior (2026-10-16)
 
@@ -58,11 +53,9 @@ This latest update supersedes earlier historical notes that described account-na
 - Expanded the seeded admin permission catalog, added explicit sensitive-read authorization and append-only audit rules, and created `.specs/audit-log/spec.md`. Bootstrap-only default-admin creation no longer mutates an existing account when env values change.
 - Full refund destinations are collected after approval, encrypted at rest, retained with the refund/order record for future operational reference, access-controlled and audit logged; full values must never be logged.
 
-
 ## Round 4 consolidated current-state note — 2026-10-16
 
 This section supersedes earlier revision-note statements about the cart quantity (it is now 1–5, not 1), guest-cart merge, and open payment/security decisions. Current canonical behavior is in the specs and decision log: browser-local cart remains unchanged across sign-in/sign-out and accounts; repeated same perfume-size add increments quantity up to 5; maximum three user-created payment redirects per order, +10 minutes per new redirect, no automated verification retry/polling; unknown outcomes are resolved manually from authoritative provider evidence; full refund destinations are provided after approval, encrypted, access-controlled, retained for future operational reference, and access-audited; Asia/Tehran is the business timezone; OTP rolling-window limits, phone normalization, session lifetimes, admin permission catalog, all-session revocation, bootstrap-only default-admin seeding, and append-only audit logging are specified. See `.specs/decision-log.md`, `.specs/cart/spec.md`, `.specs/payments/spec.md`, `.specs/authentication/spec.md`, `.specs/admin-accounts/spec.md`, and `.specs/audit-log/spec.md` for normative requirements.
-
 
 ## Round 4 answers consolidated — 2026-10-16
 
@@ -72,16 +65,13 @@ The cart quantity contract is 1–5 per unique perfume-size line: adding the sam
 
 Gift-wrap configuration behavior is finalized: when no valid fee is configured, the storefront hides/disables gift wrap; checkout without it remains possible if delivery fee and threshold are valid; server-side requests selecting gift wrap are rejected without a fallback fee. The ADR index now marks ADR-0010 Accepted, consistent with its own status. The admin-account scenarios use the canonical seeded permission names. No application feature implementation code or package manifest was changed.
 
-
 ## Round 5 — content, notifications, customer account behavior (2026-10-16)
 
 Added `.specs/shop-content/spec.md` and `.specs/notifications/spec.md`. Confirmed a fixed homepage layout with no general page builder; bilingual About content, FAQs with non-paginated admin ordering, required policy pages, and optional public contact/social details are managed through constrained forms. FAQ additions append to the end; ordering uses drag-and-drop. Rich content is sanitized; FAQ answers use simple text. Contact fields not configured are omitted. Customer transactional SMS covers paid, shipped, delivered, cancellation approved/rejected, and refund completed; OTP remains authentication-only. Admin alerts surface paid orders needing processing, cancellation requests, payment reconciliation, pending refunds, and review moderation in the dashboard/in-system inbox, and are delivered to subscribed active admins through Telegram. No admin SMS/email alerts. The Telegram bot requires phone ownership verification, not a freely typed phone alone. Added external Iran Post tracking-page behavior with manually entered tracking code, no provider API. Updated admin permission scope, audit coverage, decision log, architecture, AGENTS.md, and CONTEXT.md. No product code or package manifest was changed.
 
-
 ## Round 5 additional architecture note — 2026-10-16
 
 Added proposed ADR-0022 for a durable notification outbox and independent channel delivery. It is marked Proposed because the underlying product behavior is confirmed, while worker/retry/retention details are reserved for the technical-readiness round. Added server-only Telegram configuration placeholders to `.env.example`; no application dependencies or implementation code were changed.
-
 
 ## Round 6 — landing, FAQ, cancellation, notifications, and reviews (2026-10-16)
 
@@ -103,7 +93,6 @@ Added proposed ADR-0022 for a durable notification outbox and independent channe
 - Provider-specific SMS choice remains intentionally deferred by owner, not an unknown product rule. The SMS interface is provider-agnostic; production is blocked until a real adapter is selected and configured.
 - Validation limitation: this archive excludes the full app source tree and lockfile, and the container environment does not have pnpm, Just or Docker installed and could not contact the npm registry. Therefore a `pnpm-lock.yaml` was not fabricated and install/build/Compose commands could not be executed here. Those verifications are explicitly assigned in `.specs/decision-log.md`.
 
-
 ## Round 7 technical setup and decision closure
 
 - Accepted: Node 24 LTS + pnpm 12.14.0; pnpm build-script allowlist in `pnpm-workspace.yaml`; `justfile` as the task orchestration interface; reviewed Drizzle migrations; idempotent versioned seeds; Docker Compose on Linux VPS with app, notification worker, PostgreSQL and RustFS; operations jobs for migrations, seeding and bucket initialization.
@@ -115,7 +104,6 @@ Added proposed ADR-0022 for a durable notification outbox and independent channe
 - Intentionally deferred SMS provider selection remains a production gate. The provider-neutral adapter and contract can be built without choosing a vendor.
 - Limitations: the supplied archive omits application source, `pnpm-lock.yaml` and live Figma exports; the environment cannot reach the package registry and has no `just`/Docker CLI. Dependency lock generation, Nuxt build, tests and Compose validation are not claimed as passing.
 
-
 ## Round 8 — monitoring, TLS, external backups, ADR approval (2026-10-16)
 
 - FAQ starts empty; no FAQ database seed content exists. Admins may add/edit/reorder/delete all entries; empty data omits the landing section.
@@ -126,7 +114,6 @@ Added proposed ADR-0022 for a durable notification outbox and independent channe
 - Added `scripts/db/ensure-monitoring-database.mjs`, package scripts, and optional backup destination environment variables. Corrected the host-side `DATABASE_ADMIN_URL` example to match `POSTGRES_PASSWORD`.
 - Validation limitation remains: no `pnpm-lock.yaml`, complete application source, package registry, Docker CLI or Just CLI is available in this handoff context. JSON/YAML/script syntax and archive integrity can be checked, but a full install/build/test/compose runtime is not claimed.
 
-
 ## Round 8 follow-up — FAQ, monitoring resilience, TLS and ADR index (2026-10-16)
 
 - Reconfirmed that FAQ has no starter seed content and remains empty on fresh installs.
@@ -134,7 +121,6 @@ Added proposed ADR-0022 for a durable notification outbox and independent channe
 - Added the public and server GlitchTip DSN environment values to the app container. The SDK integration and redaction tests remain implementation-ticket work.
 - Reconciled the ADR index table with accepted statuses for ADRs 0001–0022, and replaced stale “Proposed decision” heading in ADR-0022.
 - Corrected handoff readiness notes: monitoring is selected, external backup destination remains optional/non-blocking, and readiness/Figma/lockfile validation can be generated as tickets.
-
 
 ## Round 9 — final completeness policy decisions (2026-10-16)
 
@@ -144,7 +130,6 @@ Added proposed ADR-0022 for a durable notification outbox and independent channe
 - Tax scope wording explicitly describes application functionality only and does not claim any external legal/tax obligation is waived. Privacy practices remain in the bilingual privacy policy despite no cookie banner.
 
 The final completeness-audit answers in Round 9 supersede earlier historical notes that described those policy decisions as unresolved. Follow the current decision log and current feature specs, not stale historical wording. Round 9 also corrected the regular-user inactivity timeout to 30 days (30 minutes remains the admin inactivity timeout) and clarified that a user may have no default saved address.
-
 
 ## Round 10 cross-spec consistency pass (2026-10-16)
 
@@ -157,7 +142,6 @@ The final completeness-audit answers in Round 9 supersede earlier historical not
 - Added three new explicit questions to the decision log: zero-fee gift-wrap semantics, the shape of optional product detail rows, and public review ordering/pagination. Linked the relevant product/settings/review specs to those questions.
 - Expanded the readiness note from four to seven current cross-spec questions. Ticket generation may proceed for independent features; affected UI/schema tickets should wait for these answers.
 
-
 ## Round 10 — final cross-spec decisions (2026-10-16)
 
 - Confirmed Suggested ranking appears both as a catalog sort and a fixed landing section after Best seller; it is not admin-reorderable. If missing in Figma, reuse the closest product-section pattern and document the gap.
@@ -166,7 +150,6 @@ The final completeness-audit answers in Round 9 supersede earlier historical not
 - Added explicit v1 prohibition on wallet cash-out. Gift-wrap fee must be positive integer Toman; zero disables gift wrap and does not block checkout without it.
 - Optional perfume detail rows are ordered bilingual plain-text label/value pairs.
 - Updated decision log, catalog/landing/cart/order/product/review/wallet/shop-settings specs, data model and handoff; removed stale Round 10 open-question language.
-
 
 ## Round 10 decisions resolved (2026-10-16)
 
@@ -177,9 +160,18 @@ The final completeness-audit answers in Round 9 supersede earlier historical not
 - Optional product detail rows are ordered bilingual plain-text label/value pairs with no rich text/HTML.
 - Reconciled `.specs/decision-log.md`, feature specs, data model, and handoff; removed stale open-question statements from current specs.
 
-
 ## Round 10 implementation details and Round 11 audit (2026-10-16)
 
 - Added an opaque server-generated short-lived checkout quote/confirmation token to the data-model guidance, bound to the authenticated user, cart lines, prices, checkout settings, and calculated total. Final creation must validate it atomically.
 - Added positive gift-wrap fee scenario, explicit product detail row schema, review `verified_at`/partial unique behavior, and removed stale awaiting-owner language in the review spec.
 - After resolving the seven Round 10 questions, a further audit identified seven new payment/catalog presentation questions. They are now explicitly tracked under Round 11 in `.specs/decision-log.md` and in `SPECIFICATION_HANDOFF.md`; no agent should silently decide these.
+
+## Round 11 resolution update — 2026-10-16
+
+Resolved the seven Round 11 decisions across `.specs/decision-log.md`, payment/wallet/discount/order specs, catalog/landing specs, `CONTEXT.md`, `AGENTS.md`, ADR-0021, the data model, and the order/payment state-machine contract. Fully wallet-funded orders settle atomically without a gateway. Zarinpal redirects use latest-authority-wins semantics; attempts are marked superseded, and redirect limits/deadlines also apply to wallet top-ups. Pending orders can be directly cancelled by their owner (no approval/request workflow); cancellation/expiry always releases active wallet holds and unused discount reservations, even if a provider outcome is unknown. Uncertain/late results remain in a separate reconciliation queue and cannot auto-reopen/fulfill terminal orders. Default catalog sort is newest; cards use localized From/lowest-price labels; `fa` uses Persian digits/Jalali/`تومان`, `en` uses Western digits/Gregorian/`Toman`. Two new owner questions were identified for Round 12: outcome for merchant-confirmed late wallet top-ups, and disposition of verified payment for terminal expired/cancelled orders.
+
+## Round 11 follow-up — explicit payment semantics — 2026-10-16
+
+Owner approved direct wallet-only settlement when wallet funds cover the full payable total; pending-order cancellation by shopper; release of wallet holds and unused discount reservations on cancellation/expiry even for unknown provider outcomes; latest-authority-wins for Zarinpal; same 15-minute / +10-minute per redirect / maximum-three redirect policy for top-ups; default newest catalog sort; localized From-price card labels; and Persian/Western digit/date/currency formatting by locale. Updated payment, order, wallet, discount, catalog, landing, data model, state-machine, ADR-0021, decision-log, glossary, and agent instructions. Two follow-up payment-reconciliation decisions are open in Round 12: merchant-confirmed late top-up handling and mandatory refund vs explicit fulfillment exception for a late paid gateway receipt on an expired/cancelled order.
+
+Round 11 consistency pass also added `.specs/localization/spec.md`, updated all current docs to distinguish direct cancellation of `pending_payment` from the admin-reviewed cancellation-request workflow for paid/processing orders, and added explicit acceptance scenarios for wallet-only settlement and no-callback expiry. Round 12 now asks for late top-up resolution, terminal-order late-payment disposition, and the scope of admin account hard deletion.

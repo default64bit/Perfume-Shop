@@ -89,7 +89,7 @@ The settlement of an order's full payable amount in one moment. It may use the w
 _Avoid_: split payment, partial payment
 
 **Wallet hold**:
-The wallet portion set aside for a pending order before/during its Zarinpal payment attempt. It is not a posted wallet transaction, but it reduces funds available for another order. A failed gateway attempt leaves the order in `pending_payment`, keeps the posted balance unchanged, and leaves the hold active. The hold is released atomically when the order expires or is cancelled if no gateway result is uncertain; otherwise it remains until reconciliation.
+The wallet portion set aside for a pending order before/during payment attempts. It is not a posted wallet transaction, but it reduces funds available for another order. A failed gateway attempt leaves the order in `pending_payment`, keeps the posted balance unchanged, and leaves the hold active. The hold is consumed on timely successful settlement; it is released atomically when the shopper directly cancels the pending order or the order expires, even if an external payment result remains uncertain. Reconciliation records remain separate and do not extend the hold.
 _Avoid_: inventory reservation, stock reservation
 
 **Discount code**:
@@ -146,7 +146,6 @@ a canonical CSS custom property with a Tailwind CSS v4 theme mapping. The litera
 owned in one place; theme aliases do not duplicate it.
 _Avoid_: scattered style literal
 
-
 ## Public content and notifications
 
 **Shop content**: The small, constrained set of editable bilingual About content, FAQ entries/order, policy-page copy, contact fields, and social links. Page layouts and the homepage's section order are fixed in code; there is no general page builder.
@@ -161,13 +160,12 @@ _Avoid_: Telegram login
 **Customer order SMS**: An SMS notification for an agreed order/payment/refund state transition. It is distinct from authentication OTP SMS. Order-state SMS notifications are sent to the purchaser's verified account/sign-in phone, never automatically to the delivery recipient phone.
 _Avoid_: OTP notification
 
-
 ## Notifications and cancellation decisions
 
 - Customer order SMS goes to the purchaser's verified account phone, not the delivery recipient phone.
 - Every saved bilingual FAQ is immediately public; V1 has no FAQ draft/hidden/publish states. Admins may delete all FAQs; topic coverage is editorial and is not enforced by the application. The initial installation starts with an empty FAQ list; FAQs are never created by database seeds.
 - The landing product slider automatically shows newest published perfumes and has no admin selection/reordering UI.
-- An order cancellation request cannot be withdrawn by the shopper. Pending-payment orders do not have a separate cancellation-request flow; they expire at their payment deadline if unsettled.
+- A shopper cannot withdraw a submitted cancellation request for a paid/processing order; it remains until admin approval/rejection. A `pending_payment` order can be directly cancelled by its owner without admin approval (this is not a request workflow); if not cancelled or settled, it expires at its payment deadline.
 - A shopper cannot edit/delete pending or verified reviews. Admins with `moderate-reviews` may hide a verified review with a reason; hidden reviews are preserved for history and removed from public results and averages.
 - Telegram subscriptions are self-managed through the bot, one active Telegram binding per admin, with ownership re-verification for rebind.
 
@@ -183,7 +181,13 @@ _Avoid_: OTP notification
 - Operational target: self-hosted monitoring, encrypted PostgreSQL backups off the VPS, PostgreSQL point-in-time recovery target ≤1 hour, 7 daily / 4 weekly / 12 monthly backup retention, monthly restore drill, RTO ≤4 hours. SEO targets: LCP ≤2.5 s, INP ≤200 ms, CLS ≤0.1 at p75; Lighthouse mobile baselines ≥85 performance, ≥95 accessibility, ≥95 SEO on critical routes.
 - SMS provider selection is intentionally deferred; provider-agnostic SMS adapter and tests may be implemented but production cannot be launched with the disabled/mock adapter.
 
-
 ## Current operations and deployment decisions
 
 - Self-hosted monitoring is GlitchTip with structured/redacted JSON logs and health checks; no Prometheus/Grafana stack is required. GlitchTip DB initialization/start is best effort and cannot block app startup, CI, or deployment. Caddy is the public ingress with Let’s Encrypt automatic HTTPS and persistent certificate state. External off-host backup destination is optional and non-blocking; never claim RPO/RTO active before configure-and-restore validation.
+
+## Locale formatting
+
+- `fa` is the default unprefixed locale; Persian uses Persian digits for visible amounts, counts, phone display, and dates, with Jalali dates and explicit `تومان` currency labels.
+- `en` uses `/en/...` paths, Western digits, Gregorian dates, and explicit `Toman` currency labels.
+- Store timestamps as UTC; apply `Asia/Tehran` only for configured business-time rules and their display. Store money as integer Toman.
+- A product card shows localized “From/از [lowest enabled-size price] Toman/تومان”; the product detail shows the selected size's price.

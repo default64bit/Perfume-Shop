@@ -39,7 +39,7 @@ The landing MUST include search and links to women, men, cold, warm, brands, and
 
 ### Requirement: Popular, Best seller, and Suggested sections
 
-The landing MUST include Popular, Best seller, and Suggested sections using the canonical ranking calculations in `.specs/catalog-browsing/spec.md`. Popular MUST NOT be substituted with favorite count; Best seller MUST use qualifying paid bottle quantity rather than order count; Suggested MUST use active favorite counts. These sections are fixed in code and are not admin-reorderable. If a ranking has no results, show the agreed section empty state without substituting a different ranking.
+The landing MUST include Popular, Best seller, and Suggested sections using the canonical ranking calculations in `.specs/catalog-browsing/spec.md`. Popular MUST NOT be substituted with favorite count; Best seller MUST use qualifying paid bottle quantity rather than order count; Suggested MUST use active favorite counts. Suggested appears immediately after Best seller. These sections are fixed in code and are not admin-reorderable. Product cards MUST use the localized “From [lowest enabled-size price] Toman/تومان” rule defined in `.specs/catalog-browsing/spec.md`. If a ranking has no results, show the agreed section empty state without substituting a different ranking.
 
 ### Requirement: FAQ section
 

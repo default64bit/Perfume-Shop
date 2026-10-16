@@ -95,7 +95,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 ### `order_items`
 
 - Each row snapshots perfume ID/slug/display names, bottle size/ml, unit price Toman, quantity, line subtotal, and image reference/key if the UI needs a historical reference. Order data remains meaningful after a perfume is edited/archived.
-- The checkout quote/confirmation token is opaque, short-lived, server-generated, and bound to the authenticated user, exact cart lines, current product/size prices, address/contact choice, checkout locale, discount reservation/eligibility result, delivery/gift-wrap configuration, and computed total. Order creation validates the quote and recomputes all inputs transactionally; a changed input invalidates the quote and requires a fresh customer confirmation. Do not trust a client-computed quote or total.
+- The checkout quote/confirmation token is opaque, short-lived, server-generated, and bound to the authenticated user, exact cart lines, current product/size prices, address/contact choice, checkout locale, discount reservation/eligibility result, delivery/gift-wrap configuration, and computed total. Order creation validates the quote and recomputes all inputs transactionally; a changed input invalidates the quote and requires a fresh customer confirmation. Do not trust a client-computed quote or total. Product cards show the lowest enabled-size price with a localized “From”/“از” label and explicit Toman/تومان currency; detail pages show the selected size's price.
 - Cart line uniqueness is `(perfume_id, bottle_size_id)` in the browser, with integer quantity 1–5. The cart and last-displayed unit prices remain browser-local; displayed prices are comparison data only, not authoritative checkout prices.
 
 ### `order_state_history`
@@ -110,13 +110,14 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 ### `payment_attempts`
 
-- Order reference, provider key, local attempt ID/idempotency key, redirect sequence number, creation/deadline timestamps, normalized attempt status (`created`, `redirected`, `succeeded`, `failed`, `cancelled`, `pending`, `unknown`, `unsupported` as appropriate), provider authority/reference (unique scoped to provider), amount/currency snapshot, safe response code and verified timestamp.
+- Payment intent identifies an order payment or wallet top-up; each row stores provider key, local attempt/idempotency key, redirect sequence, created/deadline timestamps, local attempt status (`created`, `redirected`, `superseded`, `succeeded`, `failed`, `cancelled`, `expired`, `pending`, `unknown`, `unsupported` as appropriate), provider authority/reference unique within provider scope, integer-Toman amount snapshot, safe response code, and verified timestamp. Each payment intent has at most one current authority.
+- For Zarinpal, issuing a new authority atomically marks the previous attempt `superseded` and makes the new authority current. Stale/superseded authorities cannot settle the intent. Future adapters must declare whether they support authority supersession; if not, enforce a one-redirect fallback rather than allowing multiple live authorities.
 - Do not persist raw gateway secrets, card authentication data, or unredacted provider bodies. Callback processing uses unique event/callback/authority keys plus DB constraints to avoid double settlement.
-- One server-side verification call per callback/attempt in v1, no automatic retries or polling. An unknown/late success enters manual reconciliation and does not auto-fulfill an expired/cancelled order.
+- One server-side verification call per processable callback/attempt in v1, no automatic retries or polling. Unknown/late success enters manual reconciliation and does not auto-fulfill an expired/cancelled order.
 
 ### Payment reconciliation
 
-- Persist a manual case/flag with linked order/attempt, reason (`unknown`, `late_success`, mismatch, etc.), opened/resolved timestamps, resolution evidence/reference, actor, and outcome. Admin reconciliation does not trigger a second automatic or manual verification API request; admins review provider portal evidence and record the outcome.
+- Persist a manual case/flag linked to a payment intent and attempt; the intent may be an order payment or wallet top-up. Record reason (`unknown`, `late_success`, superseded-authority success, duplicate success, amount/reference mismatch, etc.), opened/resolved timestamps, resolution evidence/reference, actor, and outcome. Admin reconciliation does not trigger a second verification API request; admins review provider portal evidence and record the outcome. Resolution MUST be idempotent, auditable, and MUST NOT auto-reopen/fulfill an expired/cancelled order.
 
 ## Wallet and financial ledger
 
@@ -124,7 +125,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 - Ledger entries are immutable signed integer-Toman movements tied to top-up, order debit, refund, or admin adjustment, with unique idempotency/reference constraints.
 - Posted balance is derived from ledger entries (a cached balance may be used only if updated atomically and verifiable against the ledger). Active holds are separate records and do not change posted balance.
-- Available-to-spend = posted balance − active holds. It must never be negative. Each order may hold its wallet contribution at most once; retries reuse the same hold. Holds become consumed on payment settlement or released only after definite non-payment/cancellation/expiry and reconciliation rules are satisfied.
+- Available-to-spend = posted balance − active holds. It must never be negative. Each order may hold its wallet contribution at most once; further redirects reuse the same hold. A pending order's hold is consumed on timely successful settlement; it is released atomically on shopper cancellation or expiry even when the provider result is unknown. Reconciliation does not extend a hold beyond the order's pending lifecycle.
 - Wallet refunds create one credit ledger entry; the entry and order transition to `refunded` commit atomically.
 - Admin adjustments create a compensating immutable entry with mandatory reason, actor, timestamp, and audit event. They cannot edit ledger history or consume held funds.
 
@@ -134,7 +135,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 - Codes have normalized/case-insensitive unique code, 1–99 integer percentage, start/end, active flag, optional pre-discount merchandise minimum, optional global maximum redemptions and timestamps.
 - Redemptions/reservations use unique constraints on `(discount_code_id, user_id)` for the one-successful-use rule and one active reservation per relevant order/code. Global capacity and per-user eligibility are reserved atomically when a pending order is created.
-- Discount is applied only to merchandise subtotal, excludes delivery/gift wrap, floors to whole Toman, and cannot stack. Successful payment consumes redemption permanently even after later refund. Release occurs only after definite terminal non-payment; unknown/late payments keep the reservation during reconciliation.
+- Discount is applied only to merchandise subtotal, excludes delivery/gift wrap, floors to whole Toman, and cannot stack. Successful payment consumes redemption permanently even after later refund. An unconsumed reservation is released atomically when the pending order is cancelled or expires, regardless of an unresolved provider result; reconciliation is separate from redemption reservation lifecycle.
 
 ## Content and settings
 

@@ -158,3 +158,8 @@ Self-hosted GlitchTip is approved and deployed through Compose, with Sentry-comp
 ## Current operational choices
 
 The selected v1 monitoring approach is self-hosted GlitchTip (Option A) with `@sentry/nuxt`, structured JSON logs, redaction and health checks. No Prometheus/Grafana service is required. Caddy is the public reverse proxy with Let’s Encrypt automatic HTTPS and persistent certificate data. Off-host backups are approved but deliberately optional until an S3-compatible destination is configured; missing configuration produces a warning and never blocks CI, app operation or deployment. The initial FAQ list is empty and FAQ rows are never seeded.
+
+
+## Localization
+
+Feature-level locale routing and formatting requirements are defined in `.specs/localization/spec.md`; the default locale is Persian and English uses `/en/` routes.
