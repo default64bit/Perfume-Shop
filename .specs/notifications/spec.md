@@ -27,7 +27,7 @@ V1 MUST support customer SMS notifications for these events:
 
 OTP messages are authentication-only and MUST use the authentication provider flow. Admin SMS and admin email notifications are explicitly out of scope. Each event MUST be generated at most once logically for its source transition. Notification sending MUST be idempotent so callback duplication or a repeated state-transition request does not send duplicate SMS messages. SMS provider errors MUST NOT roll back a successful order/payment/state transition; the notification attempt/result must be recorded for operational visibility and safe retry under a bounded implementation policy.
 
-All customer order SMS MUST be sent to the purchaser's verified account/sign-in phone captured according to the account's verified contact rules. The delivery recipient phone MUST NOT be substituted as the SMS destination, because the recipient may be a gift recipient who did not place the order. The checkout-selected locale MUST be snapshotted on the order and used to select the transactional SMS template language. V1 has no customer-facing opt-out toggle for required transactional order-state SMS; marketing SMS is out of scope. OTP language/behavior remains governed by `.specs/authentication/spec.md`.
+All customer order SMS MUST be sent to the purchaser's verified account/sign-in phone snapshotted at order creation. A later change to the user's verified account phone MUST NOT alter the destination for existing orders; new orders snapshot the new verified phone. The purchaser phone is not an order-editable unverified destination. The delivery recipient phone MUST NOT be substituted as the SMS destination, because the recipient may be a gift recipient who did not place the order. The checkout-selected locale MUST be snapshotted on the order and used to select the transactional SMS template language. V1 has no customer-facing opt-out toggle for required transactional order-state SMS; marketing SMS is out of scope. OTP language/behavior remains governed by `.specs/authentication/spec.md`.
 
 #### Scenario: Order becomes paid
 
@@ -38,6 +38,12 @@ All customer order SMS MUST be sent to the purchaser's verified account/sign-in 
 
 - **WHEN** a duplicate callback repeats an already-processed paid transition
 - **THEN** it does not create a duplicate logical SMS notification
+
+#### Scenario: Purchaser changes account phone after ordering
+
+- **GIVEN** an order has a purchaser-phone snapshot and the user later verifies a new account phone
+- **WHEN** an SMS event is sent for the existing order
+- **THEN** it is sent to the original order-time verified phone snapshot; new orders use the latest verified account phone
 
 #### Scenario: Order recipient is a gift recipient
 

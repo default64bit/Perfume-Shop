@@ -45,7 +45,7 @@ A logged-in user MUST NOT have more than one successfully paid order using the s
 
 When an eligible order is created with a code, the order MUST reserve one unit of global redemption capacity (if a global limit is configured) and the user's one-use eligibility while the order is pending payment. Creating a reservation MUST be atomic with order creation. Concurrent order creation MUST NOT exceed the global limit or allow the same user to reserve the same code for multiple orders.
 
-A reservation becomes a successful redemption when payment is successfully settled, including an order paid entirely by wallet. Successful redemptions remain consumed if the order is later cancelled or fully refunded. An unconsumed reservation MUST be released atomically when the pending order is directly cancelled by the shopper or reaches `expired`, even if an external payment outcome remains unknown. Unresolved/late/duplicate successful receipts are tracked separately for manual reconciliation and do not keep discount capacity reserved after the order becomes terminal.
+A reservation becomes a successful redemption when payment is successfully settled, including an order paid entirely by wallet. Successful redemptions remain consumed if the order is later cancelled or fully refunded. An unconsumed reservation MUST be released atomically when the pending order is directly cancelled by the shopper or reaches `expired`, even if an external payment outcome remains unknown. Unresolved/late/duplicate successful receipts are tracked separately for manual reconciliation and do not keep discount capacity reserved after the order becomes terminal. Once an order has been created with a valid discount reservation, later edits, disabling, or expiry of the code MUST NOT change that order's snapshotted percentage, qualifying subtotal, discount amount, or eligibility to settle before the order's own payment deadline. These changes apply to new quotes and orders only. A pending order that expires or is cancelled releases the reservation according to the terminal transition rules.
 
 #### Scenario: Wallet-only order uses a code
 
@@ -62,6 +62,12 @@ A reservation becomes a successful redemption when payment is successfully settl
 
 - **WHEN** an order using a code reaches `expired` without successful settlement, including when the latest provider outcome is unknown
 - **THEN** its reservation is released atomically, restoring global capacity and per-user eligibility; a separate payment-reconciliation case remains open if needed
+
+#### Scenario: Code is edited or disabled while an order is pending
+
+- **GIVEN** an order was created with a valid discount reservation
+- **WHEN** an admin later edits, disables, or the code's validity window ends before the order is paid
+- **THEN** the pending order retains its snapshotted discount and may settle before its own deadline; new quotes/orders follow the updated code configuration
 
 #### Scenario: Later refund
 

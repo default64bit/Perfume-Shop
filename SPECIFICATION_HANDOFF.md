@@ -1,6 +1,6 @@
 # Specification handoff — Attrr perfume shop v1
 
-Last updated: 2026-10-16 (Rounds 1–13 decisions incorporated; product-policy decisions currently resolved)
+Last updated: 2026-10-16 (Rounds 1–14 cross-spec decisions incorporated; product-policy decisions currently resolved)
 
 ## Purpose
 
@@ -23,7 +23,7 @@ This is the current entry point for coding agents and ticket generation. The can
 
 ## Ready for ticket generation versus operational validation
 
-Rounds 1–13 decisions are recorded as resolved in `.specs/decision-log.md`. The late-top-up, terminal-order late-payment, and account-retention decisions are settled: a merchant-confirmed late top-up may be credited exactly once after audited evidence; a verified gateway receipt for an expired/cancelled order is returned manually for the actual gateway-received amount without reopening/fulfilling the order; all account hard/soft deletion is out of scope and non-default accounts may only be disabled. Round 13’s six cross-spec questions are resolved and binding: amount-mismatch top-ups are credited for the explicitly confirmed actual amount; a distinct second gateway charge is manually returned without resettling; checkout quotes expire after five minutes and are invalidated by material changes; archived favorites remain as non-linked removable rows and are excluded from Suggested while archived; only published perfumes (including unavailable ones) block size activation; and only an existing `super` actor may assign `super`, subject to normal checks.
+Rounds 1–14 decisions are recorded as resolved in `.specs/decision-log.md`. The late-top-up, terminal-order late-payment, and account-retention decisions are settled: a merchant-confirmed late top-up may be credited exactly once after audited evidence; a verified gateway receipt for an expired/cancelled order is returned manually for the actual gateway-received amount without reopening/fulfilling the order; all account hard/soft deletion is out of scope and non-default accounts may only be disabled. Round 13’s six cross-spec questions are resolved and binding: amount-mismatch top-ups are credited for the explicitly confirmed actual amount; a distinct second gateway charge is manually returned without resettling; checkout quotes expire after five minutes and are invalidated by material changes; archived favorites remain as non-linked removable rows and are excluded from Suggested while archived; only published perfumes (including unavailable ones) block size activation; and only an existing `super` actor may assign `super`, subject to normal checks.
 
 Tickets may now be generated from accepted specs, but keep prerequisites and dependencies explicit:
 
@@ -41,3 +41,13 @@ Rounds 1–13 owner product decisions are recorded as resolved in `.specs/decisi
 
 
 Localization conventions are now specified in `.specs/localization/spec.md`: default Persian unprefixed routes, English `/en/` routes, Persian/Jalali formatting, Western/Gregorian English formatting, explicit localized currency labels, UTC storage and `Asia/Tehran` business time.
+
+
+## Round 14 — cross-spec behavior decisions (resolved)
+
+- Existing pending-order discount reservations remain valid with their order snapshots if the code is edited/disabled/ends; new quotes/orders use the updated code.
+- Explicit zero delivery fee is valid and distinct from unconfigured delivery pricing.
+- Published perfumes always have at least one image and exactly one primary; primary deletion promotes the first remaining image and the final image cannot be removed while published without atomic replacement or unpublishing.
+- Review average is calculated across all verified reviews, displayed to one decimal with verified-review count; empty state is five empty stars plus localized “No ratings yet”.
+- Standard admin tables use Previous/Next with 20 rows per page and no selector; FAQ management remains non-paginated.
+- Order SMS destination is the verified purchaser phone snapshotted at order creation and cannot be overridden by an unverified checkout value; later phone changes affect new orders only.

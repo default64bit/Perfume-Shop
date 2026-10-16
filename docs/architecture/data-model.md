@@ -88,7 +88,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 ### `orders`
 
-- UUID, human-readable unique order number, purchaser user reference, order state, created/updated timestamp, `payment_deadline_at`, gateway redirect count, `checkout_locale` (`fa` or `en`) captured at checkout, delivery destination snapshot fields, purchaser phone snapshot, recipient phone snapshot, delivery fee snapshot, gift-wrap selection/fee snapshot, merchandise subtotal, discount amount, final payable amount, discount code snapshot, cancellation request fields/flag, shipped tracking code and approved Iran Post tracking URL.
+- UUID, human-readable unique order number, purchaser user reference, order state, created/updated timestamp, `payment_deadline_at`, gateway redirect count, `checkout_locale` (`fa` or `en`) captured at checkout, purchaser's verified `purchaser_phone_snapshot` captured at order creation, optional additional order-only telephone, delivery destination snapshot fields, recipient phone snapshot, delivery fee snapshot, gift-wrap selection/fee snapshot, merchandise subtotal, discount amount, final payable amount, discount code/percentage/qualifying-subtotal/discount-amount snapshot, cancellation request fields/flag, shipped tracking code and approved Iran Post tracking URL. Existing order purchaser phone snapshots are stable if the account phone later changes.
 - Delivery fee and free-delivery threshold must be configured before checkout is enabled. An order snapshots the current fee/threshold evaluation; later setting changes do not rewrite existing orders.
 - Order address snapshot is not a live foreign-key rendering of a saved address. Editing a saved address never changes historical orders.
 
@@ -133,7 +133,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 ### `discount_codes`, `discount_redemptions`, `discount_reservations`
 
-- Codes have normalized/case-insensitive unique code, 1–99 integer percentage, start/end, active flag, optional pre-discount merchandise minimum, optional global maximum redemptions and timestamps.
+- Codes have normalized/case-insensitive unique code, 1–99 integer percentage, start/end, active flag, optional pre-discount merchandise minimum, optional global maximum redemptions and timestamps. Pending order reservations and immutable order discount snapshots remain valid if the code is later edited, disabled, or reaches the end of its validity window; such changes govern new quotes/orders only.
 - Redemptions/reservations use unique constraints on `(discount_code_id, user_id)` for the one-successful-use rule and one active reservation per relevant order/code. Global capacity and per-user eligibility are reserved atomically when a pending order is created.
 - Discount is applied only to merchandise subtotal, excludes delivery/gift wrap, floors to whole Toman, and cannot stack. Successful payment consumes redemption permanently even after later refund. An unconsumed reservation is released atomically when the pending order is cancelled or expires, regardless of an unresolved provider result; reconciliation is separate from redemption reservation lifecycle.
 

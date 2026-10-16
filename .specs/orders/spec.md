@@ -4,6 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
+
 ## Purpose
 
 The order state machine and the data captured at checkout: contact, saved Iranian delivery address, discount code and reservation, gift-wrap choice and fee, threshold-based delivery charge, item prices, payable amount, and payment deadline. V1 serves Iran only and fulfillment is handled manually by the shop; no shipping-provider integration is required. Authorized admins may optionally record a shipment tracking code when marking an order shipped. The customer sees the copyable code and a link to the configured external Iran Post tracking page; no postal API integration is used. Orders never reserve product stock. Wallet holds are payment funds and are distinct from inventory reservations; their lifecycle is specified in `.specs/payments/spec.md` and `.specs/wallet/spec.md`. For v1, a new pending order has a base payment deadline 15 minutes after server-side order creation. The shopper may initiate at most three gateway redirects for that order. Each user-initiated redirect extends the order deadline by 10 minutes; there are no automatic provider-call retries or payment-status polling. See `.specs/payments/spec.md` for the provider flow.
@@ -69,12 +70,24 @@ A shopper MUST be able to directly cancel their own `pending_payment` order befo
 
 ### Requirement: Order contact
 
-Placing an order MUST collect the logged-in user's given name, family name, and phone number for this order. It MUST offer a separate telephone number, which may be omitted. The server MUST reject order creation if a required contact field is missing.
+Placing an order MUST collect the logged-in user's given name and family name and MUST use the user's currently verified canonical account phone as the purchaser phone for that order. The verified purchaser phone MUST be prefilled and MUST NOT be overridden by an unverified order-only value. The server MUST snapshot the purchaser phone on the order at creation; later account phone changes MUST NOT change the notification destination for existing orders. The form MUST offer a separate optional telephone number as an additional order-only contact; it MUST NOT replace the verified purchaser phone. The delivery recipient phone is a distinct field sourced from the selected saved address with an optional order-specific override. The server MUST reject order creation if a required contact field is missing.
 
 #### Scenario: Required contact field is missing
 
 - **WHEN** a shopper submits an order without a given name, family name, or phone number
 - **THEN** the order is not created
+
+#### Scenario: Purchaser tries to override the verified phone
+
+- **GIVEN** a logged-in shopper has a verified account phone
+- **WHEN** checkout submits a different unverified phone as the purchaser SMS destination
+- **THEN** the server ignores/rejects the override and snapshots the verified account phone; a separate optional telephone field remains separate
+
+#### Scenario: Account phone changes after order creation
+
+- **GIVEN** an order has snapshotted the purchaser's verified phone at order creation
+- **WHEN** the user later verifies and changes the account phone
+- **THEN** the existing order's SMS destination remains the snapshotted phone, while new orders use the new verified phone
 
 #### Scenario: Telephone is omitted
 
@@ -248,6 +261,7 @@ A shopper MUST be able to request cancellation of a paid or `processing` order t
 
 - **WHEN** a shopper requests cancellation after the order has shipped
 - **THEN** the system MUST NOT treat it as a pre-shipment cancellation or create a self-service return workflow; the shopper is directed to contact the shop, and any exception is handled manually by an admin
+
 
 ## Tax, receipt, gift-message, and payment-fee scope
 

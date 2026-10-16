@@ -218,3 +218,12 @@ Round 11 consistency pass also added `.specs/localization/spec.md`, updated all 
 The owner resolved all six cross-spec questions formerly listed under Round 13. Late top-up amount mismatches now require explicit, audited confirmation of the actual received amount and credit that amount exactly once. A distinct second successful gateway charge is manually returned for the extra amount without settling or fulfilling the original order again. Checkout quotes expire after five minutes and require fresh explicit confirmation after expiry or material changes. Favorites of archived perfumes remain stored and appear as removable, non-linked “No longer listed” rows; archived perfumes are excluded from Suggested while archived and become eligible again on republish. Only published perfumes (including unavailable ones) block global size activation; drafts and archived perfumes do not block activation but must be priced across all enabled sizes before publication/republishing. Only an existing `super` role holder who passes normal authorization checks may grant `super`. Updated decision log, product/payment/wallet/profile/catalog/admin specs, data model, state-machine documentation, and handoff.
 
 Historical revision entries above record the state at the time and may mention questions that were open then. The current `.specs/decision-log.md` and feature specs are authoritative.
+
+
+## Round 14 — cross-spec behavior decisions (2026-10-16)
+
+- Updated discount reservation semantics, explicitly configured zero delivery-fee semantics, and published-product primary-image integrity behavior.
+- Tightened review-average presentation and empty-state acceptance criteria.
+- Standardized admin-table pagination to 20 rows per page, with FAQ management as a non-paginated exception.
+- Made purchaser verified-phone snapshot immutable per order and the required destination for transactional SMS; updated order/contact schema guidance.
+- Updated `.specs/decision-log.md`, relevant feature specs, data model, `AGENTS.md`, and handoff notes.

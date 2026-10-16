@@ -31,7 +31,7 @@ Images MUST go through `@nuxt/image` with responsive sizing. `@nuxt/image` is de
 
 ### Requirement: Paginated and indexed lists
 
-Public storefront catalog lists MUST use cursor-based pagination to support infinite scrolling in batches of up to 24 products, with stable deterministic ordering. Admin data tables MUST use explicit Previous/Next pagination controls. Columns and normalized search representations used for filtering/search MUST be indexed at the database level when supported by the chosen query strategy.
+Public storefront catalog lists MUST use cursor-based pagination to support infinite scrolling in batches of up to 24 products, with stable deterministic ordering. Admin data tables MUST use explicit Previous/Next pagination controls with a default page size of 20 rows and no v1 page-size selector, except the FAQ management list which is non-paginated by decision. Columns and normalized search representations used for filtering/search MUST be indexed at the database level when supported by the chosen query strategy.
 
 #### Scenario: A filtered catalog list is queried
 

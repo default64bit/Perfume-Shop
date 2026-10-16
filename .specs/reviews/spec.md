@@ -84,7 +84,7 @@ Review statuses are `pending`, `verified`, `rejected`, and `hidden`. A review MU
 
 ### Requirement: Verified reviews and a five-star average
 
-Opening a perfume MUST list only its verified reviews. Each listed review MUST show its ranking as five stars and its text. The perfume MUST show the average ranking of those verified reviews as five stars, filled in proportion to the average. The average ranking is the sum of the verified rankings divided by the number of verified reviews. A pending, rejected, or hidden review MUST NOT appear in the list and MUST NOT change the average. When a perfume has no verified review, the five stars MUST be empty and no average number is shown.
+Opening a perfume MUST list only its verified reviews. Each listed review MUST show its ranking as five stars and its text. The perfume MUST show the average ranking of those verified reviews as five stars, filled in proportion to the average. The average ranking is the sum of the verified rankings divided by the number of verified reviews. The displayed numeric average MUST be rounded to one decimal place only after calculating the full-precision average from all currently verified reviews. The UI MUST also show the number of verified reviews. A pending, rejected, or hidden review MUST NOT appear in the list and MUST NOT change the average ranking. When a perfume has no verified review, five empty stars and a localized `No ratings yet` message MUST be shown; no numeric average is shown.
 
 #### Scenario: Shopper reads the verified reviews
 
@@ -119,7 +119,7 @@ Opening a perfume MUST list only its verified reviews. Each listed review MUST s
 #### Scenario: No verified reviews yet
 
 - **WHEN** a shopper opens a perfume that has no verified review
-- **THEN** five empty stars are shown and no average number is shown
+- **THEN** five empty stars and the localized `No ratings yet` message are shown, with no numeric average
 
 ### Requirement: Public review ordering and pagination
 

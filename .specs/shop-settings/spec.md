@@ -12,7 +12,7 @@ Admin-managed commercial settings required by checkout. The application must nev
 
 ### Requirement: Admins configure delivery pricing
 
-An admin with the `manage-delivery-settings` permission MUST be able to configure the base delivery fee and free-delivery threshold in integer Toman. The delivery fee MUST be a non-negative integer. The free-delivery threshold MUST be a positive integer. The system MUST NOT supply hidden or hardcoded business defaults for either value. The admin settings UI MUST show whether both settings are configured and valid.
+An admin with the `manage-delivery-settings` permission MUST be able to configure the base delivery fee and free-delivery threshold in integer Toman. The delivery fee MUST be a non-negative integer. The free-delivery threshold MUST be a positive integer. The system MUST NOT supply hidden or hardcoded business defaults for either value. The admin settings UI MUST show whether both settings are configured and valid. An explicitly saved delivery fee of `0` is valid and means delivery is free below the threshold as well; it MUST be distinguished from a missing/unconfigured value. A missing value MUST never be interpreted as zero.
 
 The qualifying amount is the merchandise subtotal after discounts. Gift-wrap charges and the delivery charge itself MUST be excluded from that amount. Delivery is free when the qualifying amount is greater than or equal to the configured threshold; otherwise, the configured base delivery fee is charged. The currently configured values MUST be used by the server when calculating a newly created order.
 
@@ -20,6 +20,12 @@ The qualifying amount is the merchandise subtotal after discounts. Gift-wrap cha
 
 - **WHEN** an authorized admin saves a non-negative integer delivery fee and positive integer free-delivery threshold
 - **THEN** the settings are stored and order creation can use them
+
+#### Scenario: Admin explicitly configures zero delivery fee
+
+- **GIVEN** an admin explicitly saves delivery fee `0` and a valid positive threshold
+- **WHEN** the configuration is saved
+- **THEN** the zero fee is treated as a configured value and charged as zero below the threshold; it is not treated as a missing setting
 
 #### Scenario: Invalid delivery settings are submitted
 

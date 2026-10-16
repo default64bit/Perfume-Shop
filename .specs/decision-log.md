@@ -204,6 +204,20 @@ All six Round 13 decisions are resolved and binding:
 
 No question from the Round 13 cross-spec review remains open. If implementation reveals a genuinely new material business-policy question, the agent must document it and ask the owner rather than silently infer a policy.
 
+### Round 14 — cross-spec behavior decisions resolved (2026-10-16)
+
+All seven decisions are confirmed and binding:
+
+1. **Discount code edits after order creation:** an existing pending order with a valid discount reservation retains its snapshotted code, percentage, qualifying subtotal and discount amount. Later edits, disabling, or expiration of the code apply only to new quotes/orders. The existing order may settle before its own payment deadline; cancellation/expiry releases the active reservation under the established terminal-state rules.
+2. **Zero delivery fee:** an explicitly configured integer delivery fee of zero is valid and means delivery is free below the threshold too. A missing/unconfigured fee is distinct from an explicitly saved zero. Both delivery fee and positive threshold must be explicitly configured before checkout can accept orders.
+3. **Published product image primary invariant:** a published perfume must always have at least one image and exactly one primary image after a committed operation. Removing the primary promotes the first remaining image in saved order unless another is selected atomically. The final image cannot be removed while the perfume remains published unless a replacement is added in the same atomic operation or the perfume first leaves the published lifecycle.
+4. **Review average presentation:** calculate the average across all currently verified reviews and round only the displayed numeric average to one decimal place. Show the verified-review count. With zero verified reviews show five empty stars and the localized `No ratings yet` message, with no numeric average.
+5. **Admin table pagination:** admin data tables use explicit Previous/Next controls with 20 rows per page by default and no page-size selector in v1. FAQ management is the explicit non-paginated exception.
+6. **Purchaser SMS phone snapshot:** order SMS goes to the purchaser's verified account phone captured at order creation. Existing orders retain that destination if the account phone later changes. Checkout cannot override the purchaser SMS destination with an unverified phone. An optional additional order-only telephone is a separate field; delivery recipient phone remains separate and never becomes the SMS destination automatically.
+7. **Product-card price and display details** remain as already confirmed in Round 11: localized From/lowest-enabled-size price on cards; selected-size price on product detail.
+
+No question from this cross-spec pass remains open. If implementation reveals a new material policy question, update the log and ask the owner rather than silently inferring behavior.
+
 ## Implementation-readiness prerequisites (confirmed decisions and external selections)
 
 Only entries in the “Confirmed decisions” section are binding, and MUST NOT be reopened unless the owner explicitly changes them. The following are implementation-readiness tasks or explicitly deferred environment/provider selections, not unresolved product decisions and not permission to invent a business policy.

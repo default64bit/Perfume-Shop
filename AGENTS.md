@@ -44,7 +44,7 @@ Figma is actively evolving. Its frames may be incomplete, absent for some requir
 - Complete relevant loading, empty, validation, disabled, success, failure, confirmation, and mobile/responsive states, even if not separately drawn.
 - Support Persian RTL and English LTR according to the configured locale.
 - Storefront product grids use infinite scrolling in batches of 24 with accessible loading, retry, and end-of-results states. Catalog search/filter/sort state must be reflected in URL query parameters.
-- Admin data tables use explicit Previous and Next pagination controls; do not substitute infinite scrolling in admin tables unless a feature spec explicitly says otherwise.
+- Admin data tables use explicit Previous and Next pagination controls with a default page size of 20 rows. Do not add a page-size selector in v1 unless a feature spec explicitly requires one. The FAQ management table/list is the explicit exception: it shows all FAQ entries without pagination and supports drag-and-drop ordering. Do not substitute infinite scrolling in admin tables unless a feature spec explicitly says otherwise.
 - Preserve shadcn-vue/Reka UI keyboard and accessibility behavior while restyling.
 - If visual style or layout is genuinely ambiguous, choose the most consistent low-surprise pattern and record the assumption. If business behavior is ambiguous, do not guess: record it in `.specs/decision-log.md` and ask a targeted question.
 - Record material mockup/spec conflicts and how they were resolved in the handoff/decision log.
@@ -150,6 +150,7 @@ At the end of a task, report:
 - Full refunds only in v1. Wallet refunds are posted once; bank card/IBAN transfers are performed manually outside the app and recorded by an authorized admin. Never log sensitive refund destinations or collect CVV/card-authentication data.
 - If cart/payout/payment requirements conflict, `.specs/decision-log.md` identifies the remaining blocker. Do not infer a resolution from old prose; ask before implementing affected work.
 
+
 ## Content and notifications
 
 - Read `.specs/shop-content/spec.md` and `.specs/notifications/spec.md` before changing public content or notification behavior.
@@ -175,6 +176,7 @@ At the end of a task, report:
 - Monitoring uses self-hosted GlitchTip in Compose plus structured redacted JSON logs, log rotation, correlation IDs and health/readiness endpoints. App startup, readiness, and CI MUST NOT depend on GlitchTip being available or DSNs being configured.
 - Do not report build, test, lockfile, Compose, migrations, Figma inspection or infrastructure verification as passed unless the command/file/service was actually available and checked. The current spec handoff archive does not include all app source, so treat missing files as prerequisites to implement/verify, not proof that the full repository lacks them.
 
+
 ## Runtime operations and deployment invariants
 
 - Node.js 24 LTS + repository-pinned pnpm 12 are required. Use `just` for database lifecycle, checks, deployment and common Compose operations.
@@ -183,6 +185,7 @@ At the end of a task, report:
 - GlitchTip is self-hosted and Sentry-compatible. The SDK must redact PII/secrets; GlitchTip availability and missing local/test DSNs must not block application behavior or CI.
 - An external backup destination is optional for initial operation. Missing backup settings must produce a warning and MUST NOT block CI, `just predeploy-check`, app startup, readiness, or deployment. Never claim backup RPO/RTO coverage active until the destination and restoration path are configured and tested.
 - The initial FAQ list is empty; never seed FAQ rows. Deleting all FAQs must remain effective after restarts and deployment.
+
 
 ## Localization contract
 

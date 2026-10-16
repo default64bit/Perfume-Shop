@@ -95,12 +95,24 @@ When a perfume is first created, the system SHOULD generate the initial slug fro
 
 ### Requirement: Product images
 
-An admin MUST be able to upload and manage up to 10 images per perfume. Accepted formats are JPEG, PNG, and WebP, and each uploaded file MUST be no larger than 10 MiB. The admin MUST be able to reorder the images and select one primary image. Each image MUST have Persian and English alt text before publication. Upload validation MUST be enforced on the server and MUST NOT rely solely on client-provided MIME type or size metadata. Images are stored through the project's approved S3-compatible RustFS storage integration; endpoint, credential, bucket, URL, and lifecycle details are specified in the technical/storage contract.
+An admin MUST be able to upload and manage up to 10 images per perfume. Accepted formats are JPEG, PNG, and WebP, and each uploaded file MUST be no larger than 10 MiB. The admin MUST be able to reorder the images and select one primary image. Each image MUST have Persian and English alt text before publication. A published perfume MUST never end a committed operation with zero images or without exactly one primary image. If the primary image is removed while other images remain, the first remaining image in saved order MUST become primary automatically unless the admin selects another primary in the same operation. The final image MUST NOT be removed from a published perfume unless a replacement image is added in the same atomic operation or the perfume is first moved out of the published lifecycle. Upload validation MUST be enforced on the server and MUST NOT rely solely on client-provided MIME type or size metadata. Images are stored through the project's approved S3-compatible RustFS storage integration; endpoint, credential, bucket, URL, and lifecycle details are specified in the technical/storage contract.
 
 #### Scenario: Admin orders product images
 
 - **WHEN** an authorized admin reorders images or selects a primary image
 - **THEN** the next public product read uses the saved order and primary image
+
+#### Scenario: Primary image is removed from a published perfume
+
+- **GIVEN** a published perfume has more than one image and its primary image is removed
+- **WHEN** the image change is committed
+- **THEN** the first remaining image in saved order becomes primary unless another remaining image was explicitly selected in the same operation
+
+#### Scenario: Admin tries to remove the final image from a published perfume
+
+- **GIVEN** a published perfume has exactly one image and no replacement is provided
+- **WHEN** the admin attempts to remove that image while keeping the perfume published
+- **THEN** the operation is rejected and the published perfume retains its image and primary-image invariant
 
 #### Scenario: Invalid image is uploaded
 
