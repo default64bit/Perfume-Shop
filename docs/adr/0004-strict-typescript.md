@@ -1,6 +1,6 @@
 # ADR-0004: Strict TypeScript and end-to-end types
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-10-15
 
 ## Context

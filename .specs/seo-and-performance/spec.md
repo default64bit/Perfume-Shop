@@ -22,7 +22,7 @@ Product, category, and about pages MUST be server-rendered (Nuxt SSR) for both S
 
 ### Requirement: Responsive images
 
-Images MUST go through `@nuxt/image` with responsive sizing. This package is not currently declared in `package.json`; add it intentionally with a compatible version and update the lockfile before importing it, or revise this requirement before using a different approach.
+Images MUST go through `@nuxt/image` with responsive sizing. `@nuxt/image` is declared in `package.json`. Dependency installation, lockfile generation, and compatibility still require verification in the complete repository before implementation or release.
 
 #### Scenario: A product image is rendered
 
@@ -55,3 +55,8 @@ Core Web Vitals (LCP, CLS, INP) MUST be acceptance criteria on relevant specs, n
 
 - **WHEN** a spec covers a public product, category, or landing page
 - **THEN** LCP, CLS, and INP are part of that spec's acceptance criteria
+
+
+## Privacy/cookie notice policy status
+
+The precise customer-facing notice/consent UX for first-party browser cart storage and anonymous Popular-ranking events is still awaiting owner confirmation in `.specs/decision-log.md`. Do not add third-party analytics or invent a consent-management platform. The data collection and purpose must be described in the bilingual privacy-policy content, and the owner must confirm the desired notice UX before the related ticket is considered implementation-ready. This does not replace any separate legal/privacy review.

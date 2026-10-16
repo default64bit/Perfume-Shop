@@ -18,11 +18,23 @@ services-up:
     docker compose up -d postgres rustfs
 
 services-down:
-    docker compose stop app notification-worker postgres rustfs
+    docker compose stop app notification-worker glitchtip caddy postgres rustfs
 
 # Check/create the target DB only if missing; never drops or resets it.
 db-ensure:
     corepack pnpm db:ensure
+
+# Explicit setup/repair for self-hosted monitoring; this is not a core-app prerequisite.
+monitoring-db-ensure:
+    corepack pnpm monitoring:db:ensure
+
+# Monitoring is optional to shop operation. Failure to initialize/start GlitchTip is warning-only.
+monitoring-up:
+    @docker compose --profile ops run --rm monitoring-db-init && docker compose up -d glitchtip || echo "WARNING: Self-hosted GlitchTip could not be initialized or started; shop operation continues. Check monitoring configuration/logs."
+
+# Report backup-destination readiness without blocking development/CI/deploy.
+backup-status:
+    corepack pnpm backup:status
 
 # Generate a reviewable migration from the current Drizzle schema. Review the output; this does not apply it.
 db-generate name="schema-change":
@@ -65,9 +77,11 @@ storage-ensure:
 # Daily development startup.
 up: db-prepare storage-ensure
     docker compose up -d app notification-worker
+    @just monitoring-up
 
 dev: db-prepare storage-ensure
     docker compose up -d notification-worker
+    @just monitoring-up
     corepack pnpm dev
 
 # Quality gates. `predeploy-check` is non-mutating and must never migrate/seed a production DB.
@@ -94,6 +108,7 @@ build:
 
 predeploy-check:
     @if [ "${APP_ENV:-}" = "production" ]; then echo "Run predeploy-check in CI or a non-production checkout, never on the production host"; exit 1; fi
+    just backup-status
     just db-check
     just lint
     just typecheck
@@ -103,16 +118,22 @@ predeploy-check:
     just test-e2e
     @echo "Pre-deploy checks passed. No production migrations or seeds were run."
 
-# VPS deploy. CI/predeploy checks happen before the release. Require explicit approval and a confirmed backup.
+# VPS deploy. Missing external backup configuration is visible but never blocks deployment.
 deploy:
     @if [ "${APP_ENV:-}" != "production" ]; then echo "Refusing deploy unless APP_ENV=production is explicitly set"; exit 1; fi
     @if [ "${DEPLOY_APPROVED:-}" != "YES" ]; then echo "Refusing deploy unless DEPLOY_APPROVED=YES is explicitly set after CI checks passed"; exit 1; fi
-    @if [ "${BACKUP_CONFIRMED:-}" != "YES" ]; then echo "Refusing deploy unless BACKUP_CONFIRMED=YES is explicitly set after DB + RustFS backup confirmation"; exit 1; fi
+    @if [ -z "${SITE_DOMAIN:-}" ] || [ "${SITE_DOMAIN:-}" = "shop.example.com" ]; then echo "Set SITE_DOMAIN to the real production hostname before enabling Caddy/HTTPS"; exit 1; fi
+    @if [ -z "${MEDIA_DOMAIN:-}" ] || [ "${MEDIA_DOMAIN:-}" = "media.example.com" ] || [ -z "${ERRORS_DOMAIN:-}" ] || [ "${ERRORS_DOMAIN:-}" = "errors.example.com" ]; then echo "Set real MEDIA_DOMAIN and ERRORS_DOMAIN values before production deploy"; exit 1; fi
+    @if [ -z "${ACME_EMAIL:-}" ] || [ "${ACME_EMAIL:-}" = "admin@example.com" ]; then echo "Set ACME_EMAIL for Let's Encrypt certificate notifications"; exit 1; fi
+    @if [ "${NUXT_PUBLIC_SITE_URL:-}" != "https://${SITE_DOMAIN}" ]; then echo "Set NUXT_PUBLIC_SITE_URL=https://${SITE_DOMAIN} in production .env"; exit 1; fi
+    @if [ "${NUXT_PUBLIC_MEDIA_BASE_URL:-}" != "https://${MEDIA_DOMAIN}/${NUXT_S3_PUBLIC_BUCKET:-perfume-public}" ]; then echo "Set NUXT_PUBLIC_MEDIA_BASE_URL=https://${MEDIA_DOMAIN}/${NUXT_S3_PUBLIC_BUCKET:-perfume-public} in production .env"; exit 1; fi
+    just backup-status
     docker compose --profile ops build app notification-worker migrate seed storage-init
     docker compose --profile ops run --rm migrate
     docker compose --profile ops run --rm seed
     docker compose --profile ops run --rm storage-init
-    docker compose up -d app notification-worker
+    docker compose --profile edge up -d --build app notification-worker caddy
+    @just monitoring-up
     just deploy-verify
 
 deploy-verify:

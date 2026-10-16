@@ -11,14 +11,14 @@ Use `just --list` to see commands. Important workflows:
 - `just install`: install dependencies and create/update `pnpm-lock.yaml` during setup.
 - `just ci-install`: reproducible install from a committed lockfile (`pnpm install --frozen-lockfile`).
 - `just services-up`: start only PostgreSQL and RustFS.
-- `just db-prepare`: start dependencies, ensure the configured database exists, apply committed pending migrations, run idempotent/versioned seeds that remain due, then prepare Nuxt-generated types and typecheck.
+- `just db-prepare`: start core dependencies, ensure the app database exists, apply committed pending migrations, run idempotent/versioned seeds that remain due, then prepare Nuxt-generated types and typecheck. GlitchTip database initialization is a separate best-effort `just monitoring-up` workflow and is not part of core database preparation.
 - `just db-generate <name>`: produce a new migration from the Drizzle schema. Review and commit the migration; generation MUST NOT auto-apply it.
 - `just db-migrate`: apply already generated and committed pending migrations. Safe to repeat.
 - `just db-seed`: apply versioned seeds that have not completed; safe to repeat. Seed data must never override admin edits or restore deleted FAQs after an initial seed version has completed.
 - `just db-types`: Nuxt generated types + `nuxt typecheck`. Drizzle types are inferred from schema definitions; there is no separate generated ORM client.
 - `just storage-ensure`: ensure configured RustFS buckets and public-media policy exist. This uses RustFS bootstrap/admin credentials and MUST NOT pass those credentials into the app service.
 - `just predeploy-check`: run migration-chain consistency, lint, typecheck, unit/integration tests, production build, and critical Playwright checks in CI or a non-production checkout. It is non-mutating and refuses `APP_ENV=production`.
-- `just deploy`: on the VPS, requires `APP_ENV=production`, `DEPLOY_APPROVED=YES`, and `BACKUP_CONFIRMED=YES`; builds the selected commit images, runs one-shot migration, versioned-seed, and storage-initialization jobs, updates web/worker services, and verifies liveness/public storefront. Run `just predeploy-check` in CI or a non-production checkout first.
+- `just deploy`: on the VPS, requires `APP_ENV=production`, `DEPLOY_APPROVED=YES`, real shop/media/errors domains, ACME email, and HTTPS-matching public URLs; reports backup readiness non-blockingly, builds selected commit images, runs application migration, versioned-seed, and storage-initialization jobs, starts/updates web, worker, and Caddy, attempts GlitchTip initialization/start separately on a best-effort basis, then verifies app liveness/readiness and the public storefront. It MUST NOT require `BACKUP_CONFIRMED` or a configured external backup destination. Run `just predeploy-check` in CI or a non-production checkout first.
 
 The `just db-push-local` command is for disposable local prototyping only and requires `APP_ENV=local` to be explicitly set. It MUST NOT be used in staging/production and MUST NOT replace reviewed migrations. Direct `db:push` package scripts are intentionally omitted.
 
@@ -27,7 +27,7 @@ The `just db-push-local` command is for disposable local prototyping only and re
 1. Compose starts PostgreSQL with a persistent named volume. On fresh volume initialization, the Postgres entrypoint creates the initial database and `scripts/postgres/10-create-app-role.sh` provisions a dedicated app role.
 2. `scripts/db/ensure-database.mjs` requires the explicit `DATABASE_ADMIN_URL` maintenance connection, checks `pg_database`, and creates the target database only when it is missing. It never drops or recreates a database. The application role cannot create databases.
 3. `drizzle-kit migrate` applies committed pending migrations using Drizzle's migration journal. If the database is current, no change is made.
-4. Seed versions are recorded in the database. Each seed is transactional and idempotent. Machine-owned reference records use stable keys and conflict-safe inserts. User/admin-editable data is not overwritten by rerunning seed code. FAQ seed data is never reintroduced after its one-time seed version has completed.
+4. Seed versions are recorded in the database. Each seed is transactional and idempotent. Machine-owned reference records use stable keys and conflict-safe inserts. User/admin-editable data is not overwritten by rerunning seed code. FAQ content is never seeded; the initial list is empty and entries are created only by an admin.
 5. `db:types` does not generate an ORM client; it prepares Nuxt type artifacts and typechecks inferred types from the source schema.
 
 `just db-prepare` MUST stop immediately if any step fails. It MUST NOT silently create migrations from unreviewed schema changes, delete data, reset volumes, or apply destructive schema changes.
@@ -39,7 +39,7 @@ The `just db-push-local` command is for disposable local prototyping only and re
 - `postgres`: PostgreSQL 18.x using a persistent named volume; application uses a dedicated DB role, not the cluster superuser.
 - `rustfs`: pinned RustFS 1.0.x version, S3 endpoint on internal network, persistent data/log volumes. Console and host bindings are loopback-only.
 - `migrate`, `seed`, and `storage-init`: one-shot Compose `ops` profile services.
-- Self-hosted error-monitoring services will be added after explicit owner approval of the product/stack; until then JSON logs, log rotation, redaction, and health checks are mandatory.
+- GlitchTip is included as an optional-to-core-operation self-hosted Compose service. JSON logs, log rotation, redaction, and app health checks remain mandatory even when GlitchTip is unavailable. Its DB initialization/start is best effort and must not block the shop. The Caddy `edge` profile exposes the shop, public media path, and GlitchTip UI over HTTPS using Let’s Encrypt certificates with persistent renewal state.
 
 Compose services use bounded Docker `json-file` log rotation (10 MiB per file, 5 files per service) so container logs cannot grow without bound. Compose secrets use `.env` only for local development and server-provisioned environment/secret files in production. `.env.example` contains placeholders only. Do not publish PostgreSQL, S3 API, or RustFS console publicly. Browser-facing media uses `NUXT_PUBLIC_MEDIA_BASE_URL`; the server's S3 endpoint is internal (`http://rustfs:9000`).
 
@@ -51,11 +51,19 @@ A private bucket stores pending/draft assets. A public bucket stores only approv
 
 1. Build the immutable app/tooling images from a commit and the committed `pnpm-lock.yaml`.
 2. Run lint, typecheck, unit/component tests, PostgreSQL integration tests, `drizzle-kit check`, build, dependency/security scanning, and critical Playwright/A11y flows.
-3. Verify PostgreSQL and RustFS backups and the restore procedure.
+3. Run `just backup-status`. If the external destination is not configured, emit a non-blocking warning and continue; do not state that off-host backup/RPO/RTO targets are active. If configured, verify the latest PostgreSQL/RustFS backup and restore status.
 4. Run the one-shot migration container against the production database. Do not start a new app version if migration fails.
 5. Apply versioned seed changes and idempotently initialize RustFS buckets/policies; then update web and notification-worker containers.
 6. Wait for liveness/readiness checks; verify public pages, database connectivity, private-bucket access, notification-worker health, and critical auth/checkout/payment flows. The included deployment smoke script checks liveness, readiness (database + private-bucket access), and the public root; it does not replace the full E2E suite.
 7. Keep previous image tags available for rollback. Database changes must use expand/contract so rolling back the app does not require destructive schema rollback.
+
+## Backup readiness behavior
+
+A missing off-host backup destination is deliberately non-blocking. CI, pre-deploy checks, Compose startup, application readiness, and deployment must continue. The status command prints a warning; it never fakes backup success. When an S3-compatible destination is configured, the approved pgBackRest/PITR and object-backup jobs still require implementation and a successful restore drill before backup coverage is reported as active.
+
+## HTTPS / monitoring bootstrap
+
+Set `SITE_DOMAIN`, `MEDIA_DOMAIN`, `ERRORS_DOMAIN`, `ACME_EMAIL`, and matching public URL values in deployment secrets. DNS for all three domains must point to the VPS, and TCP ports 80/443 must be reachable for Let’s Encrypt issuance and renewal. `just deploy` enables the Caddy `edge` profile. After the GlitchTip database is provisioned, follow the one-time GlitchTip admin bootstrap, disable registrations, set up the application project, and configure client/server DSNs. Do not expose the GlitchTip direct port to the internet.
 
 ## Honest limitations for the current handoff archive
 

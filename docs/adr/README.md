@@ -8,27 +8,27 @@ An ADR captures one architecturally significant decision: the context, the choic
 - Copy `0000-template.md` to start a new one. Open it as a PR so the team reviews the decision, not just the code.
 - Status flow: `Proposed` → `Accepted` → (`Deprecated` | `Superseded by ADR-NNNN`).
 - Never edit an accepted ADR's decision. Write a new ADR that supersedes it and link both ways.
-- Write an ADR when a choice is expensive to reverse, affects more than one area, or a new teammate would ask "why did we do it this way?".
+- Write an ADR when a choice is expensive to reverse, affects more than one area, or a new teammate would ask “why did we do it this way?”.
 
 ## Index
 
-| #    | Title                                                    | Status   |
-| ---- | -------------------------------------------------------- | -------- |
-| 0001 | Record architecture decisions                            | Proposed |
-| 0002 | Nuxt 4 with the `app/`, `server/`, `shared/` layout      | Proposed |
-| 0003 | Feature-oriented organization                            | Proposed |
-| 0004 | Strict TypeScript and end-to-end types                   | Proposed |
-| 0005 | Layered server architecture                              | Proposed |
+|    # | Title                                                    | Status   |
+| ---: | -------------------------------------------------------- | -------- |
+| 0001 | Record architecture decisions                            | Accepted |
+| 0002 | Nuxt 4 with the `app/`, `server/`, `shared/` layout      | Accepted |
+| 0003 | Feature-oriented organization                            | Accepted |
+| 0004 | Strict TypeScript and end-to-end types                   | Accepted |
+| 0005 | Layered server architecture                              | Accepted |
 | 0006 | PostgreSQL with Drizzle ORM                              | Accepted |
 | 0007 | Database migration workflow                              | Accepted |
-| 0008 | Schema validation at every boundary                      | Proposed |
-| 0009 | API design conventions                                   | Proposed |
+| 0008 | Schema validation at every boundary                      | Accepted |
+| 0009 | API design conventions                                   | Accepted |
 | 0010 | Authentication and authorization                         | Accepted |
 | 0011 | Data fetching and state management                       | Accepted |
-| 0012 | UI: Tailwind CSS v4 and shadcn-vue, isolated surfaces    | Accepted |
+| 0012 | UI architecture with Tailwind CSS v4 and shadcn-vue      | Accepted |
 | 0013 | Rendering strategy with route rules                      | Accepted |
 | 0014 | Configuration and secrets                                | Accepted |
-| 0015 | Error handling, logging, observability                   | Proposed |
+| 0015 | Error handling, logging, observability                   | Accepted |
 | 0016 | Security baseline                                        | Accepted |
 | 0017 | Testing strategy                                         | Accepted |
 | 0018 | Code quality tooling and git workflow                    | Accepted |
@@ -37,7 +37,7 @@ An ADR captures one architecturally significant decision: the context, the choic
 | 0021 | Provider-agnostic payment gateway interface              | Accepted |
 | 0022 | Durable notification delivery with Telegram admin alerts | Accepted |
 
-ADRs 0006, 0007, 0010–0014, and 0016–0022 are Accepted. ADR-0015 remains Proposed until the owner selects the self-hosted monitoring product; its logging/redaction baseline is accepted. ADRs 0001–0005 and 0008–0009 remain proposed architectural guidance and should be accepted/reconciled during the final ADR pass before the first code tickets are issued.
+All ADRs 0001–0022 are Accepted. ADR-0003 is reconciled with ADR-0012: feature-oriented organization coexists with the dedicated `components/ui/`, `components/design-system/`, `components/shop/`, and `components/admin/` folders. ADR-0015 records GlitchTip as the selected self-hosted monitoring stack; ADR-0020 records Caddy/Let’s Encrypt and explicitly non-blocking optional external backups. Future changes to accepted decisions must be made by a new superseding ADR.
 
 ## Implementation references
 

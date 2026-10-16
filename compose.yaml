@@ -73,12 +73,15 @@ services:
       NUXT_S3_SECRET_KEY: ${NUXT_S3_SECRET_KEY:?Set least-privilege NUXT_S3_SECRET_KEY in .env}
       NUXT_S3_PRIVATE_BUCKET: ${NUXT_S3_PRIVATE_BUCKET:-perfume-private}
       NUXT_S3_PUBLIC_BUCKET: ${NUXT_S3_PUBLIC_BUCKET:-perfume-public}
-      NUXT_REFUND_DESTINATION_ENCRYPTION_KEY: ${NUXT_REFUND_DESTINATION_ENCRYPTION_KEY:?Set NUXT_REFUND_DESTINATION_ENCRYPTION_KEY in .env}
+      NUXT_REFUND_DESTINATION_ENCRYPTION_KEY: ${NUXT_REFUND_DESTINATION_ENCRYPTION_KEY:?Set NUXT_REFUND_DESTINATION_ENCRYPTION_KEY
+        in .env}
       NUXT_PUBLIC_SITE_URL: ${NUXT_PUBLIC_SITE_URL:?Set production site URL}
       NUXT_PUBLIC_MEDIA_BASE_URL: ${NUXT_PUBLIC_MEDIA_BASE_URL:?Set browser-reachable public media URL}
       NUXT_SMS_PROVIDER: ${NUXT_SMS_PROVIDER:-disabled}
       NUXT_TELEGRAM_BOT_TOKEN: ${NUXT_TELEGRAM_BOT_TOKEN:-}
       NUXT_TELEGRAM_WEBHOOK_SECRET: ${NUXT_TELEGRAM_WEBHOOK_SECRET:-}
+      NUXT_PUBLIC_GLITCHTIP_DSN: ${NUXT_PUBLIC_GLITCHTIP_DSN:-}
+      NUXT_GLITCHTIP_SERVER_DSN: ${NUXT_GLITCHTIP_SERVER_DSN:-}
     ports:
     - 127.0.0.1:${APP_HOST_PORT:-3000}:3000
     depends_on:
@@ -123,7 +126,8 @@ services:
       NUXT_S3_SECRET_KEY: ${NUXT_S3_SECRET_KEY:?Set least-privilege NUXT_S3_SECRET_KEY in .env}
       NUXT_S3_PRIVATE_BUCKET: ${NUXT_S3_PRIVATE_BUCKET:-perfume-private}
       NUXT_S3_PUBLIC_BUCKET: ${NUXT_S3_PUBLIC_BUCKET:-perfume-public}
-      NUXT_REFUND_DESTINATION_ENCRYPTION_KEY: ${NUXT_REFUND_DESTINATION_ENCRYPTION_KEY:?Set NUXT_REFUND_DESTINATION_ENCRYPTION_KEY in .env}
+      NUXT_REFUND_DESTINATION_ENCRYPTION_KEY: ${NUXT_REFUND_DESTINATION_ENCRYPTION_KEY:?Set NUXT_REFUND_DESTINATION_ENCRYPTION_KEY
+        in .env}
       NUXT_SMS_PROVIDER: ${NUXT_SMS_PROVIDER:-disabled}
       NUXT_TELEGRAM_BOT_TOKEN: ${NUXT_TELEGRAM_BOT_TOKEN:-}
       NUXT_TELEGRAM_WEBHOOK_SECRET: ${NUXT_TELEGRAM_WEBHOOK_SECRET:-}
@@ -211,6 +215,101 @@ services:
       options:
         max-size: 10m
         max-file: '5'
+  monitoring-db-init:
+    profiles:
+    - ops
+    build:
+      context: .
+      target: tools
+    image: perfume-shop-tools:${APP_IMAGE_TAG:-local}
+    command:
+    - corepack
+    - pnpm
+    - monitoring:db:ensure
+    environment:
+      DATABASE_ADMIN_URL: ${DATABASE_ADMIN_URL_DOCKER:-}
+      GLITCHTIP_DB_NAME: ${GLITCHTIP_DB_NAME:-glitchtip}
+      GLITCHTIP_DB_USER: ${GLITCHTIP_DB_USER:-glitchtip_app}
+      GLITCHTIP_DB_PASSWORD: ${GLITCHTIP_DB_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+    - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+  glitchtip:
+    image: ${GLITCHTIP_IMAGE:-glitchtip/glitchtip:v6.2.6}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${GLITCHTIP_DATABASE_URL_DOCKER:-}
+      SECRET_KEY: ${GLITCHTIP_SECRET_KEY:-}
+      PORT: '8000'
+      GLITCHTIP_DOMAIN: ${GLITCHTIP_DOMAIN:-http://127.0.0.1:8000}
+      EMAIL_URL: consolemail://
+      DEFAULT_FROM_EMAIL: ${GLITCHTIP_FROM_EMAIL:-errors@example.com}
+      ENABLE_USER_REGISTRATION: 'False'
+      GLITCHTIP_EMBED_WORKER: 'True'
+      GLITCHTIP_EVENT_RETENTION_DAYS: ${GLITCHTIP_EVENT_RETENTION_DAYS:-90}
+      ALLOWED_HOSTS: ${GLITCHTIP_ALLOWED_HOSTS:-localhost,127.0.0.1,glitchtip,errors.example.com}
+      CSRF_TRUSTED_ORIGINS: ${GLITCHTIP_DOMAIN:-http://127.0.0.1:8000}
+    ports:
+    - 127.0.0.1:${GLITCHTIP_HOST_PORT:-8000}:8000
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+    - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2.10.2-alpine}
+    profiles:
+    - edge
+    restart: unless-stopped
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
+      SITE_DOMAIN: ${SITE_DOMAIN:-shop.example.com}
+      MEDIA_DOMAIN: ${MEDIA_DOMAIN:-media.example.com}
+      ERRORS_DOMAIN: ${ERRORS_DOMAIN:-errors.example.com}
+      NUXT_S3_PUBLIC_BUCKET: ${NUXT_S3_PUBLIC_BUCKET:-perfume-public}
+    ports:
+    - 80:80
+    - 443:443
+    - 443:443/udp
+    volumes:
+    - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    - caddy-data:/data
+    - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+      rustfs:
+        condition: service_started
+    networks:
+    - backend
+    healthcheck:
+      test:
+      - CMD
+      - caddy
+      - validate
+      - --config
+      - /etc/caddy/Caddyfile
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
 networks:
   backend:
     driver: bridge
@@ -218,3 +317,5 @@ volumes:
   postgres-data: null
   rustfs-data: null
   rustfs-logs: null
+  caddy-data: null
+  caddy-config: null

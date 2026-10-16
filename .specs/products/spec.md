@@ -125,7 +125,7 @@ Every published perfume MUST have one gender value (`women`, `men`, or `both`), 
 
 ### Requirement: Global bottle sizes and prices
 
-Bottle sizes are managed as one global list, not per perfume. The initial enabled sizes are **10, 20, 30, 50, and 100 ml**. Every published perfume MUST have a positive integer-Toman price for every globally enabled size. An authorized admin MUST be able to stage an additional global size and provide a valid price for every existing perfume. A new size MUST become enabled and purchasable only when every existing perfume has a valid price for it; activating a partially priced size is forbidden. The size/price activation MUST be atomic from the shopper's perspective. A size that is not globally enabled MUST NOT be offered.
+Bottle sizes are managed as one global list, not per perfume. The initial enabled sizes are **10, 20, 30, 50, and 100 ml**. Each perfume-size combination has one current selling price. V1 MUST NOT provide a separate sale/compare-at price or scheduled/automatic product markdown. Price reductions are applied only through the approved discount-code system. Every published perfume MUST have a positive integer-Toman price for every globally enabled size. An authorized admin MUST be able to stage an additional global size and provide a valid price for every existing perfume. A new size MUST become enabled and purchasable only when every existing perfume has a valid price for it; activating a partially priced size is forbidden. The size/price activation MUST be atomic from the shopper's perspective. A size that is not globally enabled MUST NOT be offered.
 
 #### Scenario: A new size is incompletely priced
 

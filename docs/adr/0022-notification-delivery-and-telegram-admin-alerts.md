@@ -9,7 +9,7 @@
 
 V1 needs customer order SMS notifications, a persisted in-system admin notification inbox, and an opt-in Telegram Bot for admin attention alerts. Notification transport failure must not change committed order/payment/refund state. Repeated gateway callbacks or duplicate state-transition requests must not produce duplicate logical notifications. Telegram subscription must verify phone ownership and active admin status.
 
-## Proposed decision
+## Decision
 
 Use a durable, idempotent notification-event/outbox record created transactionally with the business event where feasible. Channel delivery (SMS and Telegram) is performed after the domain transaction commits. Track per-channel delivery attempts/results independently from the source business state. Use an idempotency key derived from the source transition/event and channel. Retry transient channel failures with bounded backoff without duplicating the logical notification. Persist in-system admin notifications as the durable source for dashboard/inbox UX.
 
@@ -28,6 +28,10 @@ Customer OTP is a separate authentication flow and is not routed through this no
 - **Fire-and-forget asynchronous calls without persisted state:** rejected because process restarts could lose notifications and failures would be difficult to observe.
 - **Use Telegram as the sole admin task tracker:** rejected because not every admin will subscribe and the application needs an authoritative in-system queue.
 
-## Open implementation details
+## Implementation constraints and verification
 
-The exact worker mechanism (Nitro task/queue/worker), retry schedule, event retention, and failed-delivery UI must be selected during the technical-readiness round. The product behavior is specified in `.specs/notifications/spec.md` and must not be changed by that implementation choice.
+- Use the dedicated Compose notification-worker process from the same repository; do not send external notifications inline inside the business transaction.
+- The PostgreSQL outbox is the durable source. Implement safe row claims/leases, graceful shutdown, recovery after process restarts, per-channel state, and stable idempotency keys.
+- Use the approved maximum of five total delivery attempts with bounded exponential backoff for transient SMS/Telegram transport failures. Zarinpal verification is outside this retry policy and MUST NOT be retried automatically.
+- Delivery failures must remain visible in structured logs and an operational health/status surface. A failed external delivery must not roll back the source business mutation.
+- Before release, test duplicate source events, worker crash/restart, provider timeout, exhausted attempts, Telegram unsubscribe/rebind, and sensitive-data redaction. Exact retention duration for completed outbox/delivery records is a policy question tracked separately; do not delete records based on an invented period.

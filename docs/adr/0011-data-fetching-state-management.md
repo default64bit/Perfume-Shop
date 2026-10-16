@@ -5,7 +5,7 @@
 
 ## Context
 
-The constitution requires Vue Query for API-backed server state. `@tanstack/vue-query` is not yet in the current `package.json`; add it intentionally with a compatible version and update the lockfile before implementation. Nuxt SSR still needs a deliberate hydration/dehydration strategy so server-rendered data is reused on the client rather than immediately fetched twice.
+The constitution requires Vue Query for API-backed server state, and `@tanstack/vue-query` is declared in `package.json`. Dependency installation and lockfile compatibility remain unverified in the supplied handoff. Nuxt SSR still needs a deliberate hydration/dehydration strategy so server-rendered data is reused on the client rather than immediately fetched twice.
 
 ## Decision
 

@@ -2,5 +2,5 @@
 # Keep this allowlist narrow; review any new install-script request during dependency updates.
 allowBuilds:
   esbuild: true
-  "@parcel/watcher": true
+  '@parcel/watcher': true
   sharp: true

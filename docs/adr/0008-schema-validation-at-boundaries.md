@@ -1,6 +1,6 @@
 # ADR-0008: Schema validation at every boundary
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-10-15
 
 ## Context

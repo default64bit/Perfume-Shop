@@ -41,7 +41,12 @@ The landing page MUST show saved FAQ entries in the saved admin-defined order. I
 
 An admin with `manage-shop-content` MUST be able to view all FAQ entries in one table/list with **no pagination**, create an entry through a form, edit an entry, delete an entry, and reorder entries by drag and drop. A newly created entry MUST be appended to the end of the current order. Reordering MUST persist only after the server accepts the new complete order and MUST remain stable after refresh.
 
-All saved FAQ entries are immediately public after server-side validation. V1 MUST NOT introduce FAQ draft, hidden, or publish states or a separate publish action. FAQ questions and answers MUST have Persian and English versions before they can be saved. An initial installation MAY seed the four suggested starter FAQ entries (what the shop is, how to place an order, how to track an order, and how to choose a perfume). Seed execution MUST be versioned/idempotent and MUST NOT recreate FAQ entries deleted by an admin during a later deploy or seed run. Admins may delete every FAQ entry. If the list is empty, the public landing page MUST omit the FAQ section and its heading/spacing rather than showing an empty section or placeholder. There is no protection rule for starter FAQ entries.
+All saved FAQ entries are immediately public after server-side validation. V1 MUST NOT introduce FAQ draft, hidden, or publish states or a separate publish action. FAQ questions and answers MUST have Persian and English versions before they can be saved. The initial FAQ list MUST be empty. Database seed scripts MUST NEVER create FAQ rows, including on first installation. Admins may delete every FAQ entry. If the list is empty, the public landing page MUST omit the FAQ section and its heading/spacing rather than showing an empty section or placeholder. There is no mandatory topic coverage; FAQ content is entirely admin-managed.
+
+#### Scenario: Initial installation has no FAQ content
+
+- **WHEN** a new environment is initialized and its database seeds run
+- **THEN** no FAQ rows are created and the public landing page omits the FAQ section until an admin adds an entry
 
 #### Scenario: Admin adds an FAQ
 
@@ -98,4 +103,4 @@ All content changes MUST be server-authorized using `manage-shop-content`; hidin
 
 - **WHEN** an authorized admin deletes the last saved FAQ entry
 - **THEN** the FAQ table is empty and the public landing page renders no FAQ section, heading, placeholder, or empty-state block
-- **AND** subsequent deployments and idempotent seed runs do not recreate deleted FAQ entries
+- **AND** subsequent deployments, seed runs, and migration replays do not create or recreate FAQ entries

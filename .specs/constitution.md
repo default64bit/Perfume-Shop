@@ -380,3 +380,11 @@ this constitution.
 - `.specs/shop-content/spec.md` owns the limited bilingual About, FAQ, policy, contact, and social configuration behavior. The homepage layout/order is fixed; do not implement a general page builder.
 - `.specs/notifications/spec.md` owns customer order SMS, admin in-system notification queues, and Telegram Bot subscriptions. OTP stays in `.specs/authentication/spec.md`. Notification transport must not control or roll back domain state.
 - All new Telegram subscriptions must verify the sender owns the shared phone contact and that the canonical phone maps to an active admin account. A typed phone alone cannot authorize subscription.
+
+
+## Runtime operations addendum (v1)
+
+- The v1 Linux VPS deployment uses Docker Compose for Nuxt, notification worker, PostgreSQL, RustFS, GlitchTip and Caddy. Caddy is the only public ingress and uses Let's Encrypt certificates with persistent automatic-renewal state.
+- Self-hosted GlitchTip is selected for exception monitoring. Application behavior, readiness and CI must remain functional when GlitchTip or DSN configuration is absent; error reporting is best effort and must be privacy-scrubbed.
+- External backups are a required future operational capability but the destination is intentionally configurable later. Missing backup destination configuration is a non-blocking warning and must not fail CI, local operation, app startup, or deploy. Do not assert target RPO/RTO is met before the destination is configured and a restore is verified.
+- The initial FAQ dataset is empty; FAQ content is admin-managed and MUST NOT be introduced through database seeds.

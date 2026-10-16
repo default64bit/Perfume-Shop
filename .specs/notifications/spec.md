@@ -27,7 +27,7 @@ V1 MUST support customer SMS notifications for these events:
 
 OTP messages are authentication-only and MUST use the authentication provider flow. Admin SMS and admin email notifications are explicitly out of scope. Each event MUST be generated at most once logically for its source transition. Notification sending MUST be idempotent so callback duplication or a repeated state-transition request does not send duplicate SMS messages. SMS provider errors MUST NOT roll back a successful order/payment/state transition; the notification attempt/result must be recorded for operational visibility and safe retry under a bounded implementation policy.
 
-All customer order SMS MUST be sent to the purchaser's verified account/sign-in phone captured according to the account's verified contact rules. The delivery recipient phone MUST NOT be substituted as the SMS destination, because the recipient may be a gift recipient who did not place the order.
+All customer order SMS MUST be sent to the purchaser's verified account/sign-in phone captured according to the account's verified contact rules. The delivery recipient phone MUST NOT be substituted as the SMS destination, because the recipient may be a gift recipient who did not place the order. The owner has not yet approved the SMS template language-selection or transactional-SMS opt-out policy; until decided, those choices must not be invented by an implementation agent.
 
 #### Scenario: Order becomes paid
 
@@ -97,3 +97,13 @@ Bot subscription changes MUST be audited without storing bot tokens or unnecessa
 ### Requirement: Notification observability and privacy
 
 Notification records MUST capture event type, source entity/transition, destination channel, created/sent/failed timestamps, safe provider result, and correlation/idempotency key. OTP content, provider credentials, and full refund destinations MUST not be stored in notification payloads. Customer SMS content MUST not include full addresses or bank details. Notification transport failure MUST not alter the underlying order, payment, refund, or review state.
+
+
+## Retention and cleanup
+
+The retention period for completed/failed outbox delivery-attempt records and payload details has not yet been approved. Until the owner confirms a duration, implementations MUST NOT add automated destructive cleanup for outbox or delivery-attempt records. The schema, outbox transaction, worker, retry policy, and delivery visibility may be implemented independently. Retention cleanup must preserve idempotency keys and required audit/source-event references; it must never delete the authoritative order, payment, refund, audit, or in-system notification record. The in-system notification inbox is distinct from transport-attempt history and must not be implicitly purged by outbox cleanup.
+
+
+## Owner decisions still required
+
+The owner has not yet approved the language-selection/opt-out policy for transactional customer SMS, the retention duration for external outbox/delivery-attempt records, or the retention duration for audit events. These questions are recorded in `.specs/decision-log.md`. Do not implement SMS language preference/opt-out behavior or destructive notification/audit cleanup until the corresponding decision is approved. Provider-agnostic delivery, the transactional outbox, and bounded transport retries can be implemented without those choices.

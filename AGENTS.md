@@ -145,12 +145,11 @@ At the end of a task, report:
 - Full refunds only in v1. Wallet refunds are posted once; bank card/IBAN transfers are performed manually outside the app and recorded by an authorized admin. Never log sensitive refund destinations or collect CVV/card-authentication data.
 - If cart/payout/payment requirements conflict, `.specs/decision-log.md` identifies the remaining blocker. Do not infer a resolution from old prose; ask before implementing affected work.
 
-
 ## Content and notifications
 
 - Read `.specs/shop-content/spec.md` and `.specs/notifications/spec.md` before changing public content or notification behavior.
 - The homepage's layout/section order is fixed. Do not build a general page builder. The product slider automatically lists newest published perfumes; no admin slider selection/order UI exists. Only the explicitly specified content and FAQ ordering are admin-controlled.
-- FAQ uses a non-paginated admin list/table with drag-and-drop ordering; new entries append to the end and become public immediately after a valid bilingual save. V1 has no FAQ draft/hidden/publish states. An initial versioned seed may provide starter FAQs, but admins may edit or delete any/all entries. Whether initial starter FAQs are seeded is awaiting owner confirmation; the app MUST not enforce mandatory topic coverage. If no entries exist, omit the public FAQ section entirely. About/policy bodies use sanitized constrained rich text; FAQ answers use plain/simple text.
+- FAQ uses a non-paginated admin list/table with drag-and-drop ordering; new entries append to the end and become public immediately after a valid bilingual save. V1 has no FAQ draft/hidden/publish states. The FAQ list starts empty; database seed scripts MUST NOT create FAQ rows. Admins may add/edit/reorder/delete all entries. The app MUST NOT enforce mandatory topic coverage. If no entries exist, omit the public FAQ section entirely. About/policy bodies use sanitized constrained rich text; FAQ answers use plain/simple text.
 - Never render an unconfigured phone, email, physical address, business hour, messaging link, social link, postal tracking code, or tracking URL as a placeholder or invented value.
 - Customer order SMS is distinct from authentication OTP and always goes to the purchaser's verified account phone, not the delivery recipient phone.
 - Cancellation requests for eligible paid/processing orders cannot be withdrawn by shoppers. Pending-payment orders do not have a separate cancellation-request flow and expire if not paid by the deadline.
@@ -168,5 +167,14 @@ At the end of a task, report:
 - Docker Compose deployment uses `app`, `notification-worker`, PostgreSQL, RustFS, and one-shot operational jobs. Keep the database role used at runtime separate from the Postgres cluster superuser. RustFS master/root credentials MUST NOT enter the Nuxt app container; provision and use least-privilege S3 credentials.
 - Never add secrets to the repository or Docker image. `.env.example` only contains placeholders. Do not publish PostgreSQL or RustFS console/S3 endpoints to the public interface; expose the app/media through the HTTPS reverse proxy.
 - SMS provider selection is intentionally deferred; do not choose a provider. Implement provider-independent behavior and a test/mock adapter as needed. Production config validation MUST reject a disabled/mock SMS adapter because OTP/order messages are required.
-- Monitoring must be self-hosted and Compose-managed, but do not add a monitoring product/stack until the owner approves the choice. Structured redacted JSON logs, log rotation, correlation IDs and health/readiness endpoints remain required regardless.
+- Monitoring uses self-hosted GlitchTip in Compose plus structured redacted JSON logs, log rotation, correlation IDs and health/readiness endpoints. App startup, readiness, and CI MUST NOT depend on GlitchTip being available or DSNs being configured.
 - Do not report build, test, lockfile, Compose, migrations, Figma inspection or infrastructure verification as passed unless the command/file/service was actually available and checked. The current spec handoff archive does not include all app source, so treat missing files as prerequisites to implement/verify, not proof that the full repository lacks them.
+
+## Runtime operations and deployment invariants
+
+- Node.js 24 LTS + repository-pinned pnpm 12 are required. Use `just` for database lifecycle, checks, deployment and common Compose operations.
+- `just db-prepare` is idempotent and applies committed migrations only; it must not generate/apply unreviewed migrations or reset data. Drizzle schema types are inferred; `just db-types` prepares Nuxt types and typechecks.
+- The v1 Linux VPS Compose stack includes Nuxt, the notification worker, PostgreSQL, RustFS, GlitchTip and Caddy. Caddy is the only public ingress; Let’s Encrypt uses persistent Caddy data/config volumes for automatic renewal. PostgreSQL/RustFS direct access and the GlitchTip direct port are not public.
+- GlitchTip is self-hosted and Sentry-compatible. The SDK must redact PII/secrets; GlitchTip availability and missing local/test DSNs must not block application behavior or CI.
+- An external backup destination is optional for initial operation. Missing backup settings must produce a warning and MUST NOT block CI, `just predeploy-check`, app startup, readiness, or deployment. Never claim backup RPO/RTO coverage active until the destination and restoration path are configured and tested.
+- The initial FAQ list is empty; never seed FAQ rows. Deleting all FAQs must remain effective after restarts and deployment.

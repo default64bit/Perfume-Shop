@@ -136,7 +136,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 ## Content and settings
 
-- `faqs`: localized question/answer, ordering index, timestamps, no status state. All entries publish immediately. Admins may delete all; empty list means the public FAQ section is omitted. Starter rows are one-time versioned seed content and are not recreated after the seed version completes.
+- `faqs`: localized question/answer, ordering index, timestamps, no status state. All entries publish immediately. Admins may delete all; empty list means the public FAQ section is omitted. The initial FAQ list is empty and FAQ rows are never database seed content.
 - Singleton/config tables (or a documented settings table) store delivery base fee, free-delivery merchandise threshold, optional gift-wrap fee, public contact/social information, homepage/about content, policy page copies, and any configured public tracking URL. Required checkout settings have an explicit configured/completed state; checkout is disabled with an admin-facing setup warning until required fee values are set.
 - Policy content must be approved in both locales before public publication; app code must not invent legal copy.
 

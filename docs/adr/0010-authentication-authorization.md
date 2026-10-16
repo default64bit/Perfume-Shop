@@ -9,7 +9,7 @@ The shop uses phone-number OTP authentication, needs short user/admin session li
 
 ## Decision
 
-- Use `nuxt-auth-utils` to manage protected/sealed session cookies and related Nuxt session integration. Add the package intentionally to `package.json` and the lockfile during tooling readiness.
+- Use `nuxt-auth-utils` to manage protected/sealed session cookies and related Nuxt session integration. The package is declared in `package.json`; the generated lockfile and installed module integration must be verified in the complete repository during tooling readiness.
 - Authentication is phone + OTP only. Passwords are out of v1 scope; do not add password fields, password hashing, or password-reset flows.
 - Persist a server-side session registry in PostgreSQL. The protected cookie contains only minimal session identity/reference data. Store authoritative session creation time, last activity time, revocation status, and user reference in the registry.
 - On every authenticated request, validate the server-side session record and current user enabled/deleted state. Enforce both idle and absolute expiry: regular users 30 minutes idle / 90 days absolute; admins 30 minutes idle / 12 hours absolute. Only extend last activity after a valid authenticated request according to the session policy.

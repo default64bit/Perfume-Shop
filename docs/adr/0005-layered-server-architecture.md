@@ -1,6 +1,6 @@
 # ADR-0005: Layered server architecture
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-10-15
 
 ## Context

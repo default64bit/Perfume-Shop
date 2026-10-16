@@ -1,6 +1,6 @@
 # ADR-0002: Nuxt 4 with the `app/`, `server/`, `shared/` layout
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-10-15
 
 ## Context

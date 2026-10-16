@@ -114,3 +114,8 @@ A signed-in user MUST be able to add, edit, label, choose a default, and remove 
 
 - **WHEN** a user marks one saved address as default
 - **THEN** that address becomes the only default address for that user
+
+
+## Account deletion policy status
+
+Customer-initiated account deletion is not yet specified. The canonical `.specs/decision-log.md` asks whether v1 should have self-service deletion, a support-request/manual process, or no customer-facing deletion request flow. Do not add a customer self-service deletion UI/API or invent data anonymization/retention behavior until the owner answers. Existing admin disable/delete behavior does not imply a customer self-service deletion feature.

@@ -11,7 +11,7 @@
 
 - `just` is the supported command entry point for repeated developer, database, pre-deploy, and release operations. Package scripts remain the underlying portable operations; `justfile` sequences them and performs readiness checks.
 - `just db-prepare` is idempotent: ensure the target database exists, apply only committed pending migrations, run versioned/idempotent seeds that have not yet run, then prepare Nuxt types and typecheck.
-- Seed runs are versioned and recorded. A completed seed version is not reapplied merely because an admin later deletes or edits admin-managed content. In particular, FAQ starter rows must not be reinserted after the owner/admin deletes them.
+- Seed runs are versioned and recorded. A completed seed version is not reapplied merely because an admin later deletes or edits admin-managed content. FAQ rows are never seeded: the initial list is empty and content is created only through the admin UI.
 - Drizzle infers schema TypeScript types directly from source schema modules; there is no generated Prisma-style database client. `db:types` means Nuxt type preparation plus typechecking of inferred Drizzle types.
 - The workflow MUST NOT silently generate a migration and immediately apply it. Schema changes first create a reviewable migration using `just db-generate <name>`, then a reviewer inspects and commits it. `just db-migrate` applies committed pending migrations only.
 - `drizzle-kit push` is limited to disposable local prototyping and MUST NOT be used by pre-deploy/production commands.

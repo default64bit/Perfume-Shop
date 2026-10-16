@@ -136,9 +136,11 @@ The v1 browser-facing API is implemented directly by Nuxt Nitro under `server/ap
 
 The current Drizzle setup uses `server/utils/db.ts` with an auto-imported `useDb()`. To follow ADR-0005 and ADR-0006, move the pool and drizzle instance to `server/database/client.ts`, export `db`, and import it explicitly in repositories only. The schema path in `drizzle.config.ts` stays `./server/database/schema.ts` until you split it into `schema/` (then point it at `./server/database/schema`).
 
+
 ## Wallet, discounts, and payments
 
 The canonical wallet, discount, and payment contracts are `.specs/wallet/spec.md`, `.specs/discounts/spec.md`, and `.specs/payments/spec.md`, with the domain vocabulary in `CONTEXT.md`. All provider integrations must conform to ADR-0021. Order/payment settlement, wallet holds/ledger entries, and discount reservations must be concurrency-safe and idempotent. Do not duplicate business rules in route handlers.
+
 
 ## Administrative audit trail
 
@@ -150,4 +152,9 @@ Use Node 24 LTS and repository-pinned pnpm 12.14.0. `justfile` is the supported 
 
 The database workflow creates a DB only if missing, applies committed migrations only, runs versioned/idempotent seeds only when due, and performs Nuxt type preparation/typechecking. Drizzle schema types are inferred from schema definitions; do not create a fake generated client step. `drizzle-kit push` remains local prototype-only.
 
-Self-hosted monitoring is required to be in Compose; the product/stack selection remains awaiting owner approval. The SMS provider is intentionally deferred, with a provider-agnostic adapter contract and a production go-live gate until a real provider is selected/configured.
+Self-hosted GlitchTip is approved and deployed through Compose, with Sentry-compatible client/server error capture and structured redacted JSON logs. The SMS provider is intentionally deferred, with a provider-agnostic adapter contract and a production go-live gate until a real provider is selected/configured. Caddy fronts the shop, public media, and GlitchTip over Let’s Encrypt HTTPS with persistent certificate storage. An external backup destination is optional and must not block runtime or CI; until configured and restore-tested, backup targets are not claimed as active. The package manifest has been updated, but its install/lockfile and runtime checks remain unverified because the handoff lacks the full source tree and pnpm-lock.yaml.
+
+
+## Current operational choices
+
+The selected v1 monitoring approach is self-hosted GlitchTip (Option A) with `@sentry/nuxt`, structured JSON logs, redaction and health checks. No Prometheus/Grafana service is required. Caddy is the public reverse proxy with Let’s Encrypt automatic HTTPS and persistent certificate data. Off-host backups are approved but deliberately optional until an S3-compatible destination is configured; missing configuration produces a warning and never blocks CI, app operation or deployment. The initial FAQ list is empty and FAQ rows are never seeded.

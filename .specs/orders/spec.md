@@ -204,3 +204,8 @@ A shopper MUST be able to request cancellation of a paid or `processing` order t
 
 - **WHEN** a shopper requests cancellation after the order has shipped
 - **THEN** the system MUST NOT treat it as a pre-shipment cancellation or create a self-service return workflow; the shopper is directed to contact the shop, and any exception is handled manually by an admin
+
+
+## Owner decisions still required before related tickets are implementation-ready
+
+The canonical `.specs/decision-log.md` lists unresolved decisions about tax/invoice presentation, payment-provider processing fees, and whether gift wrapping includes a personalized gift message/card. Do not add tax lines, invoice generation, customer-facing gateway surcharges, or gift-message fields until the owner confirms the corresponding policy. The currently specified order total is merchandise subtotal minus the approved coupon discount, plus the configured delivery charge (or zero when the free-delivery threshold applies), plus the configured gift-wrap fee when selected. Do not introduce a separate tax line, invoice generator, or customer-facing provider surcharge until the owner resolves the corresponding decision-log questions.

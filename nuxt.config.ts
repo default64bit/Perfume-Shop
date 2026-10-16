@@ -38,6 +38,7 @@ export default defineNuxtConfig({
       publicBucket: "",
     },
     refundDestinationEncryptionKey: "",
+    glitchtipServerDsn: "",
     telegram: {
       botToken: "",
       webhookSecret: "",
@@ -48,6 +49,7 @@ export default defineNuxtConfig({
     public: {
       siteUrl: "",
       mediaBaseUrl: "",
+      glitchtipDsn: "",
     },
   },
 

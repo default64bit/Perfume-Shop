@@ -1,6 +1,6 @@
 # ADR-0003: Feature-oriented organization
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-10-15
 
 ## Context
@@ -23,9 +23,9 @@ shared/schemas/product.ts
 tests/integration/product/...
 ```
 
-- Generic, feature-agnostic UI lives in `app/components/ui/` (shadcn-vue) and `app/components/common/`.
-- Cross-feature code goes in `app/utils/` or `server/utils/` only when used by 3 or more features.
-- If the app grows into clearly separate domains (e.g. storefront and admin), extract them as Nuxt layers under `layers/<name>/` rather than inventing a new convention.
+- shadcn-vue primitives remain in `app/components/ui/`. Figma-aligned reusable storefront wrappers live in `app/components/design-system/`, storefront domain components in `app/components/shop/`, and admin-specific compositions in `app/components/admin/`. Generic non-domain components may live in `app/components/common/`. These folders are consistent with Accepted ADR-0012 and the design-system specification.
+- Cross-feature code goes in `app/utils/` or `server/utils/` only when it is genuinely shared; do not create abstractions solely to meet an arbitrary usage count.
+- Do not introduce Nuxt layers for v1 unless a concrete need is documented in a new ADR.
 
 ## Consequences
 

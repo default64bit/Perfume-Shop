@@ -1,0 +1,37 @@
+{
+	email {$ACME_EMAIL}
+}
+
+(lets_encrypt) {
+	tls {
+		issuer acme {
+			ca https://acme-v02.api.letsencrypt.org/directory
+		}
+	}
+}
+
+{$SITE_DOMAIN} {
+	import lets_encrypt
+	encode zstd gzip
+	reverse_proxy app:3000
+}
+
+{$MEDIA_DOMAIN} {
+	import lets_encrypt
+	@publicMedia {
+		method GET HEAD
+		path /{$NUXT_S3_PUBLIC_BUCKET}/*
+	}
+	handle @publicMedia {
+		reverse_proxy rustfs:9000
+	}
+	handle {
+		respond "Not found" 404
+	}
+}
+
+{$ERRORS_DOMAIN} {
+	import lets_encrypt
+	encode zstd gzip
+	reverse_proxy glitchtip:8000
+}

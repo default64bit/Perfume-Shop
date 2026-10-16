@@ -57,3 +57,8 @@ Denied admin mutations and failed attempts to access sensitive refund destinatio
 ### Requirement: Audit Telegram notification subscription changes
 
 Creating, rebinding, stopping, or invalidating an admin Telegram notification subscription MUST produce an audit event containing the admin identity when known, event type, timestamp, outcome, and a safe Telegram identity reference. Audit payloads MUST NOT contain the Telegram bot token, full shared-contact payload, or unnecessary raw phone data. A subscription attempt that fails to match an active admin MUST be logged only in a privacy-preserving way that does not reveal account existence.
+
+
+## Retention and cleanup
+
+The owner has not yet approved an audit-event retention duration. Until a policy is confirmed, implementations MUST NOT add automatic deletion or destructive cleanup of audit events. Preserve append-only history and keep this retention decision separate from operational log rotation and notification outbox retention.
