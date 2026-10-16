@@ -100,12 +100,26 @@ A code MUST accept at most 10 attempts. After 10 failed attempts the code MUST b
 
 ### Requirement: Phone OTP sign-in
 
-Authentication for every user MUST be done with a phone number and an OTP sent through the SMS service. The system MUST NOT use passwords. OTP SMS MUST use a provider-managed localized template selected by a configured semantic key for `fa` or `en`; the application supplies the OTP as a token and MUST NOT compose arbitrary message bodies. The provider template request MUST use no more than three token values. Provider template content/IDs are managed/configured outside the shop admin panel, as specified in `.specs/notifications/spec.md`. The SMS provider choice remains deferred, and production MUST fail configuration validation until a real adapter and both locale template mappings are supplied.
+Authentication for every user MUST be done with a phone number and a one-time numeric code sent through the provider-agnostic SMS service. The system MUST NOT use passwords. The code is exactly five digits, generated with a cryptographically secure random generator, and may start with zero. For v1, the active code MUST be stored as plaintext in the server-side OTP challenge record so the same active code can be resent within the valid window. This is an explicitly accepted v1 trade-off; the challenge record must be access-restricted and the code MUST be cleared when consumed, expired, or invalidated. OTP codes MUST never be written to application logs, audit events, error monitoring, notification outbox payloads, or client-readable session fields. SMS sending MUST use the internal provider-agnostic `SmsProvider` interface and a semantic event key for locale `fa` or `en`. An external provider adapter may map the event/locale to a provider-managed template and supply at most three token values; an in-house adapter may render the approved localized message content itself. Provider-specific details MUST stay behind the adapter. The SMS provider choice remains deferred, and production MUST fail configuration validation until a real adapter and required locale/event configuration are supplied.
 
 #### Scenario: User signs in
 
 - **WHEN** a user completes sign-in
 - **THEN** they prove the phone number with an OTP delivered by the SMS service, and no password is requested or stored
+
+### Requirement: OTP has five numeric digits and limited plaintext lifetime
+
+The OTP MUST contain exactly five ASCII numeric digits; a leading zero is valid and MUST be preserved as part of the string. Generate it using a cryptographically secure random generator. For v1, store the active OTP code in plaintext only in its protected server-side challenge record while it is valid. Clear the stored value when it is consumed, expires, or is invalidated by replacement. The application MUST NOT log it or persist it in audit records, error telemetry, notification outbox/payloads, or client-readable session state. Do not display the real OTP in the production UI or provide a test-mode code autofill outside explicitly configured local/test mode.
+
+#### Scenario: OTP has a leading zero
+
+- **WHEN** the secure generator produces a value such as `01234`
+- **THEN** the application sends and verifies the exact five-character string without dropping the leading zero
+
+#### Scenario: OTP is consumed or expires
+
+- **WHEN** an OTP is successfully consumed, expires, or is invalidated
+- **THEN** its plaintext code is cleared from the active challenge record and cannot be reused
 
 ### Requirement: OTP expires after two minutes
 

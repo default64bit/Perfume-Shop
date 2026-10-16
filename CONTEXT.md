@@ -146,7 +146,6 @@ a canonical CSS custom property with a Tailwind CSS v4 theme mapping. The litera
 owned in one place; theme aliases do not duplicate it.
 _Avoid_: scattered style literal
 
-
 ## Public content and notifications
 
 **Shop content**: The small, constrained set of editable bilingual About content, FAQ entries/order, policy-page copy, contact fields, and social links. Page layouts and the homepage's section order are fixed in code; there is no general page builder.
@@ -160,7 +159,6 @@ _Avoid_: Telegram login
 
 **Customer order SMS**: An SMS notification for an agreed order/payment/refund state transition. It is distinct from authentication OTP SMS. Order-state SMS notifications are sent to the purchaser's verified account/sign-in phone, never automatically to the delivery recipient phone.
 _Avoid_: OTP notification
-
 
 ## Notifications and cancellation decisions
 
@@ -183,11 +181,9 @@ _Avoid_: OTP notification
 - Operational target: self-hosted monitoring, encrypted PostgreSQL backups off the VPS, PostgreSQL point-in-time recovery target ≤1 hour, 7 daily / 4 weekly / 12 monthly backup retention, monthly restore drill, RTO ≤4 hours. SEO targets: LCP ≤2.5 s, INP ≤200 ms, CLS ≤0.1 at p75; Lighthouse mobile baselines ≥85 performance, ≥95 accessibility, ≥95 SEO on critical routes.
 - SMS provider selection is intentionally deferred; provider-agnostic SMS adapter and tests may be implemented but production cannot be launched with the disabled/mock adapter.
 
-
 ## Current operations and deployment decisions
 
 - Self-hosted monitoring is GlitchTip with structured/redacted JSON logs and health checks; no Prometheus/Grafana stack is required. GlitchTip DB initialization/start is best effort and cannot block app startup, CI, or deployment. Caddy is the public ingress with Let’s Encrypt automatic HTTPS and persistent certificate state. External off-host backup destination is optional and non-blocking; never claim RPO/RTO active before configure-and-restore validation.
-
 
 ## Locale formatting
 
@@ -196,15 +192,14 @@ _Avoid_: OTP notification
 - Store timestamps as UTC; apply `Asia/Tehran` only for configured business-time rules and their display. Store money as integer Toman.
 - A product card shows localized “From/از [lowest enabled-size price] Toman/تومان”; the product detail shows the selected size's price.
 
-
 ## Round 15 clarifications
 
-- **SMS template mapping**: the SMS provider owns template text. Application code selects a provider-managed template by semantic event and locale and supplies at most three token values in configured order; template text is not managed in the shop admin UI. The provider choice is deferred.
+- **SMS provider interface**: application/auth/notification code calls a stable provider-agnostic interface with semantic event, locale, recipient and typed variables. An external provider adapter may map event+locale to provider-managed templates with at most three tokens; a future in-house adapter may render approved localized message text itself. Provider selection remains deferred and is not managed through the shop admin UI.
 - **Admin notification read state**: each admin has their own read/unread state for shared actionable inbox notifications. Marking a notification read does not resolve its task or change another admin's unread count.
 - **Product descriptions**: bilingual plain text with preserved line breaks; no rich text/HTML in v1.
-- **Iran Post tracking**: a single global validated external tracking-page URL; each shipped order stores a tracking code only. The user copies the code into the external page.
+- **Iran Post tracking**: one global configurable URL prefix/template (example `https://tracking.post.ir/q=`); append the URL-encoded per-order tracking code to form the link. No postal API or outbound TLS/availability checks in v1.
 - **Checkout quote**: delivery fee, threshold or gift-wrap fee changes invalidate outstanding five-minute quotes and require fresh explicit total confirmation.
 
-## SMS template configuration
+## SMS provider configuration
 
-The provider supplies and manages message templates. Once an SMS vendor is selected, configure locale/event template names or IDs through `NUXT_SMS_TEMPLATE_*` environment settings listed in `.env.example`. Application code maps semantic events to those identifiers and sends at most three scalar tokens per provider-template request. Do not store SMS body copy in the application or add an admin UI for template text. The SMS vendor is intentionally deferred; production configuration must not run with the disabled/mock adapter or missing required template mappings.
+The SMS contract is provider-agnostic. For an external provider with provider-managed templates, configure locale/event template names or IDs through provider-specific server-only environment settings (the current `.env.example` placeholders are illustrative and may be revised when a vendor is selected); send at most three scalar token values per provider-template request. A future in-house adapter may render approved bilingual message content itself behind the same `SmsProvider` interface, without changing authentication/notification services. Do not add an admin UI for template text. The SMS vendor remains intentionally deferred; production must reject a disabled/mock adapter and validate the selected adapter’s required locale/event configuration.

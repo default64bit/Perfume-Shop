@@ -26,7 +26,7 @@ Application APIs MUST NOT offer edit/delete operations for audit events. Audit w
 
 ### Requirement: Exclude secrets and sensitive payloads
 
-Audit events and general application logs MUST NOT contain OTP codes, session tokens, provider credentials, raw gateway authentication data, CVV/PIN/card authentication codes, or full refund destinations. Field summaries must redact secrets and sensitive destinations. Access to full refund destinations MUST be separately audit logged.
+Audit events, general application logs, error telemetry, and notification outbox payloads MUST NOT contain OTP codes, session tokens, provider credentials, raw gateway authentication data, CVV/PIN/card authentication codes, or full refund destinations. Active OTP challenge storage is the only v1 plaintext-at-rest OTP exception explicitly accepted by the owner; the active code is cleared on use/expiry/invalidation as specified in `.specs/authentication/spec.md`. Field summaries must redact secrets and sensitive destinations. Access to full refund destinations MUST be separately audit logged.
 
 ### Requirement: Audit wallet adjustments
 
@@ -53,11 +53,9 @@ Denied admin mutations and failed attempts to access sensitive refund destinatio
 - **WHEN** an admin without `view-refund-destinations` requests a full refund destination
 - **THEN** access is denied and the attempt may be safely recorded without including the destination
 
-
 ### Requirement: Audit Telegram notification subscription changes
 
 Creating, rebinding, stopping, or invalidating an admin Telegram notification subscription MUST produce an audit event containing the admin identity when known, event type, timestamp, outcome, and a safe Telegram identity reference. Audit payloads MUST NOT contain the Telegram bot token, full shared-contact payload, or unnecessary raw phone data. A subscription attempt that fails to match an active admin MUST be logged only in a privacy-preserving way that does not reveal account existence.
-
 
 ## Retention and cleanup
 

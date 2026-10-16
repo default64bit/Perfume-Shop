@@ -123,3 +123,9 @@ Suggested ranks published perfumes by the count of current active favorites from
 ### Requirement: Ranking consistency
 
 The landing page's Most popular section MUST use Popular ranking. The Best sellers section MUST use Best seller ranking. Catalog sorting MUST use these same canonical definitions rather than feature-specific approximations.
+
+
+### Requirement: Ranked catalog results respect publication and availability separately
+
+Popular, Best seller, and Suggested may include a published perfume even if its purchase availability is `unavailable`. The row/card MUST show the unavailable state and MUST NOT allow add-to-cart or checkout action for that product. Archived and draft perfumes are excluded from all public catalog/ranking results. Disabling a global bottle size prevents selection of that size, while a published perfume may remain visible with its other enabled sizes.
+

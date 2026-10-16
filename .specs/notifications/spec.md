@@ -29,22 +29,22 @@ OTP messages are authentication-only and MUST use the authentication provider fl
 
 All customer order SMS MUST be sent to the purchaser's verified account/sign-in phone snapshotted at order creation. A later change to the user's verified account phone MUST NOT alter the destination for existing orders; new orders snapshot the new verified phone. The purchaser phone is not an order-editable unverified destination. The delivery recipient phone MUST NOT be substituted as the SMS destination, because the recipient may be a gift recipient who did not place the order. The checkout-selected locale MUST be snapshotted on the order and used to select the transactional SMS template language. V1 has no customer-facing opt-out toggle for required transactional order-state SMS; marketing SMS is out of scope. OTP language/behavior remains governed by `.specs/authentication/spec.md`.
 
-### Requirement: Provider-managed SMS templates with at most three tokens
+### Requirement: SMS uses a provider-agnostic interface and semantic events
 
-The application MUST NOT compose or store arbitrary SMS message bodies for OTP or customer transactional SMS in v1. The selected SMS provider owns the localized template content. Application code MUST select a provider-managed template identifier/name by a stable semantic key and locale, then supply no more than three scalar token values in the provider-defined order. Token mappings are code-managed and MUST be documented and contract-tested; template copy itself is managed in the provider's template system, not through the shop admin panel. The adapter interface MUST remain provider-agnostic, mapping the internal request to the selected provider's template API.
+The application MUST expose a stable `SmsProvider` interface. Authentication and notification services submit a semantic event key, locale (`fa`/`en`), recipient, and typed variables; application/business services MUST NOT call vendor SDKs directly. The chosen provider implementation is selected through server-only configuration. The real provider selection remains intentionally deferred; production MUST fail configuration validation until a real adapter and required event/locale configuration are supplied.
 
-The semantic template mapping MUST cover OTP for `fa` and `en`, and each required order event for `fa` and `en`: paid, shipped, delivered, cancellation approved, cancellation rejected, and refund completed. Locale-specific provider template IDs/names MAY differ. For each mapping, required token sources and ordering MUST be explicit, and token count MUST be between zero and three. A provider selected for production MUST be able to implement every required flow within this limit, or the owner must approve a documented capability/fallback before that provider is accepted. The real provider and provider-specific IDs remain intentionally deferred; local/test may use a mock adapter. Production configuration MUST fail closed if required provider-template mappings are absent or invalid. OTP codes MUST never be written to the notification outbox, logs, or durable notification records.
+For an external provider that uses provider-managed templates, the adapter maps event+locale to the provider template name/ID and supplies no more than three token values in the provider-required order. Template identifiers and mappings are code/deployment configuration, not editable through the shop admin panel. A future in-house SMS adapter may render approved localized message content itself behind the same interface, using the same event keys and typed variables; switching to it MUST NOT require changes to order/auth domain services or notification events. Required semantic events cover OTP and the six order events for both `fa` and `en`: paid, shipped, delivered, cancellation approved, cancellation rejected, and refund completed. OTP codes MUST never be written to the notification outbox, logs, audit records, telemetry, or durable notification records.
 
 #### Scenario: Localized template is selected
 
 - **WHEN** the application sends an OTP or order SMS for a known event and locale
-- **THEN** the adapter selects the configured provider-managed template for that semantic event and locale and passes no more than three token values
+- **THEN** the selected adapter maps the semantic event and locale to the configured provider template with no more than three token values, or renders the approved localized message through the in-house implementation
 
 #### Scenario: Required mapping is missing
 
 - **GIVEN** production SMS is enabled but a required event/locale template mapping is missing or invalid
 - **WHEN** production configuration is validated
-- **THEN** validation fails rather than sending arbitrary body text or silently using a different locale/template
+- **THEN** validation fails rather than sending an arbitrary body or silently using a different locale/event mapping
 
 #### Scenario: Provider template transport fails
 

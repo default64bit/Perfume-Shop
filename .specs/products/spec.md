@@ -166,3 +166,18 @@ After an admin saves a change to a published perfume, its localized content, ima
 ### Requirement: Reviews on product pages
 
 A published perfume's product page MUST show only admin-verified reviews and the average ranking defined in `.specs/reviews/spec.md`. Whether the reviewer qualifies for a buyer badge is defined by the review spec. Unavailable perfumes continue to show their product information and reviews; purchase availability does not remove historical reviews.
+
+
+### Requirement: Disabling a global bottle size preserves existing history and cart visibility
+
+An authorized admin may disable a global bottle size. A disabled size MUST disappear from new product-size selection controls and MUST NOT be added to new cart lines or orders. Existing browser-local cart lines with that size MUST remain visible with a localized unavailable-size warning and explicit remove action; checkout MUST be blocked until those lines are removed. Disabling a size MUST NOT modify existing orders, historical item snapshots, prices, or payment records. Re-enabling the same size restores it to new selection without rewriting history.
+
+#### Scenario: Admin disables a size already present in a shopper cart
+
+- **WHEN** an admin disables a global size that appears in a browser-local cart
+- **THEN** the line remains visible with a warning and remove action, new additions are blocked, checkout is blocked until removal, and historical order snapshots remain unchanged
+
+### Requirement: Published unavailable perfumes remain eligible for public rankings
+
+Published perfumes marked unavailable MAY appear in Popular, Best seller, and Suggested sections and sort results. Their unavailable status MUST be clear and all purchase actions MUST remain disabled. Archived perfumes MUST be excluded from all public rankings and normal catalog discovery.
+

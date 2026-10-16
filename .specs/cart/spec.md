@@ -117,3 +117,9 @@ When the server successfully creates an order and persists its immutable item/pr
 
 - **WHEN** server validation or order creation fails without creating an order
 - **THEN** the cart remains unchanged
+
+
+### Requirement: Cart handles disabled global bottle sizes
+
+If an admin disables a bottle size that is already in the browser-local cart, the existing line MUST remain visible with a localized unavailable-size warning and explicit remove action. The disabled size MUST NOT be offered for new selections or additions, and checkout MUST be blocked until the line is removed. Removing the line is the only v1 cart action needed; the system does not silently remove it or rewrite its historical last-observed price. Historical orders are unaffected.
+
