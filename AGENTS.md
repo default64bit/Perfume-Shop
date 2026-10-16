@@ -144,3 +144,14 @@ At the end of a task, report:
 - All payment-provider calls go through the accepted `PaymentProvider` abstraction in ADR-0021. Zarinpal is the only v1 adapter. Only a server-verified, reference/amount-matched normalized success can settle payment. Do not add automatic polling/retry loops. Unknown/late results require manual reconciliation and cannot fulfill an expired/cancelled order automatically.
 - Full refunds only in v1. Wallet refunds are posted once; bank card/IBAN transfers are performed manually outside the app and recorded by an authorized admin. Never log sensitive refund destinations or collect CVV/card-authentication data.
 - If cart/payout/payment requirements conflict, `.specs/decision-log.md` identifies the remaining blocker. Do not infer a resolution from old prose; ask before implementing affected work.
+
+
+## Content and notifications
+
+- Read `.specs/shop-content/spec.md` and `.specs/notifications/spec.md` before changing public content or notification behavior.
+- The homepage's layout/section order is fixed. Do not build a general page builder. Only the explicitly specified content and FAQ ordering are admin-controlled.
+- FAQ uses a non-paginated admin list/table with drag-and-drop ordering; new entries append to the end. About/policy bodies use sanitized constrained rich text; FAQ answers use plain/simple text.
+- Never render an unconfigured phone, email, physical address, business hour, messaging link, social link, postal tracking code, or tracking URL as a placeholder or invented value.
+- Customer order SMS is distinct from authentication OTP. The destination phone remains a decision-log item until explicitly resolved; never infer it from the delivery recipient.
+- Admin alerts use the persisted in-app inbox and an opt-in Telegram Bot. A typed phone number alone is not proof of Telegram account ownership; require the verified shared-contact identity or another challenge. Never send secrets/full refund destinations or unnecessary personal data to Telegram.
+- Transport failure (SMS or Telegram) must never roll back an order, payment, refund, content mutation, or other business state. Use idempotent notification events and report actual delivery/test status accurately.

@@ -14,7 +14,7 @@ Provide an append-only, privacy-aware application audit trail for administrative
 
 Every administrative mutation MUST create an audit event in the same transaction as the mutation where practical. When the main mutation and audit write cannot share one transaction, the implementation MUST define a durable fail-safe that prevents silently unaudited high-risk actions. Audit events include actor account ID, action/permission key, affected entity type and ID, timestamp (stored in UTC), outcome, safe changed-field summary, mandatory reason where specified, and request/correlation ID where available.
 
-Audit at minimum: product/catalog changes; pricing and availability changes; publication/archive actions; order fulfillment and cancellation decisions; refund approval/completion; wallet adjustments; discount changes/redemptions where administratively changed; role/permission changes; account disable/delete/promote/demote; shop setting changes; and changes to homepage/site content.
+Audit at minimum: product/catalog changes; pricing and availability changes; publication/archive actions; order fulfillment and cancellation decisions; refund approval/completion; wallet adjustments; discount changes/redemptions where administratively changed; role/permission changes; account disable/delete/promote/demote; shop setting changes; and changes to FAQ entries/order, About and policy content, public contact/social settings, and homepage slider selection/order.
 
 ### Requirement: Audit sensitive reads
 
@@ -52,3 +52,8 @@ Denied admin mutations and failed attempts to access sensitive refund destinatio
 
 - **WHEN** an admin without `view-refund-destinations` requests a full refund destination
 - **THEN** access is denied and the attempt may be safely recorded without including the destination
+
+
+### Requirement: Audit Telegram notification subscription changes
+
+Creating, rebinding, stopping, or invalidating an admin Telegram notification subscription MUST produce an audit event containing the admin identity when known, event type, timestamp, outcome, and a safe Telegram identity reference. Audit payloads MUST NOT contain the Telegram bot token, full shared-contact payload, or unnecessary raw phone data. A subscription attempt that fails to match an active admin MUST be logged only in a privacy-preserving way that does not reveal account existence.

@@ -85,3 +85,32 @@ A signed-in shopper MUST be able to save a published perfume as a favorite and r
 
 - **WHEN** an authenticated shopper favorites a published perfume marked unavailable
 - **THEN** the favorite is saved and the perfume remains in the shopper's favorites without becoming purchasable
+
+
+### Requirement: Edit profile identity
+
+A signed-in user MUST be able to edit their given name and family name. A change to the account's sign-in phone MUST require a successful OTP verification to the new Iranian mobile number before the new number replaces the old one. The new number MUST be canonicalized to `+989XXXXXXXXX` and MUST NOT already be assigned to another active or retained account. A phone change preserves the same account ID, order history, reviews, favorites, and wallet. Existing order snapshots MUST NOT be rewritten. A phone change MUST invalidate any Telegram notification subscription whose phone binding no longer matches until that subscription is verified again.
+
+#### Scenario: User changes their sign-in phone
+
+- **WHEN** a user requests a new sign-in phone and completes OTP verification for a unique valid number
+- **THEN** the same account is updated to the canonical new number and its existing data remains attached
+
+#### Scenario: New phone is not verified or already belongs to an account
+
+- **WHEN** phone verification fails or the normalized number is already in use
+- **THEN** the phone change is rejected and the existing account phone remains unchanged
+
+### Requirement: Manage saved addresses
+
+A signed-in user MUST be able to add, edit, label, choose a default, and remove their saved addresses. Every saved address MUST include province, city, a 10-digit Iranian postal code, full address text, and a valid recipient phone. A user MAY have no default address; if one is set, only one address per user may be the default. Removing or editing an address MUST NOT alter the immutable address/contact snapshot of an existing order. Checkout may override the recipient phone for a single order without modifying the saved address.
+
+#### Scenario: User edits an address used by a past order
+
+- **WHEN** a user edits or removes a saved address after an order has been placed
+- **THEN** the past order retains the exact address and recipient-phone snapshot taken at order creation
+
+#### Scenario: User sets a default address
+
+- **WHEN** a user marks one saved address as default
+- **THEN** that address becomes the only default address for that user

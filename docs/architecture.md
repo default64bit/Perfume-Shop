@@ -79,6 +79,7 @@ Companion to the ADRs in `docs/adr/`. This file shows the target repository layo
 
 - Commercial configuration and checkout setup gates are specified in `.specs/shop-settings/spec.md`. Delivery pricing is runtime admin configuration, not a hardcoded application default.
 - Catalog/product/cart/review behavior is defined in the corresponding feature specs under `.specs/`.
+- Public About/FAQ/policy/contact behavior is defined in `.specs/shop-content/spec.md` and `.specs/landing/spec.md`; customer SMS, admin inbox, and Telegram Bot behavior is defined in `.specs/notifications/spec.md`.
 
 ## UI and design-system boundaries
 

@@ -1,9 +1,11 @@
 <!--
 Sync Impact Report
-Version change: 3.3.0 → 3.4.0
+Version change: 3.4.0 → 3.5.0
 Modified principles:
   VI (separate shadcn-vue admin presentation from Figma storefront design system;
       define composition, token, dark-mode, Figma-governance, and no-hardcoded-style rules)
+  XII (constrained bilingual public content; notifications are not business state;
+       Telegram admin alerts require verified phone ownership)
 Modified technology/design governance:
   ADR-0012 is accepted with isolated admin/storefront theme contracts
 Updated specifications and supporting documents:
@@ -17,12 +19,22 @@ Updated specifications and supporting documents:
   docs/adr/0012-ui-tailwind-shadcn-vue.md
   docs/adr/README.md
   docs/architecture.md
+  docs/adr/0022-notification-delivery-and-telegram-admin-alerts.md
+  .specs/shop-content/spec.md
+  .specs/notifications/spec.md
+  .specs/landing/spec.md
+  .specs/profile/spec.md
+  .specs/orders/spec.md
+  .specs/shop-settings/spec.md
   SPECIFICATION_HANDOFF.md
   SPEC_REVISION_NOTES.md
 Rationale: The product owner selected isolated default shadcn-vue styling for the admin
 and a separate Figma-derived design system for the storefront. The change prevents
 Figma token import from unintentionally restyling admin screens, defines the Vue
 component composition boundary, and makes light/dark modes and token ownership explicit.
+Version 3.5.0 adds approved v1 governance for constrained bilingual public content and
+customer/admin notification delivery without turning either into an unrestricted CMS or
+allowing notification-transport failures to change business state.
 -->
 
 # Perfume Retailer Constitution
@@ -255,6 +267,14 @@ for v1. If a separate backend is introduced later, it MUST be reached server-sid
 without exposing its base URL or credentials to the browser. Frontend Vue Query
 calls stay on same-origin `/api/v1/...` URLs in either architecture.
 
+### XII. Constrained Public Content and Reliable Notifications
+
+Public content MUST be managed only through explicitly specified, typed admin forms. V1 MUST NOT introduce a general-purpose page builder. User-visible content must be localized where its spec requires Persian and English, and rich-text content must be sanitized before public rendering. Missing optional contact/configuration values MUST be omitted rather than invented.
+
+Notifications are supporting delivery mechanisms, not the source of business truth. An SMS, Telegram, or in-system notification failure MUST NOT roll back a paid order, approved cancellation, refund, or other committed domain transition. Notification events must be idempotent and must not leak secrets, full refund destinations, or unnecessary personal information. Admin Telegram subscription requires verified phone ownership and active admin authorization; the bot itself MUST NOT grant admin-panel access.
+
+Detailed requirements live in `.specs/shop-content/spec.md` and `.specs/notifications/spec.md`.
+
 ## Technology Stack (locked for v1)
 
 | Concern              | Choice                                                                                                           |
@@ -344,7 +364,7 @@ Feature behavior that used to sit in this file now lives in the specs listed in
 the sync report. Those specs keep the original requirements. They do not replace
 this constitution.
 
-**Version**: 3.4.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-10-15
+**Version**: 3.5.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-10-16
 
 
 ## Additional v1 domain contracts
@@ -353,3 +373,10 @@ this constitution.
 - The cart is one browser-local basket independent of authentication, not owned by an account. It remains unchanged across login/logout and account changes, expires seven days after last save, and is not synchronized across devices. Each unique perfume-size line has integer quantity 1–5; repeated adds increment to 5, and at quantity 1 the decrement action removes the line. The resulting order is owned by the authenticated checkout account.
 - V1 refunds are full-only. Wallet refunds are idempotent ledger credits; external bank card/IBAN transfers are performed manually by an authorized admin, and the order reaches `refunded` only once the transfer is recorded as complete.
 - Every payment-provider outcome is normalized. Only verified success matched to the persisted payment attempt, amount, and order/user may settle. Unknown or late results are reconciled manually; do not automatically fulfill expired/cancelled orders or add automatic provider polling/retries. The shopper may initiate up to three redirects per order; every newly initiated redirect extends the deadline by 10 minutes, while automatic verification retries remain forbidden.
+
+
+## Public content and notification contracts
+
+- `.specs/shop-content/spec.md` owns the limited bilingual About, FAQ, policy, contact, and social configuration behavior. The homepage layout/order is fixed; do not implement a general page builder.
+- `.specs/notifications/spec.md` owns customer order SMS, admin in-system notification queues, and Telegram Bot subscriptions. OTP stays in `.specs/authentication/spec.md`. Notification transport must not control or roll back domain state.
+- All new Telegram subscriptions must verify the sender owns the shared phone contact and that the canonical phone maps to an active admin account. A typed phone alone cannot authorize subscription.

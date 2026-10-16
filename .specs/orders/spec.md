@@ -7,7 +7,7 @@ Phase: **v1**. This feature is included in the first release.
 
 ## Purpose
 
-The order state machine and the data captured at checkout: contact, saved Iranian delivery address, discount code and reservation, gift-wrap choice and fee, threshold-based delivery charge, item prices, payable amount, and payment deadline. V1 serves Iran only and fulfillment is handled manually by the shop; no shipping-provider integration is required. Authorized admins may optionally record a carrier name and tracking/reference number when marking an order shipped. Orders never reserve product stock. Wallet holds are payment funds and are distinct from inventory reservations; their lifecycle is specified in `.specs/payments/spec.md` and `.specs/wallet/spec.md`. For v1, a new pending order has a base payment deadline 15 minutes after server-side order creation. The shopper may initiate at most three gateway redirects for that order. Each user-initiated redirect extends the order deadline by 10 minutes; there are no automatic provider-call retries or payment-status polling. See `.specs/payments/spec.md` for the provider flow.
+The order state machine and the data captured at checkout: contact, saved Iranian delivery address, discount code and reservation, gift-wrap choice and fee, threshold-based delivery charge, item prices, payable amount, and payment deadline. V1 serves Iran only and fulfillment is handled manually by the shop; no shipping-provider integration is required. Authorized admins may optionally record a shipment tracking code when marking an order shipped. The customer sees the copyable code and a link to the configured external Iran Post tracking page; no postal API integration is used. Orders never reserve product stock. Wallet holds are payment funds and are distinct from inventory reservations; their lifecycle is specified in `.specs/payments/spec.md` and `.specs/wallet/spec.md`. For v1, a new pending order has a base payment deadline 15 minutes after server-side order creation. The shopper may initiate at most three gateway redirects for that order. Each user-initiated redirect extends the order deadline by 10 minutes; there are no automatic provider-call retries or payment-status polling. See `.specs/payments/spec.md` for the provider flow.
 
 ## Requirements
 
@@ -121,19 +121,26 @@ The order form MUST provide an optional discount-code field. The server MUST val
 - **WHEN** checkout submits an ineligible or unknown code
 - **THEN** the order is not created with that discount and the API returns a stable validation error; no reservation is created
 
-### Requirement: Manual delivery fulfillment
+### Requirement: Manual delivery fulfillment and postal tracking
 
-V1 MUST use manual shop fulfillment and MUST NOT require a shipping-provider integration. Authorized admins MUST be able to advance an order through the defined fulfillment states using the central order transition function. Carrier name and tracking/reference number are optional admin-entered fields; neither is required to mark an order shipped. Delivery pricing is threshold-based: the configured fee applies below the free-delivery threshold, and delivery is free when the qualifying order value meets or exceeds it. The delivery fee and threshold MUST be configured by an authorized admin before the shop accepts order creation. The qualifying value is the merchandise subtotal after discounts and excludes gift wrap and delivery. The applied threshold, calculated qualifying value, free-delivery decision, and resulting charge MUST be snapshotted so subsequent configuration changes cannot alter an existing order's total.
+V1 MUST use manual shop fulfillment and MUST NOT require a shipping-provider integration or call a postal-service API. Authorized admins MUST be able to advance an order through the defined fulfillment states using the central order transition function. When marking an order shipped, an admin MAY enter a tracking code. The customer order detail shows the code as copyable text and, if a validated external Iran Post tracking-page URL is configured in shop settings, a link to that page. The tracking code is not submitted to a carrier API and shipment state is never updated automatically from the postal service. Carrier name is not required. Tracking fields are not required to mark an order shipped.
 
-#### Scenario: Admin marks an order shipped
+Delivery pricing is threshold-based: the configured fee applies below the free-delivery threshold, and delivery is free when the qualifying order value meets or exceeds it. The delivery fee and threshold MUST be configured by an authorized admin before the shop accepts order creation. The qualifying value is merchandise subtotal after discounts and excludes gift wrap and delivery. The applied threshold, calculated qualifying value, free-delivery decision, and resulting charge MUST be snapshotted so subsequent configuration changes cannot alter an existing order's total.
 
-- **WHEN** an authorized admin marks a paid/processing order as shipped through an allowed transition
-- **THEN** the central state machine records the shipped state and transition timestamp without calling an external shipping provider
+#### Scenario: Admin marks an order shipped with a tracking code
 
-#### Scenario: Delivery fee changes after order creation
+- **WHEN** an authorized admin transitions an eligible order to `shipped` and enters a tracking code
+- **THEN** the order stores the code and the customer can copy it and open the configured external Iran Post tracking page
 
-- **WHEN** an admin changes the configured delivery charge after an order is created
-- **THEN** the existing order total remains unchanged
+#### Scenario: Tracking link is not configured
+
+- **WHEN** an order has a tracking code but the external postal tracking URL is missing or invalid
+- **THEN** the code remains available for copying and the UI does not display a broken or invented link
+
+#### Scenario: No shipping integration exists
+
+- **WHEN** an order is shipped or delivered manually by an authorized admin
+- **THEN** the application does not call a carrier/postal API and only the admin's accepted transition changes the order state
 
 ### Requirement: Paid gift wrap
 
@@ -156,12 +163,17 @@ Checkout MUST let the shopper choose whether the order is gift wrapped and MUST 
 
 ### Requirement: Cancellation before shipment
 
-A shopper MUST be able to request cancellation of a paid or `processing` order that has not transitioned to `shipped`. An admin MUST approve or reject the request. The request itself does not change the order state; an approved request transitions the order through the central state machine to `cancelled`. Refunds MUST be initiated and processed through an admin-controlled action. V1 supports full refunds only, performed to the wallet or through a manual bank-card/IBAN transfer. No separate refund state machine is used. The order remains in its current state while a manual transfer is pending and transitions to `refunded` only after the full refund has been completed and recorded. For an external bank transfer, the user provides a card or IBAN/Sheba destination after refund approval. The full destination is encrypted at rest and retained with the order/refund record for future operational reference; reads are limited to and audited for admins with `view-refund-destinations`. The value must never be logged or copied into audit payloads. An order MUST NOT be marked refunded before the transfer result and its transaction/reference are recorded.
+A shopper MUST be able to request cancellation of a paid or `processing` order that has not transitioned to `shipped`. The request MUST include a reason and MAY include a note. An admin MUST approve or reject the request; a rejection MUST include a reason that is shown to the shopper. The request itself does not change the order state, but the order MUST be visibly flagged in the admin dashboard and shipment MUST be blocked while the request is pending. On rejection, the flag is cleared and normal fulfillment may resume. On approval, the order transitions through the central state machine to `cancelled`. Whether a shopper may withdraw a pending request remains unresolved. This workflow explicitly covers paid/processing orders; `pending_payment` cancellation behavior is separately unresolved and MUST NOT be invented by implementation agents. Refunds MUST be initiated and processed through an admin-controlled action. V1 supports full refunds only, performed to the wallet or through a manual bank-card/IBAN transfer. No separate refund state machine is used. The order remains in its current state while a manual transfer is pending and transitions to `refunded` only after the full refund has been completed and recorded. For an external bank transfer, the user provides a card or IBAN/Sheba destination after refund approval. The full destination is encrypted at rest and retained with the order/refund record for future operational reference; reads are limited to and audited for admins with `view-refund-destinations`. The value must never be logged or copied into audit payloads. An order MUST NOT be marked refunded before the transfer result and its transaction/reference are recorded.
 
 #### Scenario: Shopper requests cancellation before shipment
 
-- **WHEN** a shopper requests cancellation of a paid or processing order that has not shipped
-- **THEN** a cancellation request is recorded for admin review and the order remains in its current state until the request is approved or rejected
+- **WHEN** a shopper requests cancellation of a paid or processing order that has not shipped and provides a reason
+- **THEN** a cancellation request is recorded for admin review, the order remains in its current state, the request is visible as pending, and shipment is blocked until the request is approved or rejected
+
+#### Scenario: Admin rejects a cancellation request
+
+- **WHEN** an authorized admin rejects a pending cancellation request with a reason
+- **THEN** the rejection reason is shown to the shopper, the pending-request flag is cleared, and normal fulfillment may resume
 
 #### Scenario: Admin approves cancellation before shipment
 

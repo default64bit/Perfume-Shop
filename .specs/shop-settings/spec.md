@@ -77,3 +77,20 @@ An admin with the `manage-gift-wrap-settings` permission MUST be able to configu
 ### Requirement: Settings changes are permission-protected and auditable
 
 Only admins with the corresponding seeded permission MUST be able to read or change each sensitive setting through the admin API. The server MUST enforce permissions even when an admin UI control is hidden. Successful setting changes MUST record the acting admin, setting changed, timestamp, and old/new numeric values in the approved audit mechanism; logs MUST NOT include secrets or payment credentials.
+
+
+### Requirement: Configure optional public contact and postal-tracking information
+
+An admin with `manage-shop-content` MUST be able to configure optional public contact fields defined in `.specs/shop-content/spec.md`, including support phone/email, business hours, physical address, messaging links, and social profiles. Unconfigured fields MUST not be exposed as placeholders on the public site. Configuration changes MUST be validated and audited. An admin with `manage-delivery-settings` MUST configure and validate the external Iran Post tracking-page URL.
+
+The shop MUST also have a single external Iran Post tracking-page URL used for customer-facing shipment tracking. V1 MUST NOT call a postal-service API or attempt to retrieve delivery status automatically. A shipped order may store an admin-entered tracking code; the customer sees the code and a link to the configured external postal tracking page and can copy/paste the code there. The URL MUST be validated as an approved HTTP(S) destination and MUST be configured/verified before it is shown. The system MUST NOT invent a tracking code or link.
+
+#### Scenario: Tracking code exists
+
+- **WHEN** an order has a tracking code and the approved postal tracking URL is configured
+- **THEN** the order details show a copyable tracking code and an external link to the postal tracking page without claiming live status integration
+
+#### Scenario: Postal tracking URL is unavailable
+
+- **WHEN** an order has a tracking code but no validated tracking page URL is configured
+- **THEN** the code remains visible/copyable and no broken or invented link is shown

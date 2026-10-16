@@ -1,0 +1,33 @@
+# ADR-0022: Durable notification delivery with Telegram admin alerts
+
+- **Status:** Proposed
+- **Date:** 2026-10-16
+- **Deciders:** Product owner and engineering owner
+- **Related:** `.specs/notifications/spec.md`, `.specs/shop-content/spec.md`, `.specs/audit-log/spec.md`
+
+## Context
+
+V1 needs customer order SMS notifications, a persisted in-system admin notification inbox, and an opt-in Telegram Bot for admin attention alerts. Notification transport failure must not change committed order/payment/refund state. Repeated gateway callbacks or duplicate state-transition requests must not produce duplicate logical notifications. Telegram subscription must verify phone ownership and active admin status.
+
+## Proposed decision
+
+Use a durable, idempotent notification-event/outbox record created transactionally with the business event where feasible. Channel delivery (SMS and Telegram) is performed after the domain transaction commits. Track per-channel delivery attempts/results independently from the source business state. Use an idempotency key derived from the source transition/event and channel. Retry transient channel failures with bounded backoff without duplicating the logical notification. Persist in-system admin notifications as the durable source for dashboard/inbox UX.
+
+Customer OTP is a separate authentication flow and is not routed through this notification outbox unless a future spec explicitly changes that boundary. Telegram is an additional alert channel; it does not authenticate or authorize admin-panel requests. Messages must minimize personal data and never contain secrets or full refund destinations.
+
+## Consequences
+
+- Payment, order, cancellation, refund, or review mutations are not rolled back because a channel is down.
+- Operators can see unsent/failed channel deliveries and diagnose transport problems.
+- The implementation needs a durable event identifier, delivery state, retry policy, and safe retention policy.
+- Notification payloads need privacy review and must contain references rather than copied sensitive records.
+
+## Alternatives considered
+
+- **Send SMS/Telegram inline before committing a business transaction:** rejected because a transport failure could affect user-visible business operations and duplicate callbacks could send duplicate messages.
+- **Fire-and-forget asynchronous calls without persisted state:** rejected because process restarts could lose notifications and failures would be difficult to observe.
+- **Use Telegram as the sole admin task tracker:** rejected because not every admin will subscribe and the application needs an authoritative in-system queue.
+
+## Open implementation details
+
+The exact worker mechanism (Nitro task/queue/worker), retry schedule, event retention, and failed-delivery UI must be selected during the technical-readiness round. The product behavior is specified in `.specs/notifications/spec.md` and must not be changed by that implementation choice.

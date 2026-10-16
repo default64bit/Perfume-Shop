@@ -60,21 +60,21 @@ A logged-in user MUST NOT have more than one pending or verified review for the 
 
 ### Requirement: An admin verifies each review
 
-A review MUST stay hidden until an admin verifies it. An admin who has the verify-review permission MUST be able to verify a pending review or reject it. Verifying MUST show the review and include it in the average ranking. Rejecting MUST keep the review hidden. An admin without that permission MUST NOT verify or reject a review. The author of a pending review MUST see that it is waiting for verification, and MUST NOT be offered a second submission for that perfume while it is pending. The verify-review permission follows the seeded-permission rules in the admin-accounts spec, including membership in the super role.
+A review MUST stay hidden until an admin verifies it. An admin who has the `moderate-reviews` permission MUST be able to verify a pending review or reject it. Verifying MUST show the review and include it in the average ranking. Rejecting MUST keep the review hidden. An admin without that permission MUST NOT verify or reject a review. The author of a pending review MUST see that it is waiting for verification, and MUST NOT be offered a second submission for that perfume while it is pending. The `moderate-reviews` permission follows the seeded-permission rules in the admin-accounts spec, including membership in the super role.
 
 #### Scenario: Admin verifies a review
 
-- **WHEN** an admin with the verify-review permission verifies a pending review
+- **WHEN** an admin with the `moderate-reviews` permission verifies a pending review
 - **THEN** the review is shown with the perfume and counts toward the average ranking
 
 #### Scenario: Admin rejects a review
 
-- **WHEN** an admin with the verify-review permission rejects a pending review
+- **WHEN** an admin with the `moderate-reviews` permission rejects a pending review
 - **THEN** the review stays hidden and does not count toward the average ranking
 
 #### Scenario: Admin lacks the permission
 
-- **WHEN** an admin without the verify-review permission tries to verify or reject a review
+- **WHEN** an admin without the `moderate-reviews` permission tries to verify or reject a review
 - **THEN** the review stays pending
 
 #### Scenario: Author is waiting

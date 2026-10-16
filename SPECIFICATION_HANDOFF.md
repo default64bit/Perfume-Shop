@@ -51,3 +51,21 @@ No application feature implementation code was changed in the round-4 specificat
 - User sessions expire after 30 minutes idle / 90 days absolute; admin sessions after 30 minutes idle / 12 hours absolute. Sessions use protected cookies plus a PostgreSQL registry for revocation; account disable/delete revokes all sessions and disabled admins cannot sign in.
 - The seeded default admin is bootstrap-only and cannot be deleted, disabled, or demoted. Admin permissions are seeded in code, every protected API action enforces permissions server-side, and the `super` role contains all seeded permissions. Audit records are append-only and never contain full refund destinations or auth/payment secrets.
 - Refund destinations are collected after refund approval, encrypted at rest, retained for future reference, readable only with `view-refund-destinations`, and every sensitive read is audited. Full card numbers/IBANs must not appear in logs, URLs, analytics, or error reports.
+
+
+## Public content and notifications (2026-10-16)
+
+- Added `.specs/shop-content/spec.md`: limited editable bilingual About content, FAQs and ordering, required bilingual policy pages, and optional contact/social values; homepage layout remains fixed and there is no general page builder.
+- Added `.specs/notifications/spec.md`: customer transactional SMS separate from OTP, admin dashboard/in-system attention notifications, and Telegram Bot subscriptions for active admins with phone ownership verification.
+- Expanded shop settings for optional contact/social configuration and a configured external Iran Post tracking page; no postal API integration or automated shipment status is included.
+- Updated admin permissions/audit coverage, CONTEXT.md, the decision log, AGENTS.md, and architecture overview.
+- Remaining explicit questions: homepage slider editing, order SMS destination phone, FAQ immediate publication vs drafts, admin-side Telegram subscription management, pending-payment cancellation, and cancellation-request withdrawal.
+
+
+## Round 5 specification additions — 2026-10-16
+
+- `.specs/shop-content/spec.md` defines constrained editable bilingual About/policy content, FAQ management/order, optional contact/social configuration, safe rich-text rendering, and no general page builder.
+- `.specs/notifications/spec.md` defines customer transactional SMS, admin attention queues/inbox, and Telegram Bot alerts for verified active-admin subscriptions.
+- `.specs/orders/spec.md` now defines cancellation-request reason/review/ship-blocking behavior and external Iran Post tracking code/link with no API integration.
+- `.specs/profile/spec.md` now defines profile identity editing, OTP-verified phone changes, and saved-address management while preserving immutable order snapshots.
+- The latest explicitly unresolved owner decisions are recorded in `.specs/decision-log.md`; do not generate tickets for affected behaviors until they are settled.

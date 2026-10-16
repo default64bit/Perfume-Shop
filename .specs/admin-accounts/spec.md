@@ -97,7 +97,7 @@ The v1 permission catalog MUST be defined in code/migrations and seeded; permiss
 - **Catalog taxonomy:** `manage-bottle-sizes`, `manage-brands`, `manage-scent-notes`, `manage-occasions`.
 - **Orders/fulfillment:** `view-orders`, `manage-order-fulfillment`, `review-cancellation-requests`.
 - **Payments/wallet:** `issue-refunds`, `view-refund-destinations`, `view-wallets`, `view-wallet-transactions`, `adjust-wallets`, `view-payment-reconciliation`, `resolve-payment-reconciliation`.
-- **Merchandising/content:** `manage-discounts`, `moderate-reviews`, `manage-homepage-content`, `manage-shop-content`.
+- **Merchandising/content:** `manage-discounts`, `moderate-reviews`, `manage-homepage-content` (the product-slider selection/order only), `manage-shop-content` (About, policy-page copy, FAQ entries/order, contact details, messaging links, and social profiles).
 - **Settings/audit:** `view-shop-settings`, `manage-delivery-settings`, `manage-gift-wrap-settings`, `view-audit-log`.
 
 Every admin API action MUST enforce its required permission server-side even if the related UI control is absent or hidden. Sensitive reads require permission checks as well as mutations. The `super` role MUST contain every seeded permission. Adding a protected action requires adding its permission definition, granting it to `super`, and testing both granted and denied behavior.

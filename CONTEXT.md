@@ -145,3 +145,18 @@ _Avoid_: forked primitive
 a canonical CSS custom property with a Tailwind CSS v4 theme mapping. The literal value is
 owned in one place; theme aliases do not duplicate it.
 _Avoid_: scattered style literal
+
+
+## Public content and notifications
+
+**Shop content**: The small, constrained set of editable bilingual About content, FAQ entries/order, policy-page copy, contact fields, and social links. Page layouts and the homepage's section order are fixed in code; there is no general page builder.
+_Avoid_: page builder, arbitrary CMS widgets
+
+**Admin notification**: A persisted in-system notification pointing to an actionable order, cancellation request, payment reconciliation item, pending refund, or review moderation task. Telegram is an additional delivery channel for subscribed active admins; it is not an authorization mechanism.
+_Avoid_: admin SMS, admin email
+
+**Telegram admin subscription**: A link between an active admin account and a Telegram sender/chat established only after ownership of the phone is verified and matches that admin's canonical phone. A raw typed phone number alone is not proof of ownership.
+_Avoid_: Telegram login
+
+**Customer order SMS**: An SMS notification for an agreed order/payment/refund state transition. It is distinct from authentication OTP SMS. The configured phone destination must follow the decision log and may not be inferred from recipient address information.
+_Avoid_: OTP notification
