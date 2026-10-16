@@ -55,7 +55,7 @@ At order creation the server MUST snapshot the current base fee, free-delivery t
 
 ### Requirement: Admins configure gift-wrap fee
 
-An admin with the `manage-gift-wrap-settings` permission MUST be able to configure the optional gift-wrap fee as an integer Toman amount. The application MUST NOT invent a fee. The meaning of a configured zero fee is not settled: see `.specs/decision-log.md` and do not implement zero-fee presentation/eligibility until the owner decides whether zero means free wrapping or a disabled option. When the shopper selects gift wrap, order creation MUST use the configured amount and snapshot it on the order. If the fee is absent or invalid, the storefront MUST hide or disable the gift-wrap choice, while checkout without gift wrap remains available when the required delivery settings are valid. The server MUST reject any tampered request that selects gift wrap without a valid configured fee, and MUST NOT calculate a gift-wrap charge from a fallback value. Missing gift-wrap configuration MUST NOT by itself block the entire shop from accepting orders.
+An admin with the `manage-gift-wrap-settings` permission MUST be able to configure the optional gift-wrap fee as a positive integer Toman amount. Zero, negative, fractional, malformed, or missing fee values are invalid; the application MUST NOT invent a fee. When the shopper selects gift wrap, order creation MUST use the configured positive amount and snapshot it on the order. If the fee is absent or invalid, the storefront MUST hide or disable the gift-wrap choice, while checkout without gift wrap remains available when the required delivery settings are valid. The server MUST reject any tampered request that selects gift wrap without a valid configured fee, and MUST NOT calculate a gift-wrap charge from a fallback value. Missing gift-wrap configuration MUST NOT by itself block the entire shop from accepting orders.
 
 #### Scenario: Shopper chooses configured gift wrap
 
@@ -63,9 +63,9 @@ An admin with the `manage-gift-wrap-settings` permission MUST be able to configu
 - **WHEN** a shopper chooses gift wrap at checkout
 - **THEN** the configured fee is added to the server-calculated total and stored on the order snapshot
 
-#### Scenario: Gift-wrap fee is unavailable
+#### Scenario: Gift-wrap fee is zero or unavailable
 
-- **GIVEN** the gift-wrap fee is missing or invalid
+- **GIVEN** the gift-wrap fee is zero, missing, or invalid
 - **WHEN** a client attempts to submit an order with gift wrap selected
 - **THEN** the server rejects the gift-wrap selection without inventing a fee or creating a mispriced order; checkout without gift wrap remains available if delivery configuration is valid
 

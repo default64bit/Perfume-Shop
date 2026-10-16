@@ -4,7 +4,6 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-
 ## Purpose
 
 The order state machine and the data captured at checkout: contact, saved Iranian delivery address, discount code and reservation, gift-wrap choice and fee, threshold-based delivery charge, item prices, payable amount, and payment deadline. V1 serves Iran only and fulfillment is handled manually by the shop; no shipping-provider integration is required. Authorized admins may optionally record a shipment tracking code when marking an order shipped. The customer sees the copyable code and a link to the configured external Iran Post tracking page; no postal API integration is used. Orders never reserve product stock. Wallet holds are payment funds and are distinct from inventory reservations; their lifecycle is specified in `.specs/payments/spec.md` and `.specs/wallet/spec.md`. For v1, a new pending order has a base payment deadline 15 minutes after server-side order creation. The shopper may initiate at most three gateway redirects for that order. Each user-initiated redirect extends the order deadline by 10 minutes; there are no automatic provider-call retries or payment-status polling. See `.specs/payments/spec.md` for the provider flow.
@@ -101,6 +100,25 @@ The server MUST calculate the order amount from authoritative product/size price
 - **WHEN** a client submits an order total that differs from the server calculation
 - **THEN** the server ignores the submitted total and uses its own calculation
 
+#### Scenario: Price changed since last display
+
+- **GIVEN** one or more current server prices differ from the prices last shown/acknowledged in the shopper's cart or checkout
+- **WHEN** the shopper attempts to create an order
+- **THEN** the server does not create the order, returns the current authoritative quote and changed line details, and the UI requires explicit confirmation of the new complete total
+
+#### Scenario: Quote becomes stale after confirmation
+
+- **GIVEN** the shopper explicitly confirmed a server-generated quote
+- **WHEN** any price or checkout-calculation input changes before order creation
+- **THEN** the server rejects the stale quote, creates no order/payment attempt, and requires the shopper to review and confirm the updated total
+
+#### Scenario: Confirmed quote remains current
+
+- **GIVEN** the shopper explicitly confirmed the current server-generated quote
+- **AND** all quoted prices and checkout settings remain unchanged
+- **WHEN** the authenticated shopper submits order creation against that quote
+- **THEN** the server validates the quote and commits the order snapshot atomically before returning the created order
+
 #### Scenario: Delivery configuration is incomplete
 
 - **GIVEN** the delivery fee or free-delivery threshold has not been configured by an authorized admin
@@ -144,7 +162,7 @@ Delivery pricing is threshold-based: the configured fee applies below the free-d
 
 ### Requirement: Paid gift wrap
 
-Checkout MUST let the shopper choose whether the order is gift wrapped and MUST store that choice on the order. Gift wrapping is an optional paid service. The fee MUST be configurable by an authorized admin and MUST be added to the order total when the shopper selects gift wrap. The fee and choice MUST be snapshotted on the order so later configuration changes cannot alter an existing order. If gift wrap is not selected, no gift-wrap fee is charged. Discounts apply to merchandise subtotal only; delivery and gift wrapping are excluded as specified in `.specs/discounts/spec.md`.
+Checkout MUST let the shopper choose whether the order is gift wrapped and MUST store that choice on the order. Gift wrapping is an optional paid service. The fee MUST be configurable by an authorized admin as a positive integer Toman amount and MUST be added to the order total when the shopper selects gift wrap. A zero, missing, or invalid fee disables the gift-wrap choice; it does not block checkout without gift wrap. The fee and choice MUST be snapshotted on the order so later configuration changes cannot alter an existing order. If gift wrap is not selected, no gift-wrap fee is charged. Discounts apply to merchandise subtotal only; delivery and gift wrapping are excluded as specified in `.specs/discounts/spec.md`.
 
 #### Scenario: Shopper requests gift wrap
 
@@ -194,7 +212,6 @@ A shopper MUST be able to request cancellation of a paid or `processing` order t
 
 - **WHEN** a shopper requests cancellation after the order has shipped
 - **THEN** the system MUST NOT treat it as a pre-shipment cancellation or create a self-service return workflow; the shopper is directed to contact the shop, and any exception is handled manually by an admin
-
 
 ## Tax, receipt, gift-message, and payment-fee scope
 

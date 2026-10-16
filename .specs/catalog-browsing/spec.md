@@ -87,7 +87,7 @@ Published unavailable perfumes remain discoverable in relevant catalog and searc
 
 ### Requirement: Sort by price and age
 
-The product list MUST support cheapest, most expensive, newest, and oldest. Cheapest orders by the lowest price among a perfume's enabled bottle sizes, lowest first. Most expensive orders by the highest price among a perfume's enabled bottle sizes, highest first. Newest orders by publication timestamp descending; oldest orders by publication timestamp ascending. All sorts MUST have a deterministic final tie-break by canonical slug ascending.
+The product list MUST support cheapest, most expensive, newest, oldest, Popular, Best seller, and Suggested. Cheapest orders by the lowest price among a perfume's enabled bottle sizes, lowest first. Most expensive orders by the highest price among a perfume's enabled bottle sizes, highest first. Newest orders by publication timestamp descending; oldest orders by publication timestamp ascending. Popular, Best seller, and Suggested MUST use the canonical ranking definitions below. All sorts MUST have the defined ranking tie-breaks or a deterministic final tie-break by canonical slug ascending.
 
 ### Requirement: Popular ranking
 
@@ -104,7 +104,7 @@ Best seller ranks perfumes by the sum of purchased bottle quantities in orders w
 
 ### Requirement: Suggested ranking
 
-Suggested ranks perfumes by the count of current active favorites from logged-in users. A user may have at most one active favorite for each perfume. Removing a favorite removes it from the active count. Ties are resolved by most recent active favorite creation for the perfume, then most recent publication timestamp, then slug ascending. Favorites may refer to a published unavailable perfume; availability is not a stock state and does not automatically remove a favorite. Where Suggested appears in the UI (catalog sort/view and/or landing section) is not yet settled; see `.specs/decision-log.md` and do not add a new section to the fixed homepage by assumption.
+Suggested ranks perfumes by the count of current active favorites from logged-in users. A user may have at most one active favorite for each perfume. Removing a favorite removes it from the active count. Ties are resolved by most recent active favorite creation for the perfume, then most recent publication timestamp, then slug ascending. Favorites may refer to a published unavailable perfume; availability is not a stock state and does not automatically remove a favorite. Suggested MUST be available as a catalog sort option and as a fixed landing-page section immediately after Best seller. The section is implemented in code, not admin-reorderable.
 
 ### Requirement: Ranking consistency
 

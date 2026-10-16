@@ -1,6 +1,6 @@
 # Specification handoff — Attrr perfume shop v1
 
-Last updated: 2026-10-16 (Round 9 policy decisions)
+Last updated: 2026-10-16 (Round 10 cross-spec decisions resolved)
 
 ## Purpose
 
@@ -12,7 +12,7 @@ This is the current entry point for coding agents and ticket generation. The can
 - Unlimited supply by design; no stock quantities/reservations; global 10, 20, 30, 50, and 100 ml bottle sizes; mandatory current price for each enabled size.
 - Browser-local cart, seven-day persistence, one cart shared across login/logout/browser users, unique perfume-size line, quantity 1–5.
 - Threshold delivery configuration must be explicitly supplied by an admin before orders are accepted. Gift wrapping is paid and configured separately. No tax/VAT calculation, formal invoice generation, gift message, or customer-facing provider-fee surcharge in v1; the shop absorbs provider processing fees.
-- Order/payment, wallet, discount, refund, authentication/session, review/favorite, admin permission, shop-content, notification and design-system behaviors are specified in their feature specs and decision log.
+- Order/payment, wallet, discount, refund, authentication/session, review/favorite, admin permission, shop-content, notification and design-system behaviors are specified in their feature specs and decision log. Suggested ranking is both a catalog sort and a fixed landing section after Best seller; stale prices require explicit quote confirmation; a hidden review does not block resubmission; wallet cash-out is excluded; gift-wrap fees must be positive; optional detail rows are bilingual plain text; public reviews are newest-verified-first with 10-item cursor pagination.
 - Admin and storefront themes are separate. Admin uses the default shadcn-vue visual contract; storefront components compose base primitives and use isolated Figma-derived tokens for light/dark mode.
 - PostgreSQL + Drizzle; provider-agnostic payment/SMS interfaces; Zarinpal is the initial payment provider; the SMS vendor is intentionally deferred until owner selection.
 - Node.js 24 LTS, pnpm 12.14.0 and `justfile` are the supported developer workflow. Docker Compose targets a Linux VPS with Nuxt, notification worker, PostgreSQL, RustFS, GlitchTip and Caddy. Caddy uses Let's Encrypt with automatic certificate renewal and persistent certificate state.
@@ -23,7 +23,7 @@ This is the current entry point for coding agents and ticket generation. The can
 
 ## Ready for ticket generation versus operational validation
 
-Product-policy decisions in the final completeness audit (tax/invoice, account deletion, gift message, payment-provider fees, cookie notice, transactional SMS, outbox retention, audit retention) have all been resolved and are recorded in `.specs/decision-log.md`. No open decision from that eight-item audit remains. A later cross-spec check surfaced seven additional questions in `.specs/decision-log.md` (Suggested ranking placement, changed-price confirmation at checkout, resubmission after a hidden review, wallet cash-out, zero gift-wrap fee behavior, additional product detail-row schema, and review-list ordering/pagination). Do not mark tickets touching those behaviors implementation-ready until the owner answers them.
+All product-policy questions from Rounds 1–10 are resolved and incorporated. A deeper audit opened seven Round 11 questions listed in `.specs/decision-log.md`: fully wallet-funded checkout, gateway redirect without callback, multiple successful attempts for one order, wallet top-up with no callback, default catalog sort, product-card price presentation, and Persian/English digit formatting. Tickets dependent on these decisions must wait for answers; unrelated work may proceed. If implementation uncovers another material ambiguity, record it and ask the owner rather than inventing a rule.
 
 Tickets may now be generated from accepted specs, but keep prerequisites and dependencies explicit:
 

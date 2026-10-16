@@ -6,7 +6,7 @@ Phase: **v1**. This feature is included in the first release.
 
 ## Purpose
 
-The public landing page has a fixed design and section order: product slider, search, categories, Popular, Best seller, FAQ, About, contact, and social links. It is not a general-purpose page builder. Search/category behavior is specified in `.specs/catalog-browsing/spec.md`; editable content and FAQ ordering are specified in `.specs/shop-content/spec.md`.
+The public landing page has a fixed design and section order: product slider, search, categories, Popular, Best seller, Suggested, FAQ, About, contact, and social links. Suggested is a new required fixed section immediately after Best seller. The page is not a general-purpose page builder. Search/category behavior is specified in `.specs/catalog-browsing/spec.md`; editable content and FAQ ordering are specified in `.specs/shop-content/spec.md`. If the current Figma file does not contain Suggested, agents MUST reuse the closest existing product-section pattern, document the gap in the component inventory, and must not invent a new visual language.
 
 ## Requirements
 
@@ -37,9 +37,9 @@ The first region MUST be a product slider. The slider is populated automatically
 
 The landing MUST include search and links to women, men, cold, warm, brands, and Popular catalog views. These controls MUST follow `.specs/catalog-browsing/spec.md`.
 
-### Requirement: Popular and Best seller sections
+### Requirement: Popular, Best seller, and Suggested sections
 
-The landing MUST include Popular and Best seller sections using the ranking calculations in `.specs/catalog-browsing/spec.md`. Popular MUST NOT be substituted with favorite count; Best seller MUST use qualifying paid bottle quantity rather than order count.
+The landing MUST include Popular, Best seller, and Suggested sections using the canonical ranking calculations in `.specs/catalog-browsing/spec.md`. Popular MUST NOT be substituted with favorite count; Best seller MUST use qualifying paid bottle quantity rather than order count; Suggested MUST use active favorite counts. These sections are fixed in code and are not admin-reorderable. If a ranking has no results, show the agreed section empty state without substituting a different ranking.
 
 ### Requirement: FAQ section
 

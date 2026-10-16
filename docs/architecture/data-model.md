@@ -56,6 +56,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 - Bilingual required name and description; unique stable slug and slug history/redirect records; brand reference; gender enum (`women`, `men`, `both`); warm/cold classification; publication lifecycle (`draft`, `published`, `archived`) separate from purchase availability (`available`, `unavailable`); created/updated/published timestamps.
 - Draft content can be incomplete. Publication requires both locales, valid images, and a positive price for every globally enabled size.
+- Optional extra product details are an ordered list of bilingual plain-text label/value pairs (`label_fa`, `value_fa`, `label_en`, `value_en`); no arbitrary HTML or rich text is stored.
 - Published-but-unavailable perfumes remain visible and searchable; purchase actions are disabled. Availability is not stock/quantity tracking.
 
 ### `perfume_size_prices`
@@ -79,7 +80,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 ### `reviews`
 
-- Store each review submission as a history-preserving row with rating, text/comment, moderation state (`pending`, `verified`, `rejected`, `hidden`), moderation reason and timestamps. Enforce at most one currently active pending/verified review per user/perfume while allowing a new submission after rejection. Do not use an unconditional unique `(user_id, perfume_id)` constraint because it conflicts with rejected-review resubmission. Whether a hidden review blocks a subsequent submission is an open product question recorded in `.specs/decision-log.md`; finalize the partial-unique rule after that answer.
+- Store each review submission as a history-preserving row with rating, text/comment, moderation state (`pending`, `verified`, `rejected`, `hidden`), moderation reason, `verified_at`, and created/updated/moderated timestamps. Enforce at most one currently active `pending`/`verified` review per user/perfume with a PostgreSQL partial unique index. Rejected and hidden rows remain in history but do not block resubmission; do not use an unconditional unique `(user_id, perfume_id)` constraint.
 - Any signed-in user may review. Buyer badge is derived from trusted paid-order history with a matching perfume and not-fully-refunded order; it must not be a client-editable flag.
 - Hidden/removed reviews remain stored for moderation/audit and no longer contribute to the public list/rating average.
 
@@ -94,7 +95,8 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 ### `order_items`
 
 - Each row snapshots perfume ID/slug/display names, bottle size/ml, unit price Toman, quantity, line subtotal, and image reference/key if the UI needs a historical reference. Order data remains meaningful after a perfume is edited/archived.
-- Cart line uniqueness is `(perfume_id, bottle_size_id)` in the browser, with integer quantity 1–5. Cart is not persisted on the server.
+- The checkout quote/confirmation token is opaque, short-lived, server-generated, and bound to the authenticated user, exact cart lines, current product/size prices, address/contact choice, checkout locale, discount reservation/eligibility result, delivery/gift-wrap configuration, and computed total. Order creation validates the quote and recomputes all inputs transactionally; a changed input invalidates the quote and requires a fresh customer confirmation. Do not trust a client-computed quote or total.
+- Cart line uniqueness is `(perfume_id, bottle_size_id)` in the browser, with integer quantity 1–5. The cart and last-displayed unit prices remain browser-local; displayed prices are comparison data only, not authoritative checkout prices.
 
 ### `order_state_history`
 

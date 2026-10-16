@@ -60,7 +60,7 @@ A logged-in user MUST NOT have more than one pending or verified review for the 
 
 ### Requirement: An admin verifies each review
 
-Review statuses are `pending`, `verified`, `rejected`, and `hidden`. A review MUST stay hidden until an admin verifies it. An admin who has the `moderate-reviews` permission MUST be able to verify a pending review or reject it. Verifying MUST show the review and include it in the average ranking. Rejecting MUST keep the review hidden and require a recorded reason. An admin with `moderate-reviews` MUST also be able to hide a previously verified review when moderation requires it; hiding requires a reason, removes the review from public lists and the rating average, and preserves the review and moderation history for audit/history. A hidden review is not publicly visible and does not contribute to the average. The owner has not yet decided whether a hidden review blocks the same author from submitting a new review for that perfume; until confirmed, preserve the hidden record and do not implement a resubmission path that assumes either outcome. See `.specs/decision-log.md`. Shoppers MUST NOT be able to edit or delete pending or verified reviews. An admin without `moderate-reviews` MUST NOT verify, reject, or hide reviews. The author of a pending review MUST see that it is waiting for verification, and MUST NOT be offered a second submission for that perfume while it is pending. The `moderate-reviews` permission follows the seeded-permission rules in the admin-accounts spec, including membership in the super role.
+Review statuses are `pending`, `verified`, `rejected`, and `hidden`. A review MUST stay hidden until an admin verifies it. An admin who has the `moderate-reviews` permission MUST be able to verify a pending review or reject it. Verifying MUST show the review and include it in the average ranking. Rejecting MUST keep the review hidden and require a recorded reason. An admin with `moderate-reviews` MUST also be able to hide a previously verified review when moderation requires it; hiding requires a reason, removes the review from public lists and the rating average, and preserves the review and moderation history for audit/history. A hidden review is not publicly visible, does not contribute to the average, and does not block its author from submitting a new review for the same perfume. Only one active `pending` or `verified` review per user/perfume may exist at a time; rejected and hidden records remain in history and do not block a new submission. Shoppers MUST NOT be able to edit or delete pending or verified reviews. An admin without `moderate-reviews` MUST NOT verify, reject, or hide reviews. The author of a pending review MUST see that it is waiting for verification, and MUST NOT be offered a second submission for that perfume while it is pending. The `moderate-reviews` permission follows the seeded-permission rules in the admin-accounts spec, including membership in the super role.
 
 #### Scenario: Admin verifies a review
 
@@ -84,7 +84,7 @@ Review statuses are `pending`, `verified`, `rejected`, and `hidden`. A review MU
 
 ### Requirement: Verified reviews and a five-star average
 
-Opening a perfume MUST list only its verified reviews. The public review order and pagination/load-more behavior are awaiting owner confirmation in `.specs/decision-log.md`; do not assume a sort order or page size until decided. Each listed review MUST show its ranking as five stars and its text. The perfume MUST show the average ranking of those verified reviews as five stars, filled in proportion to the average. The average ranking is the sum of the verified rankings divided by the number of verified reviews. A pending, rejected, or hidden review MUST NOT appear in the list and MUST NOT change the average. When a perfume has no verified review, the five stars MUST be empty and no average number is shown.
+Opening a perfume MUST list only its verified reviews. Each listed review MUST show its ranking as five stars and its text. The perfume MUST show the average ranking of those verified reviews as five stars, filled in proportion to the average. The average ranking is the sum of the verified rankings divided by the number of verified reviews. A pending, rejected, or hidden review MUST NOT appear in the list and MUST NOT change the average. When a perfume has no verified review, the five stars MUST be empty and no average number is shown.
 
 #### Scenario: Shopper reads the verified reviews
 
@@ -120,6 +120,20 @@ Opening a perfume MUST list only its verified reviews. The public review order a
 
 - **WHEN** a shopper opens a perfume that has no verified review
 - **THEN** five empty stars are shown and no average number is shown
+
+### Requirement: Public review ordering and pagination
+
+The public review list MUST contain only reviews in `verified` status. The initial request MUST return up to 10 reviews. Additional reviews MUST be loaded with cursor-based pagination. Reviews MUST be ordered by `verified_at` descending (newly verified first), with a deterministic tie-break by `created_at` descending and stable review ID ascending. The average rating MUST be calculated across all currently verified reviews for the perfume, not only the reviews loaded on the current page. Hidden and rejected reviews MUST NOT affect the public list or average.
+
+#### Scenario: Load initial reviews
+
+- **WHEN** a shopper opens a perfume with verified reviews
+- **THEN** the newest 10 verified reviews (or fewer if fewer exist) are displayed
+
+#### Scenario: Load more verified reviews
+
+- **WHEN** the shopper requests more reviews and another page exists
+- **THEN** the next cursor page is appended without duplicates and the average remains based on all verified reviews
 
 ### Requirement: An unavailable perfume can still be reviewed
 

@@ -156,3 +156,30 @@ The final completeness-audit answers in Round 9 supersede earlier historical not
 
 - Added three new explicit questions to the decision log: zero-fee gift-wrap semantics, the shape of optional product detail rows, and public review ordering/pagination. Linked the relevant product/settings/review specs to those questions.
 - Expanded the readiness note from four to seven current cross-spec questions. Ticket generation may proceed for independent features; affected UI/schema tickets should wait for these answers.
+
+
+## Round 10 — final cross-spec decisions (2026-10-16)
+
+- Confirmed Suggested ranking appears both as a catalog sort and a fixed landing section after Best seller; it is not admin-reorderable. If missing in Figma, reuse the closest product-section pattern and document the gap.
+- Checkout price changes require an explicit acknowledgement flow: compare last-displayed prices to server-authoritative prices, show changed lines/total, require shopper confirmation, and reject stale confirmations if calculation inputs change before order creation.
+- Hidden reviews remain historical but allow authors to submit a new review. Only one active pending/verified review per user/perfume is permitted; public reviews are verified-only, newest by verification time, first 10 with cursor pagination, and average calculated across all verified reviews.
+- Added explicit v1 prohibition on wallet cash-out. Gift-wrap fee must be positive integer Toman; zero disables gift wrap and does not block checkout without it.
+- Optional perfume detail rows are ordered bilingual plain-text label/value pairs.
+- Updated decision log, catalog/landing/cart/order/product/review/wallet/shop-settings specs, data model and handoff; removed stale Round 10 open-question language.
+
+
+## Round 10 decisions resolved (2026-10-16)
+
+- Suggested is both a catalog sort and a fixed landing-page section placed after Best seller; updated landing order and Figma gap handling.
+- Added checkout price-change confirmation: server-authored quote and total, explicit user confirmation, stale quote invalidation, and atomic quote validation/order creation.
+- Hidden review history is retained but no longer blocks a new review by the same author; active uniqueness covers pending/verified only. Public reviews are newest verified first, page size 10, cursor load-more, average across all verified reviews.
+- No customer wallet cash-out. Gift-wrap fee must be a positive integer-Toman amount; zero, missing, or invalid disables gift wrap but does not block checkout without it.
+- Optional product detail rows are ordered bilingual plain-text label/value pairs with no rich text/HTML.
+- Reconciled `.specs/decision-log.md`, feature specs, data model, and handoff; removed stale open-question statements from current specs.
+
+
+## Round 10 implementation details and Round 11 audit (2026-10-16)
+
+- Added an opaque server-generated short-lived checkout quote/confirmation token to the data-model guidance, bound to the authenticated user, cart lines, prices, checkout settings, and calculated total. Final creation must validate it atomically.
+- Added positive gift-wrap fee scenario, explicit product detail row schema, review `verified_at`/partial unique behavior, and removed stale awaiting-owner language in the review spec.
+- After resolving the seven Round 10 questions, a further audit identified seven new payment/catalog presentation questions. They are now explicitly tracked under Round 11 in `.specs/decision-log.md` and in `SPECIFICATION_HANDOFF.md`; no agent should silently decide these.

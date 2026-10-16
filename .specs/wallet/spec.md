@@ -83,3 +83,8 @@ V1 supports full refunds only. An authorized admin may refund a full order amoun
 
 - **WHEN** the same wallet refund action is submitted more than once
 - **THEN** only one wallet credit is posted and the order remains in one final state
+
+
+### Requirement: No customer wallet cash-out in v1
+
+V1 MUST NOT provide a customer-initiated cash-out or withdrawal action for a positive wallet balance. Wallet funds may be spent on shop orders or credited back only as part of the approved full order-refund workflow. The application MUST NOT expose a standalone bank-transfer request from wallet balance.
