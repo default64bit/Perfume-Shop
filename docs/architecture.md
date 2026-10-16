@@ -139,3 +139,8 @@ The current Drizzle setup uses `server/utils/db.ts` with an auto-imported `useDb
 ## Wallet, discounts, and payments
 
 The canonical wallet, discount, and payment contracts are `.specs/wallet/spec.md`, `.specs/discounts/spec.md`, and `.specs/payments/spec.md`, with the domain vocabulary in `CONTEXT.md`. All provider integrations must conform to ADR-0021. Order/payment settlement, wallet holds/ledger entries, and discount reservations must be concurrency-safe and idempotent. Do not duplicate business rules in route handlers.
+
+
+## Administrative audit trail
+
+The v1 administrative audit contract is defined in `.specs/audit-log/spec.md` and authorization details in `.specs/admin-accounts/spec.md`. Administrative mutations and designated sensitive reads are auditable and append-only; audit payloads must not contain secrets or full refund destinations.

@@ -23,7 +23,7 @@ An ADR captures one architecturally significant decision: the context, the choic
 | 0007 | Database migration workflow                           | Proposed |
 | 0008 | Schema validation at every boundary                   | Proposed |
 | 0009 | API design conventions                                | Proposed |
-| 0010 | Authentication and authorization                      | Proposed |
+| 0010 | Authentication and authorization                      | Accepted |
 | 0011 | Data fetching and state management                    | Accepted |
 | 0012 | UI: Tailwind CSS v4 and shadcn-vue, isolated surfaces | Accepted |
 | 0013 | Rendering strategy with route rules                   | Proposed |
@@ -36,4 +36,4 @@ An ADR captures one architecturally significant decision: the context, the choic
 | 0020 | CI/CD and deployment                                  | Proposed |
 | 0021 | Provider-agnostic payment gateway interface           | Accepted |
 
-ADRs 0006, 0011, 0012, and 0021 record accepted decisions. Other ADRs remain proposed defaults until reviewed and explicitly accepted.
+ADRs 0006, 0010, 0011, 0012, and 0021 record accepted decisions. Other ADRs remain proposed defaults until reviewed and explicitly accepted.

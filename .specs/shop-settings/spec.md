@@ -55,7 +55,7 @@ At order creation the server MUST snapshot the current base fee, free-delivery t
 
 ### Requirement: Admins configure gift-wrap fee
 
-An admin with the `manage-gift-wrap-settings` permission MUST be able to configure the optional gift-wrap fee as a non-negative integer Toman amount. The application MUST NOT invent a fee. When the shopper selects gift wrap, order creation MUST use the configured amount and snapshot it on the order. If the fee is absent or invalid, the server MUST NOT accept a gift-wrap selection or calculate a gift-wrap charge from a fallback value. The shopper-facing behavior for this incomplete configuration is listed as an unconfirmed product decision in `.specs/decision-log.md`.
+An admin with the `manage-gift-wrap-settings` permission MUST be able to configure the optional gift-wrap fee as a non-negative integer Toman amount. The application MUST NOT invent a fee. When the shopper selects gift wrap, order creation MUST use the configured amount and snapshot it on the order. If the fee is absent or invalid, the storefront MUST hide or disable the gift-wrap choice, while checkout without gift wrap remains available when the required delivery settings are valid. The server MUST reject any tampered request that selects gift wrap without a valid configured fee, and MUST NOT calculate a gift-wrap charge from a fallback value. Missing gift-wrap configuration MUST NOT by itself block the entire shop from accepting orders.
 
 #### Scenario: Shopper chooses configured gift wrap
 
@@ -67,7 +67,7 @@ An admin with the `manage-gift-wrap-settings` permission MUST be able to configu
 
 - **GIVEN** the gift-wrap fee is missing or invalid
 - **WHEN** a client attempts to submit an order with gift wrap selected
-- **THEN** the server rejects the gift-wrap selection without inventing a fee or creating a mispriced order
+- **THEN** the server rejects the gift-wrap selection without inventing a fee or creating a mispriced order; checkout without gift wrap remains available if delivery configuration is valid
 
 #### Scenario: Gift-wrap fee changes after order creation
 

@@ -101,6 +101,8 @@ Use a spec-first workflow inspired by Matt Pocock's spec-driven practice; the re
 - Do not mirror remote API cache data into Pinia. Use Pinia for shared client-owned state when appropriate.
 - All database access belongs in repositories; business rules belong in services; route handlers validate/authenticate/authorize and translate results/errors.
 - Never trust client-provided prices, totals, payment statuses, permissions, or wallet balances.
+- Cart is one browser-local cart, shared across sign-in/sign-out in that browser, expires seven days after its most recent save, is not stored server-side, and has one line per perfume-size pair with quantity 1–5. Quantity must be validated at checkout.
+- Payment v1 permits at most three shopper-initiated gateway redirects per order, extends the server-side deadline by 10 minutes for each new redirect, and forbids automatic provider verification retries or payment-status polling. An unknown result is resolved through audited manual reconciliation using authoritative provider evidence.
 - V1 serves Iran only. Use integer Toman values internally and in stored calculations; convert currency units only inside the relevant provider adapter, according to the payment spec.
 - Fulfillment is manual in v1; do not introduce a shipping-provider integration without an approved spec change. Optional gift wrapping is paid, admin-configured, added to the order total when selected, and snapshotted at order creation.
 - Never introduce stock quantity tracking, inventory reservations, or stock movement records. Product purchase availability, if enabled, is a separate catalog rule.
@@ -136,7 +138,7 @@ At the end of a task, report:
 
 ## Confirmed cart, discount, wallet, and payment rules
 
-- Cart data is one browser-local basket, independent of authentication, saved for seven days after last save. Do not add account namespaces, server-side cart persistence, cart merge, or cross-device sync. The current browser cart remains the same across sign-in/sign-out; only an authenticated checkout owner owns the resulting order.
+- Cart data is one browser-local basket, independent of authentication, saved for seven days after last save. Do not add account namespaces, server-side cart persistence, cart merge, or cross-device sync. The current browser cart remains the same across sign-in/sign-out/account changes; only an authenticated checkout owner owns the resulting order. Each perfume-size pair is one line with integer quantity 1–5; same-line add increments up to 5 and quantity 1 uses a trash/remove decrement control.
 - Discount-code behavior is defined in `.specs/discounts/spec.md`; do not reimplement a different formula or redemption lifecycle inside orders/payment handlers.
 - Wallet balances distinguish posted, held, and available-to-spend amounts. Holds, order settlement, ledger movements, and discount reservations must use transaction-safe idempotent transitions.
 - All payment-provider calls go through the accepted `PaymentProvider` abstraction in ADR-0021. Zarinpal is the only v1 adapter. Only a server-verified, reference/amount-matched normalized success can settle payment. Do not add automatic polling/retry loops. Unknown/late results require manual reconciliation and cannot fulfill an expired/cancelled order automatically.

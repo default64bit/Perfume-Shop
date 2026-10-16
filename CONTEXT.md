@@ -23,7 +23,7 @@ A fragrance in the catalog. Its bottle size is not part of the perfume.
 _Avoid_: product
 
 **Bottle**:
-One perfume in one bottle size. A cart line represents one unique perfume-size combination and has a maximum quantity of one in v1. The single cart is browser-local for seven days after its last save and independent of login state. It is not owned by an account, does not merge or synchronize, and is unchanged across sign-in/sign-out; the authenticated account completing checkout owns the resulting order. People sharing the same browser profile see the same cart.
+One perfume in one bottle size. A cart line represents one unique perfume-size combination and has an integer quantity from 1 through 5. Adding the same combination increments the existing line up to 5; a different size is a separate line. At quantity 1, the decrement control is a trash/remove action. The single cart is browser-local for seven days after its last save and independent of login state. It is not owned by an account, does not merge or synchronize, and is unchanged across sign-in/sign-out; the authenticated account completing checkout owns the resulting order. People sharing the same browser profile see the same cart.
 _Avoid_: SKU, variant, line item
 
 **Brand**:
@@ -97,7 +97,7 @@ An admin-defined percentage reduction from 1% to 99%, applied only to merchandis
 _Avoid_: coupon, voucher
 
 **Refund**:
-A full-order repayment managed by an admin in v1. It is sent either as one wallet credit or as a manual bank-card/IBAN transfer outside the app. A refund destination may be provided by the user and is sensitive financial data; it must not be logged and is visible only to refund-authorized admins while needed. Gateway authentication data such as CVV is never collected. Once completed and recorded, the order enters `refunded`; partial refunds and provider refund APIs are out of scope.
+A full-order repayment managed by an admin in v1. It is sent either as one wallet credit or as a manual bank-card/IBAN transfer outside the app. The user provides the destination after the refund has been approved; full destination values are encrypted at rest, retained with the refund record for future operational reference, and accessible only to refund-authorized admins. Access is audited, the value is never logged, and CVV/PIN/authentication data is never collected. Gateway authentication data such as CVV is never collected. Once completed and recorded, the order enters `refunded`; partial refunds and provider refund APIs are out of scope.
 _Avoid_: partial refund
 
 **Delivery charge**:

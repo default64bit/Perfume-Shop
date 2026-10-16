@@ -87,32 +87,84 @@ Every admin-panel action MUST have its own permission. Permissions MUST be assig
 - **WHEN** a change would leave an admin with no roles
 - **THEN** the change is rejected and the admin still has at least one role
 
+### Requirement: V1 permission catalog is seeded and granular
+
+The v1 permission catalog MUST be defined in code/migrations and seeded; permission definitions cannot be created or edited through the admin UI. At minimum, seed permissions for the following distinct action groups. Where one row names multiple related resources, each independently protected action MUST have an explicit permission key rather than relying only on client visibility:
+
+- **Users/accounts:** `view-users`, `create-users`, `edit-users`, `disable-users`, `delete-users`, `promote-admins`, `demote-admins`.
+- **Roles:** `view-roles`, `manage-roles` (create/edit/delete roles and assign permissions, subject to super-role rules).
+- **Products:** `view-products`, `create-products`, `edit-products`, `publish-products`, `archive-products`, `manage-product-availability`, `manage-product-prices`, `manage-product-images`.
+- **Catalog taxonomy:** `manage-bottle-sizes`, `manage-brands`, `manage-scent-notes`, `manage-occasions`.
+- **Orders/fulfillment:** `view-orders`, `manage-order-fulfillment`, `review-cancellation-requests`.
+- **Payments/wallet:** `issue-refunds`, `view-refund-destinations`, `view-wallets`, `view-wallet-transactions`, `adjust-wallets`, `view-payment-reconciliation`, `resolve-payment-reconciliation`.
+- **Merchandising/content:** `manage-discounts`, `moderate-reviews`, `manage-homepage-content`, `manage-shop-content`.
+- **Settings/audit:** `view-shop-settings`, `manage-delivery-settings`, `manage-gift-wrap-settings`, `view-audit-log`.
+
+Every admin API action MUST enforce its required permission server-side even if the related UI control is absent or hidden. Sensitive reads require permission checks as well as mutations. The `super` role MUST contain every seeded permission. Adding a protected action requires adding its permission definition, granting it to `super`, and testing both granted and denied behavior.
+
+#### Scenario: An admin invokes an action without permission
+
+- **WHEN** an authenticated admin calls a protected endpoint without its required permission
+- **THEN** the server denies the action without performing any mutation, regardless of frontend visibility
+
+#### Scenario: New seeded permission is introduced
+
+- **WHEN** a new permission is added to the canonical catalog
+- **THEN** it is seeded, granted to `super`, and covered by authorization tests
+
+### Requirement: Disabled admins lose all access and sessions
+
+Disabling an admin MUST prevent all sign-in, not merely hide the admin panel. All active sessions for that account MUST be revoked. If the person should remain a shopper, the account MUST be demoted to a normal user instead of disabled. The default admin remains protected by the existing non-disable/non-delete/non-demote rules.
+
+#### Scenario: Disabled admin tries to sign in
+
+- **WHEN** a disabled admin requests or submits an OTP
+- **THEN** the account cannot establish an authenticated session and the response does not leak sensitive account state
+
+### Requirement: Administrative audit log is append-only and protects sensitive data
+
+All admin mutations and designated sensitive operations MUST write an audit event containing actor, action, affected entity, timestamp, outcome, a safe changed-field summary, and a request/correlation identifier when available. Wallet adjustments MUST include the mandatory reason. Audit events MUST be append-only through application APIs; admins MUST NOT edit or delete them through the panel.
+
+The audit log MUST record refund completion, wallet adjustments, role and permission changes, security-sensitive account changes, shop-setting changes, and reads/exports of full refund destinations. Audit payloads MUST NOT contain OTP values, secrets, gateway authentication data, or full refund destination values. Audit-log access MUST require `view-audit-log`; refund destination access MUST require `view-refund-destinations` and create a separate access audit event without copying the destination into the log.
+
+#### Scenario: Admin reads a refund destination
+
+- **WHEN** an admin with refund-destination permission reads the stored full destination
+- **THEN** access is granted and an audit event is written without the full destination value
+
+#### Scenario: Admin tries to edit an audit entry
+
+- **WHEN** an admin attempts to alter or delete an existing audit event through the application
+- **THEN** the operation is unavailable or denied and the original record remains unchanged
+
+
+
 ### Requirement: Admins are created in the admin panel
 
-An admin whose roles include the corresponding permission MUST be able to create a new admin, change an existing normal user into an admin, or create a new normal user. A newly created or newly promoted admin MUST be given at least one role.
+Creating a normal user requires `create-users`. Creating a new admin requires `create-users`, `promote-admins`, and `manage-roles` to assign at least one role. Promoting an existing normal user requires `promote-admins` and `manage-roles` to assign at least one role. A newly created or newly promoted admin MUST have at least one role before the operation commits.
 
 #### Scenario: Permitted admin creates another admin
 
-- **WHEN** an admin with the create-admin permission creates an admin and assigns at least one role
+- **WHEN** an admin with `create-users`, `promote-admins`, and `manage-roles` creates an account, assigns at least one role, and marks it as an admin
 - **THEN** the new account is an admin with those roles
 
 #### Scenario: Permitted admin promotes a normal user
 
-- **WHEN** an admin with the corresponding permission changes an existing normal user into an admin and assigns at least one role
+- **WHEN** an admin with `promote-admins` and `manage-roles` changes an existing normal user into an admin and assigns at least one role
 - **THEN** that user becomes an admin and keeps the ability to use the shop as a customer
 
 #### Scenario: Permitted admin creates a normal user
 
-- **WHEN** an admin with the corresponding permission creates a user as a normal user
+- **WHEN** an admin with `create-users` creates a user as a normal user
 - **THEN** the account is a normal user and is not an admin
 
 ### Requirement: An admin can be changed into a normal user
 
-An admin who has the corresponding permission MUST be able to change another admin into a normal user. The default admin MUST NOT be changed into a normal user. A demoted admin MUST lose admin-panel access and MUST keep the ability to use the shop as a customer.
+An admin with `demote-admins` and `manage-roles` MUST be able to change another admin into a normal user. The default admin MUST NOT be changed into a normal user. A demoted admin MUST lose admin-panel access and MUST keep the ability to use the shop as a customer.
 
 #### Scenario: Permitted admin demotes another admin
 
-- **WHEN** an admin with the corresponding permission changes an admin who is not the default admin into a normal user
+- **WHEN** an admin with `demote-admins` and `manage-roles` changes an admin who is not the default admin into a normal user
 - **THEN** that account is a normal user and can no longer use the admin panel
 
 #### Scenario: Demote is requested for the default admin
@@ -136,12 +188,12 @@ The default admin MUST NOT be deleted or disabled. The account MUST stay active.
 
 ### Requirement: Other admins can be disabled or deleted
 
-An admin other than the default admin MUST be disableable or deletable by an admin who has the corresponding permission. A disabled admin MUST NOT be able to use the admin panel.
+An admin other than the default admin MUST be disableable or deletable by an admin who has the corresponding permission. Disabling an admin prevents all sign-in and MUST revoke all existing sessions; a disabled admin cannot use either the admin panel or authenticated storefront features. If shopper access should continue, demote the person to a normal user instead. The default admin remains non-disableable and non-deletable.
 
 #### Scenario: Another admin is disabled
 
 - **WHEN** an admin with the corresponding permission disables an admin who is not the default admin
-- **THEN** that admin can no longer use the admin panel
+- **THEN** all of that admin's sessions are revoked, they cannot sign in, and they cannot use the admin panel or authenticated storefront features
 
 #### Scenario: Disabled admin opens the admin address
 

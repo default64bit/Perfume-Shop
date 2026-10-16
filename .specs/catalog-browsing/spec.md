@@ -100,7 +100,7 @@ Popular is a rolling 30-day score. Each unique perfume-detail view contributes 1
 
 ### Requirement: Best seller ranking
 
-Best seller ranks perfumes by the all-time quantity of bottle lines in orders with verified successful payment, excluding orders that have been fully refunded. Since every cart/order line has quantity one in v1, count each qualifying order line once; do not count order count as a substitute for bottle quantity. Partial-refund policy remains defined by the payment/refund spec. Ties are resolved by most recent qualifying paid order containing the perfume, then most recent publication timestamp, then slug ascending.
+Best seller ranks perfumes by the sum of purchased bottle quantities in orders with verified successful payment, excluding orders that have been fully refunded. Each order line quantity is from 1 through 5; sum the actual quantity rather than counting lines or orders. V1 supports full refunds only. Ties are resolved by most recent qualifying paid order containing the perfume, then most recent publication timestamp, then slug ascending.
 
 ### Requirement: Suggested ranking
 

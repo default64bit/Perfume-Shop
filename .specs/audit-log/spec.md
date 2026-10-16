@@ -1,0 +1,54 @@
+# audit-log
+
+## Scope
+
+Phase: **v1**. This feature is included in the first release.
+
+## Purpose
+
+Provide an append-only, privacy-aware application audit trail for administrative mutations and designated sensitive operations. This is distinct from operational/debug logs and must not contain secrets or unnecessary personal/financial data.
+
+## Requirements
+
+### Requirement: Record admin mutations and sensitive actions
+
+Every administrative mutation MUST create an audit event in the same transaction as the mutation where practical. When the main mutation and audit write cannot share one transaction, the implementation MUST define a durable fail-safe that prevents silently unaudited high-risk actions. Audit events include actor account ID, action/permission key, affected entity type and ID, timestamp (stored in UTC), outcome, safe changed-field summary, mandatory reason where specified, and request/correlation ID where available.
+
+Audit at minimum: product/catalog changes; pricing and availability changes; publication/archive actions; order fulfillment and cancellation decisions; refund approval/completion; wallet adjustments; discount changes/redemptions where administratively changed; role/permission changes; account disable/delete/promote/demote; shop setting changes; and changes to homepage/site content.
+
+### Requirement: Audit sensitive reads
+
+Reads or exports that reveal a full refund card/IBAN destination MUST be audited with the actor, destination record ID, purpose/context where available, timestamp, and outcome, without copying the full destination into the audit event. `view-audit-log` is required to view audit history and `view-refund-destinations` is required to retrieve full refund destinations.
+
+### Requirement: Audit trail is append-only
+
+Application APIs MUST NOT offer edit/delete operations for audit events. Audit writes MUST be append-only and protected by database permissions/constraints appropriate to the architecture. Audit history MUST preserve events for records that are soft-deleted. Only authorized admins may view audit data.
+
+### Requirement: Exclude secrets and sensitive payloads
+
+Audit events and general application logs MUST NOT contain OTP codes, session tokens, provider credentials, raw gateway authentication data, CVV/PIN/card authentication codes, or full refund destinations. Field summaries must redact secrets and sensitive destinations. Access to full refund destinations MUST be separately audit logged.
+
+### Requirement: Audit wallet adjustments
+
+Every wallet adjustment MUST include a mandatory reason and record the signed integer-Toman amount, acting admin, target wallet/user, timestamp, outcome, and transaction/ledger reference. The audit event does not replace the immutable wallet ledger entry.
+
+### Requirement: Failed attempts are recorded safely
+
+Denied admin mutations and failed attempts to access sensitive refund destinations SHOULD be recorded without exposing protected values. Logging failure MUST not turn a denied request into an allowed request.
+
+## Acceptance scenarios
+
+### Scenario: Admin changes a product price
+
+- **WHEN** an authorized admin changes a bottle-size price
+- **THEN** an audit event records the actor, perfume/size, timestamp, result, and safe old/new value summary
+
+### Scenario: Admin views a refund destination
+
+- **WHEN** an authorized admin retrieves the encrypted refund destination for a permitted manual transfer
+- **THEN** access is logged, but the audit payload contains no full card/IBAN value
+
+### Scenario: Unauthorized admin attempts a sensitive read
+
+- **WHEN** an admin without `view-refund-destinations` requests a full refund destination
+- **THEN** access is denied and the attempt may be safely recorded without including the destination

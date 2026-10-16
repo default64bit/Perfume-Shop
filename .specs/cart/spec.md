@@ -14,7 +14,7 @@ This is an intentional product choice: people using the same browser profile see
 
 ### Requirement: Visitors add perfume bottles to the cart
 
-A visitor MUST be able to add a published, available perfume and a globally enabled bottle size to the cart. Each line MUST represent one unique perfume plus one bottle size, and its quantity MUST be exactly one. The same perfume MUST be able to appear in one cart as more than one line when bottle sizes differ. An unavailable or archived perfume MUST NOT be newly added. A repeated add of an already-present perfume-size combination MUST NOT create a duplicate line or increase quantity above one. The exact user-visible feedback for repeated add remains unresolved in `.specs/decision-log.md`.
+A visitor MUST be able to add a published, available perfume and a globally enabled bottle size to the cart. Each line MUST represent one unique perfume plus one bottle size and MUST have an integer quantity from 1 through 5. Adding a different size of the same perfume creates a separate line. Adding an already-present perfume-size combination increments that line by one while its quantity is below 5; it MUST NOT create a duplicate line. If its quantity is already 5, the cart remains unchanged and the user sees a localized maximum-quantity message. An unavailable or archived perfume MUST NOT be newly added.
 
 #### Scenario: Visitor adds a bottle
 
@@ -24,12 +24,27 @@ A visitor MUST be able to add a published, available perfume and a globally enab
 #### Scenario: Visitor adds another size of the same perfume
 
 - **WHEN** a visitor adds a different bottle size of a perfume already in the cart
-- **THEN** the cart keeps a separate line for each selected size, each with quantity one
+- **THEN** the cart keeps a separate line for each selected size, each initially with quantity one
 
-#### Scenario: Visitor tries to add the same perfume-size combination twice
+#### Scenario: Visitor adds an existing perfume-size combination again
 
-- **WHEN** a perfume-size combination already exists in the cart and the visitor attempts to add it again
-- **THEN** the cart still contains exactly one line for that combination and its quantity remains one
+- **WHEN** a perfume-size line has quantity below 5 and the visitor adds the same combination again
+- **THEN** the existing line quantity increments by one and no duplicate line is created
+
+#### Scenario: Visitor reaches the maximum quantity
+
+- **WHEN** a perfume-size line already has quantity 5 and the visitor attempts to add it again or increment it
+- **THEN** the quantity stays at 5, no duplicate line is created, and a localized message explains the maximum
+
+#### Scenario: Visitor removes a line using the quantity control
+
+- **WHEN** a cart line has quantity 1
+- **THEN** its decrement control is represented by a trash/remove action; activating it removes the entire line
+
+#### Scenario: Visitor decrements a line with quantity above one
+
+- **WHEN** a cart line has quantity from 2 through 5 and the visitor decrements it
+- **THEN** its quantity decreases by exactly one and never goes below one
 
 #### Scenario: Visitor tries to add an unavailable perfume
 
@@ -38,13 +53,13 @@ A visitor MUST be able to add a published, available perfume and a globally enab
 
 ### Requirement: Cart page
 
-The cart MUST have its own page. It MUST show each line's perfume, bottle size, and current authoritative price. Each line has quantity one; a quantity increment/decrement control MUST NOT be shown. The total shown in the cart is a current estimate; the server MUST recalculate authoritative prices, configured fees, discounts, and delivery at order creation.
+The cart MUST have its own page. It MUST show each line's perfume, bottle size, unit price, quantity, and line subtotal. A quantity increment/decrement control MUST be shown. Increment MUST be disabled at 5. When quantity is 1, the decrement control MUST use a trash/remove icon and remove the line on activation; at quantities 2–5 it decrements by one. The total shown in the cart is a current estimate; the server MUST recalculate authoritative prices, configured fees, discounts, and delivery at order creation. Quantity controls MUST enforce the same 1–5 invariant in browser state, and checkout validation MUST reject tampered quantities outside this range.
 
 ### Requirement: Cart is stored in one browser-local key for one week
 
 The cart MUST be stored in the browser and MUST still be there after refresh. It MUST be independent of authentication state and MUST remain unchanged when the user signs in, signs out, or changes accounts in the same browser profile. It MUST expire seven days after its most recent save; an expired cart becomes empty. V1 MUST NOT store cart lines server-side, synchronize cart contents across browsers/devices, or create separate account-specific carts/namespaces.
 
-Because the cart is browser-local and intentionally shared by browser sessions, any person using the same browser profile can see its cart contents. The application MUST NOT describe the cart as private to a user account. Order history and account-owned data remain protected and MUST be fetched only for the authenticated order owner.
+Because the cart is browser-local and intentionally shared by browser sessions, any person using the same browser profile can see its cart contents. The application MUST NOT describe the cart as private to a user account. A separate shared-browser cart notice is not required in v1. Order history and account-owned data remain protected and MUST be fetched only for the authenticated order owner.
 
 #### Scenario: Visitor refreshes the cart page
 
