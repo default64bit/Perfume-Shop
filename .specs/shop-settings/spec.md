@@ -52,12 +52,18 @@ The qualifying amount is the merchandise subtotal after discounts. Gift-wrap cha
 
 ### Requirement: Delivery settings are snapshotted on orders
 
-At order creation the server MUST snapshot the current base fee, free-delivery threshold, qualifying merchandise subtotal after discount, whether free delivery applied, and final delivery charge. Changing global delivery settings MUST NOT modify any existing order or payment amount. An order MUST be calculated using one consistent settings snapshot, not values read at different points during the same calculation.
+At order creation the server MUST snapshot the current base fee, free-delivery threshold, qualifying merchandise subtotal after discount, whether free delivery applied, and final delivery charge. Changing global delivery settings MUST NOT modify any existing order or payment amount. Any unconsumed five-minute checkout quote calculated against the previous delivery fee or threshold MUST become invalid; order creation must reject it and require recalculation plus fresh explicit customer confirmation. Gift-wrap fee changes follow the same quote invalidation rule. An order MUST be calculated using one consistent settings snapshot, not values read at different points during the same calculation.
 
 #### Scenario: Settings change after order creation
 
 - **WHEN** an admin changes the fee or threshold after an order has been created
 - **THEN** existing orders retain their original setting snapshot and totals; only new orders use the updated settings
+
+#### Scenario: Delivery settings change after a checkout quote is issued
+
+- **GIVEN** an unconsumed checkout quote was calculated using the current fee/threshold/gift-wrap configuration
+- **WHEN** an authorized admin changes any of those settings before order creation
+- **THEN** the old quote is rejected, a fresh quote is calculated, and the shopper must confirm the new complete total before an order can be created
 
 ### Requirement: Admins configure gift-wrap fee
 

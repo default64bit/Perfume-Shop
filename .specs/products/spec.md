@@ -62,7 +62,7 @@ Draft creation and editing MAY temporarily lack these fields. The server MUST en
 
 ### Requirement: Localized product content
 
-Perfume names and descriptions MUST each have Persian (`fa`) and English (`en`) values. Public UI MUST display the localized value matching the active locale. The application MUST NOT silently substitute one language for the other when a published record is missing a translation; publication validation prevents that condition.
+Perfume names and descriptions MUST each have Persian (`fa`) and English (`en`) values. Product descriptions are plain text for v1: preserve intentional line breaks, render content as text, and do not support rich-text editing, arbitrary HTML, or executable markup. Public UI MUST display the localized value matching the active locale. The application MUST NOT silently substitute one language for the other when a published record is missing a translation; publication validation prevents that condition.
 
 #### Scenario: Persian locale displays product content
 

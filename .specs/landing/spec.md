@@ -31,7 +31,7 @@ The first region MUST be a product slider. The slider is populated automatically
 #### Scenario: No published products exist
 
 - **WHEN** the landing page loads and no published perfumes exist
-- **THEN** the slider section shows the agreed empty state and MUST NOT show draft or archived products
+- **THEN** the slider remains in its fixed position, displays a concise localized empty-state message, and MUST NOT show draft or archived products
 
 ### Requirement: Landing search and categories
 
@@ -39,7 +39,7 @@ The landing MUST include search and links to women, men, cold, warm, brands, and
 
 ### Requirement: Popular, Best seller, and Suggested sections
 
-The landing MUST include Popular, Best seller, and Suggested sections using the canonical ranking calculations in `.specs/catalog-browsing/spec.md`. Popular MUST NOT be substituted with favorite count; Best seller MUST use qualifying paid bottle quantity rather than order count; Suggested MUST use active favorite counts. Suggested appears immediately after Best seller. These sections are fixed in code and are not admin-reorderable. Product cards MUST use the localized “From [lowest enabled-size price] Toman/تومان” rule defined in `.specs/catalog-browsing/spec.md`. If a ranking has no results, show the agreed section empty state without substituting a different ranking.
+The landing MUST include Popular, Best seller, and Suggested sections using the canonical ranking calculations in `.specs/catalog-browsing/spec.md`. Popular MUST NOT be substituted with favorite count; Best seller MUST use qualifying paid bottle quantity rather than order count; Suggested MUST use active favorite counts. Suggested appears immediately after Best seller. These sections are fixed in code and are not admin-reorderable. Product cards MUST use the localized “From [lowest enabled-size price] Toman/تومان” rule defined in `.specs/catalog-browsing/spec.md`. If the slider or any ranking section has no eligible products, its section MUST remain in its fixed position and show a concise localized empty-state message; it MUST NOT substitute a different ranking, placeholder products, drafts, or archived products. The section heading and layout remain consistent with the fixed design unless the specific section's own requirement says to omit it.
 
 ### Requirement: FAQ section
 

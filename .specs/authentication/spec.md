@@ -100,7 +100,7 @@ A code MUST accept at most 10 attempts. After 10 failed attempts the code MUST b
 
 ### Requirement: Phone OTP sign-in
 
-Authentication for every user MUST be done with a phone number and an OTP sent through the SMS service. The system MUST NOT use passwords.
+Authentication for every user MUST be done with a phone number and an OTP sent through the SMS service. The system MUST NOT use passwords. OTP SMS MUST use a provider-managed localized template selected by a configured semantic key for `fa` or `en`; the application supplies the OTP as a token and MUST NOT compose arbitrary message bodies. The provider template request MUST use no more than three token values. Provider template content/IDs are managed/configured outside the shop admin panel, as specified in `.specs/notifications/spec.md`. The SMS provider choice remains deferred, and production MUST fail configuration validation until a real adapter and both locale template mappings are supplied.
 
 #### Scenario: User signs in
 

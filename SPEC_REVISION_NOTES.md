@@ -227,3 +227,20 @@ Historical revision entries above record the state at the time and may mention q
 - Standardized admin-table pagination to 20 rows per page, with FAQ management as a non-paginated exception.
 - Made purchaser verified-phone snapshot immutable per order and the required destination for transactional SMS; updated order/contact schema guidance.
 - Updated `.specs/decision-log.md`, relevant feature specs, data model, `AGENTS.md`, and handoff notes.
+
+
+## Round 15 — UI, notification and checkout decisions resolved (2026-10-16)
+
+- Specified bilingual product descriptions as plain text with preserved line breaks; no rich text/HTML for v1.
+- Guest favorite intent now resumes/completes once after successful sign-in if the perfume is still published; guest review entry resumes after sign-in but never auto-submits.
+- Made in-system admin notification read/unread state per admin and aligned the data model with a per-admin read table.
+- Clarified a single global Iran Post tracking URL; orders store only tracking codes, and shoppers copy them into the external tracking page.
+- Specified localized empty states in fixed landing product sections, with the approved FAQ hide-when-empty exception.
+- Defined provider-managed SMS templates selected through code-managed event/locale mappings, with at most three tokens per send, covering OTP and required order events. Vendor/template IDs remain deferred.
+- Delivery-fee, free-delivery-threshold and gift-wrap-setting edits invalidate outstanding quote tokens; order creation validates current settings and requires renewed confirmation, while existing order snapshots remain immutable.
+- Updated `.specs/decision-log.md`, product/profile/review/notification/landing/order/shop-settings/auth specs, data model and its unique indexes, ADR-0022, `.env.example` with locale/event provider-template mapping placeholders, `CONTEXT.md`, `AGENTS.md`, handoff and revision notes.
+
+
+## Round 16 — additional cross-feature questions discovered (2026-10-16)
+
+- The cross-spec audit identified eight owner decisions affecting mixed-source full refunds, refunds during shipment, availability in ranking outputs, disabling a global bottle size, tracking URL allowlisting, SMS provider token mapping, concurrent wallet top-ups, and OTP format. Added them explicitly to `.specs/decision-log.md` and reflected the pending round in the handoff; do not mark affected implementation tickets ready until answered.

@@ -32,7 +32,7 @@ A review belongs to one perfume and one logged-in user. It MUST include a rankin
 
 ### Requirement: Submitting a review requires a session
 
-A guest MUST be able to read a perfume's verified reviews and its average ranking. A guest MUST NOT submit a review. Choosing to write a review without a session MUST open the same sign-in as the authentication spec. A review MUST NOT be stored until that sign-in has succeeded and the user has submitted a ranking and a text.
+A guest MUST be able to read a perfume's verified reviews and its average ranking. A guest MUST NOT submit a review. Choosing to write a review without a session MUST open the same sign-in as the authentication spec. The intended perfume and review-entry action MUST be preserved through sign-in. After successful authentication, the user MUST return to that perfume and be allowed to start or continue composing a review; authentication MUST NOT automatically submit a review. A review MUST NOT be stored until the signed-in user explicitly submits a valid ranking and text.
 
 #### Scenario: Guest reads reviews
 
@@ -43,6 +43,12 @@ A guest MUST be able to read a perfume's verified reviews and its average rankin
 
 - **WHEN** a guest chooses to write a review
 - **THEN** no review is stored and the sign-in is opened
+
+#### Scenario: Guest returns to review composition after sign-in
+
+- **GIVEN** a guest chooses to write a review from a perfume page
+- **WHEN** the guest successfully signs in
+- **THEN** the application returns to that perfume and opens or focuses review composition, but stores no review until the user explicitly submits it
 
 ### Requirement: One current review per user and perfume
 

@@ -115,7 +115,7 @@ An address MUST be saved to the logged-in user before it can be used at checkout
 
 ### Requirement: Checkout quote is short-lived and must be explicitly confirmed
 
-The server MUST issue an opaque checkout quote/confirmation token with an expiry exactly five minutes after issuance. The quote is bound to the authenticated shopper, exact cart perfume-size lines and quantities, current authoritative prices, chosen saved-address snapshot and order-specific recipient/contact details, checkout locale, discount-code eligibility/reservation result, delivery fee and threshold evaluation, gift-wrap selection/fee, and complete payable total. A material change to any bound input invalidates the quote. An expired or invalidated quote requires recalculation, display of the new complete total, and explicit shopper confirmation; a client-submitted token or total MUST NOT bypass that confirmation. Order creation MUST validate the token's owner, expiry, binding, and current data and recompute amounts in the same transaction that creates the order and related reservations/holds. A token can create at most one order.
+The server MUST issue an opaque checkout quote/confirmation token with an expiry exactly five minutes after issuance. The quote is bound to the authenticated shopper, exact cart perfume-size lines and quantities, current authoritative prices, chosen saved-address snapshot and order-specific recipient/contact details, checkout locale, discount-code eligibility/reservation result, delivery fee and threshold evaluation, gift-wrap selection/fee, and complete payable total. A material change to any bound input invalidates the quote. In particular, changes to the configured delivery fee, free-delivery threshold, or gift-wrap fee MUST invalidate every unconsumed quote calculated against the prior settings, even if no value in the shopper's browser changed. Validation at order creation MUST compare the quote's configuration snapshot/revision with current persisted settings as well as recomputing the total. An expired or invalidated quote requires recalculation, display of the new complete total, and explicit shopper confirmation; a client-submitted token or total MUST NOT bypass that confirmation. Order creation MUST validate the token's owner, expiry, binding, and current data and recompute amounts in the same transaction that creates the order and related reservations/holds. A token can create at most one order.
 
 #### Scenario: Checkout quote expires
 
@@ -168,6 +168,12 @@ The server MUST calculate the order amount from authoritative product/size price
 - **WHEN** the authenticated shopper submits order creation against that quote
 - **THEN** the server validates the quote and commits the order snapshot atomically before returning the created order
 
+#### Scenario: Delivery or gift-wrap setting changes after a quote is issued
+
+- **GIVEN** a shopper has an unconsumed checkout quote
+- **WHEN** an authorized admin changes the delivery fee, free-delivery threshold, or gift-wrap fee before order creation
+- **THEN** the prior quote is rejected, the server calculates a new quote from current settings, and the shopper must explicitly confirm the new complete total
+
 #### Scenario: Delivery configuration is incomplete
 
 - **GIVEN** the delivery fee or free-delivery threshold has not been configured by an authorized admin
@@ -190,7 +196,7 @@ The order form MUST provide an optional discount-code field. The server MUST val
 
 ### Requirement: Manual delivery fulfillment and postal tracking
 
-V1 MUST use manual shop fulfillment and MUST NOT require a shipping-provider integration or call a postal-service API. Authorized admins MUST be able to advance an order through the defined fulfillment states using the central order transition function. When marking an order shipped, an admin MAY enter a tracking code. The customer order detail shows the code as copyable text and, if a validated external Iran Post tracking-page URL is configured in shop settings, a link to that page. The tracking code is not submitted to a carrier API and shipment state is never updated automatically from the postal service. Carrier name is not required. Tracking fields are not required to mark an order shipped.
+V1 MUST use manual shop fulfillment and MUST NOT require a shipping-provider integration or call a postal-service API. Authorized admins MUST be able to advance an order through the defined fulfillment states using the central order transition function. When marking an order shipped, an admin MAY enter a tracking code. The customer order detail shows the code as copyable text and, if the single validated external Iran Post tracking-page URL configured in shop settings exists, a link to that page. The customer copies the code and enters it on that external page; the app MUST NOT construct an undocumented per-order query URL. The tracking code is not submitted to a carrier API and shipment state is never updated automatically from the postal service. Carrier name is not required. Tracking fields are not required to mark an order shipped.
 
 Delivery pricing is threshold-based: the configured fee applies below the free-delivery threshold, and delivery is free when the qualifying order value meets or exceeds it. The delivery fee and threshold MUST be configured by an authorized admin before the shop accepts order creation. The qualifying value is merchandise subtotal after discounts and excludes gift wrap and delivery. The applied threshold, calculated qualifying value, free-delivery decision, and resulting charge MUST be snapshotted so subsequent configuration changes cannot alter an existing order's total.
 

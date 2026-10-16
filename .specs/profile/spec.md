@@ -64,7 +64,7 @@ The profile MUST list the orders that user placed. Each order MUST show its stat
 
 ### Requirement: Favorite perfumes
 
-A signed-in shopper MUST be able to save a published perfume as a favorite and remove that favorite. The profile MUST list the shopper's current favorites. A guest who clicks the favorite control MUST be shown the sign-in dialog; the favorite MUST NOT be saved before authentication succeeds. Favoriting a published perfume MUST remain allowed when that perfume is marked unavailable, because availability is separate from catalog visibility. Favorite data is account-owned and counted once per user/perfume for Suggested ranking. The favorite list MUST be ordered by most-recently-favorited first. If a favorited perfume is archived, retain the favorite record and show a localized non-linked “No longer listed” row with a remove action. Archived perfumes MUST be excluded from Suggested ranking while archived; if republished, the retained favorite becomes eligible for ranking again.
+A signed-in shopper MUST be able to save a published perfume as a favorite and remove that favorite. The profile MUST list the shopper's current favorites. A guest who clicks the favorite control MUST be shown the sign-in dialog; the favorite MUST NOT be saved before authentication succeeds. The sign-in dialog MUST preserve the intended favorite action; after successful sign-in, the application MUST complete the original favorite action automatically if the target perfume remains published, without requiring a second click. If the perfume is no longer published when authentication completes, the favorite MUST NOT be created and the UI MUST explain that the action is no longer available. Favoriting a published perfume MUST remain allowed when that perfume is marked unavailable, because availability is separate from catalog visibility. Favorite data is account-owned and counted once per user/perfume for Suggested ranking. The favorite list MUST be ordered by most-recently-favorited first. If a favorited perfume is archived, retain the favorite record and show a localized non-linked “No longer listed” row with a remove action. Archived perfumes MUST be excluded from Suggested ranking while archived; if republished, the retained favorite becomes eligible for ranking again.
 
 #### Scenario: Shopper saves a favorite
 
@@ -80,6 +80,12 @@ A signed-in shopper MUST be able to save a published perfume as a favorite and r
 
 - **WHEN** a visitor without an authenticated session clicks the favorite control
 - **THEN** a sign-in dialog opens and no favorite is saved before authentication succeeds
+
+#### Scenario: Guest favorite action resumes after sign-in
+
+- **GIVEN** a guest opens the sign-in dialog by clicking Favorite on a published perfume
+- **WHEN** authentication succeeds and the perfume remains published
+- **THEN** the original favorite action completes once, and the user does not need to click Favorite again
 
 #### Scenario: Shopper favorites an unavailable perfume
 
