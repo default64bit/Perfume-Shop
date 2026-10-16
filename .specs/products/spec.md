@@ -6,143 +6,145 @@ Phase: **v1**. This feature is included in the first release.
 
 ## Purpose
 
-Perfume records created by admins. V1 serves Iran only and prices are maintained in integer Toman units. A perfume has Persian and English names, a brand, a description, images, scent notes, a price for every globally enabled bottle size, and details for gender, scent, and occasions. Every perfume must support every enabled size. Supply is unlimited: the system does not track quantities or stock. The domain glossary also defines an admin-controlled Unavailable state that withdraws a perfume from purchase; whether unavailable perfumes remain visible in the catalog and how existing cart lines behave are still product decisions. Category membership lives in the catalog-browsing spec. Verified reviews and the average ranking live in the reviews spec.
+Defines perfumes and the reusable catalog entities they depend on: brands, scent notes, occasion labels, and global bottle sizes. V1 serves Iran only and stores prices as positive integer Toman amounts. Supply is unlimited by design; there is no stock quantity or inventory reservation model. Product publication and purchase availability are separate: a published unavailable perfume remains visible but cannot be purchased. A perfume has localized Persian and English names and descriptions, localized scent notes and occasion labels, a brand, images, required product attributes, and a price for every globally enabled bottle size.
 
 ## Requirements
 
-### Requirement: Admins add perfumes
+### Requirement: Product lifecycle and public visibility
 
-An admin who has the corresponding permission MUST be able to add a perfume. A perfume MUST have a Persian name, an English name, a brand, a description, at least one scent note, the required details, a price for every offered bottle size, and at least one image. The names, brand, and description MUST NOT be empty. Additional images MAY be stored. A perfume MUST have a unique slug.
+A perfume MUST have a lifecycle status of `draft`, `published`, or `archived`. Purchase availability (`available` or `unavailable`) is an independent field and MUST NOT be represented as inventory.
 
-#### Scenario: Permitted admin adds a complete perfume
+- A `draft` perfume may be incomplete and MUST be visible only in authorized admin tools, never in public catalog/search/sitemaps.
+- A `published` perfume MUST meet all publication validation requirements in this spec. It is public and may be purchased only when its purchase availability is `available`.
+- An `archived` perfume MUST be omitted from normal public catalog/search results and public sitemaps. Its historical order snapshots and administrative history MUST remain available. Its public product route MUST not expose a purchasable product.
+- An admin MUST be able to save a draft, publish a valid draft, edit a published perfume, mark a published perfume unavailable/available, and archive a perfume if authorized.
 
-- **WHEN** an admin with the add-perfume permission submits a Persian name, an English name, a brand, a description, at least one scent note, the required details, a price for every offered bottle size, at least one image, and a slug that no other perfume uses
-- **THEN** the perfume is stored and can be shown to shoppers
+#### Scenario: Admin saves an incomplete draft
 
-#### Scenario: A required field is missing
+- **WHEN** an authorized admin saves a perfume with missing publication-required fields as a draft
+- **THEN** the draft is stored and visible only to authorized admin users
 
-- **WHEN** an admin submits a perfume without a Persian name, without an English name, without a brand, without a description, without a scent note, without the required details, without a price for an offered bottle size, or without an image
-- **THEN** the perfume is not created
+#### Scenario: Admin publishes an incomplete perfume
 
-#### Scenario: Slug is already used
+- **WHEN** an admin attempts to publish a perfume that fails any publication requirement
+- **THEN** publication is rejected with field-level validation feedback and the perfume remains a draft (or remains in its previous status)
 
-- **WHEN** an admin submits a slug that another perfume already uses
-- **THEN** the perfume is not created
+#### Scenario: Admin archives a perfume
 
-### Requirement: Names in Persian and English
+- **WHEN** an authorized admin archives a perfume
+- **THEN** it is excluded from public catalog/search/sitemap results while existing order snapshots and history remain intact
 
-A perfume MUST have a shopper-facing name in Persian and a shopper-facing name in English. The catalog MUST show the name that matches the shopper's language.
+### Requirement: Publication validation
 
-#### Scenario: Shopper reads Persian
+A perfume MUST NOT be published unless it has all of the following:
 
-- **WHEN** a shopper whose language is Persian views a perfume
-- **THEN** the name shown is the Persian name
+- a non-empty Persian name and English name;
+- a non-empty Persian description and English description;
+- one assigned brand;
+- at least one assigned scent note;
+- all required product details: gender (`women`, `men`, or `both`), temperature classification (`cold` or `warm`), and at least one occasion;
+- a unique non-empty URL slug;
+- at least one product image, with Persian and English alt text for every image;
+- a valid positive integer-Toman price for every globally enabled bottle size.
 
-#### Scenario: Shopper reads English
+Draft creation and editing MAY temporarily lack these fields. The server MUST enforce publication validation regardless of frontend form state.
 
-- **WHEN** a shopper whose language is English views a perfume
-- **THEN** the name shown is the English name
+#### Scenario: Publish a complete perfume
 
-### Requirement: Description and images
+- **GIVEN** a perfume satisfies every publication requirement
+- **WHEN** an authorized admin publishes it
+- **THEN** it becomes publicly discoverable and is purchasable only if its availability is `available`
 
-A shopper who opens a perfume MUST see its description and its images.
+#### Scenario: Both languages are required for publication
 
-#### Scenario: Shopper opens a perfume
+- **WHEN** a perfume lacks either its Persian or English name/description, or a required note/occasion lacks either localized label
+- **THEN** publication is rejected and the missing localized fields are identified
 
-- **WHEN** a shopper opens a perfume
-- **THEN** the description and the images are shown
+### Requirement: Localized product content
 
-### Requirement: Perfume details
+Perfume names and descriptions MUST each have Persian (`fa`) and English (`en`) values. Public UI MUST display the localized value matching the active locale. The application MUST NOT silently substitute one language for the other when a published record is missing a translation; publication validation prevents that condition.
 
-A perfume MUST have details a shopper can read with the perfume. The required details are:
+#### Scenario: Persian locale displays product content
 
-- gender: women, men, or both
-- scent, including a classification of cold or warm
-- the occasions the perfume suits
+- **WHEN** a shopper views a published perfume with `fa` active
+- **THEN** its Persian name, description, note labels, and occasion labels are displayed
 
-Further detail rows MAY be stored. Those rows are an ordered set. Gender both means the perfume belongs to the women category and the men category. Cold or warm is exactly one of those two values.
+#### Scenario: English locale displays product content
 
-#### Scenario: Shopper reads the details
+- **WHEN** a shopper views a published perfume with `en` active
+- **THEN** its English name, description, note labels, and occasion labels are displayed
 
-- **WHEN** a shopper opens a perfume
-- **THEN** the gender, scent, cold or warm classification, occasions, and any further detail rows are shown
+### Requirement: Slugs and changes to public URLs
+
+When a perfume is first created, the system SHOULD generate the initial slug from its English name. An authorized admin MAY edit the slug. A slug MUST be unique and URL-safe. Changing the English name MUST NOT silently regenerate an existing slug. When a published perfume's slug changes, the previous slug MUST be retained as a historical route mapping and MUST permanently redirect to the current canonical slug using a framework-appropriate permanent redirect. Slug uniqueness MUST be enforced by the database as well as server validation.
+
+#### Scenario: English name changes
+
+- **WHEN** an admin changes a perfume's English name but leaves its slug unchanged
+- **THEN** the existing slug remains stable
+
+#### Scenario: Published slug changes
+
+- **WHEN** an authorized admin changes a published perfume's slug to an unused value
+- **THEN** the new slug becomes canonical and the previous slug redirects to it
+
+#### Scenario: Duplicate slug
+
+- **WHEN** an admin tries to assign a slug already used by another perfume or historical route mapping
+- **THEN** the change is rejected without changing the canonical route
+
+### Requirement: Product images
+
+An admin MUST be able to upload and manage up to 10 images per perfume. Accepted formats are JPEG, PNG, and WebP, and each uploaded file MUST be no larger than 10 MiB. The admin MUST be able to reorder the images and select one primary image. Each image MUST have Persian and English alt text before publication. Upload validation MUST be enforced on the server and MUST NOT rely solely on client-provided MIME type or size metadata. Images are stored through the project's approved S3-compatible RustFS storage integration; endpoint, credential, bucket, URL, and lifecycle details are specified in the technical/storage contract.
+
+#### Scenario: Admin orders product images
+
+- **WHEN** an authorized admin reorders images or selects a primary image
+- **THEN** the next public product read uses the saved order and primary image
+
+#### Scenario: Invalid image is uploaded
+
+- **WHEN** an admin uploads an unsupported format or a file larger than 10 MiB
+- **THEN** the server rejects the upload and no invalid asset is attached to the perfume
+
+### Requirement: Brands
+
+A perfume MUST reference one active reusable brand entity when it is published. A brand MUST have an English official name, MAY have a Persian display alias, and MAY have one uploaded brand image. An uploaded brand image MUST use JPEG, PNG, or WebP and MUST be no larger than 10 MiB; if present, it MUST have appropriate Persian and English alt text. Brand names/aliases and images MUST be managed by authorized admins. Brands referenced by perfumes MUST NOT be hard-deleted; an admin MAY archive a brand to prevent new assignments while preserving existing perfume and order history. The brand's image MAY be absent, in which case the storefront uses the design-system fallback.
 
 ### Requirement: Scent notes
 
-A perfume MUST list the scent notes that describe it, such as lemon or mint. A shopper MUST be able to read those notes with the perfume. The list MUST contain at least one note.
+A scent note MUST be a reusable entity with a Persian label and English label. An admin MAY provide one image for a scent note. If provided, the image MUST use JPEG, PNG, or WebP, be no larger than 10 MiB, and have appropriate Persian and English alt text. A perfume MUST reference at least one active scent note before publication. Notes referenced by perfumes MUST NOT be hard-deleted; authorized admins MAY archive notes to prevent new assignments while preserving existing product display/history. Archiving a note MUST NOT make existing published perfume pages unreadable or remove the archived note's localized historical label/image from those products. Archived notes MUST NOT be assigned to new or newly published/republished perfumes.
 
-#### Scenario: Shopper reads the notes
+### Requirement: Occasions and localized labels
 
-- **WHEN** a shopper opens a perfume
-- **THEN** its scent notes are shown
+Occasions are reusable, admin-managed labels with Persian and English display names. Published perfumes MUST reference at least one active occasion. Occasion labels MUST be localized according to the active storefront locale. Referenced occasions MUST NOT be hard-deleted; they MAY be archived and must remain available for historical rendering. Occasion values MAY use icons from the existing icon library; custom occasion image uploads are not required by v1.
 
-### Requirement: Price for every bottle size
+### Requirement: Product attributes
 
-Every offered bottle size of a perfume MUST have a price greater than zero, in the currency unit used by the payments spec. The cheapest and most expensive sorts in the catalog-browsing spec use these prices.
+Every published perfume MUST have one gender value (`women`, `men`, or `both`), exactly one temperature classification (`cold` or `warm`), at least one scent note, and at least one occasion. A perfume with gender `both` belongs to both the women and men catalog categories. Additional ordered detail rows MAY be configured. The public product page MUST show the required attributes and additional detail rows in their configured order.
 
-#### Scenario: Shopper views a size
+### Requirement: Global bottle sizes and prices
 
-- **WHEN** a shopper views an offered bottle size of a perfume
-- **THEN** that size shows its price
+Bottle sizes are managed as one global list, not per perfume. The initial enabled sizes are **10, 20, 30, 50, and 100 ml**. Every published perfume MUST have a positive integer-Toman price for every globally enabled size. An authorized admin MUST be able to stage an additional global size and provide a valid price for every existing perfume. A new size MUST become enabled and purchasable only when every existing perfume has a valid price for it; activating a partially priced size is forbidden. The size/price activation MUST be atomic from the shopper's perspective. A size that is not globally enabled MUST NOT be offered.
 
-### Requirement: Any perfume in any bottle size
-
-Bottle sizes are managed as one global list, not per perfume. Every perfume MUST have a valid positive price for every globally enabled size. The initial proposed sizes are 10, 20, 30, 50, and 100 ml, but the exact initial set is not yet confirmed. An admin with the required permission MUST be able to stage a new global size and provide its price for every existing perfume. The new size MUST become enabled and purchasable only when every existing perfume has a valid price for it; activating a partially priced size is forbidden. A size that is not enabled globally MUST NOT be offered. The size/price activation MUST be atomic from the shopper's perspective. The exact initial set remains open in `.specs/decision-log.md`.
-
-#### Scenario: Shopper orders an enabled standard size
-
-- **GIVEN** the proposed standard size set has been confirmed and the size is enabled
-- **WHEN** a shopper orders any perfume in that size
-- **THEN** that perfume can be ordered in that size
-
-#### Scenario: Permitted admin stages a bottle size
-
-- **WHEN** an admin with the add-bottle-size permission stages a new size in millilitres and enters a positive price for that size for every existing perfume
-- **THEN** the system validates the complete set and enables the size and all prices as one atomic operation
-
-#### Scenario: New size is incompletely priced
+#### Scenario: A new size is incompletely priced
 
 - **WHEN** an admin tries to enable a size while at least one existing perfume has no valid price for it
 - **THEN** the operation is rejected, the size remains disabled, and shoppers cannot order it
 
-#### Scenario: Size has not been added
+### Requirement: Purchase availability is separate from lifecycle and stock
 
-- **WHEN** a shopper requests a bottle size the shop does not offer
-- **THEN** that size is not available
-
-### Requirement: Purchase availability is separate from stock
-
-A perfume MAY be withdrawn from purchase by an admin through an explicit availability state. This state MUST NOT be represented as a stock quantity and MUST NOT create stock tracking. A perfume marked unavailable MUST NOT be added to a new order. Whether an unavailable perfume remains visible in public catalog/search and what happens to existing cart lines are unresolved and tracked in `.specs/decision-log.md`; agents MUST NOT invent those behaviors.
+A published perfume MAY be marked `unavailable` by an authorized admin. Unavailable perfumes MUST remain visible in catalog, search, and their product pages with a clear unavailable state and disabled add-to-cart action. Existing cart lines MUST remain visible with a warning and an explicit remove action. Checkout MUST be blocked until unavailable lines are removed. An unavailable perfume MUST NOT be added to a new cart/order. No stock quantity, reservation, or stock movement may be created or changed as a result of availability changes. Archived perfumes are distinct from unavailable perfumes and are not part of normal public discovery.
 
 #### Scenario: Admin withdraws a perfume from purchase
 
-- **WHEN** an authorized admin marks a perfume unavailable
-- **THEN** the perfume cannot be added to a new order, independently of any stock count
+- **WHEN** an authorized admin marks a published perfume unavailable
+- **THEN** the perfume remains discoverable but cannot be added to a cart or purchased, and no inventory record is created or changed
 
-#### Scenario: Availability is not inventory
+### Requirement: Public reads reflect admin updates
 
-- **WHEN** an admin changes a perfume's purchase-availability state
-- **THEN** no stock quantity, reservation, or stock movement is created or changed
+After an admin saves a change to a published perfume, its localized content, images/order, brand, scent notes, occasion labels, product attributes, prices, slug/redirects, and purchase-availability state MUST be reflected on subsequent public reads, subject to normal documented cache invalidation. Existing order snapshots MUST NOT change when catalog values change.
 
-### Requirement: Catalog shows the latest perfume
+### Requirement: Reviews on product pages
 
-Adding a perfume, changing its Persian or English name, brand, description, images, scent notes, details, prices, or slug, and enabling a fully priced bottle size, MUST be reflected on the next shopper read. Product purchase availability is a separate admin-controlled state; behavior for its catalog visibility and existing cart lines is pending `.specs/decision-log.md`.
-
-#### Scenario: Admin changes a perfume
-
-- **WHEN** an admin saves a change to a perfume
-- **THEN** the next shopper read of that perfume returns the saved values
-
-#### Scenario: Admin enables a fully priced bottle size
-
-- **WHEN** an admin completes and activates a global size with valid prices for every existing perfume
-- **THEN** the next shopper read can order that size for every available perfume
-
-### Requirement: A perfume shows its reviews
-
-A shopper who opens a perfume MUST see that perfume's verified reviews and its average ranking. Who may submit a review, which reviews are verified, and how the average is shown are specified in `.specs/reviews/spec.md`.
-
-#### Scenario: Shopper opens a perfume
-
-- **WHEN** a shopper opens a perfume
-- **THEN** its verified reviews and its average ranking are shown
+A published perfume's product page MUST show only admin-verified reviews and the average ranking defined in `.specs/reviews/spec.md`. Whether the reviewer qualifies for a buyer badge is defined by the review spec. Unavailable perfumes continue to show their product information and reviews; purchase availability does not remove historical reviews.

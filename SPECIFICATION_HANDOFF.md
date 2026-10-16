@@ -1,6 +1,6 @@
 # Specification handoff — perfume shop v1
 
-This repository is ready for iterative spec-driven implementation, but several business decisions remain open. Do not interpret the existence of a feature spec as proof that every edge case is already decided.
+This repository is in specification-readiness work. Core product decisions have been confirmed across commerce and catalog discovery, but financial policy choices and technical prerequisites remain open. Do not interpret the existence of a feature spec as proof that every edge case is ready for implementation.
 
 ## Start here
 
@@ -16,22 +16,28 @@ This repository is ready for iterative spec-driven implementation, but several b
 - All currently specified features are in v1 scope.
 - PostgreSQL + Drizzle ORM; no Prisma.
 - Vue Query is the API-backed frontend server-state layer.
-- A new pending-payment order starts with a 15-minute deadline; each newly issued Zarinpal redirect adds 10 minutes.
-- A failed Zarinpal attempt leaves the order pending payment and keeps its wallet contribution held.
+- A new pending-payment order starts with a 15-minute deadline; each newly issued Zarinpal redirect adds 10 minutes, with a maximum of three redirects per order.
+- A failed Zarinpal attempt leaves the order pending payment and keeps its wallet contribution held; hold release on expiry/cancellation follows the confirmed uncertainty-aware rule.
 - Wallet funds are applied first; Zarinpal is used for any remainder.
 - Concurrent orders may not spend wallet funds held for another pending order.
 - Successful payment and wallet settlement must be idempotent.
-- Refunds are controlled by an admin and may go to the wallet or a provided bank card; the bank-card operation and partial-refund rules still need definition.
-- A paid order may be cancelled before shipping.
+- Refunds are controlled by an admin and may go to the wallet or a provided bank card; the bank-card operation, partial-refund rules, and refund/order-state relationship still need definition.
+- A shopper may request cancellation of a paid/processing order before shipping; an admin approves/rejects, and refund execution is separate. There is no self-service post-shipment return flow in v1.
 - V1 launches in Iran only; money is calculated in integer Toman.
-- Supply is unlimited and stock is never tracked; bottle sizes are a global list and every enabled size must have a price for every perfume. The exact initial size list still needs confirmation.
+- Supply is unlimited and stock is never tracked; initial globally enabled sizes are 10, 20, 30, 50, and 100 ml, each with a price for every perfume.
+- An unavailable perfume remains visible but cannot be purchased; existing cart lines remain with a warning and block checkout until removed.
+- Every cart line has quantity one; the guest cart merges with the account-specific browser-local cart on sign-in. Cart data remains in the browser for seven days and is not synchronized server-side or cross-device. Repeated-add feedback and sign-out namespace behavior remain open UX decisions.
 - Gift wrapping is optional, paid, configured by an admin, added to the order total when selected, and snapshotted at order creation.
-- Fulfillment is manual in v1; no shipping-provider integration is required. The delivery-fee model and manual tracking fields remain undecided.
+- Fulfillment is manual in v1; tracking fields are optional. An admin must configure the integer-Toman base fee and free-delivery threshold before order creation is enabled; free delivery uses merchandise subtotal after discounts, excluding gift wrap and delivery. The amounts are runtime configuration, not spec constants.
 - Figma may be incomplete or conflict with specs. Preserve Figma's style, implement specified behavior, complete missing UI using nearby patterns, and log conflicts.
 
 ## Important open decisions
 
-See `.specs/decision-log.md`, especially exact initial bottle sizes, Iranian address validation, delivery-fee rules, optional manual tracking fields, unavailable-product behavior, hold release on expiry/cancellation, late gateway callbacks, refund details, cancellation permissions/statuses, discounts, cart quantities/merge, ranking metrics, and missing dependencies.
+See `.specs/decision-log.md` for remaining decisions: discount-code/redemption policy; refund scope, card-refund operation and refund/order-state relationship; wallet top-up/display/admin-adjustment policy; in-flight payment uncertainty; repeated-add feedback and sign-out cart namespace behavior; gender and price-range filter semantics; OTP rate limits; disabled-admin sign-in behavior; buyer-badge edge cases; gift-wrap-unconfigured shopper behavior; and technical readiness work (toolchain, data model, ADR status, RustFS/S3 storage contract, Popular event schema). Delivery threshold formula/configuration gate, recipient-phone requiredness, product lifecycle, bilingual content, image constraints, ranking formulas, and storefront/admin pagination behavior are confirmed.
+
+## Commercial settings
+
+- Delivery fee and free-delivery threshold are admin-configurable and must be set before order creation is enabled. Free delivery uses merchandise subtotal after discounts, excluding gift-wrap and delivery amounts. The application must never invent a gift-wrap fee; see the decision log for the unconfirmed shopper-facing fallback if that fee is missing. See `.specs/shop-settings/spec.md`.
 
 ## Design-system decisions
 

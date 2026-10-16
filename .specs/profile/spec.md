@@ -4,6 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
+
 ## Purpose
 
 The signed-in shopper's profile: wallet balance and charging, placed orders with status and payment transaction, and favorite perfumes. Charging the wallet uses the payment provider in the payments spec. Order states live in the orders spec. Favorite counts feed the popular and suggested orders in the catalog-browsing spec.
@@ -63,7 +64,7 @@ The profile MUST list the orders that user placed. Each order MUST show its stat
 
 ### Requirement: Favorite perfumes
 
-A signed-in shopper MUST be able to save a perfume as a favorite and remove that favorite. The profile MUST list the shopper's current favorites. A visitor without a session MUST sign in before a favorite is saved.
+A signed-in shopper MUST be able to save a published perfume as a favorite and remove that favorite. The profile MUST list the shopper's current favorites. A guest who clicks the favorite control MUST be shown the sign-in dialog; the favorite MUST NOT be saved before authentication succeeds. Favoriting a published perfume MUST remain allowed when that perfume is marked unavailable, because availability is separate from catalog visibility. Favorite data is account-owned and counted once per user/perfume for Suggested ranking.
 
 #### Scenario: Shopper saves a favorite
 
@@ -77,5 +78,10 @@ A signed-in shopper MUST be able to save a perfume as a favorite and remove that
 
 #### Scenario: Guest tries to save a favorite
 
-- **WHEN** a visitor without an authenticated session tries to save a favorite
-- **THEN** the favorite is not saved until the visitor has an authenticated session
+- **WHEN** a visitor without an authenticated session clicks the favorite control
+- **THEN** a sign-in dialog opens and no favorite is saved before authentication succeeds
+
+#### Scenario: Shopper favorites an unavailable perfume
+
+- **WHEN** an authenticated shopper favorites a published perfume marked unavailable
+- **THEN** the favorite is saved and the perfume remains in the shopper's favorites without becoming purchasable

@@ -23,23 +23,27 @@ A fragrance in the catalog. Its bottle size is not part of the perfume.
 _Avoid_: product
 
 **Bottle**:
-One perfume in one bottle size. The cart holds bottles, each with a quantity.
+One perfume in one bottle size. A cart line represents one unique perfume-size combination and has a maximum quantity of one in v1.
 _Avoid_: SKU, variant, line item
 
 **Brand**:
-A house defined by an admin user. A perfume belongs to one brand. A brand has a name and an icon.
+A house defined by an admin user. A perfume belongs to one brand. A brand has an English official name, may have a Persian display alias, and may have one uploaded image with localized alt text. Referenced brands are archived rather than hard-deleted.
 _Avoid_: designer, label
 
 **Note**:
-A scent impression defined by an admin user, with a name and an icon. A perfume has many notes.
+A scent impression defined by an admin user, with Persian and English labels and an optional uploaded image with localized alt text. A perfume has one or more notes. Referenced notes are archived rather than hard-deleted.
 _Avoid_: accord, ingredient
 
+**Occasion**:
+A reusable product label, such as everyday or evening, with Persian and English display names. Referenced occasions are archived rather than hard-deleted.
+_Avoid_: use-case tag
+
 **Popular**:
-A perfume's standing based on page views and appearances in search. The time window, weighting, bot filtering, and tie-break rules still need a product decision.
+A perfume's standing based on a rolling 30-day score: each unique perfume-detail view contributes 1.0 point and each unique search-result appearance contributes 0.2 points. Count at most one detail-view event per perfume per visitor/session per calendar day, and at most one search-result appearance per perfume per normalized query and visitor/session per calendar day. Exclude identified bots/crawlers; ties use most recent qualifying Popular event, publication timestamp descending, then slug ascending.
 _Avoid_: trending, favorite
 
 **Best seller**:
-A perfume's standing from the number of bottles purchased on orders that were paid and not refunded. This is a bottle quantity metric, not merely the number of orders containing the perfume.
+A perfume's standing from the all-time number of bottle lines in orders with verified successful payment that have not been fully refunded. This is a bottle-quantity metric, not merely the number of orders containing the perfume. Ties use most recent qualifying paid order, publication timestamp descending, then slug ascending.
 _Avoid_: most seller
 
 **Favorite**:
@@ -47,11 +51,11 @@ A perfume a logged-in user has saved.
 _Avoid_: wishlist, like
 
 **Suggested**:
-A perfume's standing based on how often logged-in users have saved it as a favorite. This is distinct from Popular and Best seller.
+A perfume's standing based on the current count of active favorites from logged-in users, with at most one active favorite per user/perfume. Ties use most recent active favorite creation, publication timestamp descending, then slug ascending. This is distinct from Popular and Best seller.
 _Avoid_: recommended (unless recommendation logic is separately defined)
 
 **Unavailable**:
-A perfume an admin user has withdrawn from purchase. It is not a stock count.
+A perfume an admin user has withdrawn from purchase. It remains visible in catalog, search, and its product page, but cannot be added to a cart/order. Existing cart lines remain visible with a warning and block checkout until removed. It is not a stock count.
 _Avoid_: out of stock
 
 **Review**:
@@ -85,7 +89,7 @@ The settlement of an order's full payable amount in one moment. It may use the w
 _Avoid_: split payment, partial payment
 
 **Wallet hold**:
-The wallet portion set aside for a pending order before/during its Zarinpal payment attempt. It is not a posted wallet transaction, but it reduces funds available for another order. A failed gateway attempt leaves the order in `pending_payment`, keeps the posted balance unchanged, and leaves the hold active. Release behavior when an order expires or is cancelled remains an open product decision.
+The wallet portion set aside for a pending order before/during its Zarinpal payment attempt. It is not a posted wallet transaction, but it reduces funds available for another order. A failed gateway attempt leaves the order in `pending_payment`, keeps the posted balance unchanged, and leaves the hold active. The hold is released atomically when the order expires or is cancelled if no gateway result is uncertain; otherwise it remains until reconciliation.
 _Avoid_: inventory reservation, stock reservation
 
 **Discount code**:
@@ -93,7 +97,7 @@ A percentage reduction defined by an admin user. A logged-in user can apply a gi
 _Avoid_: coupon, voucher
 
 **Delivery charge**:
-The amount charged for delivery and stored on an order. An admin user configures the charge. Whether v1 uses one shop-wide fee or region-dependent fees is still open in `.specs/decision-log.md`.
+The amount charged for delivery and stored on an order. An authorized admin configures both a delivery fee and a free-delivery threshold. Both must be set before order creation is enabled; the application must not invent defaults. Delivery is free when merchandise subtotal after discounts meets or exceeds the threshold. Gift wrapping and delivery itself are excluded from this qualifying subtotal. The amounts are runtime admin configuration, not hardcoded product rules.
 _Avoid_: shipping rate, postage
 
 **Gift wrap**:
@@ -103,7 +107,7 @@ _Avoid_: packaging fee
 ## Orders
 
 **Address**:
-An Iranian delivery place saved on a logged-in user. It includes province, city, postal code, and full address text. One of the user's addresses is the default. An order stores a snapshot of its selected address. The precise postal-code validation and recipient-phone field placement are tracked in `.specs/decision-log.md`.
+An Iranian delivery place saved on a logged-in user. It includes province, city, a 10-digit postal code, full address text, an optional user-facing label, and a required valid recipient phone. One of the user's addresses is the default. An order stores a snapshot of its selected address and recipient phone; checkout may override the recipient phone for that order without changing the saved address. The logged-in user's order-contact phone is a separate field.
 _Avoid_: shipping address
 
 **Recipient**:

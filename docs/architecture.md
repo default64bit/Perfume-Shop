@@ -75,6 +75,11 @@ Companion to the ADRs in `docs/adr/`. This file shows the target repository layo
 └─ vitest.config.ts
 ```
 
+## Product specifications
+
+- Commercial configuration and checkout setup gates are specified in `.specs/shop-settings/spec.md`. Delivery pricing is runtime admin configuration, not a hardcoded application default.
+- Catalog/product/cart/review behavior is defined in the corresponding feature specs under `.specs/`.
+
 ## UI and design-system boundaries
 
 - `app/assets/css/tailwind.css` is the Tailwind CSS v4 entry configured by Nuxt. CSS-first

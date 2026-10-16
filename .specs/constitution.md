@@ -257,24 +257,24 @@ calls stay on same-origin `/api/v1/...` URLs in either architecture.
 
 ## Technology Stack (locked for v1)
 
-| Concern              | Choice                                                                                                   |
-| -------------------- | -------------------------------------------------------------------------------------------------------- |
-| Language             | TypeScript for the whole project, including Nitro server code                                            |
-| Framework            | Nuxt. v1 API is Nitro. The browser calls only the shop origin                                            |
-| Public API           | Same-origin `/api/v1/...`, implemented by Nuxt Nitro in v1                                               |
-| Data fetching        | Vue Query (`@tanstack/vue-query`)                                                                        |
-| Database             | PostgreSQL via Drizzle ORM                                                                               |
-| Validation           | Zod, on Nitro inputs and on specified interfaces                                                         |
-| Internationalization | Nuxt i18n                                                                                                |
-| Auth                 | `nuxt-auth-utils`, server-side sessions                                                                  |
-| UI components        | shadcn-vue via `shadcn-nuxt` (Reka UI underneath)                                                        |
-| Styling              | Tailwind CSS, mobile-first, CSS-variable design tokens imported from Figma                               |
-| Design source        | Figma, through the Figma MCP server                                                                      |
-| Client state         | Pinia stores for shared client state                                                                     |
-| Frontend structure   | Nuxt composables for reused logic; Suspense per data region                                              |
+| Concern              | Choice                                                                                                           |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Language             | TypeScript for the whole project, including Nitro server code                                                    |
+| Framework            | Nuxt. v1 API is Nitro. The browser calls only the shop origin                                                    |
+| Public API           | Same-origin `/api/v1/...`, implemented by Nuxt Nitro in v1                                                     |
+| Data fetching        | Vue Query (`@tanstack/vue-query`)                                                                                |
+| Database             | PostgreSQL via Drizzle ORM                                                                                            |
+| Validation           | Zod, on Nitro inputs and on specified interfaces                                                                 |
+| Internationalization | Nuxt i18n                                                                                                        |
+| Auth                 | `nuxt-auth-utils`, server-side sessions                                                                          |
+| UI components        | shadcn-vue via `shadcn-nuxt` (Reka UI underneath)                                                                |
+| Styling              | Tailwind CSS, mobile-first, CSS-variable design tokens imported from Figma                                       |
+| Design source        | Figma, through the Figma MCP server                                                                              |
+| Client state         | Pinia stores for shared client state                                                                             |
+| Frontend structure   | Nuxt composables for reused logic; Suspense per data region                                                      |
 | Payments             | One v1 gateway behind the payment-provider interface (Principle V); details in `.specs/payments/spec.md` |
-| Hosting              | Self-hosted Docker container(s) on a VPS                                                                 |
-| Testing              | Vitest (unit and server routes), Playwright (end to end)                                                 |
+| Hosting              | Self-hosted Docker container(s) on a VPS                                                                         |
+| Testing              | Vitest (unit and server routes), Playwright (end to end)                                                         |
 
 Changing anything in this table is a constitution amendment, not a per-feature
 decision made in passing.

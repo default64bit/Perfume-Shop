@@ -4,6 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
+
 ## Purpose
 
 The public landing page: a product slider first, then search, categories, popular and best-seller sections, FAQ, about, contact, and social links. Search and category behavior live in the catalog-browsing spec. The page stays crawlable under the seo-and-performance spec and constitution Principle VIII.
@@ -21,7 +22,7 @@ A visitor MUST be able to open the landing page without an account.
 
 ### Requirement: Product slider is first
 
-The first region of the landing page MUST be a slider that shows perfumes. The slider MUST NOT be required to show the full catalog. An admin who has the corresponding permission MUST be able to choose which perfumes appear and in which order. When no selection has been saved and at least one perfume exists, the slider MUST show the newest perfumes.
+The first region of the landing page MUST be a slider that shows perfumes. The slider MUST NOT be required to show the full catalog. An admin who has the corresponding permission MUST be able to choose which published perfumes appear and in which order. Drafts and archived perfumes MUST NOT be selectable for the public slider. When no selection has been saved and at least one published perfume exists, the slider MUST show the newest published perfumes. Unavailable published perfumes remain eligible to be displayed but MUST be visibly marked unavailable and MUST NOT offer purchase actions.
 
 #### Scenario: Admin has chosen slider perfumes
 
@@ -55,12 +56,12 @@ The landing page MUST link to each catalog category: women, men, cold, warm, bra
 
 The landing page MUST include a most-popular section and a best-seller section.
 
-Most popular uses the Popular metric and ordering defined by the catalog-browsing spec. Best sellers use the Best seller metric defined there; neither section may substitute a favorite count or order count for a different metric without an explicit decision.
+Most popular uses the rolling 30-day Popular score defined by the catalog-browsing spec. Best sellers use the all-time Best seller metric defined there; neither section may substitute a favorite count or order count for a different metric.
 
 #### Scenario: Visitor reads the two sections
 
 - **WHEN** a visitor views the landing page and perfumes exist
-- **THEN** the most-popular section uses the agreed Popular metric and the best-seller section orders perfumes by bottle quantity sold on paid, non-refunded orders
+- **THEN** the most-popular section uses the rolling 30-day weighted Popular score and the best-seller section orders perfumes by bottle quantity in successfully paid orders that have not been fully refunded
 
 ### Requirement: FAQ
 

@@ -43,6 +43,8 @@ Figma is actively evolving. Its frames may be incomplete, absent for some requir
 - To design a missing page/state, inspect the closest Figma frame and reusable component, then reuse its tokens and patterns. Do not introduce a new design language when the existing system has a suitable pattern.
 - Complete relevant loading, empty, validation, disabled, success, failure, confirmation, and mobile/responsive states, even if not separately drawn.
 - Support Persian RTL and English LTR according to the configured locale.
+- Storefront product grids use infinite scrolling in batches of 24 with accessible loading, retry, and end-of-results states. Catalog search/filter/sort state must be reflected in URL query parameters.
+- Admin data tables use explicit Previous and Next pagination controls; do not substitute infinite scrolling in admin tables unless a feature spec explicitly says otherwise.
 - Preserve shadcn-vue/Reka UI keyboard and accessibility behavior while restyling.
 - If visual style or layout is genuinely ambiguous, choose the most consistent low-surprise pattern and record the assumption. If business behavior is ambiguous, do not guess: record it in `.specs/decision-log.md` and ask a targeted question.
 - Record material mockup/spec conflicts and how they were resolved in the handoff/decision log.

@@ -4,9 +4,10 @@
 
 Phase: **v1**. This feature is included in the first release.
 
+
 ## Purpose
 
-The order state machine and the data captured at checkout: contact, saved Iranian delivery address, discount code, gift-wrap choice and fee, delivery charge, item prices, payable amount, and payment deadline. V1 serves Iran only and fulfillment is handled manually by the shop; no shipping-provider integration is required. Orders never reserve product stock. Wallet holds are payment funds and are distinct from inventory reservations; their lifecycle is specified in the payments spec. For v1, a new pending order has a 15-minute payment deadline, and each newly created Zarinpal redirect adds 10 minutes. A failed gateway attempt leaves the order pending and does not release its active wallet hold.
+The order state machine and the data captured at checkout: contact, saved Iranian delivery address, discount code, gift-wrap choice and fee, threshold-based delivery charge, item prices, payable amount, and payment deadline. V1 serves Iran only and fulfillment is handled manually by the shop; no shipping-provider integration is required. Authorized admins may optionally record a carrier name and tracking/reference number when marking an order shipped. Orders never reserve product stock. Wallet holds are payment funds and are distinct from inventory reservations; their lifecycle is specified in the payments spec. For v1, a new pending order has a 15-minute payment deadline; each newly created Zarinpal redirect adds 10 minutes, and no more than three redirects may be created for one order.
 
 ## Requirements
 
@@ -14,16 +15,9 @@ The order state machine and the data captured at checkout: contact, saved Irania
 
 Every order MUST use one centrally defined state machine. All state changes MUST pass through one server-side transition function; feature handlers MUST NOT write order state directly.
 
-The confirmed forward path is `pending_payment → paid → processing → shipped → delivered`. A `pending_payment` order may terminate as expired or cancelled. A paid or processing order may be cancelled only before it transitions to `shipped`. A failed individual gateway attempt MUST NOT transition an order out of `pending_payment`.
+The confirmed fulfillment path is `pending_payment → paid → processing → shipped → delivered`. A `pending_payment` order may terminate as `expired` when its deadline passes or be cancelled through an allowed administrative flow. Expiry is a distinct terminal state. A shopper may request cancellation of a paid or processing order before it transitions to `shipped`; an admin approves or rejects the request. A request does not itself change the order to `cancelled`. Refund status is tracked independently until the refund outcome and relationship to the final order state are decided in `.specs/decision-log.md`. A failed individual gateway attempt MUST NOT transition an order out of `pending_payment`.
 
-The following modeling choices remain open and MUST be settled before the related state transitions are implemented:
-
-- Whether timeout uses a distinct terminal `expired` state or `cancelled` with an expiration reason.
-- Whether `refunded` is an order state or a separate refund/payment status, especially when a cancelled order has been refunded.
-- The post-shipment return/refund policy.
-- Whether shopper-initiated cancellation is allowed or requires admin approval. The confirmed business rule is that a paid order may be cancelled before shipment; the admin controls refund processing.
-
-See `.specs/decision-log.md`. Do not invent independent order-state transitions in feature handlers.
+One central state-transition function MUST enforce the confirmed lifecycle. Do not invent new terminal transitions in feature handlers.
 
 #### Scenario: Order advances
 
@@ -52,9 +46,9 @@ A newly created order in `pending_payment` MUST initially expire 15 minutes afte
 #### Scenario: Payment deadline passes
 
 - **WHEN** a pending order reaches its payment deadline without a successfully verified payment
-- **THEN** it can no longer start a new payment attempt and it enters the configured expired-order outcome
+- **THEN** it can no longer start a new payment attempt and it enters the terminal `expired` state, with wallet-hold release governed by `.specs/payments/spec.md`
 
-The server MUST record every payment attempt separately, and retries MUST NOT create a duplicate wallet hold for the same order. Late verified callbacks are handled according to `.specs/decision-log.md`.
+The server MUST record every payment attempt separately, and retries MUST NOT create a duplicate wallet hold for the same order. A maximum of three Zarinpal redirects may be created per order in total; after the third redirect, further attempts MUST be rejected even if the stored deadline has not elapsed. A late verified callback is recorded and flagged for admin reconciliation; it MUST NOT automatically fulfill an expired or cancelled order. See `.specs/payments/spec.md`.
 
 ### Requirement: Orders do not reserve product stock
 
@@ -81,7 +75,7 @@ Placing an order MUST collect the logged-in user's given name, family name, and 
 
 ### Requirement: An address is created, then selected
 
-An address MUST be saved to the logged-in user before it can be used at checkout. V1 accepts Iranian delivery addresses only. Creating an address MUST collect a province, city, postal code, and full street/address text; the postal-code validation rule and whether recipient phone is stored on the address or only on the order remain open in `.specs/decision-log.md`. Checkout MUST list only the current user's saved addresses, MUST allow adding an address, and MUST require selecting one before order creation. If the user has a default address, checkout MUST preselect it. The order's delivery destination MUST remain stable after order placement by storing an order-time snapshot of the selected address; later edits to a saved address MUST NOT alter an existing order.
+An address MUST be saved to the logged-in user before it can be used at checkout. V1 accepts Iranian delivery addresses only. Creating an address MUST collect a province, city, a postal code containing exactly 10 digits, full street/address text, a valid recipient phone number, and MAY include a user-facing label such as 'Home' or 'Office'. The recipient phone is required on a saved address. Checkout copies it to the order snapshot and permits an optional order-specific recipient-phone override without editing the saved address. The logged-in user's own order-contact phone remains separate from the recipient phone. Checkout MUST list only the current user's saved addresses, MUST allow adding an address, and MUST require selecting one before order creation. If the user has a default address, checkout MUST preselect it. The order's delivery destination and recipient phone MUST remain stable after order placement by storing an order-time snapshot; later edits to a saved address MUST NOT alter an existing order.
 
 #### Scenario: Shopper selects a saved address
 
@@ -100,7 +94,7 @@ An address MUST be saved to the logged-in user before it can be used at checkout
 
 ### Requirement: Server-calculated and immutable order totals
 
-The server MUST calculate the order amount from authoritative product/size prices, quantities, the applicable delivery charge, the gift-wrap fee when selected, and the discount rules. Client-calculated totals MUST NOT be trusted. At order creation, the server MUST persist a commercial snapshot including each line's perfume identity, bottle size, unit price, quantity, item subtotal, delivery charge, gift-wrap selection and fee, applied discount and amount, and final payable total. Later changes to product prices, discount configuration, saved addresses, or configured fees MUST NOT alter the snapshot for an existing order. The exact discount-eligible amount remains defined by the open discount policy in `.specs/decision-log.md`.
+The server MUST calculate the order amount from authoritative product/size prices, cart lines (each has quantity one), the threshold-based delivery policy, the gift-wrap fee when selected, and the discount rules. Client-calculated totals MUST NOT be trusted. At order creation, the server MUST persist a commercial snapshot including each line's perfume identity, bottle size, unit price, quantity, item subtotal, delivery threshold/value used, whether free delivery applied, delivery charge, gift-wrap selection and fee, applied discount and amount, and final payable total. Later changes to product prices, discount configuration, saved addresses, delivery configuration, or gift-wrap fees MUST NOT alter the snapshot for an existing order. The delivery fee and free-delivery threshold are admin-configurable integer-Toman settings. They MUST both be explicitly configured before the shop accepts order creation; the application MUST NOT invent default values. Free delivery qualifies when the merchandise subtotal after discount is greater than or equal to the configured threshold. Gift-wrap and delivery charges are excluded from the qualifying subtotal. The exact discount policy remains open in `.specs/decision-log.md`.
 
 #### Scenario: Product price changes after order creation
 
@@ -111,6 +105,12 @@ The server MUST calculate the order amount from authoritative product/size price
 
 - **WHEN** a client submits an order total that differs from the server calculation
 - **THEN** the server ignores the submitted total and uses its own calculation
+
+#### Scenario: Delivery configuration is incomplete
+
+- **GIVEN** the delivery fee or free-delivery threshold has not been configured by an authorized admin
+- **WHEN** a shopper attempts to create an order
+- **THEN** order creation is rejected with a clear configuration-unavailable error and no order or payment attempt is created
 
 ### Requirement: Discount code
 
@@ -144,7 +144,7 @@ An admin with the corresponding permission MUST be able to create and manage a p
 
 ### Requirement: Manual delivery fulfillment
 
-V1 MUST use manual shop fulfillment and MUST NOT require a shipping-provider integration. Authorized admins MUST be able to advance an order through the defined fulfillment states using the central order transition function. The shop-wide versus region-dependent delivery fee model and whether a tracking/reference number is required remain open in `.specs/decision-log.md`. The delivery charge applied to an order MUST be stored on that order so subsequent fee changes cannot alter its total.
+V1 MUST use manual shop fulfillment and MUST NOT require a shipping-provider integration. Authorized admins MUST be able to advance an order through the defined fulfillment states using the central order transition function. Carrier name and tracking/reference number are optional admin-entered fields; neither is required to mark an order shipped. Delivery pricing is threshold-based: the configured fee applies below the free-delivery threshold, and delivery is free when the qualifying order value meets or exceeds it. The delivery fee and threshold MUST be configured by an authorized admin before the shop accepts order creation. The qualifying value is the merchandise subtotal after discounts and excludes gift wrap and delivery. The applied threshold, calculated qualifying value, free-delivery decision, and resulting charge MUST be snapshotted so subsequent configuration changes cannot alter an existing order's total.
 
 #### Scenario: Admin marks an order shipped
 
@@ -177,14 +177,19 @@ Checkout MUST let the shopper choose whether the order is gift wrapped and MUST 
 
 ### Requirement: Cancellation before shipment
 
-A paid order MUST be eligible for cancellation before it has been shipped. This includes an order that has entered `processing` but has not transitioned to `shipped`, unless the product owner specifies a narrower rule. Refunds MUST be initiated and processed through an admin-controlled action. Whether a shopper may initiate cancellation directly and how cancellation status relates to refund status remain to be confirmed. An order MUST NOT be marked refunded before the refund destination and refund result are recorded.
+A shopper MUST be able to request cancellation of a paid or `processing` order that has not transitioned to `shipped`. An admin MUST approve or reject the request. The request itself does not change the order state; an approved request transitions the order through the central state machine to `cancelled`. Refunds MUST be initiated and processed through an admin-controlled action. The order/refund relationship and whether a refunded cancelled order transitions to `refunded` or remains `cancelled` are unresolved in `.specs/decision-log.md`. An order MUST NOT be marked refunded before the refund destination and refund result are recorded.
 
-#### Scenario: Paid order is cancelled before shipment
+#### Scenario: Shopper requests cancellation before shipment
 
-- **WHEN** a paid order that has not shipped is approved for cancellation
-- **THEN** its order state changes through the central transition function and the refund workflow is initiated by an admin
+- **WHEN** a shopper requests cancellation of a paid or processing order that has not shipped
+- **THEN** a cancellation request is recorded for admin review and the order remains in its current state until the request is approved or rejected
+
+#### Scenario: Admin approves cancellation before shipment
+
+- **WHEN** an authorized admin approves a cancellation request for a paid or processing order that has not shipped
+- **THEN** the order transitions to `cancelled` through the central transition function and any refund is handled separately through the admin-controlled refund workflow
 
 #### Scenario: Cancellation requested after shipment
 
-- **WHEN** cancellation is requested after the order has shipped
-- **THEN** the system MUST NOT treat it as a pre-shipment cancellation; a separate return/refund policy is required
+- **WHEN** a shopper requests cancellation after the order has shipped
+- **THEN** the system MUST NOT treat it as a pre-shipment cancellation or create a self-service return workflow; the shopper is directed to contact the shop, and any exception is handled manually by an admin

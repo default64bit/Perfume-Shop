@@ -4,6 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
+
 ## Purpose
 
 Phone-number sign-in for guests becoming normal users or admins, with a short-lived SMS code, a swappable SMS provider, and a seeded admin. Session cookies stay server-side. Password hashing from the earlier draft is withdrawn: sign-in is phone and OTP only.

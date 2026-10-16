@@ -34,9 +34,9 @@ Add one row per reusable component or materially distinct component family. Use 
 Figma names from the live file. Split rows if variants have different behavior, theme
 coverage, or code mapping.
 
-| Figma page/component      | Surface | Variants/states to cover | Responsive / RTL / dark requirements | Intended Vue path | Status          | Gaps / source reference                     |
-| ------------------------- | ------- | ------------------------ | ------------------------------------ | ----------------- | --------------- | ------------------------------------------- |
-| _Populate from Figma MCP_ | —       | —                        | —                                    | —                 | not-inventoried | Do not replace with guessed component names |
+| Figma page/component | Surface | Variants/states to cover | Responsive / RTL / dark requirements | Intended Vue path | Status | Gaps / source reference |
+|---|---|---|---|---|---|---|
+| _Populate from Figma MCP_ | — | — | — | — | not-inventoried | Do not replace with guessed component names |
 
 Suggested status values: `discovered`, `mapped`, `in-progress`, `verified`, `blocked`,
 `not-applicable`. Record the reason when a row is blocked or not applicable.
@@ -47,9 +47,9 @@ Add one row for each actual Figma token or semantic token family used by v1. Pre
 names and mode context; do not write a copied value in this table when the CSS source is
 already linked. The canonical literal values belong in the CSS token file.
 
-| Figma collection / variable | Figma mode | Semantic meaning | CSS custom property | Tailwind v4 utility/alias | Used by | Status / notes  |
-| --------------------------- | ---------- | ---------------- | ------------------- | ------------------------- | ------- | --------------- |
-| _Populate from Figma MCP_   | —          | —                | —                   | —                         | —       | not-inventoried |
+| Figma collection / variable | Figma mode | Semantic meaning | CSS custom property | Tailwind v4 utility/alias | Used by | Status / notes |
+|---|---|---|---|---|---|---|
+| _Populate from Figma MCP_ | — | — | — | — | — | not-inventoried |
 
 ## Explicit comparison checklist
 

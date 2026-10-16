@@ -4,6 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
+
 ## Purpose
 
 Reviews written by logged-in users about a perfume. A review is a ranking and a text. An admin verifies each review before any shopper sees it. The perfume shows the verified reviews and the average ranking as five stars. Reading them does not require an account. Submitting one does.
@@ -12,7 +13,7 @@ Reviews written by logged-in users about a perfume. A review is a ranking and a 
 
 ### Requirement: A review is a ranking and a text
 
-A review belongs to one perfume and one logged-in user. It MUST include a ranking and a text. The ranking MUST be a whole number from 1 to 5. The text MUST NOT be empty, and it MUST NOT be longer than 1,000 characters. A review is about the perfume, not a bottle size. The user does not need an order of that perfume to submit a review.
+A review belongs to one perfume and one logged-in user. It MUST include a ranking and a text. The ranking MUST be a whole number from 1 to 5. The text MUST NOT be empty, and it MUST NOT be longer than 1,000 characters. A review is about the perfume, not a bottle size. Any logged-in user may submit a review without having purchased the perfume. A `Buyer` badge MUST appear beside a review when the author has at least one order containing that perfume with verified successful payment that has not been fully refunded. The badge MUST be derived from trusted order/payment records, never a client-supplied claim.
 
 #### Scenario: Logged-in user submits a review
 
@@ -89,6 +90,16 @@ Opening a perfume MUST list only its verified reviews. Each listed review MUST s
 
 - **WHEN** a shopper opens a perfume that has verified reviews
 - **THEN** only the verified reviews are listed, each with its ranking and its text, and the average ranking is shown as five stars
+
+#### Scenario: Reviewer has a qualifying paid order
+
+- **WHEN** a verified review's author has at least one order containing that perfume whose payment succeeded and that has not been fully refunded
+- **THEN** the review displays a Buyer badge
+
+#### Scenario: Reviewer has no qualifying purchase
+
+- **WHEN** a verified review's author has no qualifying paid order containing that perfume
+- **THEN** the review does not display a Buyer badge
 
 #### Scenario: A pending review is hidden
 

@@ -4,6 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
+
 ## Purpose
 
 Payment-provider abstraction, v1 Zarinpal verification, idempotency, currency consistency, server-only secrets, hosted checkout, wallet charging, and combined wallet-plus-gateway order payment. Order deadlines and order states are specified in `.specs/orders/spec.md`.
@@ -91,7 +92,7 @@ Before the shopper is redirected to Zarinpal, the wallet portion MUST be placed 
 
 Once full payment is verified, the held wallet amount MUST be converted exactly once into a wallet debit transaction as part of atomic order settlement. The implementation MUST use a database transaction or equivalent concurrency-safe mechanism so that two simultaneous checkouts cannot hold more than the wallet's spendable funds. A retry for the same pending order MUST reuse its existing active hold rather than creating another hold.
 
-If Zarinpal fails or the shopper abandons a gateway attempt, the order MUST remain `pending_payment`, the wallet's posted balance MUST remain unchanged, and the wallet contribution MUST remain held. The hold prevents a second tab or concurrent order from spending those funds. The owner has not yet decided whether the hold is automatically released on order expiry or cancellation; resolve this before implementing those terminal paths. Whether the UI shows posted, held, and spendable balances separately is also still open in `.specs/decision-log.md`.
+If Zarinpal fails or the shopper abandons a gateway attempt, the order MUST remain `pending_payment`, the wallet's posted balance MUST remain unchanged, and the wallet contribution MUST remain held. The hold prevents a second tab or concurrent order from spending those funds. When the order reaches `expired` or is cancelled, its hold MUST be released atomically with the terminal transition if there is no uncertain gateway result. If a payment result remains uncertain, the hold MUST remain until reconciliation establishes whether the payment succeeded or failed. Whether the UI shows posted, held, and spendable balances separately is still open in `.specs/decision-log.md`. A maximum of three Zarinpal redirects may be created for one order; each newly created redirect adds ten minutes to the stored deadline.
 
 #### Scenario: Wallet and gateway are combined
 
@@ -127,6 +128,20 @@ Refunds MUST be initiated and processed through an authenticated admin action wi
 - **WHEN** an admin chooses a bank-card refund
 - **THEN** the selected destination and refund outcome are auditable without storing full card details or marking the order refunded before the outcome is known
 
+### Requirement: Late payment successes require reconciliation
+
+A server-verified Zarinpal success received after the order's deadline or after the order is cancelled MUST be stored as a verified gateway receipt and flagged for admin reconciliation. It MUST NOT automatically transition an expired/cancelled order to `paid`, trigger fulfillment, or be discarded as a duplicate solely because the order is terminal. The reconciliation flow must determine the safe settlement or refund outcome. Any active wallet hold MUST remain until the uncertain gateway result is resolved; after the resolution, the hold is either consumed as part of a valid settlement or released.
+
+#### Scenario: Verified payment arrives after expiry
+
+- **WHEN** Zarinpal verification succeeds for an order that is already `expired`
+- **THEN** the verified receipt is recorded and flagged for admin reconciliation; the order is not automatically fulfilled and any relevant wallet hold is not released until reconciliation resolves the result
+
+#### Scenario: Redirect limit is reached
+
+- **WHEN** three Zarinpal redirects have already been created for an order
+- **THEN** another payment redirect is rejected, even if the order deadline has not yet elapsed
+
 ### Requirement: Payment attempt history is distinct from order state
 
 Each attempt to pay an order MUST be recorded separately from the order's state. A failed attempt MUST NOT move the order to a `payment_failed` order state; the order remains `pending_payment` until successful payment, cancellation, or its deadline outcome. Each attempt MUST be correlated to its expected amount, provider reference, creation time, and outcome.
@@ -138,4 +153,4 @@ Each attempt to pay an order MUST be recorded separately from the order's state.
 
 ## Implementation note
 
-Before implementation, resolve wallet-hold release on expiry/cancellation, late-success callback handling, bank-card refund operations, and refund/order-status modeling in `.specs/decision-log.md`. Implement the confirmed rules in a single payment/order settlement path rather than independently in multiple routes.
+Before implementation, resolve the remaining bank-card refund operations, partial-refund policy, refund/order-status modeling, and wallet balance UI policies in `.specs/decision-log.md`. Delivery threshold behavior is confirmed in `.specs/orders/spec.md`: both fee and threshold are admin-configured before orders are accepted, and the basis is merchandise subtotal after discounts excluding gift wrap and delivery. Implement hold release and settlement in a single payment/order state transition path rather than independently in multiple routes.

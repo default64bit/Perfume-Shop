@@ -4,6 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
+
 ## Purpose
 
 Server rendering, images, pagination, indexes, structured data, and Core Web Vitals for public perfume pages, including the about page. Relocated from constitution 1.0.0 Principle VIII. The landing page uses the rendering mode in constitution Principle VIII.
@@ -30,7 +31,7 @@ Images MUST go through `@nuxt/image` with responsive sizing. This package is not
 
 ### Requirement: Paginated and indexed lists
 
-Lists MUST be paginated, and columns used for filtering/search MUST be indexed at the database level.
+Public storefront catalog lists MUST use cursor-based pagination to support infinite scrolling in batches of up to 24 products, with stable deterministic ordering. Admin data tables MUST use explicit Previous/Next pagination controls. Columns and normalized search representations used for filtering/search MUST be indexed at the database level when supported by the chosen query strategy.
 
 #### Scenario: A filtered catalog list is queried
 

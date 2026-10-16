@@ -6,105 +6,106 @@ Phase: **v1**. This feature is included in the first release.
 
 ## Purpose
 
-Public catalog access for the perfume shop: browsing, search, categories, filtering, and sorting without an account. Category membership uses the perfume fields in the products spec. Supply is unlimited, so availability is not a stock state; that rule lives in the inventory spec.
+Public catalog access for guests and logged-in users: discovery, bilingual search, filters, sorting, categories, and infinite scrolling. The public storefront uses a 24-perfume fetch batch for infinite scroll. Admin data tables use separate explicit Previous/Next pagination controls as defined in `AGENTS.md` and the applicable admin feature specs. Supply is unlimited, so availability is not a stock state; published unavailable perfumes remain visible but cannot be purchased.
 
 ## Requirements
 
-### Requirement: Guest catalog access
+### Requirement: Public catalog access
 
-Product browsing, search, filtering, and sorting MUST work without an account. The landing page sections that show perfumes use this same public catalog data.
-
-#### Scenario: Visitor browses without signing in
-
-- **WHEN** a visitor opens a product, category, search, filter, or sort view without an authenticated session
-- **THEN** the catalog responds with the same public catalog data an authenticated shopper would see for that view
+Product browsing, search, filtering, and sorting MUST work without an account. Landing-page product sections MUST use the same published public catalog data and ranking definitions as the catalog. Drafts and archived perfumes MUST never appear in public catalog or search results. Unavailable published perfumes remain visible and MUST be clearly marked as unavailable.
 
 ### Requirement: Catalog categories
 
-The catalog MUST offer these categories: women, men, cold, warm, brand list, and popular perfumes. Women lists gender women or both. Men lists gender men or both. Cold and warm follow that classification. Brand list lists each brand, then that brand's perfumes. Popular perfumes MUST use the Popular metric defined in `CONTEXT.md`; its calculation window, weighting of page views versus search appearances, bot filtering, and tie-breaks are an open decision in `.specs/decision-log.md`. It MUST NOT silently use favorite count as a substitute.
+The catalog MUST offer women, men, cold, warm, brand list, and popular perfumes. Women includes perfumes whose gender is `women` or `both`; men includes perfumes whose gender is `men` or `both`. Cold and warm follow the product's temperature classification. Brand list provides reusable brand entries and the published perfumes assigned to each. Category/brand navigation labels MUST use the active locale.
 
-#### Scenario: Shopper opens women
+### Requirement: Bilingual normalized search
 
-- **WHEN** a shopper opens the women category
-- **THEN** the list includes perfumes whose gender is women or both, and omits perfumes whose gender is only men
+The landing page and product-list page MUST each include a search box. Search MUST consider published perfumes and match their Persian and English names/descriptions, localized brand names, scent-note labels, occasion labels, and relevant category names (women, men, cold, warm, brand list, popular perfumes). A match against a brand, note, or occasion MUST be capable of returning the related perfumes; matching category/brand/note/occasion navigation entries MAY be shown alongside perfume results.
 
-#### Scenario: Shopper opens a brand
+Before matching, search text and indexed fields MUST be normalized consistently for Persian/Arabic variants of Yeh and Kaf, whitespace, diacritics, and English letter case. Search uses normalized partial matching; typo-tolerant fuzzy matching is not required for v1. Search normalization MUST be shared between query handling and indexed/searchable data representation so behavior is consistent. Unavailable published perfumes remain in results with an unavailable label; drafts and archived perfumes never appear.
 
-- **WHEN** a shopper opens the brand list and chooses a brand
-- **THEN** the list includes the perfumes of that brand
+#### Scenario: Persian normalization
 
-#### Scenario: Shopper opens popular perfumes
+- **WHEN** a query uses a Persian/Arabic spelling variant of Yeh or Kaf that normalizes to the same stored text
+- **THEN** the matching perfume/brand/note/occasion is returned
 
-- **WHEN** a shopper opens the popular perfumes category
-- **THEN** perfumes are ordered by the agreed Popular metric, with its calculation and tie-break rules defined before implementation in `.specs/decision-log.md`
+#### Scenario: Search by scent note or occasion
 
-### Requirement: Search products and categories
-
-The landing page and the product list MUST each include a search box. A search MUST match perfume names in Persian and English, brand names, and the category names women, men, cold, warm, brand list, and popular perfumes. The result MUST include the matching perfumes and the matching categories.
-
-#### Scenario: Shopper searches for a perfume
-
-- **WHEN** a shopper submits a query that appears in a perfume's Persian or English name
-- **THEN** that perfume is in the search result
-
-#### Scenario: Shopper searches for a category
-
-- **WHEN** a shopper submits a query that matches a category name or a brand name
-- **THEN** that category or brand is in the search result
+- **WHEN** a shopper searches for a localized scent-note or occasion label
+- **THEN** matching published perfumes are included in results
 
 #### Scenario: Query matches nothing
 
-- **WHEN** a shopper submits a query that matches no perfume, brand, or category
-- **THEN** the search result is empty
+- **WHEN** a query matches no published perfume, brand, note, occasion, or category
+- **THEN** the result state is empty and does not reveal drafts or archived records
 
-### Requirement: Filter by category and admin-controlled purchase availability
+### Requirement: Catalog filters
 
-The product list MUST let a shopper filter by the catalog categories. Because stock is unlimited, the list MUST NOT offer an in-stock/out-of-stock filter based on quantity. The glossary defines `Unavailable` as a separate admin-controlled state that withdraws a perfume from purchase; whether such perfumes remain discoverable in the main catalog and whether a shopper-facing availability filter should expose this state are unresolved and tracked in `.specs/decision-log.md`.
+The product list MUST support these filter groups:
 
-#### Scenario: Shopper filters by a category
+- brand;
+- gender (`women`, `men`, `both`);
+- temperature (`cold`, `warm`);
+- occasion;
+- scent note;
+- minimum and maximum price in integer Toman;
+- category where the current catalog view supports categories.
 
-- **WHEN** a shopper filters the product list to one category
-- **THEN** the list shows only perfumes in that category
+Multiple filter groups MUST combine with AND semantics. When multiple values are selected within the same multi-select group, those values MUST combine with OR semantics. The price range is inclusive. Filter behavior MUST be identical on server-rendered initial requests and subsequent infinite-scroll requests. A filter MUST NOT imply stock quantity tracking. The interpretation of gender filter value `both` and the price-range basis for multi-size perfumes are tracked as unresolved decisions in `.specs/decision-log.md`; resolve them before implementing these filters.
 
-#### Scenario: Catalog does not invent stock availability
+### Requirement: Filters and sorting are reflected in the URL
 
-- **WHEN** a shopper views catalog filters
-- **THEN** no filter implies that bottle counts or stock quantities are tracked
+Search query, selected filters, and sort order MUST be represented in stable URL query parameters. Opening or refreshing a copied URL MUST restore the same search, filter, and sort state. Changing filters or sorting MUST reset the loaded result sequence to its first batch and MUST NOT append results from an obsolete query. Clear-all MUST remove the relevant query parameters. URL state MUST work for Persian RTL and English LTR locales.
 
-### Requirement: Sort the product list by price and age
+#### Scenario: Shopper shares a filtered URL
 
-The product list MUST let a shopper sort by cheapest, most expensive, newest, and oldest. Cheapest uses the lowest bottle-size price of each perfume, lowest first. Most expensive uses the highest bottle-size price, highest first. Newest puts the latest added perfume first. Oldest puts the earliest added perfume first.
+- **WHEN** a shopper copies and opens a catalog URL with search/filter/sort parameters
+- **THEN** the same search/filter/sort state is applied and results are consistent with that state
 
-#### Scenario: Shopper sorts by cheapest
+### Requirement: Storefront catalog uses infinite scrolling
 
-- **WHEN** a shopper sorts the product list by cheapest
-- **THEN** perfumes are ordered by lowest bottle-size price, lowest first
+The storefront product grid MUST initially request up to 24 results and request further batches as the shopper approaches the end of the currently loaded results. The API MUST use cursor-based pagination for the changing public catalog, with a stable deterministic order that prevents duplicate items across successive batches for an unchanged query. Infinite scrolling MUST expose an accessible loading state, a retryable error state, an explicit end-of-results state, and a keyboard-accessible way to request more results when automatic loading is unavailable. Changing search, filters, or sorting MUST clear the current sequence and fetch from the beginning. The filter/sort state is in the URL; a continuation cursor MAY remain transient and need not be shareable.
 
-#### Scenario: Shopper sorts by most expensive
+#### Scenario: More results exist
 
-- **WHEN** a shopper sorts the product list by most expensive
-- **THEN** perfumes are ordered by highest bottle-size price, highest first
+- **WHEN** the shopper reaches the end of the currently loaded batch and more matching results exist
+- **THEN** the storefront loads the next batch without requiring page-number navigation
 
-#### Scenario: Shopper sorts by newest
+#### Scenario: No more results exist
 
-- **WHEN** a shopper sorts the product list by newest
-- **THEN** the most recently added perfume is first
+- **WHEN** all results for the current catalog query have been loaded
+- **THEN** the storefront indicates that there are no more results and does not issue repeated empty fetches
 
-#### Scenario: Shopper sorts by oldest
+#### Scenario: A load-more request fails
 
-- **WHEN** a shopper sorts the product list by oldest
-- **THEN** the earliest added perfume is first
+- **WHEN** a request for the next batch fails
+- **THEN** the loaded products remain visible and the shopper can retry without duplicating products
 
-### Requirement: Sort the product list by best seller and suggestions
+### Requirement: No inventory-based filter
 
-The product list MUST let a shopper sort by Best seller and Suggested. Best seller orders by the number of bottles sold on paid orders that have not been refunded, highest first; it MUST NOT count refunded orders or count an order as only one bottle regardless of quantity. Suggested orders by how often logged-in users have saved the perfume as a favorite, highest first. Tie-break rules for each sort are to be confirmed in `.specs/decision-log.md`.
+Published unavailable perfumes remain discoverable in relevant catalog and search results, and their product pages remain accessible. The UI MUST clearly indicate unavailability and disable purchase actions; cart and checkout handling is specified in `.specs/cart/spec.md`. The catalog MUST NOT offer an in-stock/out-of-stock filter based on quantity because v1 has no stock tracking.
 
-#### Scenario: Shopper sorts by Best seller
+### Requirement: Sort by price and age
 
-- **WHEN** a shopper sorts the product list by Best seller
-- **THEN** the perfume with the most bottles sold on paid, non-refunded orders is first
+The product list MUST support cheapest, most expensive, newest, and oldest. Cheapest orders by the lowest price among a perfume's enabled bottle sizes, lowest first. Most expensive orders by the highest price among a perfume's enabled bottle sizes, highest first. Newest orders by publication timestamp descending; oldest orders by publication timestamp ascending. All sorts MUST have a deterministic final tie-break by canonical slug ascending.
 
-#### Scenario: Shopper sorts by suggested
+### Requirement: Popular ranking
 
-- **WHEN** a shopper sorts the product list by suggested
-- **THEN** the perfume saved as a favorite most often is first
+Popular is a rolling 30-day score. Each unique perfume-detail view contributes 1.0 point. Each unique search-result appearance contributes 0.2 points. Events MUST exclude identified bots/crawlers and be deduplicated so repeated rerenders or repeated event delivery do not inflate the metric. For v1, count at most one detail-view event per perfume per visitor/session per calendar day, and at most one search-result appearance per perfume per normalized search query and visitor/session per calendar day. A perfume's score is the sum of qualifying weighted events in the rolling 30-day window. The score MUST be computed from first-party event data, not inferred from favorite counts. Ties are resolved by most recent qualifying Popular event, then most recent publication timestamp, then slug ascending.
+
+#### Scenario: Popular ranking is calculated
+
+- **WHEN** a shopper requests Popular ordering
+- **THEN** perfumes are ordered by their 30-day weighted score and deterministic tie-break rules
+
+### Requirement: Best seller ranking
+
+Best seller ranks perfumes by the all-time quantity of bottle lines in orders with verified successful payment, excluding orders that have been fully refunded. Since every cart/order line has quantity one in v1, count each qualifying order line once; do not count order count as a substitute for bottle quantity. Partial-refund policy remains defined by the payment/refund spec. Ties are resolved by most recent qualifying paid order containing the perfume, then most recent publication timestamp, then slug ascending.
+
+### Requirement: Suggested ranking
+
+Suggested ranks perfumes by the count of current active favorites from logged-in users. A user may have at most one active favorite for each perfume. Removing a favorite removes it from the active count. Ties are resolved by most recent active favorite creation for the perfume, then most recent publication timestamp, then slug ascending. Favorites may refer to a published unavailable perfume; availability is not a stock state and does not automatically remove a favorite.
+
+### Requirement: Ranking consistency
+
+The landing page's Most popular section MUST use Popular ranking. The Best sellers section MUST use Best seller ranking. Catalog sorting MUST use these same canonical definitions rather than feature-specific approximations.

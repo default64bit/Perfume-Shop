@@ -4,6 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
+
 ## Purpose
 
 How admins are created and demoted, which roles and permissions they hold, and how admins and normal users are disabled or deleted. Permissions are seeded, not created in the panel. The shared sign-in page and the seeded admin phone number stay in the authentication spec.
@@ -69,7 +70,7 @@ An admin who has the corresponding permission MUST be able to create a role, ass
 
 ### Requirement: Each admin action has a permission
 
-Every admin-panel action MUST have its own permission. Permissions MUST be assigned to roles. An admin MAY have multiple roles and MUST have at least one role. The admin's allowed actions MUST be the permissions of those roles combined.
+Every admin-panel action MUST have its own permission. Permissions MUST be assigned to roles. An admin MAY have multiple roles and MUST have at least one role. The admin's allowed actions MUST be the permissions of those roles combined. The v1 permission seed MUST include `view-shop-settings`, `manage-delivery-settings`, and `manage-gift-wrap-settings` for the corresponding settings actions; the super role MUST receive them under the standard seeded-permission rule.
 
 #### Scenario: Admin uses an allowed action
 

@@ -4,6 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
+
 ## Purpose
 
 The shop does not track stock. Supply of all enabled perfumes and bottle sizes is unlimited, and a purchase does not reduce a balance. An explicit admin-controlled Unavailable state may withdraw a perfume from sale, but this is a catalog/purchasing control—not stock tracking. Product fields, purchase availability, and bottle sizes live in the products spec.
