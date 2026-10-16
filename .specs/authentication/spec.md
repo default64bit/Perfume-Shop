@@ -184,11 +184,11 @@ A successful logout MUST revoke the current server-side session record and clear
 
 ### Requirement: User and admin session lifetimes differ
 
-Normal-user sessions MUST expire after 30 minutes of inactivity and after 90 days from creation, whichever occurs first. Admin sessions MUST expire after 30 minutes of inactivity and after 12 hours from creation, whichever occurs first. The server MUST enforce both inactivity and absolute expiry. Auth cookies MUST remain `httpOnly`, `secure` in production, and `sameSite=lax` at minimum.
+Normal-user sessions MUST expire after 30 days of inactivity and after 90 days from creation, whichever occurs first. Admin sessions MUST expire after 30 minutes of inactivity and after 12 hours from creation, whichever occurs first. The server MUST enforce both inactivity and absolute expiry. Auth cookies MUST remain `httpOnly`, `secure` in production, and `sameSite=lax` at minimum.
 
 #### Scenario: Inactive normal-user session
 
-- **WHEN** a normal-user session has been inactive for more than 30 minutes
+- **WHEN** a normal-user session has been inactive for more than 30 days
 - **THEN** authenticated requests require sign-in again
 
 #### Scenario: Admin absolute session lifetime

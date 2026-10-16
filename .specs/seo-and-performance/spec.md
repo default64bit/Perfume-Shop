@@ -57,6 +57,6 @@ Core Web Vitals (LCP, CLS, INP) MUST be acceptance criteria on relevant specs, n
 - **THEN** LCP, CLS, and INP are part of that spec's acceptance criteria
 
 
-## Privacy/cookie notice policy status
+## Privacy, browser storage, and notice UX
 
-The precise customer-facing notice/consent UX for first-party browser cart storage and anonymous Popular-ranking events is still awaiting owner confirmation in `.specs/decision-log.md`. Do not add third-party analytics or invent a consent-management platform. The data collection and purpose must be described in the bilingual privacy-policy content, and the owner must confirm the desired notice UX before the related ticket is considered implementation-ready. This does not replace any separate legal/privacy review.
+V1 MUST NOT display a cookie/consent banner or consent-preferences UI. The browser-local cart is stored for seven days after its latest save, and Popular ranking uses anonymous first-party events under `.specs/catalog-browsing/spec.md`; no third-party analytics service is used. The bilingual privacy-policy content MUST accurately disclose these storage/measurement practices and their purposes. Do not add a cookie-consent platform or third-party analytics without an explicitly approved future scope. This product UX decision does not replace applicable legal/privacy review.

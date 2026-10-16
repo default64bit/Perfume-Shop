@@ -61,4 +61,4 @@ Creating, rebinding, stopping, or invalidating an admin Telegram notification su
 
 ## Retention and cleanup
 
-The owner has not yet approved an audit-event retention duration. Until a policy is confirmed, implementations MUST NOT add automatic deletion or destructive cleanup of audit events. Preserve append-only history and keep this retention decision separate from operational log rotation and notification outbox retention.
+V1 audit events are append-only and have no automatic expiry. The application MUST NOT provide an audit-delete API or run an automatic audit-retention cleanup job. This policy applies to application audit events, not operational/debug logs or notification outbox payloads, which have separate retention behavior. Any future change requires an explicit owner-approved, superseding architecture/product decision and must preserve the integrity of financial/security history.

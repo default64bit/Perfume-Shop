@@ -145,6 +145,7 @@ At the end of a task, report:
 - Full refunds only in v1. Wallet refunds are posted once; bank card/IBAN transfers are performed manually outside the app and recorded by an authorized admin. Never log sensitive refund destinations or collect CVV/card-authentication data.
 - If cart/payout/payment requirements conflict, `.specs/decision-log.md` identifies the remaining blocker. Do not infer a resolution from old prose; ask before implementing affected work.
 
+
 ## Content and notifications
 
 - Read `.specs/shop-content/spec.md` and `.specs/notifications/spec.md` before changing public content or notification behavior.
@@ -169,6 +170,7 @@ At the end of a task, report:
 - SMS provider selection is intentionally deferred; do not choose a provider. Implement provider-independent behavior and a test/mock adapter as needed. Production config validation MUST reject a disabled/mock SMS adapter because OTP/order messages are required.
 - Monitoring uses self-hosted GlitchTip in Compose plus structured redacted JSON logs, log rotation, correlation IDs and health/readiness endpoints. App startup, readiness, and CI MUST NOT depend on GlitchTip being available or DSNs being configured.
 - Do not report build, test, lockfile, Compose, migrations, Figma inspection or infrastructure verification as passed unless the command/file/service was actually available and checked. The current spec handoff archive does not include all app source, so treat missing files as prerequisites to implement/verify, not proof that the full repository lacks them.
+
 
 ## Runtime operations and deployment invariants
 

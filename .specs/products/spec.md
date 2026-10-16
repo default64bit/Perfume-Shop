@@ -121,7 +121,7 @@ Occasions are reusable, admin-managed labels with Persian and English display na
 
 ### Requirement: Product attributes
 
-Every published perfume MUST have one gender value (`women`, `men`, or `both`), exactly one temperature classification (`cold` or `warm`), at least one scent note, and at least one occasion. A perfume with gender `both` belongs to both the women and men catalog categories. Additional ordered detail rows MAY be configured. The public product page MUST show the required attributes and additional detail rows in their configured order.
+Every published perfume MUST have one gender value (`women`, `men`, or `both`), exactly one temperature classification (`cold` or `warm`), at least one scent note, and at least one occasion. A perfume with gender `both` belongs to both the women and men catalog categories. Additional ordered detail rows MAY be configured. Their v1 field shape (for example, bilingual free-form label/value rows versus a fixed typed set) is awaiting owner confirmation in `.specs/decision-log.md`; do not implement this optional editor until decided. The public product page MUST show required attributes and approved additional detail rows in their configured order.
 
 ### Requirement: Global bottle sizes and prices
 

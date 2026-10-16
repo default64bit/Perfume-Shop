@@ -116,6 +116,6 @@ A signed-in user MUST be able to add, edit, label, choose a default, and remove 
 - **THEN** that address becomes the only default address for that user
 
 
-## Account deletion policy status
+## Customer account deletion (out of scope for v1)
 
-Customer-initiated account deletion is not yet specified. The canonical `.specs/decision-log.md` asks whether v1 should have self-service deletion, a support-request/manual process, or no customer-facing deletion request flow. Do not add a customer self-service deletion UI/API or invent data anonymization/retention behavior until the owner answers. Existing admin disable/delete behavior does not imply a customer self-service deletion feature.
+V1 MUST NOT expose a customer self-service account deletion action, API, or in-product deletion-request flow. Account deletion is not available to customers in v1 because its lifecycle and records-retention complexity are out of scope. Existing admin account disable/delete actions remain governed by `.specs/admin-accounts/spec.md`; they MUST preserve authoritative order, payment, wallet, and audit history in accordance with those specs. Do not invent a customer deletion or anonymization workflow.

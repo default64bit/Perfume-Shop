@@ -89,7 +89,7 @@ An address MUST be saved to the logged-in user before it can be used at checkout
 
 ### Requirement: Server-calculated and immutable order totals
 
-The server MUST calculate the order amount from authoritative product/size prices, cart lines with validated integer quantities from 1 through 5, the threshold-based delivery policy, the gift-wrap fee when selected, and the discount rules. Client-calculated totals MUST NOT be trusted. At order creation, the server MUST persist a commercial snapshot including each line's perfume identity, bottle size, unit price, validated quantity (1–5), item subtotal, delivery threshold/value used, whether free delivery applied, delivery charge, gift-wrap selection and fee, applied discount and amount, and final payable total. Later changes to product prices, discount configuration, saved addresses, delivery configuration, or gift-wrap fees MUST NOT alter the snapshot for an existing order. The delivery fee and free-delivery threshold are admin-configurable integer-Toman settings. They MUST both be explicitly configured before the shop accepts order creation; the application MUST NOT invent default values. Free delivery qualifies when the merchandise subtotal after discount is greater than or equal to the configured threshold. Gift-wrap and delivery charges are excluded from the qualifying subtotal. Discount rules and reservation lifecycle are defined in `.specs/discounts/spec.md`.
+The server MUST calculate the order amount from authoritative product/size prices, cart lines with validated integer quantities from 1 through 5, the threshold-based delivery policy, the gift-wrap fee when selected, and the discount rules. Client-calculated totals MUST NOT be trusted. At order creation, the server MUST persist a commercial snapshot including the checkout-selected locale (`fa` or `en`) used for transactional SMS templates, each line's perfume identity, bottle size, unit price, validated quantity (1–5), item subtotal, delivery threshold/value used, whether free delivery applied, delivery charge, gift-wrap selection and fee, applied discount and amount, and final payable total. Later changes to product prices, discount configuration, saved addresses, delivery configuration, or gift-wrap fees MUST NOT alter the snapshot for an existing order. The delivery fee and free-delivery threshold are admin-configurable integer-Toman settings. They MUST both be explicitly configured before the shop accepts order creation; the application MUST NOT invent default values. Free delivery qualifies when the merchandise subtotal after discount is greater than or equal to the configured threshold. Gift-wrap and delivery charges are excluded from the qualifying subtotal. Discount rules and reservation lifecycle are defined in `.specs/discounts/spec.md`.
 
 #### Scenario: Product price changes after order creation
 
@@ -190,22 +190,16 @@ A shopper MUST be able to request cancellation of a paid or `processing` order t
 - **WHEN** a `pending_payment` order reaches its deadline without verified settlement
 - **THEN** it follows the central expiry path; no shopper cancellation-request workflow is created
 
-#### Scenario: Shopper cannot withdraw a cancellation request
-
-- **WHEN** a shopper views a cancellation request that is still pending
-- **THEN** no withdraw/cancel-request action is offered; the shopper can see that admin review is pending
-
-#### Scenario: Pending-payment order reaches its deadline
-
-- **WHEN** a `pending_payment` order reaches its deadline without verified settlement
-- **THEN** it follows the central expiry path; no shopper cancellation-request workflow is created
-
 #### Scenario: Cancellation requested after shipment
 
 - **WHEN** a shopper requests cancellation after the order has shipped
 - **THEN** the system MUST NOT treat it as a pre-shipment cancellation or create a self-service return workflow; the shopper is directed to contact the shop, and any exception is handled manually by an admin
 
 
-## Owner decisions still required before related tickets are implementation-ready
+## Tax, receipt, gift-message, and payment-fee scope
 
-The canonical `.specs/decision-log.md` lists unresolved decisions about tax/invoice presentation, payment-provider processing fees, and whether gift wrapping includes a personalized gift message/card. Do not add tax lines, invoice generation, customer-facing gateway surcharges, or gift-message fields until the owner confirms the corresponding policy. The currently specified order total is merchandise subtotal minus the approved coupon discount, plus the configured delivery charge (or zero when the free-delivery threshold applies), plus the configured gift-wrap fee when selected. Do not introduce a separate tax line, invoice generator, or customer-facing provider surcharge until the owner resolves the corresponding decision-log questions.
+V1 has no in-app tax/VAT calculation, separate tax line, or formal invoice-generation feature. Do not add tax fields, tax calculations, or an invoice-generation workflow. Order confirmation and order details MUST show the itemized configured order total and payment/order references where available. This product scope does not waive or determine any external legal/tax obligations.
+
+The shop absorbs payment-provider processing fees. The shopper MUST NOT be charged a separate provider-processing surcharge. Gift wrapping is paid packaging only; V1 MUST NOT collect a personalized gift message/card message or add a message-printing workflow.
+
+The payable total is merchandise subtotal minus the approved discount, plus the configured delivery charge (or zero when the free-delivery threshold applies), plus the configured gift-wrap fee when selected. No other tax or provider-fee line is added by the application.

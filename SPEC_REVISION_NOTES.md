@@ -134,3 +134,25 @@ Added proposed ADR-0022 for a durable notification outbox and independent channe
 - Added the public and server GlitchTip DSN environment values to the app container. The SDK integration and redaction tests remain implementation-ticket work.
 - Reconciled the ADR index table with accepted statuses for ADRs 0001–0022, and replaced stale “Proposed decision” heading in ADR-0022.
 - Corrected handoff readiness notes: monitoring is selected, external backup destination remains optional/non-blocking, and readiness/Figma/lockfile validation can be generated as tickets.
+
+
+## Round 9 — final completeness policy decisions (2026-10-16)
+
+- Resolved all eight product-policy questions from the final completeness audit. V1 has no tax/VAT calculator, separate tax line, or formal invoice-generation workflow; no customer-facing account deletion flow; no gift message; no customer-facing gateway processing surcharge (shop absorbs provider fees); no cookie/consent banner; transactional SMS locale is snapshotted at checkout with no opt-out toggle or marketing SMS; successful external notification payload/destination details retained 90 days and terminal failures 180 days; append-only audit events have no automatic expiry.
+- Updated `.specs/decision-log.md`, `.specs/orders/spec.md`, `.specs/profile/spec.md`, `.specs/seo-and-performance/spec.md`, `.specs/notifications/spec.md`, `.specs/audit-log/spec.md`, and ADR-0022 to remove stale unresolved-question statements and make the approved rules binding.
+- Rewrote `SPECIFICATION_HANDOFF.md` into a current entry point rather than retaining stale “eight questions remain open” text from earlier rounds.
+- Tax scope wording explicitly describes application functionality only and does not claim any external legal/tax obligation is waived. Privacy practices remain in the bilingual privacy policy despite no cookie banner.
+
+The final completeness-audit answers in Round 9 supersede earlier historical notes that described those policy decisions as unresolved. Follow the current decision log and current feature specs, not stale historical wording. Round 9 also corrected the regular-user inactivity timeout to 30 days (30 minutes remains the admin inactivity timeout) and clarified that a user may have no default saved address.
+
+
+## Round 10 cross-spec consistency pass (2026-10-16)
+
+- Added `checkout_locale` to the order snapshot model so transactional SMS uses the approved checkout locale even if the user later changes locale. Added delivery/terminal-failure timestamps to the notification outbox model so the approved 90/180-day payload retention is implementable.
+- Corrected the review status vocabulary in the data model to use `verified` (not `approved`) and found that an unconditional `(user_id, perfume_id)` unique constraint conflicts with re-submission after a rejected review. The model now requires history preservation and one active pending/verified review, with hidden-review resubmission explicitly queued for owner decision.
+- Cross-spec review added four focused owner questions to `.specs/decision-log.md`: Suggested ranking placement, changed-price confirmation at checkout, resubmission after a hidden review, and wallet cash-out. These are new follow-up discoveries; the eight Round 9 policy decisions remain resolved.
+
+## Round 10 follow-up — further product contract gaps (2026-10-16)
+
+- Added three new explicit questions to the decision log: zero-fee gift-wrap semantics, the shape of optional product detail rows, and public review ordering/pagination. Linked the relevant product/settings/review specs to those questions.
+- Expanded the readiness note from four to seven current cross-spec questions. Ticket generation may proceed for independent features; affected UI/schema tickets should wait for these answers.

@@ -104,7 +104,7 @@ Best seller ranks perfumes by the sum of purchased bottle quantities in orders w
 
 ### Requirement: Suggested ranking
 
-Suggested ranks perfumes by the count of current active favorites from logged-in users. A user may have at most one active favorite for each perfume. Removing a favorite removes it from the active count. Ties are resolved by most recent active favorite creation for the perfume, then most recent publication timestamp, then slug ascending. Favorites may refer to a published unavailable perfume; availability is not a stock state and does not automatically remove a favorite.
+Suggested ranks perfumes by the count of current active favorites from logged-in users. A user may have at most one active favorite for each perfume. Removing a favorite removes it from the active count. Ties are resolved by most recent active favorite creation for the perfume, then most recent publication timestamp, then slug ascending. Favorites may refer to a published unavailable perfume; availability is not a stock state and does not automatically remove a favorite. Where Suggested appears in the UI (catalog sort/view and/or landing section) is not yet settled; see `.specs/decision-log.md` and do not add a new section to the fixed homepage by assumption.
 
 ### Requirement: Ranking consistency
 

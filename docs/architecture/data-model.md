@@ -79,7 +79,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 ### `reviews`
 
-- Unique `(user_id, perfume_id)` for v1; rating, text/comment as specified, moderation state (`pending`, `approved`, `rejected`, `hidden`), moderation reason and timestamps.
+- Store each review submission as a history-preserving row with rating, text/comment, moderation state (`pending`, `verified`, `rejected`, `hidden`), moderation reason and timestamps. Enforce at most one currently active pending/verified review per user/perfume while allowing a new submission after rejection. Do not use an unconditional unique `(user_id, perfume_id)` constraint because it conflicts with rejected-review resubmission. Whether a hidden review blocks a subsequent submission is an open product question recorded in `.specs/decision-log.md`; finalize the partial-unique rule after that answer.
 - Any signed-in user may review. Buyer badge is derived from trusted paid-order history with a matching perfume and not-fully-refunded order; it must not be a client-editable flag.
 - Hidden/removed reviews remain stored for moderation/audit and no longer contribute to the public list/rating average.
 
@@ -87,7 +87,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 ### `orders`
 
-- UUID, human-readable unique order number, purchaser user reference, order state, created/updated timestamp, `payment_deadline_at`, gateway redirect count, delivery destination snapshot fields, purchaser phone snapshot, recipient phone snapshot, delivery fee snapshot, gift-wrap selection/fee snapshot, merchandise subtotal, discount amount, final payable amount, discount code snapshot, cancellation request fields/flag, shipped tracking code and approved Iran Post tracking URL.
+- UUID, human-readable unique order number, purchaser user reference, order state, created/updated timestamp, `payment_deadline_at`, gateway redirect count, `checkout_locale` (`fa` or `en`) captured at checkout, delivery destination snapshot fields, purchaser phone snapshot, recipient phone snapshot, delivery fee snapshot, gift-wrap selection/fee snapshot, merchandise subtotal, discount amount, final payable amount, discount code snapshot, cancellation request fields/flag, shipped tracking code and approved Iran Post tracking URL.
 - Delivery fee and free-delivery threshold must be configured before checkout is enabled. An order snapshots the current fee/threshold evaluation; later setting changes do not rewrite existing orders.
 - Order address snapshot is not a live foreign-key rendering of a saved address. Editing a saved address never changes historical orders.
 
@@ -143,7 +143,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 ## Notifications and audit
 
 - `notifications` records in-system audience/user, source event, localized type/reference, read timestamp, created timestamp and dedupe key. Marking read doesn't resolve source work.
-- `notification_outbox` stores event type, idempotency key, payload limited to necessary non-secret fields, delivery channel, attempt count, next attempt time, lease/claim status and last safe failure category. Domain transition and logical notification/outbox creation commit in the same database transaction.
+- `notification_outbox` stores event type, idempotency key, payload limited to necessary non-secret fields, delivery channel, attempt count, next attempt time, lease/claim status, `delivered_at`, `terminal_failed_at`, and last safe failure category. Domain transition and logical notification/outbox creation commit in the same database transaction. Successful-delivery payload/destination details are retained for 90 days; terminal-failure details for 180 days, then sensitive payload/destination values are purged while minimal source/idempotency/delivery metadata remains.
 - Unique dedupe keys prevent duplicate logical notifications/outbox events. External delivery may rarely duplicate if provider acceptance occurs before response loss; delivery results are tracked per channel.
 - `admin_audit_events` is append-only via app behavior, with actor, action, entity, timestamp, outcome, safe changed-field summary, reason where required, and request/correlation ID. Full OTPs, secrets, credentials, or full refund destinations never appear in audit/log payloads.
 
@@ -154,6 +154,6 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 ## Required indexes/constraints to include in migrations
 
-At minimum: unique user phone; session ID hash; role/permission keys and join pairs; perfume slug; one price per perfume/size; unique taxonomy joins; one favorite/review per user/perfume; order number; provider authority/reference; unique idempotency and callback keys; order state history order/time; one wallet hold per relevant order contribution; immutable wallet ledger references; discount code normalized key and reservations/redemptions; FAQ order index; unique notification/outbox dedupe keys; Popular event dedupe/index on visitor/time and perfume/time.
+At minimum: unique user phone; session ID hash; role/permission keys and join pairs; perfume slug; one price per perfume/size; unique taxonomy joins; one favorite per user/perfume and one active review per user/perfume under the status-specific partial unique constraint; order number; provider authority/reference; unique idempotency and callback keys; order state history order/time; one wallet hold per relevant order contribution; immutable wallet ledger references; discount code normalized key and reservations/redemptions; FAQ order index; unique notification/outbox dedupe keys; Popular event dedupe/index on visitor/time and perfume/time.
 
 Exact column types, deletion policies and partial indexes must be implemented in schema/migrations and verified with real PostgreSQL integration tests. A schema-only TypeScript type does not replace database constraints.

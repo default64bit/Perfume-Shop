@@ -27,7 +27,7 @@ V1 MUST support customer SMS notifications for these events:
 
 OTP messages are authentication-only and MUST use the authentication provider flow. Admin SMS and admin email notifications are explicitly out of scope. Each event MUST be generated at most once logically for its source transition. Notification sending MUST be idempotent so callback duplication or a repeated state-transition request does not send duplicate SMS messages. SMS provider errors MUST NOT roll back a successful order/payment/state transition; the notification attempt/result must be recorded for operational visibility and safe retry under a bounded implementation policy.
 
-All customer order SMS MUST be sent to the purchaser's verified account/sign-in phone captured according to the account's verified contact rules. The delivery recipient phone MUST NOT be substituted as the SMS destination, because the recipient may be a gift recipient who did not place the order. The owner has not yet approved the SMS template language-selection or transactional-SMS opt-out policy; until decided, those choices must not be invented by an implementation agent.
+All customer order SMS MUST be sent to the purchaser's verified account/sign-in phone captured according to the account's verified contact rules. The delivery recipient phone MUST NOT be substituted as the SMS destination, because the recipient may be a gift recipient who did not place the order. The checkout-selected locale MUST be snapshotted on the order and used to select the transactional SMS template language. V1 has no customer-facing opt-out toggle for required transactional order-state SMS; marketing SMS is out of scope. OTP language/behavior remains governed by `.specs/authentication/spec.md`.
 
 #### Scenario: Order becomes paid
 
@@ -101,9 +101,12 @@ Notification records MUST capture event type, source entity/transition, destinat
 
 ## Retention and cleanup
 
-The retention period for completed/failed outbox delivery-attempt records and payload details has not yet been approved. Until the owner confirms a duration, implementations MUST NOT add automated destructive cleanup for outbox or delivery-attempt records. The schema, outbox transaction, worker, retry policy, and delivery visibility may be implemented independently. Retention cleanup must preserve idempotency keys and required audit/source-event references; it must never delete the authoritative order, payment, refund, audit, or in-system notification record. The in-system notification inbox is distinct from transport-attempt history and must not be implicitly purged by outbox cleanup.
+- Successfully delivered external channel payload/destination details MUST be retained for 90 days after delivery.
+- Terminally failed external delivery payload/destination details MUST be retained for 180 days after the final failure.
+- After the relevant period, cleanup MUST remove sensitive payload and destination values while preserving minimal delivery metadata, source-event references, and idempotency records needed to prevent duplicate logical delivery and support operations.
+- External transport-attempt retention MUST NOT purge the authoritative order, payment, refund, audit event, or in-system admin notification. The in-system inbox is separate from transport-attempt history and MUST NOT be implicitly purged by this cleanup.
+- Cleanup MUST be idempotent, observable, and safe to rerun. A missing optional monitoring/backup destination MUST NOT block cleanup of local operational records or application readiness.
 
+## Resolved SMS and retention policies
 
-## Owner decisions still required
-
-The owner has not yet approved the language-selection/opt-out policy for transactional customer SMS, the retention duration for external outbox/delivery-attempt records, or the retention duration for audit events. These questions are recorded in `.specs/decision-log.md`. Do not implement SMS language preference/opt-out behavior or destructive notification/audit cleanup until the corresponding decision is approved. Provider-agnostic delivery, the transactional outbox, and bounded transport retries can be implemented without those choices.
+Transactional SMS uses the locale captured at checkout; there is no opt-out toggle for required order-state SMS and no marketing SMS in v1. Audit events have no automatic expiry in v1 and remain append-only. These confirmed policies are recorded in `.specs/decision-log.md`.
