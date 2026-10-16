@@ -4,7 +4,6 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-
 ## Purpose
 
 The order state machine and the data captured at checkout: contact, saved Iranian delivery address, discount code and reservation, gift-wrap choice and fee, threshold-based delivery charge, item prices, payable amount, and payment deadline. V1 serves Iran only and fulfillment is handled manually by the shop; no shipping-provider integration is required. Authorized admins may optionally record a shipment tracking code when marking an order shipped. The customer sees the copyable code and a link to the configured external Iran Post tracking page; no postal API integration is used. Orders never reserve product stock. Wallet holds are payment funds and are distinct from inventory reservations; their lifecycle is specified in `.specs/payments/spec.md` and `.specs/wallet/spec.md`. For v1, a new pending order has a base payment deadline 15 minutes after server-side order creation. The shopper may initiate at most three gateway redirects for that order. Each user-initiated redirect extends the order deadline by 10 minutes; there are no automatic provider-call retries or payment-status polling. See `.specs/payments/spec.md` for the provider flow.
@@ -100,6 +99,28 @@ An address MUST be saved to the logged-in user before it can be used at checkout
 
 - **WHEN** a shopper uses the add-address control
 - **THEN** the address form opens and the address is saved only after all required address fields validate
+
+### Requirement: Checkout quote is short-lived and must be explicitly confirmed
+
+The server MUST issue an opaque checkout quote/confirmation token with an expiry exactly five minutes after issuance. The quote is bound to the authenticated shopper, exact cart perfume-size lines and quantities, current authoritative prices, chosen saved-address snapshot and order-specific recipient/contact details, checkout locale, discount-code eligibility/reservation result, delivery fee and threshold evaluation, gift-wrap selection/fee, and complete payable total. A material change to any bound input invalidates the quote. An expired or invalidated quote requires recalculation, display of the new complete total, and explicit shopper confirmation; a client-submitted token or total MUST NOT bypass that confirmation. Order creation MUST validate the token's owner, expiry, binding, and current data and recompute amounts in the same transaction that creates the order and related reservations/holds. A token can create at most one order.
+
+#### Scenario: Checkout quote expires
+
+- **GIVEN** a shopper has a valid unconsumed quote
+- **WHEN** five minutes elapse before order creation
+- **THEN** order creation using that quote is rejected and the shopper must receive a fresh quote and explicitly confirm the displayed total
+
+#### Scenario: Material checkout input changes
+
+- **GIVEN** a quote was issued for a specific cart, price, address, locale, discount, delivery, and gift-wrap configuration
+- **WHEN** any bound input changes before order creation
+- **THEN** the prior token cannot create the order; the server calculates a fresh quote and requires explicit confirmation
+
+#### Scenario: Confirmation token is replayed
+
+- **GIVEN** a quote token has already been used to create an order
+- **WHEN** the same token is submitted again
+- **THEN** no second order is created
 
 ### Requirement: Server-calculated and immutable order totals
 
@@ -227,7 +248,6 @@ A shopper MUST be able to request cancellation of a paid or `processing` order t
 
 - **WHEN** a shopper requests cancellation after the order has shipped
 - **THEN** the system MUST NOT treat it as a pre-shipment cancellation or create a self-service return workflow; the shopper is directed to contact the shop, and any exception is handled manually by an admin
-
 
 ## Tax, receipt, gift-message, and payment-fee scope
 

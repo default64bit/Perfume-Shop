@@ -1,6 +1,6 @@
 # Specification handoff — Attrr perfume shop v1
 
-Last updated: 2026-10-16 (Rounds 1–12 decisions incorporated; Round 13 follow-ups open)
+Last updated: 2026-10-16 (Rounds 1–13 decisions incorporated; product-policy decisions currently resolved)
 
 ## Purpose
 
@@ -23,7 +23,7 @@ This is the current entry point for coding agents and ticket generation. The can
 
 ## Ready for ticket generation versus operational validation
 
-Rounds 1–12 decisions are recorded in `.specs/decision-log.md`. The previously open late-top-up, terminal-order late-payment, and account-retention decisions are now resolved: a merchant-confirmed late top-up may be credited exactly once after audited evidence; a verified gateway receipt for an expired/cancelled order is returned manually for the actual gateway-received amount without reopening/fulfilling the order; all account hard/soft deletion is out of scope and non-default accounts may only be disabled. Round 13 currently tracks six newly discovered follow-up questions: late top-up amount mismatch, distinct duplicate gateway charge, checkout quote TTL, archived favorites, size activation with drafts/archived perfumes, and eligibility to grant `super`. Tickets depending on these questions MUST wait for owner answers; independent discovery and tooling tasks can proceed.
+Rounds 1–13 decisions are recorded as resolved in `.specs/decision-log.md`. The late-top-up, terminal-order late-payment, and account-retention decisions are settled: a merchant-confirmed late top-up may be credited exactly once after audited evidence; a verified gateway receipt for an expired/cancelled order is returned manually for the actual gateway-received amount without reopening/fulfilling the order; all account hard/soft deletion is out of scope and non-default accounts may only be disabled. Round 13’s six cross-spec questions are resolved and binding: amount-mismatch top-ups are credited for the explicitly confirmed actual amount; a distinct second gateway charge is manually returned without resettling; checkout quotes expire after five minutes and are invalidated by material changes; archived favorites remain as non-linked removable rows and are excluded from Suggested while archived; only published perfumes (including unavailable ones) block size activation; and only an existing `super` actor may assign `super`, subject to normal checks.
 
 Tickets may now be generated from accepted specs, but keep prerequisites and dependencies explicit:
 
@@ -37,6 +37,7 @@ Tickets may now be generated from accepted specs, but keep prerequisites and dep
 
 ## Validation status of this handoff
 
-Rounds 1–12 owner product decisions are recorded as resolved in `.specs/decision-log.md`. This does not imply that implementation and deployment validation has already passed. The supplied archive has passed ZIP integrity checking; JSON/YAML and selected script syntax have been checked. Dependency installation, lockfile resolution, Nuxt build, automated tests, migrations, and Docker Compose runtime have not been validated in this environment because the full application source, lockfile, package registry access, and Docker/Just runtime were unavailable. Agents must run and report these checks in the full repository; they must not infer success from configuration files alone.
+Rounds 1–13 owner product decisions are recorded as resolved in `.specs/decision-log.md`. This does not imply that implementation and deployment validation has already passed. The supplied archive has passed ZIP integrity checking; JSON/YAML and selected script syntax have been checked. Dependency installation, lockfile resolution, Nuxt build, automated tests, migrations, and Docker Compose runtime have not been validated in this environment because the full application source, lockfile, package registry access, and Docker/Just runtime were unavailable. Agents must run and report these checks in the full repository; they must not infer success from configuration files alone.
+
 
 Localization conventions are now specified in `.specs/localization/spec.md`: default Persian unprefixed routes, English `/en/` routes, Persian/Jalali formatting, Western/Gregorian English formatting, explicit localized currency labels, UTC storage and `Asia/Tehran` business time.

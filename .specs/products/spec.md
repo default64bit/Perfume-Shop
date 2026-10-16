@@ -125,12 +125,18 @@ Every published perfume MUST have one gender value (`women`, `men`, or `both`), 
 
 ### Requirement: Global bottle sizes and prices
 
-Bottle sizes are managed as one global list, not per perfume. The initial enabled sizes are **10, 20, 30, 50, and 100 ml**. Each perfume-size combination has one current selling price. V1 MUST NOT provide a separate sale/compare-at price or scheduled/automatic product markdown. Price reductions are applied only through the approved discount-code system. Every published perfume MUST have a positive integer-Toman price for every globally enabled size. An authorized admin MUST be able to stage an additional global size and provide a valid price for every existing perfume. A new size MUST become enabled and purchasable only when every existing perfume has a valid price for it; activating a partially priced size is forbidden. The size/price activation MUST be atomic from the shopper's perspective. A size that is not globally enabled MUST NOT be offered.
+Bottle sizes are managed as one global list, not per perfume. The initial enabled sizes are **10, 20, 30, 50, and 100 ml**. Each perfume-size combination has one current selling price. V1 MUST NOT provide a separate sale/compare-at price or scheduled/automatic product markdown. Price reductions are applied only through the approved discount-code system. Every published perfume MUST have a positive integer-Toman price for every globally enabled size. An authorized admin MUST be able to stage an additional global size and provide a valid price for every published perfume, including published-but-unavailable perfumes. Draft and archived perfumes MUST NOT block size activation. A draft MUST have a valid price for every globally enabled size before it can be published; an archived perfume MUST have a valid price for every globally enabled size before it can be republished. A new size MUST become enabled and purchasable only when every published perfume has a valid price for it; activating a partially priced eligible set is forbidden. The size/price activation MUST be atomic from the shopper's perspective. A size that is not globally enabled MUST NOT be offered.
 
-#### Scenario: A new size is incompletely priced
+#### Scenario: A new size is incompletely priced for published perfumes
 
-- **WHEN** an admin tries to enable a size while at least one existing perfume has no valid price for it
+- **WHEN** an admin tries to enable a size while at least one published perfume, including an unavailable published perfume, lacks a valid price for it
 - **THEN** the operation is rejected, the size remains disabled, and shoppers cannot order it
+
+#### Scenario: Draft and archived perfumes do not block size activation
+
+- **GIVEN** every published perfume has a valid price for a staged size, but one or more drafts or archived perfumes do not
+- **WHEN** an authorized admin enables the size
+- **THEN** activation may succeed atomically; any affected draft cannot be published and any affected archived perfume cannot be republished until it has valid prices for all enabled sizes
 
 ### Requirement: Purchase availability is separate from lifecycle and stock
 

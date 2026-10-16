@@ -4,6 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
+
 ## Purpose
 
 How admins are created and demoted, which roles and permissions they hold, and how non-default accounts are disabled. Account deletion is not supported in v1; accounts are retained to preserve order, payment, wallet, review, and audit history. Permissions are seeded, not created in the panel. The shared sign-in page and the seeded admin phone number stay in the authentication spec.
@@ -45,7 +46,7 @@ Permissions MUST be seeded into the permissions table at startup. The admin pane
 
 ### Requirement: Roles can be created, edited, and deleted
 
-An admin who has the corresponding permission MUST be able to create a role, assign permissions to it, edit it, and delete it. Deleting or editing the super role MUST still obey the super-role rules: it cannot be deleted, and its permission set cannot be reduced. Deleting a role MUST NOT leave an admin with no roles.
+An admin who has the corresponding permission MUST be able to create a role, assign permissions to it, edit it, and delete it. Deleting or editing the super role MUST still obey the super-role rules: it cannot be deleted, and its permission set cannot be reduced. Deleting a role MUST NOT leave an admin with no roles. Assigning the `super` role to an account is more restricted than ordinary role assignment: the acting admin MUST already hold the `super` role as well as pass the normal `manage-roles` and account-promotion checks. Possessing `manage-roles` through a custom role alone MUST NOT permit assigning `super`.
 
 #### Scenario: Permitted admin creates a role
 
@@ -66,6 +67,18 @@ An admin who has the corresponding permission MUST be able to create a role, ass
 
 - **WHEN** deleting a role would leave an admin with no roles
 - **THEN** the delete is rejected and that admin still has at least one role
+
+#### Scenario: A custom-role admin attempts to grant super
+
+- **GIVEN** an admin has `manage-roles` but does not hold the `super` role
+- **WHEN** they attempt to assign the `super` role to any account
+- **THEN** the server rejects the assignment and no role membership changes
+
+#### Scenario: A super admin grants super
+
+- **GIVEN** the acting admin holds `super` and passes the normal account-promotion checks
+- **WHEN** they assign `super` to another eligible account
+- **THEN** the assignment succeeds and an audit event records the actor, target, and outcome
 
 ### Requirement: Each admin action has a permission
 
@@ -135,6 +148,8 @@ The audit log MUST record refund completion, wallet adjustments, role and permis
 
 - **WHEN** an admin attempts to alter or delete an existing audit event through the application
 - **THEN** the operation is unavailable or denied and the original record remains unchanged
+
+
 
 ### Requirement: Admins are created in the admin panel
 

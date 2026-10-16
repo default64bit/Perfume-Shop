@@ -35,7 +35,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 ### Roles and permissions
 
 - Seeded roles and granular permission definitions use stable code-defined keys. Role-permission and user-role join tables have unique composite constraints.
-- `super` receives every seeded permission; the seed must not erase admin-managed role assignments. No account may be deleted in v1. The bootstrap super admin cannot be disabled or demoted through normal admin APIs.
+- `super` receives every seeded permission; the seed must not erase admin-managed role assignments. No account may be deleted in v1. The bootstrap super admin cannot be disabled or demoted through normal admin APIs. Only an actor who already holds `super`, and also passes normal account-promotion and `manage-roles` checks, may assign `super` to another account.
 
 ## Catalog and media
 
@@ -50,7 +50,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 - Global rows for 10, 20, 30, 50 and 100 ml are seeded once with stable keys.
 - Each row has `size_ml`, enabled/disabled status and stable unique size constraint. Changing enabled state is not the same as deleting historical references.
-- Adding/enabling a size requires a positive integer-Toman price for every perfume eligible to be published/sold at the point the size becomes enabled. The admin operation validates all required prices before enabling the size.
+- Adding/enabling a size requires a positive integer-Toman price for every published perfume, including published-but-unavailable perfumes, before it becomes enabled. Drafts and archived perfumes do not block activation. Every draft must have a positive price for every enabled size before publication; every archived perfume must have such prices before republishing. The admin operation validates the eligible published set and enables the size atomically.
 
 ### `perfumes`
 
@@ -76,7 +76,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 ### `favorites`
 
-- Account-owned; unique `(user_id, perfume_id)`. Guests trigger a sign-in dialog and create no server record. An unavailable published perfume may still be favorited.
+- Account-owned; unique `(user_id, perfume_id)`. Guests trigger a sign-in dialog and create no server record. An unavailable published perfume may still be favorited. Favorites for archived perfumes remain stored; the profile shows a localized non-linked 'No longer listed' row with a remove action. Archived perfumes are excluded from Suggested ranking until republished; a retained favorite becomes eligible again on republish. Favorite list order is most recently favorited first.
 
 ### `reviews`
 
@@ -95,7 +95,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 ### `order_items`
 
 - Each row snapshots perfume ID/slug/display names, bottle size/ml, unit price Toman, quantity, line subtotal, and image reference/key if the UI needs a historical reference. Order data remains meaningful after a perfume is edited/archived.
-- The checkout quote/confirmation token is opaque, short-lived, server-generated, and bound to the authenticated user, exact cart lines, current product/size prices, address/contact choice, checkout locale, discount reservation/eligibility result, delivery/gift-wrap configuration, and computed total. Order creation validates the quote and recomputes all inputs transactionally; a changed input invalidates the quote and requires a fresh customer confirmation. Do not trust a client-computed quote or total. Product cards show the lowest enabled-size price with a localized “From”/“از” label and explicit Toman/تومان currency; detail pages show the selected size's price.
+- The checkout quote/confirmation token is opaque, server-generated, and expires five minutes after issuance. It is bound to the authenticated user, exact cart lines, current product/size prices, address/contact choice, checkout locale, discount reservation/eligibility result, delivery/gift-wrap configuration, and computed total. Any material input change invalidates the quote. Order creation validates the token's owner, expiry, unused state, binding, and current data and recomputes all inputs transactionally; a changed/expired quote requires a fresh customer confirmation, and one quote token can create at most one order. Do not trust a client-computed quote or total. Product cards show the lowest enabled-size price with a localized “From”/“از” label and explicit Toman/تومان currency; detail pages show the selected size's price.
 - Cart line uniqueness is `(perfume_id, bottle_size_id)` in the browser, with integer quantity 1–5. The cart and last-displayed unit prices remain browser-local; displayed prices are comparison data only, not authoritative checkout prices.
 
 ### `order_state_history`
@@ -117,7 +117,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 ### Payment reconciliation
 
-- Persist a manual case/flag linked to a payment intent and attempt; the intent may be an order payment or wallet top-up. Record reason (`unknown`, `late_success`, superseded-authority success, duplicate success, amount/reference mismatch, etc.), opened/resolved timestamps, resolution evidence/reference, actor, and outcome. Admin reconciliation does not trigger a second verification API request; admins review provider portal evidence and record the outcome. Resolution MUST be idempotent and auditable. A merchant-confirmed late wallet top-up may be credited to the wallet exactly once through an explicit audited reconciliation action tied to the original top-up and its provider reference/amount. A verified gateway payment received for an expired/cancelled order MUST NOT reopen or fulfill that order; the admin records completion of a manual external refund of the actual amount received by the gateway. For a wallet-plus-gateway order, this is only the amount actually received by the gateway; the released wallet hold MUST NOT be reactivated or debited. These reconciliation-only remittances do not introduce general partial-order refunds or a separate refund state machine.
+- Persist a manual case/flag linked to a payment intent and attempt; the intent may be an order payment or wallet top-up. Record reason (`unknown`, `late_success`, superseded-authority success, duplicate success, amount/reference mismatch, etc.), opened/resolved timestamps, resolution evidence/reference, actor, and outcome. Admin reconciliation does not trigger a second verification API request; admins review provider portal evidence and record the outcome. Resolution MUST be idempotent and auditable. A merchant-confirmed late wallet top-up may be credited to the wallet exactly once through an explicit audited reconciliation action tied to the original top-up and its provider reference/amount; amount mismatch requires explicit confirmation of actual received amount and a reason, and credits exactly that confirmed amount. A verified gateway payment received for an expired/cancelled order MUST NOT reopen or fulfill that order; the admin records completion of a manual external refund of the actual amount received by the gateway. A distinct second successful gateway transaction after an order has already settled creates an overpayment case; an authorized admin records a manual return of only the actual extra gateway-received amount without changing the original order state or settling/fulfilling twice. Repeated callbacks for the same transaction are idempotent no-ops after reference matching. For a wallet-plus-gateway order, this is only the amount actually received by the gateway; the released wallet hold MUST NOT be reactivated or debited. These reconciliation-only remittances do not introduce general partial-order refunds or a separate refund state machine.
 
 ## Wallet and financial ledger
 

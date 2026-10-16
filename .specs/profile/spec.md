@@ -64,7 +64,7 @@ The profile MUST list the orders that user placed. Each order MUST show its stat
 
 ### Requirement: Favorite perfumes
 
-A signed-in shopper MUST be able to save a published perfume as a favorite and remove that favorite. The profile MUST list the shopper's current favorites. A guest who clicks the favorite control MUST be shown the sign-in dialog; the favorite MUST NOT be saved before authentication succeeds. Favoriting a published perfume MUST remain allowed when that perfume is marked unavailable, because availability is separate from catalog visibility. Favorite data is account-owned and counted once per user/perfume for Suggested ranking.
+A signed-in shopper MUST be able to save a published perfume as a favorite and remove that favorite. The profile MUST list the shopper's current favorites. A guest who clicks the favorite control MUST be shown the sign-in dialog; the favorite MUST NOT be saved before authentication succeeds. Favoriting a published perfume MUST remain allowed when that perfume is marked unavailable, because availability is separate from catalog visibility. Favorite data is account-owned and counted once per user/perfume for Suggested ranking. The favorite list MUST be ordered by most-recently-favorited first. If a favorited perfume is archived, retain the favorite record and show a localized non-linked “No longer listed” row with a remove action. Archived perfumes MUST be excluded from Suggested ranking while archived; if republished, the retained favorite becomes eligible for ranking again.
 
 #### Scenario: Shopper saves a favorite
 
@@ -85,6 +85,16 @@ A signed-in shopper MUST be able to save a published perfume as a favorite and r
 
 - **WHEN** an authenticated shopper favorites a published perfume marked unavailable
 - **THEN** the favorite is saved and the perfume remains in the shopper's favorites without becoming purchasable
+
+#### Scenario: A favorited perfume is archived
+
+- **WHEN** an admin archives a perfume that a shopper has favorited
+- **THEN** the favorite is retained, shown as a localized non-linked ‘No longer listed’ row with a remove action, and excluded from Suggested ranking while archived
+
+#### Scenario: A previously archived perfume is republished
+
+- **WHEN** a perfume is republished and still has a user's retained favorite
+- **THEN** the existing favorite appears as a normal link and counts toward Suggested ranking again
 
 
 ### Requirement: Edit profile identity

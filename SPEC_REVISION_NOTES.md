@@ -211,3 +211,10 @@ Round 11 consistency pass also added `.specs/localization/spec.md`, updated all 
 ## Round 13 — newly discovered follow-up questions (2026-10-16)
 
 - Added explicit owner questions for provider-confirmed amount mismatches in late top-ups, a distinct second successful gateway charge after an order is paid, checkout quote token TTL, archived product favorites, global size activation against draft/archived perfumes, and who can assign the `super` role. These are recorded in `.specs/decision-log.md`; affected tickets must wait for answers, while independent readiness tasks can proceed.
+
+
+## Round 13 decisions resolved (2026-10-16)
+
+The owner resolved all six cross-spec questions formerly listed under Round 13. Late top-up amount mismatches now require explicit, audited confirmation of the actual received amount and credit that amount exactly once. A distinct second successful gateway charge is manually returned for the extra amount without settling or fulfilling the original order again. Checkout quotes expire after five minutes and require fresh explicit confirmation after expiry or material changes. Favorites of archived perfumes remain stored and appear as removable, non-linked “No longer listed” rows; archived perfumes are excluded from Suggested while archived and become eligible again on republish. Only published perfumes (including unavailable ones) block global size activation; drafts and archived perfumes do not block activation but must be priced across all enabled sizes before publication/republishing. Only an existing `super` role holder who passes normal authorization checks may grant `super`. Updated decision log, product/payment/wallet/profile/catalog/admin specs, data model, state-machine documentation, and handoff.
+
+Historical revision entries above record the state at the time and may mention questions that were open then. The current `.specs/decision-log.md` and feature specs are authoritative.
