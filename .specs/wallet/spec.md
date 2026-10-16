@@ -25,7 +25,7 @@ The wallet history MUST show posted top-ups, order debits, wallet refunds, and a
 
 ### Requirement: Wallet top-ups are provider-verified
 
-A logged-in user MUST be able to request a wallet top-up through the payment provider interface in `.specs/payments/spec.md`. The amount MUST be a positive integer Toman and MUST satisfy provider-specific limitations. There are no shop-configured minimum or maximum top-up settings in v1. Each top-up intent has a 15-minute initial deadline; each new shopper-initiated redirect extends it by 10 minutes up to three redirects, and the newest authority supersedes the previous one. A wallet credit MUST be posted only after a server-verified successful gateway result matches the expected user, payment intent, current attempt, provider reference, and amount. Failed, cancelled, expired, unknown, superseded, or duplicate callbacks MUST NOT automatically post a credit. No-callback/unknown outcomes remain visible for manual reconciliation and never create a credit based only on a browser return.
+A logged-in user MUST be able to request a wallet top-up through the payment provider interface in `.specs/payments/spec.md`. The amount MUST be a positive integer Toman and MUST satisfy provider-specific limitations. There are no shop-configured minimum or maximum top-up settings in v1. Each top-up intent has a 15-minute initial deadline; each new shopper-initiated redirect extends it by 10 minutes up to three redirects, and the newest authority supersedes the previous one. A wallet credit MUST be posted automatically only after a server-verified successful gateway result matches the expected user, payment intent, current attempt, provider reference, and amount. Failed, cancelled, expired, unknown, superseded, or duplicate callbacks MUST NOT automatically post a credit. No-callback/unknown outcomes remain visible for manual reconciliation and never create a credit based only on a browser return. If an authorized admin later confirms from authoritative merchant-portal evidence that a late top-up was received, the admin MAY resolve the case by creating exactly one audited immutable wallet credit linked to the original top-up, user, provider reference and confirmed amount. This human-approved credit MUST be idempotent. If the actual received amount differs from the requested amount, the case remains unresolved until an explicit audited amount-mismatch resolution is chosen; never silently credit the requested or a different amount.
 
 #### Scenario: A top-up succeeds
 
@@ -36,6 +36,12 @@ A logged-in user MUST be able to request a wallet top-up through the payment pro
 
 - **WHEN** provider verification is failed or unknown
 - **THEN** no wallet credit is posted; an unknown result is recorded for reconciliation
+
+#### Scenario: Admin confirms a late top-up from provider evidence
+
+- **GIVEN** a top-up is expired or unknown and an authorized admin has inspected authoritative provider-portal evidence
+- **WHEN** the admin resolves the case as a late top-up credit with a matching amount/reference
+- **THEN** one immutable wallet credit is posted atomically with the resolution and audit event; repeating the action does not credit again
 
 ### Requirement: Wallet adjustments require permission and a reason
 

@@ -1,6 +1,6 @@
 # Specification handoff — Attrr perfume shop v1
 
-Last updated: 2026-10-16 (Round 10 cross-spec decisions resolved)
+Last updated: 2026-10-16 (Rounds 1–12 decisions incorporated; Round 13 follow-ups open)
 
 ## Purpose
 
@@ -23,7 +23,7 @@ This is the current entry point for coding agents and ticket generation. The can
 
 ## Ready for ticket generation versus operational validation
 
-All product-policy questions from Rounds 1–11 are resolved and incorporated except the two Round 12 payment-reconciliation questions explicitly listed in `.specs/decision-log.md`. The seven Round 11 questions are resolved and incorporated: full wallet settlement, terminal hold/reservation release, latest Zarinpal authority wins, top-up deadline/redirect rules, default newest sort, From-price cards, and locale-specific digits/date/currency formatting. Round 12 contains three remaining policy decisions: how to resolve a merchant-confirmed late wallet top-up, the required disposition of a late successful payment for an expired/cancelled order, and whether admin hard-delete of customer accounts remains in scope or disabling is the only v1 action. If implementation uncovers another material ambiguity, record it and ask the owner rather than inventing a rule.
+Rounds 1–12 decisions are recorded in `.specs/decision-log.md`. The previously open late-top-up, terminal-order late-payment, and account-retention decisions are now resolved: a merchant-confirmed late top-up may be credited exactly once after audited evidence; a verified gateway receipt for an expired/cancelled order is returned manually for the actual gateway-received amount without reopening/fulfilling the order; all account hard/soft deletion is out of scope and non-default accounts may only be disabled. Round 13 currently tracks six newly discovered follow-up questions: late top-up amount mismatch, distinct duplicate gateway charge, checkout quote TTL, archived favorites, size activation with drafts/archived perfumes, and eligibility to grant `super`. Tickets depending on these questions MUST wait for owner answers; independent discovery and tooling tasks can proceed.
 
 Tickets may now be generated from accepted specs, but keep prerequisites and dependencies explicit:
 
@@ -37,6 +37,6 @@ Tickets may now be generated from accepted specs, but keep prerequisites and dep
 
 ## Validation status of this handoff
 
-The supplied archive has passed ZIP integrity checking; JSON/YAML and selected script syntax have been checked. Dependency installation, lockfile resolution, Nuxt build, automated tests, migrations, and Docker Compose runtime have not been validated in this environment because the full application source, lockfile, package registry access, and Docker/Just runtime were unavailable. Agents must run and report these checks in the full repository; they must not infer success from configuration files alone.
+Rounds 1–12 owner product decisions are recorded as resolved in `.specs/decision-log.md`. This does not imply that implementation and deployment validation has already passed. The supplied archive has passed ZIP integrity checking; JSON/YAML and selected script syntax have been checked. Dependency installation, lockfile resolution, Nuxt build, automated tests, migrations, and Docker Compose runtime have not been validated in this environment because the full application source, lockfile, package registry access, and Docker/Just runtime were unavailable. Agents must run and report these checks in the full repository; they must not infer success from configuration files alone.
 
 Localization conventions are now specified in `.specs/localization/spec.md`: default Persian unprefixed routes, English `/en/` routes, Persian/Jalali formatting, Western/Gregorian English formatting, explicit localized currency labels, UTC storage and `Asia/Tehran` business time.

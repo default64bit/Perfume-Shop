@@ -58,7 +58,7 @@ Each actionable item MUST link to the relevant admin record and show current sta
 
 ### Requirement: Telegram Bot subscription for admins
 
-V1 MUST provide a Telegram Bot through which an active admin can subscribe to admin notifications. Admins may start the bot and complete a phone verification flow. The service MUST match the verified canonical Iranian phone (`+989XXXXXXXXX`) to an active admin account. A non-admin or disabled/deleted account MUST receive a neutral message that the account is not eligible for admin notifications and MUST NOT be subscribed. The bot MUST not disclose which phone numbers belong to admin accounts.
+V1 MUST provide a Telegram Bot through which an active admin can subscribe to admin notifications. Admins may start the bot and complete a phone verification flow. The service MUST match the verified canonical Iranian phone (`+989XXXXXXXXX`) to an active admin account. A non-admin or disabled account MUST receive a neutral message that the account is not eligible for admin notifications and MUST NOT be subscribed. The bot MUST not disclose which phone numbers belong to admin accounts.
 
 **Security requirement:** a freely typed phone number alone is not sufficient proof of ownership because another person could submit an admin's known phone number. The preferred flow is a Telegram contact-sharing action where the shared contact is the sender's own contact; verify that the Telegram contact's `user_id` matches the sender's Telegram user ID and that its normalized phone matches the active admin record. If contact sharing is unavailable, require a separate verified challenge before linking. Never link a Telegram chat based solely on an unverified typed number.
 

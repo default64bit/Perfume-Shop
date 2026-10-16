@@ -118,4 +118,4 @@ A signed-in user MUST be able to add, edit, label, choose a default, and remove 
 
 ## Customer account deletion (out of scope for v1)
 
-V1 MUST NOT expose a customer self-service account deletion action, API, or in-product deletion-request flow. Account deletion is not available to customers in v1 because its lifecycle and records-retention complexity are out of scope. Existing admin account disable/delete actions remain governed by `.specs/admin-accounts/spec.md`; they MUST preserve authoritative order, payment, wallet, and audit history in accordance with those specs. Do not invent a customer deletion or anonymization workflow.
+V1 MUST NOT expose a customer self-service account deletion action, API, or in-product deletion-request flow. Account deletion is out of scope for all actors: admins cannot hard-delete or soft-delete customer/admin accounts, and there is no account-deletion API. Authorized admins may disable non-default accounts; disabled accounts cannot authenticate and their records and related history remain intact. The default admin cannot be disabled. Do not invent a deletion or anonymization workflow.

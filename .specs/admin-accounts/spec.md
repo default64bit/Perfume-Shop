@@ -4,10 +4,9 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-
 ## Purpose
 
-How admins are created and demoted, which roles and permissions they hold, and how admins and normal users are disabled or deleted. Permissions are seeded, not created in the panel. The shared sign-in page and the seeded admin phone number stay in the authentication spec.
+How admins are created and demoted, which roles and permissions they hold, and how non-default accounts are disabled. Account deletion is not supported in v1; accounts are retained to preserve order, payment, wallet, review, and audit history. Permissions are seeded, not created in the panel. The shared sign-in page and the seeded admin phone number stay in the authentication spec.
 
 ## Requirements
 
@@ -91,7 +90,7 @@ Every admin-panel action MUST have its own permission. Permissions MUST be assig
 
 The v1 permission catalog MUST be defined in code/migrations and seeded; permission definitions cannot be created or edited through the admin UI. At minimum, seed permissions for the following distinct action groups. Where one row names multiple related resources, each independently protected action MUST have an explicit permission key rather than relying only on client visibility:
 
-- **Users/accounts:** `view-users`, `create-users`, `edit-users`, `disable-users`, `delete-users`, `promote-admins`, `demote-admins`.
+- **Users/accounts:** `view-users`, `create-users`, `edit-users`, `disable-users`, `promote-admins`, `demote-admins`. There is no `delete-users` permission or account-deletion API in v1.
 - **Roles:** `view-roles`, `manage-roles` (create/edit/delete roles and assign permissions, subject to super-role rules).
 - **Products:** `view-products`, `create-products`, `edit-products`, `publish-products`, `archive-products`, `manage-product-availability`, `manage-product-prices`, `manage-product-images`.
 - **Catalog taxonomy:** `manage-bottle-sizes`, `manage-brands`, `manage-scent-notes`, `manage-occasions`.
@@ -114,7 +113,7 @@ Every admin API action MUST enforce its required permission server-side even if 
 
 ### Requirement: Disabled admins lose all access and sessions
 
-Disabling an admin MUST prevent all sign-in, not merely hide the admin panel. All active sessions for that account MUST be revoked. If the person should remain a shopper, the account MUST be demoted to a normal user instead of disabled. The default admin remains protected by the existing non-disable/non-delete/non-demote rules.
+Disabling an admin MUST prevent all sign-in, not merely hide the admin panel. All active sessions for that account MUST be revoked. If the person should remain a shopper, the account MUST be demoted to a normal user instead of disabled. Accounts are never deleted in v1; the default admin remains protected by the non-disable/non-demote rules.
 
 #### Scenario: Disabled admin tries to sign in
 
@@ -136,8 +135,6 @@ The audit log MUST record refund completion, wallet adjustments, role and permis
 
 - **WHEN** an admin attempts to alter or delete an existing audit event through the application
 - **THEN** the operation is unavailable or denied and the original record remains unchanged
-
-
 
 ### Requirement: Admins are created in the admin panel
 
@@ -172,23 +169,18 @@ An admin with `demote-admins` and `manage-roles` MUST be able to change another 
 - **WHEN** a request would change the default admin into a normal user
 - **THEN** the default admin remains an admin
 
-### Requirement: Default admin cannot be deleted or disabled
+### Requirement: Default admin cannot be disabled
 
-The default admin MUST NOT be deleted or disabled. The account MUST stay active.
-
-#### Scenario: Delete is requested for the default admin
-
-- **WHEN** a delete of the default admin is requested
-- **THEN** the default admin account remains
+The default admin MUST NOT be disabled or demoted. The account MUST stay active. Account deletion is unavailable for all accounts in v1.
 
 #### Scenario: Disable is requested for the default admin
 
 - **WHEN** a disable of the default admin is requested
 - **THEN** the default admin stays active and can still use the admin panel
 
-### Requirement: Other admins can be disabled or deleted
+### Requirement: Non-default accounts can be disabled but never deleted
 
-An admin other than the default admin MUST be disableable or deletable by an admin who has the corresponding permission. Disabling an admin prevents all sign-in and MUST revoke all existing sessions; a disabled admin cannot use either the admin panel or authenticated storefront features. If shopper access should continue, demote the person to a normal user instead. The default admin remains non-disableable and non-deletable.
+An admin other than the default admin MUST be disableable by an admin who has `disable-users`. Disabling an account prevents all sign-in and MUST revoke all existing sessions; a disabled account cannot use the admin panel or authenticated storefront features. If shopper access should continue, an admin with the required permissions must demote the person to a normal user instead. Account records are retained; there is no hard-delete or soft-delete operation or `deleted` account status in v1.
 
 #### Scenario: Another admin is disabled
 
@@ -209,16 +201,16 @@ A normal user MUST be disableable by an admin who has the corresponding permissi
 - **WHEN** an admin with the corresponding permission disables a normal user
 - **THEN** that user can no longer sign in
 
-### Requirement: Users with related data are soft-deleted
+### Requirement: Account records are retained; disabling is the only account deactivation action
 
-Deleting a user who has orders or any other related data MUST soft-delete that user. The user record and the related data MUST remain. A soft-deleted user MUST NOT be able to authenticate. A user with no orders and no related data MAY be deleted outright.
+V1 MUST NOT expose any hard-delete or soft-delete operation for customer or admin accounts. The `delete-users` permission MUST NOT be seeded and no account-deletion API or UI action may exist. An authorized admin may disable a non-default account; disabling revokes its sessions and prevents authentication while retaining the account and all related history. The default admin cannot be disabled. Account status in v1 is `active` or `disabled` only.
 
-#### Scenario: User with an order is deleted
+#### Scenario: Admin attempts account deletion
 
-- **WHEN** an admin deletes a user who has an order or other related data
-- **THEN** the user is soft-deleted, the order remains, and the user can no longer sign in
+- **WHEN** an admin attempts to delete any customer or admin account
+- **THEN** no deletion operation is available and the account record remains intact
 
-#### Scenario: User with no related data is deleted
+#### Scenario: Admin disables a normal account
 
-- **WHEN** an admin deletes a user who has no orders and no related data
-- **THEN** the user is deleted outright
+- **WHEN** an admin with `disable-users` disables a non-default account
+- **THEN** its sessions are revoked, it can no longer authenticate, and its account/order/payment/wallet/review/audit history remains intact

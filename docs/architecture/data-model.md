@@ -18,7 +18,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 ### `users`
 
-- `id`, canonical `phone_e164` (unique), `phone_verified_at`, optional `given_name`/`family_name`, account status (`active`, `disabled`, `deleted`/soft-deleted as required by retention), created/updated timestamps.
+- `id`, canonical `phone_e164` (unique), `phone_verified_at`, optional `given_name`/`family_name`, account status (`active` or `disabled`; account deletion is out of scope for v1), created/updated timestamps.
 - Public OTP request responses never reveal account existence.
 - Phone is unique by canonical E.164-normalized value; normalized variants cannot create duplicate accounts.
 
@@ -35,7 +35,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 ### Roles and permissions
 
 - Seeded roles and granular permission definitions use stable code-defined keys. Role-permission and user-role join tables have unique composite constraints.
-- `super` receives every seeded permission; the seed must not erase admin-managed role assignments. The bootstrap super admin cannot be deleted, disabled or demoted through normal admin APIs.
+- `super` receives every seeded permission; the seed must not erase admin-managed role assignments. No account may be deleted in v1. The bootstrap super admin cannot be disabled or demoted through normal admin APIs.
 
 ## Catalog and media
 
@@ -117,7 +117,7 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 ### Payment reconciliation
 
-- Persist a manual case/flag linked to a payment intent and attempt; the intent may be an order payment or wallet top-up. Record reason (`unknown`, `late_success`, superseded-authority success, duplicate success, amount/reference mismatch, etc.), opened/resolved timestamps, resolution evidence/reference, actor, and outcome. Admin reconciliation does not trigger a second verification API request; admins review provider portal evidence and record the outcome. Resolution MUST be idempotent, auditable, and MUST NOT auto-reopen/fulfill an expired/cancelled order.
+- Persist a manual case/flag linked to a payment intent and attempt; the intent may be an order payment or wallet top-up. Record reason (`unknown`, `late_success`, superseded-authority success, duplicate success, amount/reference mismatch, etc.), opened/resolved timestamps, resolution evidence/reference, actor, and outcome. Admin reconciliation does not trigger a second verification API request; admins review provider portal evidence and record the outcome. Resolution MUST be idempotent and auditable. A merchant-confirmed late wallet top-up may be credited to the wallet exactly once through an explicit audited reconciliation action tied to the original top-up and its provider reference/amount. A verified gateway payment received for an expired/cancelled order MUST NOT reopen or fulfill that order; the admin records completion of a manual external refund of the actual amount received by the gateway. For a wallet-plus-gateway order, this is only the amount actually received by the gateway; the released wallet hold MUST NOT be reactivated or debited. These reconciliation-only remittances do not introduce general partial-order refunds or a separate refund state machine.
 
 ## Wallet and financial ledger
 

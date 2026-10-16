@@ -198,7 +198,7 @@ Normal-user sessions MUST expire after 30 days of inactivity and after 90 days f
 
 ### Requirement: Disablement and permission changes revoke access promptly
 
-Disabling or soft-deleting any account MUST prevent all sign-in and revoke all of its active sessions. A disabled admin cannot sign in as a shopper or access the admin panel. If an admin should retain normal shopper access, an authorized admin MUST demote the account rather than disable it. Role/permission changes MUST take effect no later than the next server request; authorization MUST NOT rely on stale permission caches that preserve revoked privileges.
+Disabling any non-default account MUST prevent all sign-in and revoke all of its active sessions. Account deletion is unavailable for all actors in v1. A disabled admin cannot sign in as a shopper or access the admin panel. If an admin should retain normal shopper access, an authorized admin MUST demote the account rather than disable it. Role/permission changes MUST take effect no later than the next server request; authorization MUST NOT rely on stale permission caches that preserve revoked privileges.
 
 #### Scenario: Admin is disabled while signed in
 
@@ -214,7 +214,7 @@ Disabling or soft-deleting any account MUST prevent all sign-in and revoke all o
 
 ### Requirement: Default admin from the environment
 
-On application bootstrap, the system MUST create the configured default admin only when that account does not already exist. The admin phone number MUST come from server-only environment configuration. The admin name MAY come from environment configuration and is not mandatory. A user account MUST be able to store a name. Once the default account exists, later changes to environment phone/name values MUST NOT silently change that account's identity, name, role, or status; subsequent changes use the admin workflow. The default admin MUST be assigned the `super` role and MUST NOT be deleted, disabled, or demoted.
+On application bootstrap, the system MUST create the configured default admin only when that account does not already exist. The admin phone number MUST come from server-only environment configuration. The admin name MAY come from environment configuration and is not mandatory. A user account MUST be able to store a name. Once the default account exists, later changes to environment phone/name values MUST NOT silently change that account's identity, name, role, or status; subsequent changes use the admin workflow. The default admin MUST be assigned the `super` role and MUST NOT be disabled or demoted. Account deletion is unavailable for all accounts in v1.
 
 #### Scenario: Application starts with no admin
 
