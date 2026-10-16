@@ -1,6 +1,6 @@
 # ADR-0013: Rendering strategy with route rules
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-10-15
 
 ## Context
@@ -8,6 +8,11 @@
 Different pages have different freshness, SEO, and personalization needs. Nuxt supports per-route rendering through `routeRules`.
 
 ## Decision
+
+- Public landing, catalog, product detail, About, and policy pages use server rendering and localized metadata. Account, wallet, cart, order, and admin responses must never be publicly/shared cached.
+- Nuxt I18n uses `prefix_except_default`: Persian (`fa`) is the default locale at unprefixed routes, and English (`en`) uses `/en/...` route prefixes.
+- Localized pages emit canonical URLs and reciprocal `hreflang` alternate URLs. Site/base URL and public media origin are deployment-configured, not hardcoded.
+- Core Web Vitals goals at the 75th percentile: LCP ≤ 2.5 seconds, INP ≤ 200 ms, CLS ≤ 0.1. Pre-release mobile Lighthouse baselines: Performance ≥ 85, Accessibility ≥ 95, SEO ≥ 95 on agreed critical routes; these lab scores supplement, not replace, field metrics.
 
 Universal rendering (SSR + hydration) is the default. Override per route in `nuxt.config.ts` `routeRules`:
 

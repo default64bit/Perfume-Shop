@@ -1,0 +1,159 @@
+# Domain data model — v1 contract
+
+## Status
+
+Architecture contract for ticket decomposition. Entity shapes and the list below are the baseline derived from accepted specs; implementers must update this document in the same PR if a materially required invariant changes. Use PostgreSQL constraints as well as application validation.
+
+## General rules
+
+- Internal IDs are UUIDs unless a specific entity has a documented reason otherwise.
+- Table/column names are `snake_case`; TypeScript properties are `camelCase`; timestamps use `timestamptz` and are persisted in UTC.
+- Fixed-locale fields use explicit `fa` and `en` columns (`name_fa`, `name_en`, etc.) rather than a generic translation table/JSONB framework for v1.
+- Money is an integer number of Toman. Prices/fees/discount results are copied to immutable order snapshots at order creation.
+- Hard-delete is forbidden for financial/order/audit records. Prefer archive/soft-delete where history or references must survive. Foreign-key deletion behavior is explicit per relationship.
+- The browser cart is local-only for seven days; there is no cart table, account cart, merge, or synchronization endpoint.
+- All domain table writes go through server/services/repositories and validated request contracts. DB constraints enforce required uniqueness and referential integrity.
+
+## Identity and authentication
+
+### `users`
+
+- `id`, canonical `phone_e164` (unique), `phone_verified_at`, optional `given_name`/`family_name`, account status (`active`, `disabled`, `deleted`/soft-deleted as required by retention), created/updated timestamps.
+- Public OTP request responses never reveal account existence.
+- Phone is unique by canonical E.164-normalized value; normalized variants cannot create duplicate accounts.
+
+### OTP challenges/rate limits
+
+- OTP values are stored as a verifier/hash, never as plaintext. A challenge records canonical phone, expiry, attempt count, sent time, used/revoked status, and request context needed for abuse limits.
+- Rolling per-phone and per-IP rate limits must be enforced server-side. Full IP values should not be retained longer than the security policy requires; do not put them into application logs.
+
+### `auth_sessions`
+
+- Server-side revocation registry associated with `users`, containing a random session identifier/hash, created/last-seen times, idle/absolute expiry, revoked-at/reason and safe client metadata if required.
+- Protected/sealed cookie authenticates the client, but the session registry is checked on authenticated requests so logout, disablement, role demotion, and privilege changes take effect promptly.
+
+### Roles and permissions
+
+- Seeded roles and granular permission definitions use stable code-defined keys. Role-permission and user-role join tables have unique composite constraints.
+- `super` receives every seeded permission; the seed must not erase admin-managed role assignments. The bootstrap super admin cannot be deleted, disabled or demoted through normal admin APIs.
+
+## Catalog and media
+
+### `brands`, `scent_notes`, `occasions`
+
+- Brands have canonical official name, optional localized display name/alias, optional image key, timestamps, and active/archive status.
+- Scent notes have `name_fa`, `name_en`, optional image key, timestamps and active/archive status.
+- Occasions have `name_fa`, `name_en`, timestamps and active/archive status.
+- Referenced taxonomy values cannot be hard-deleted; archive them so existing perfume/order display remains meaningful.
+
+### `bottle_sizes`
+
+- Global rows for 10, 20, 30, 50 and 100 ml are seeded once with stable keys.
+- Each row has `size_ml`, enabled/disabled status and stable unique size constraint. Changing enabled state is not the same as deleting historical references.
+- Adding/enabling a size requires a positive integer-Toman price for every perfume eligible to be published/sold at the point the size becomes enabled. The admin operation validates all required prices before enabling the size.
+
+### `perfumes`
+
+- Bilingual required name and description; unique stable slug and slug history/redirect records; brand reference; gender enum (`women`, `men`, `both`); warm/cold classification; publication lifecycle (`draft`, `published`, `archived`) separate from purchase availability (`available`, `unavailable`); created/updated/published timestamps.
+- Draft content can be incomplete. Publication requires both locales, valid images, and a positive price for every globally enabled size.
+- Published-but-unavailable perfumes remain visible and searchable; purchase actions are disabled. Availability is not stock/quantity tracking.
+
+### `perfume_size_prices`
+
+- Composite unique key `(perfume_id, bottle_size_id)` and nonnegative/positive integer-Toman price constraint (sold prices must be positive).
+- Current price is editable, but order items preserve the exact price used at checkout.
+
+### `perfume_images`
+
+- Owns object key, original filename metadata only if safe/needed, MIME derived from actual bytes, byte size, width/height, localized alt text, ordering index, primary flag, publication status and timestamps.
+- Unique order position per perfume; at most one primary image per perfume, enforced transactionally/with a partial unique index where supported.
+- Draft images use private RustFS staging objects; published images are promoted to the public media bucket only after server-side validation and transformation. Store object keys, not temporary presigned URLs.
+
+### Taxonomy join tables
+
+- `perfume_scent_notes`, `perfume_occasions` and any required category join table use unique composite `(perfume_id, taxonomy_id)` constraints.
+
+### `favorites`
+
+- Account-owned; unique `(user_id, perfume_id)`. Guests trigger a sign-in dialog and create no server record. An unavailable published perfume may still be favorited.
+
+### `reviews`
+
+- Unique `(user_id, perfume_id)` for v1; rating, text/comment as specified, moderation state (`pending`, `approved`, `rejected`, `hidden`), moderation reason and timestamps.
+- Any signed-in user may review. Buyer badge is derived from trusted paid-order history with a matching perfume and not-fully-refunded order; it must not be a client-editable flag.
+- Hidden/removed reviews remain stored for moderation/audit and no longer contribute to the public list/rating average.
+
+## Orders and checkout snapshots
+
+### `orders`
+
+- UUID, human-readable unique order number, purchaser user reference, order state, created/updated timestamp, `payment_deadline_at`, gateway redirect count, delivery destination snapshot fields, purchaser phone snapshot, recipient phone snapshot, delivery fee snapshot, gift-wrap selection/fee snapshot, merchandise subtotal, discount amount, final payable amount, discount code snapshot, cancellation request fields/flag, shipped tracking code and approved Iran Post tracking URL.
+- Delivery fee and free-delivery threshold must be configured before checkout is enabled. An order snapshots the current fee/threshold evaluation; later setting changes do not rewrite existing orders.
+- Order address snapshot is not a live foreign-key rendering of a saved address. Editing a saved address never changes historical orders.
+
+### `order_items`
+
+- Each row snapshots perfume ID/slug/display names, bottle size/ml, unit price Toman, quantity, line subtotal, and image reference/key if the UI needs a historical reference. Order data remains meaningful after a perfume is edited/archived.
+- Cart line uniqueness is `(perfume_id, bottle_size_id)` in the browser, with integer quantity 1–5. Cart is not persisted on the server.
+
+### `order_state_history`
+
+- Append-only actor/source, prior state, next state, timestamp, reason/code, and correlation ID. Avoid duplicating sensitive payloads.
+
+### Cancellation requests
+
+- One active cancellation request per order. Store requester, reason, optional note, admin decision, rejection reason if rejected, timestamps, and status. A pending request is a flag, not a separate order state, and blocks shipping. Shoppers cannot withdraw it.
+
+## Payments and reconciliation
+
+### `payment_attempts`
+
+- Order reference, provider key, local attempt ID/idempotency key, redirect sequence number, creation/deadline timestamps, normalized attempt status (`created`, `redirected`, `succeeded`, `failed`, `cancelled`, `pending`, `unknown`, `unsupported` as appropriate), provider authority/reference (unique scoped to provider), amount/currency snapshot, safe response code and verified timestamp.
+- Do not persist raw gateway secrets, card authentication data, or unredacted provider bodies. Callback processing uses unique event/callback/authority keys plus DB constraints to avoid double settlement.
+- One server-side verification call per callback/attempt in v1, no automatic retries or polling. An unknown/late success enters manual reconciliation and does not auto-fulfill an expired/cancelled order.
+
+### Payment reconciliation
+
+- Persist a manual case/flag with linked order/attempt, reason (`unknown`, `late_success`, mismatch, etc.), opened/resolved timestamps, resolution evidence/reference, actor, and outcome. Admin reconciliation does not trigger a second automatic or manual verification API request; admins review provider portal evidence and record the outcome.
+
+## Wallet and financial ledger
+
+### `wallet_accounts`, `wallet_ledger_entries`, `wallet_holds`
+
+- Ledger entries are immutable signed integer-Toman movements tied to top-up, order debit, refund, or admin adjustment, with unique idempotency/reference constraints.
+- Posted balance is derived from ledger entries (a cached balance may be used only if updated atomically and verifiable against the ledger). Active holds are separate records and do not change posted balance.
+- Available-to-spend = posted balance − active holds. It must never be negative. Each order may hold its wallet contribution at most once; retries reuse the same hold. Holds become consumed on payment settlement or released only after definite non-payment/cancellation/expiry and reconciliation rules are satisfied.
+- Wallet refunds create one credit ledger entry; the entry and order transition to `refunded` commit atomically.
+- Admin adjustments create a compensating immutable entry with mandatory reason, actor, timestamp, and audit event. They cannot edit ledger history or consume held funds.
+
+## Discounts
+
+### `discount_codes`, `discount_redemptions`, `discount_reservations`
+
+- Codes have normalized/case-insensitive unique code, 1–99 integer percentage, start/end, active flag, optional pre-discount merchandise minimum, optional global maximum redemptions and timestamps.
+- Redemptions/reservations use unique constraints on `(discount_code_id, user_id)` for the one-successful-use rule and one active reservation per relevant order/code. Global capacity and per-user eligibility are reserved atomically when a pending order is created.
+- Discount is applied only to merchandise subtotal, excludes delivery/gift wrap, floors to whole Toman, and cannot stack. Successful payment consumes redemption permanently even after later refund. Release occurs only after definite terminal non-payment; unknown/late payments keep the reservation during reconciliation.
+
+## Content and settings
+
+- `faqs`: localized question/answer, ordering index, timestamps, no status state. All entries publish immediately. Admins may delete all; empty list means the public FAQ section is omitted. Starter rows are one-time versioned seed content and are not recreated after the seed version completes.
+- Singleton/config tables (or a documented settings table) store delivery base fee, free-delivery merchandise threshold, optional gift-wrap fee, public contact/social information, homepage/about content, policy page copies, and any configured public tracking URL. Required checkout settings have an explicit configured/completed state; checkout is disabled with an admin-facing setup warning until required fee values are set.
+- Policy content must be approved in both locales before public publication; app code must not invent legal copy.
+
+## Notifications and audit
+
+- `notifications` records in-system audience/user, source event, localized type/reference, read timestamp, created timestamp and dedupe key. Marking read doesn't resolve source work.
+- `notification_outbox` stores event type, idempotency key, payload limited to necessary non-secret fields, delivery channel, attempt count, next attempt time, lease/claim status and last safe failure category. Domain transition and logical notification/outbox creation commit in the same database transaction.
+- Unique dedupe keys prevent duplicate logical notifications/outbox events. External delivery may rarely duplicate if provider acceptance occurs before response loss; delivery results are tracked per channel.
+- `admin_audit_events` is append-only via app behavior, with actor, action, entity, timestamp, outcome, safe changed-field summary, reason where required, and request/correlation ID. Full OTPs, secrets, credentials, or full refund destinations never appear in audit/log payloads.
+
+## Anonymous Popular events
+
+- `catalog_events` records event kind, perfume/search-result reference, random visitor ID, event time and minimum fields needed to exclude bots. Do not collect user account identity or persistent device fingerprint for this ranking.
+- Deduplication allows at most one detail view per `(visitor, perfume, Tehran calendar day)` and one search-result appearance per `(visitor, perfume, normalized query, Tehran calendar day)`. Keep event detail rows for 35 days; ranking score is rolling 30 days. Do not retain full IP addresses for ranking; bot filtering must be documented and bounded.
+
+## Required indexes/constraints to include in migrations
+
+At minimum: unique user phone; session ID hash; role/permission keys and join pairs; perfume slug; one price per perfume/size; unique taxonomy joins; one favorite/review per user/perfume; order number; provider authority/reference; unique idempotency and callback keys; order state history order/time; one wallet hold per relevant order contribution; immutable wallet ledger references; discount code normalized key and reservations/redemptions; FAQ order index; unique notification/outbox dedupe keys; Popular event dedupe/index on visitor/time and perfume/time.
+
+Exact column types, deletion policies and partial indexes must be implemented in schema/migrations and verified with real PostgreSQL integration tests. A schema-only TypeScript type does not replace database constraints.

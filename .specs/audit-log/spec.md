@@ -14,7 +14,7 @@ Provide an append-only, privacy-aware application audit trail for administrative
 
 Every administrative mutation MUST create an audit event in the same transaction as the mutation where practical. When the main mutation and audit write cannot share one transaction, the implementation MUST define a durable fail-safe that prevents silently unaudited high-risk actions. Audit events include actor account ID, action/permission key, affected entity type and ID, timestamp (stored in UTC), outcome, safe changed-field summary, mandatory reason where specified, and request/correlation ID where available.
 
-Audit at minimum: product/catalog changes; pricing and availability changes; publication/archive actions; order fulfillment and cancellation decisions; refund approval/completion; wallet adjustments; discount changes/redemptions where administratively changed; role/permission changes; account disable/delete/promote/demote; shop setting changes; and changes to FAQ entries/order, About and policy content, public contact/social settings, and homepage slider selection/order.
+Audit at minimum: product/catalog changes; pricing and availability changes; publication/archive actions; order fulfillment and cancellation decisions; refund approval/completion; wallet adjustments; discount changes/redemptions where administratively changed; role/permission changes; account disable/delete/promote/demote; shop setting changes; and changes to FAQ entries/order, About and policy content, and public contact/social settings. The homepage product slider is automatic in V1, so it has no admin selection/order mutation to audit.
 
 ### Requirement: Audit sensitive reads
 

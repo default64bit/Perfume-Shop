@@ -158,5 +158,27 @@ _Avoid_: admin SMS, admin email
 **Telegram admin subscription**: A link between an active admin account and a Telegram sender/chat established only after ownership of the phone is verified and matches that admin's canonical phone. A raw typed phone number alone is not proof of ownership.
 _Avoid_: Telegram login
 
-**Customer order SMS**: An SMS notification for an agreed order/payment/refund state transition. It is distinct from authentication OTP SMS. The configured phone destination must follow the decision log and may not be inferred from recipient address information.
+**Customer order SMS**: An SMS notification for an agreed order/payment/refund state transition. It is distinct from authentication OTP SMS. Order-state SMS notifications are sent to the purchaser's verified account/sign-in phone, never automatically to the delivery recipient phone.
 _Avoid_: OTP notification
+
+
+## Notifications and cancellation decisions
+
+- Customer order SMS goes to the purchaser's verified account phone, not the delivery recipient phone.
+- Every saved bilingual FAQ is immediately public; V1 has no FAQ draft/hidden/publish states. Admins may delete all FAQs; topic coverage is editorial and is not enforced by the application. The owner still needs to decide whether the initial installation seeds four starter entries or begins empty.
+- The landing product slider automatically shows newest published perfumes and has no admin selection/reordering UI.
+- An order cancellation request cannot be withdrawn by the shopper. Pending-payment orders do not have a separate cancellation-request flow; they expire at their payment deadline if unsettled.
+- A shopper cannot edit/delete pending or verified reviews. Admins with `moderate-reviews` may hide a verified review with a reason; hidden reviews are preserved for history and removed from public results and averages.
+- Telegram subscriptions are self-managed through the bot, one active Telegram binding per admin, with ownership re-verification for rebind.
+
+## Round 7 decisions (2026-10-16)
+
+- Admins may delete all FAQs. If none exist, the storefront omits the FAQ section entirely; required FAQ topic coverage is not enforced. Whether the initial installation seeds four starter entries or starts empty remains open. Any one-time seed must never recreate FAQ content after its seed version has completed.
+- Runtime/tooling: Node.js 24 LTS, pnpm 12 pinned in `package.json`, `justfile` as the human-facing task runner, Docker Compose on a Linux VPS for the app, notification worker, PostgreSQL and RustFS. Compose also includes one-shot ops services for migrations/seeds/storage initialization. Self-hosted monitoring is required, but the specific monitoring product remains intentionally pending owner choice.
+- Database prep command sequence: ensure database exists (never drop/reset), apply committed pending migrations only, run only unapplied versioned/idempotent seeds, prepare Nuxt generated types and run typecheck. Drizzle infers model types from source schema; no Prisma-style client generation exists. Migration generation stays a separate reviewed operation.
+- Nuxt I18n strategy is `prefix_except_default`: Persian default is unprefixed, English uses `/en/...`. Persian UI uses Jalali dates; English UI uses Gregorian dates; persisted timestamps are UTC and business deadlines use Asia/Tehran. Money is integer Toman with localized currency labels.
+- Figma image pipeline: server-mediated uploads, max 10 MiB, real file validation, private staging bucket for drafts, public bucket only for approved/published images, public browser media URL separated from internal RustFS endpoint, and a least-privilege app S3 identity distinct from RustFS root credentials.
+- Anonymous Popular events use random visitor IDs (no fingerprinting), daily deduplication per visitor/product/event kind, 35-day retention, bot filtering, no full IP retention, and must be disclosed in the privacy policy.
+- Notification delivery uses a PostgreSQL transactional outbox and a separate worker container. SMS/Telegram transport gets bounded five-attempt backoff; external delivery may rarely duplicate if a provider accepts a message but its response is lost. Payment verification remains one request per callback/attempt, without retries or polling.
+- Operational target: self-hosted monitoring, encrypted PostgreSQL backups off the VPS, PostgreSQL point-in-time recovery target ≤1 hour, 7 daily / 4 weekly / 12 monthly backup retention, monthly restore drill, RTO ≤4 hours. SEO targets: LCP ≤2.5 s, INP ≤200 ms, CLS ≤0.1 at p75; Lighthouse mobile baselines ≥85 performance, ≥95 accessibility, ≥95 SEO on critical routes.
+- SMS provider selection is intentionally deferred; provider-agnostic SMS adapter and tests may be implemented but production cannot be launched with the disabled/mock adapter.

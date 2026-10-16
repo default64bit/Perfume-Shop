@@ -136,12 +136,18 @@ The v1 browser-facing API is implemented directly by Nuxt Nitro under `server/ap
 
 The current Drizzle setup uses `server/utils/db.ts` with an auto-imported `useDb()`. To follow ADR-0005 and ADR-0006, move the pool and drizzle instance to `server/database/client.ts`, export `db`, and import it explicitly in repositories only. The schema path in `drizzle.config.ts` stays `./server/database/schema.ts` until you split it into `schema/` (then point it at `./server/database/schema`).
 
-
 ## Wallet, discounts, and payments
 
 The canonical wallet, discount, and payment contracts are `.specs/wallet/spec.md`, `.specs/discounts/spec.md`, and `.specs/payments/spec.md`, with the domain vocabulary in `CONTEXT.md`. All provider integrations must conform to ADR-0021. Order/payment settlement, wallet holds/ledger entries, and discount reservations must be concurrency-safe and idempotent. Do not duplicate business rules in route handlers.
 
-
 ## Administrative audit trail
 
 The v1 administrative audit contract is defined in `.specs/audit-log/spec.md` and authorization details in `.specs/admin-accounts/spec.md`. Administrative mutations and designated sensitive reads are auditable and append-only; audit payloads must not contain secrets or full refund destinations.
+
+## Local tooling and production topology
+
+Use Node 24 LTS and repository-pinned pnpm 12.14.0. `justfile` is the supported command surface. The approved Compose topology is Nuxt web + separate PostgreSQL outbox worker + PostgreSQL + RustFS, with one-shot ops jobs for migration, versioned seed, and bucket bootstrap. V1 deployment target is a Linux VPS; see `docs/architecture/local-development-deployment.md` for idempotency, deployment order and safety controls.
+
+The database workflow creates a DB only if missing, applies committed migrations only, runs versioned/idempotent seeds only when due, and performs Nuxt type preparation/typechecking. Drizzle schema types are inferred from schema definitions; do not create a fake generated client step. `drizzle-kit push` remains local prototype-only.
+
+Self-hosted monitoring is required to be in Compose; the product/stack selection remains awaiting owner approval. The SMS provider is intentionally deferred, with a provider-agnostic adapter contract and a production go-live gate until a real provider is selected/configured.

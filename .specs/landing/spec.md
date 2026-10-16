@@ -21,17 +21,17 @@ A guest MUST be able to open the landing page. Its layout and section order MUST
 
 ### Requirement: Product slider is first
 
-The first region MUST be a product slider. The current product specification allows an admin with `manage-homepage-content` to choose published perfumes and their order; draft and archived perfumes are not selectable. If no selection is saved, the slider shows newest published perfumes. Unavailable published perfumes may appear but MUST be marked unavailable and MUST NOT offer purchase actions. This existing slider-selection control is retained for now; see `.specs/decision-log.md` for the remaining owner clarification about whether this control is part of the intended minimal hard-coded homepage.
+The first region MUST be a product slider. The slider is populated automatically with the newest published perfumes; V1 MUST NOT provide an admin interface to choose or reorder slider products. Draft and archived perfumes MUST NOT appear. Published unavailable perfumes MAY appear, but MUST be visibly marked unavailable and MUST NOT offer purchase actions. Ordering MUST be deterministic when publication timestamps are equal.
 
-#### Scenario: Saved slider selection exists
+#### Scenario: Published products exist
 
-- **WHEN** the landing page loads and an admin slider selection has been saved
-- **THEN** published selected perfumes appear in saved order
+- **WHEN** the landing page loads and published perfumes exist
+- **THEN** the newest published perfumes appear in deterministic order without requiring admin slider configuration
 
-#### Scenario: No slider selection exists
+#### Scenario: No published products exist
 
-- **WHEN** no selection is saved and published perfumes exist
-- **THEN** newest published perfumes appear
+- **WHEN** the landing page loads and no published perfumes exist
+- **THEN** the slider section shows the agreed empty state and MUST NOT show draft or archived products
 
 ### Requirement: Landing search and categories
 
@@ -43,7 +43,7 @@ The landing MUST include Popular and Best seller sections using the ranking calc
 
 ### Requirement: FAQ section
 
-The landing MUST display the active bilingual FAQ entries in saved order. It MUST cover the four required topics specified in `.specs/shop-content/spec.md`. FAQ entry content and ordering are admin-managed under that spec; the section's visual structure remains fixed.
+The landing MUST display all saved bilingual FAQ entries in saved order; every saved entry is public. FAQ topic coverage is editorial and is not enforced by the application. FAQ entry content and ordering are admin-managed under `.specs/shop-content/spec.md`; the section's visual structure remains fixed and the whole section is omitted when no FAQ entries exist.
 
 ### Requirement: About section and dedicated About page
 
@@ -52,3 +52,7 @@ The landing MUST show a bilingual About excerpt managed under `.specs/shop-conte
 ### Requirement: Contact and social links
 
 Contact and social links MUST come from optional configuration defined in `.specs/shop-content/spec.md`. Each missing value MUST be omitted, and the empty contact/social region MUST be omitted if it has no configured values. The application MUST NOT invent a phone number, email, address, business hour, messaging link, or social profile.
+
+### FAQ empty state
+
+If the admin has deleted every FAQ entry, omit the entire FAQ section from the public landing page, including its heading and reserved vertical spacing. Do not show an empty placeholder. The fixed ordering of sections that remain is unchanged.

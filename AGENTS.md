@@ -149,9 +149,24 @@ At the end of a task, report:
 ## Content and notifications
 
 - Read `.specs/shop-content/spec.md` and `.specs/notifications/spec.md` before changing public content or notification behavior.
-- The homepage's layout/section order is fixed. Do not build a general page builder. Only the explicitly specified content and FAQ ordering are admin-controlled.
-- FAQ uses a non-paginated admin list/table with drag-and-drop ordering; new entries append to the end. About/policy bodies use sanitized constrained rich text; FAQ answers use plain/simple text.
+- The homepage's layout/section order is fixed. Do not build a general page builder. The product slider automatically lists newest published perfumes; no admin slider selection/order UI exists. Only the explicitly specified content and FAQ ordering are admin-controlled.
+- FAQ uses a non-paginated admin list/table with drag-and-drop ordering; new entries append to the end and become public immediately after a valid bilingual save. V1 has no FAQ draft/hidden/publish states. An initial versioned seed may provide starter FAQs, but admins may edit or delete any/all entries. Whether initial starter FAQs are seeded is awaiting owner confirmation; the app MUST not enforce mandatory topic coverage. If no entries exist, omit the public FAQ section entirely. About/policy bodies use sanitized constrained rich text; FAQ answers use plain/simple text.
 - Never render an unconfigured phone, email, physical address, business hour, messaging link, social link, postal tracking code, or tracking URL as a placeholder or invented value.
-- Customer order SMS is distinct from authentication OTP. The destination phone remains a decision-log item until explicitly resolved; never infer it from the delivery recipient.
+- Customer order SMS is distinct from authentication OTP and always goes to the purchaser's verified account phone, not the delivery recipient phone.
+- Cancellation requests for eligible paid/processing orders cannot be withdrawn by shoppers. Pending-payment orders do not have a separate cancellation-request flow and expire if not paid by the deadline.
+- Shoppers cannot edit/delete pending or verified reviews. Admins with `moderate-reviews` may hide verified reviews with a reason, retaining history and excluding them from public lists/averages.
 - Admin alerts use the persisted in-app inbox and an opt-in Telegram Bot. A typed phone number alone is not proof of Telegram account ownership; require the verified shared-contact identity or another challenge. Never send secrets/full refund destinations or unnecessary personal data to Telegram.
 - Transport failure (SMS or Telegram) must never roll back an order, payment, refund, content mutation, or other business state. Use idempotent notification events and report actual delivery/test status accurately.
+
+## Runtime, Justfile, Compose, and database setup (required)
+
+- Node.js major MUST be 24; pnpm MUST match the repository `packageManager` pin. Use `just` commands documented in `justfile` for repeatable multi-step operations.
+- Keep one supported source for each operation: package scripts perform atomic commands, `justfile` sequences them, Docker Compose declares services, and ADR-0007/ADR-0020 define safety rules.
+- `just db-prepare` must be idempotent: it may start dependencies, create a database only if missing, apply committed pending migrations, run only unapplied versioned idempotent seeds, and prepare/typecheck Nuxt/inferred Drizzle types. It must never drop/reset data or generate an unreviewed migration.
+- Schema changes require `just db-generate <name>`, inspection of the SQL migration, tests, and commit. Production uses migration files; `just db-push-local` is disposable local-only and requires `APP_ENV=local` explicitly; never call Drizzle push directly against staging or production.
+- Seed logic must be safe to rerun and must not overwrite admin-managed content. A completed seed version must not reinsert deleted FAQs. Deleting every FAQ hides the entire public FAQ section.
+- Docker Compose deployment uses `app`, `notification-worker`, PostgreSQL, RustFS, and one-shot operational jobs. Keep the database role used at runtime separate from the Postgres cluster superuser. RustFS master/root credentials MUST NOT enter the Nuxt app container; provision and use least-privilege S3 credentials.
+- Never add secrets to the repository or Docker image. `.env.example` only contains placeholders. Do not publish PostgreSQL or RustFS console/S3 endpoints to the public interface; expose the app/media through the HTTPS reverse proxy.
+- SMS provider selection is intentionally deferred; do not choose a provider. Implement provider-independent behavior and a test/mock adapter as needed. Production config validation MUST reject a disabled/mock SMS adapter because OTP/order messages are required.
+- Monitoring must be self-hosted and Compose-managed, but do not add a monitoring product/stack until the owner approves the choice. Structured redacted JSON logs, log rotation, correlation IDs and health/readiness endpoints remain required regardless.
+- Do not report build, test, lockfile, Compose, migrations, Figma inspection or infrastructure verification as passed unless the command/file/service was actually available and checked. The current spec handoff archive does not include all app source, so treat missing files as prerequisites to implement/verify, not proof that the full repository lacks them.

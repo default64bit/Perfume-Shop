@@ -60,7 +60,7 @@ A logged-in user MUST NOT have more than one pending or verified review for the 
 
 ### Requirement: An admin verifies each review
 
-A review MUST stay hidden until an admin verifies it. An admin who has the `moderate-reviews` permission MUST be able to verify a pending review or reject it. Verifying MUST show the review and include it in the average ranking. Rejecting MUST keep the review hidden. An admin without that permission MUST NOT verify or reject a review. The author of a pending review MUST see that it is waiting for verification, and MUST NOT be offered a second submission for that perfume while it is pending. The `moderate-reviews` permission follows the seeded-permission rules in the admin-accounts spec, including membership in the super role.
+Review statuses are `pending`, `verified`, `rejected`, and `hidden`. A review MUST stay hidden until an admin verifies it. An admin who has the `moderate-reviews` permission MUST be able to verify a pending review or reject it. Verifying MUST show the review and include it in the average ranking. Rejecting MUST keep the review hidden and require a recorded reason. An admin with `moderate-reviews` MUST also be able to hide a previously verified review when moderation requires it; hiding requires a reason, removes the review from public lists and the rating average, and preserves the review and moderation history for audit/history. A hidden review is not publicly visible and does not contribute to the average. Shoppers MUST NOT be able to edit or delete pending or verified reviews. An admin without `moderate-reviews` MUST NOT verify, reject, or hide reviews. The author of a pending review MUST see that it is waiting for verification, and MUST NOT be offered a second submission for that perfume while it is pending. The `moderate-reviews` permission follows the seeded-permission rules in the admin-accounts spec, including membership in the super role.
 
 #### Scenario: Admin verifies a review
 
@@ -84,7 +84,7 @@ A review MUST stay hidden until an admin verifies it. An admin who has the `mode
 
 ### Requirement: Verified reviews and a five-star average
 
-Opening a perfume MUST list only its verified reviews. Each listed review MUST show its ranking as five stars and its text. The perfume MUST show the average ranking of those verified reviews as five stars, filled in proportion to the average. The average ranking is the sum of the verified rankings divided by the number of verified reviews. A pending or rejected review MUST NOT appear in the list and MUST NOT change the average. When a perfume has no verified review, the five stars MUST be empty and no average number is shown.
+Opening a perfume MUST list only its verified reviews. Each listed review MUST show its ranking as five stars and its text. The perfume MUST show the average ranking of those verified reviews as five stars, filled in proportion to the average. The average ranking is the sum of the verified rankings divided by the number of verified reviews. A pending, rejected, or hidden review MUST NOT appear in the list and MUST NOT change the average. When a perfume has no verified review, the five stars MUST be empty and no average number is shown.
 
 #### Scenario: Shopper reads the verified reviews
 
@@ -105,6 +105,16 @@ Opening a perfume MUST list only its verified reviews. Each listed review MUST s
 
 - **WHEN** a perfume has a pending review
 - **THEN** that review is absent from the list and from the average ranking
+
+#### Scenario: Admin hides a verified review
+
+- **WHEN** an admin with `moderate-reviews` hides a verified review and records a reason
+- **THEN** the review remains stored for history, is removed from public results and the average, and the moderation action is audited
+
+#### Scenario: Shopper tries to edit or delete a review
+
+- **WHEN** a shopper views their pending or verified review
+- **THEN** the application does not offer edit or delete actions
 
 #### Scenario: No verified reviews yet
 

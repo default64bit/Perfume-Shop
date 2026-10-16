@@ -1,6 +1,6 @@
 # ADR-0018: Code quality tooling and git workflow
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-10-15
 
 ## Decision

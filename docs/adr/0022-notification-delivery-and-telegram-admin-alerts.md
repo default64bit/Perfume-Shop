@@ -1,6 +1,6 @@
 # ADR-0022: Durable notification delivery with Telegram admin alerts
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-10-16
 - **Deciders:** Product owner and engineering owner
 - **Related:** `.specs/notifications/spec.md`, `.specs/shop-content/spec.md`, `.specs/audit-log/spec.md`

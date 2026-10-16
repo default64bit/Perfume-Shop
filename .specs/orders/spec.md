@@ -163,7 +163,7 @@ Checkout MUST let the shopper choose whether the order is gift wrapped and MUST 
 
 ### Requirement: Cancellation before shipment
 
-A shopper MUST be able to request cancellation of a paid or `processing` order that has not transitioned to `shipped`. The request MUST include a reason and MAY include a note. An admin MUST approve or reject the request; a rejection MUST include a reason that is shown to the shopper. The request itself does not change the order state, but the order MUST be visibly flagged in the admin dashboard and shipment MUST be blocked while the request is pending. On rejection, the flag is cleared and normal fulfillment may resume. On approval, the order transitions through the central state machine to `cancelled`. Whether a shopper may withdraw a pending request remains unresolved. This workflow explicitly covers paid/processing orders; `pending_payment` cancellation behavior is separately unresolved and MUST NOT be invented by implementation agents. Refunds MUST be initiated and processed through an admin-controlled action. V1 supports full refunds only, performed to the wallet or through a manual bank-card/IBAN transfer. No separate refund state machine is used. The order remains in its current state while a manual transfer is pending and transitions to `refunded` only after the full refund has been completed and recorded. For an external bank transfer, the user provides a card or IBAN/Sheba destination after refund approval. The full destination is encrypted at rest and retained with the order/refund record for future operational reference; reads are limited to and audited for admins with `view-refund-destinations`. The value must never be logged or copied into audit payloads. An order MUST NOT be marked refunded before the transfer result and its transaction/reference are recorded.
+A shopper MUST be able to request cancellation of a paid or `processing` order that has not transitioned to `shipped`. The request MUST include a reason and MAY include a note. An admin MUST approve or reject the request; a rejection MUST include a reason that is shown to the shopper. The request itself does not change the order state, but the order MUST be visibly flagged in the admin dashboard and shipment MUST be blocked while the request is pending. On rejection, the flag is cleared and normal fulfillment may resume. On approval, the order transitions through the central state machine to `cancelled`. A shopper MUST NOT be able to withdraw a cancellation request after submission; the pending request remains until an authorized admin approves or rejects it. This request workflow applies only to paid/processing orders before shipment. A `pending_payment` order has no separate cancellation-request flow in V1 and instead expires at its server-side payment deadline if it is not successfully settled. Refunds MUST be initiated and processed through an admin-controlled action. V1 supports full refunds only, performed to the wallet or through a manual bank-card/IBAN transfer. No separate refund state machine is used. The order remains in its current state while a manual transfer is pending and transitions to `refunded` only after the full refund has been completed and recorded. For an external bank transfer, the user provides a card or IBAN/Sheba destination after refund approval. The full destination is encrypted at rest and retained with the order/refund record for future operational reference; reads are limited to and audited for admins with `view-refund-destinations`. The value must never be logged or copied into audit payloads. An order MUST NOT be marked refunded before the transfer result and its transaction/reference are recorded.
 
 #### Scenario: Shopper requests cancellation before shipment
 
@@ -179,6 +179,26 @@ A shopper MUST be able to request cancellation of a paid or `processing` order t
 
 - **WHEN** an authorized admin approves a cancellation request for a paid or processing order that has not shipped
 - **THEN** the order transitions to `cancelled` through the central transition function and any refund is handled separately through the admin-controlled refund workflow
+
+#### Scenario: Shopper cannot withdraw a cancellation request
+
+- **WHEN** a shopper views a cancellation request that is still pending
+- **THEN** no withdraw/cancel-request action is offered; the shopper can see that admin review is pending
+
+#### Scenario: Pending-payment order reaches its deadline
+
+- **WHEN** a `pending_payment` order reaches its deadline without verified settlement
+- **THEN** it follows the central expiry path; no shopper cancellation-request workflow is created
+
+#### Scenario: Shopper cannot withdraw a cancellation request
+
+- **WHEN** a shopper views a cancellation request that is still pending
+- **THEN** no withdraw/cancel-request action is offered; the shopper can see that admin review is pending
+
+#### Scenario: Pending-payment order reaches its deadline
+
+- **WHEN** a `pending_payment` order reaches its deadline without verified settlement
+- **THEN** it follows the central expiry path; no shopper cancellation-request workflow is created
 
 #### Scenario: Cancellation requested after shipment
 

@@ -12,15 +12,43 @@ export default defineNuxtConfig({
 
   modules: [
     "@nuxt/a11y",
+    "@nuxt/eslint",
+    "@nuxt/image",
     "@nuxtjs/color-mode",
     "@nuxtjs/i18n",
     "@nuxtjs/seo",
     "@pinia/nuxt",
+    "nuxt-auth-utils",
+    "nuxt-security",
     "shadcn-nuxt",
   ],
 
   runtimeConfig: {
-    databaseUrl: process.env.DATABASE_URL,
+    // Private runtime values are supplied by NUXT_* variables at container runtime.
+    databaseUrl: "",
+    session: {
+      password: "",
+    },
+    s3: {
+      endpoint: "",
+      region: "us-east-1",
+      accessKey: "",
+      secretKey: "",
+      privateBucket: "",
+      publicBucket: "",
+    },
+    refundDestinationEncryptionKey: "",
+    telegram: {
+      botToken: "",
+      webhookSecret: "",
+    },
+    sms: {
+      provider: "disabled",
+    },
+    public: {
+      siteUrl: "",
+      mediaBaseUrl: "",
+    },
   },
 
   shadcn: {
@@ -30,7 +58,7 @@ export default defineNuxtConfig({
 
   i18n: {
     defaultLocale: "fa",
-    strategy: "no_prefix",
+    strategy: "prefix_except_default",
     locales: [
       {
         code: "fa",

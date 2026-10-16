@@ -27,17 +27,22 @@ V1 MUST support customer SMS notifications for these events:
 
 OTP messages are authentication-only and MUST use the authentication provider flow. Admin SMS and admin email notifications are explicitly out of scope. Each event MUST be generated at most once logically for its source transition. Notification sending MUST be idempotent so callback duplication or a repeated state-transition request does not send duplicate SMS messages. SMS provider errors MUST NOT roll back a successful order/payment/state transition; the notification attempt/result must be recorded for operational visibility and safe retry under a bounded implementation policy.
 
-The account's verified sign-in phone and the delivery recipient phone are distinct concepts. The exact destination for order SMS MUST follow an explicit recipient rule recorded before the notification implementation ticket is generated; do not silently substitute the recipient phone for the account phone.
+All customer order SMS MUST be sent to the purchaser's verified account/sign-in phone captured according to the account's verified contact rules. The delivery recipient phone MUST NOT be substituted as the SMS destination, because the recipient may be a gift recipient who did not place the order.
 
 #### Scenario: Order becomes paid
 
 - **WHEN** an order transitions to `paid` after verified settlement
-- **THEN** one logical customer SMS notification is queued for the configured customer destination, without affecting settlement if SMS delivery fails
+- **THEN** one logical customer SMS notification is queued for the purchaser's verified account phone, without affecting settlement if SMS delivery fails
 
 #### Scenario: A payment callback is duplicated
 
 - **WHEN** a duplicate callback repeats an already-processed paid transition
 - **THEN** it does not create a duplicate logical SMS notification
+
+#### Scenario: Order recipient is a gift recipient
+
+- **WHEN** the order's delivery recipient phone differs from the purchaser's verified account phone
+- **THEN** order SMS notifications go only to the purchaser's verified account phone
 
 ### Requirement: Actionable admin queues and in-system notifications
 
@@ -59,12 +64,12 @@ V1 MUST provide a Telegram Bot through which an active admin can subscribe to ad
 
 Every active, subscribed admin Telegram chat MUST receive each admin attention notification produced by this system. V1 does not require a per-notification preference matrix. If an admin has not subscribed, in-system notifications still work normally. Admin notifications MUST omit full refund destinations, OTP values, secrets, payment credentials, and unnecessary customer personal data. Where feasible, a notification may include an authenticated admin-panel deep link; the Telegram message itself MUST NOT grant application authorization.
 
-The bot MUST support a safe stop/unsubscribe command. Unsubscribing disconnects Telegram delivery only and MUST NOT change admin privileges or disable in-system notifications. Admin disablement/demotion or phone changes MUST invalidate a subscription until the user's active-admin status and phone binding are confirmed again. Whether a privileged admin can also view/revoke other admins' subscriptions from the admin panel, rather than each admin managing only their own subscription via the bot, remains an owner decision and MUST be resolved before subscription-management tickets are generated.
+The bot MUST support a safe stop/unsubscribe command. Unsubscribing disconnects Telegram delivery only and MUST NOT change admin privileges or disable in-system notifications. Admin disablement/demotion or phone changes MUST invalidate a subscription until the user's active-admin status and phone binding are confirmed again. Each admin manages only their own Telegram subscription through the bot; V1 MUST NOT include an admin-panel interface for viewing or revoking other admins' subscriptions. Each admin may have at most one active Telegram identity/chat binding. An authorized rebind requires the admin to repeat the ownership verification flow and invalidates the prior binding.
 
 #### Scenario: Active admin shares a matching Telegram contact
 
 - **WHEN** a Telegram sender shares their own contact and the normalized phone matches an active admin account
-- **THEN** the bot stores a subscription bound to that admin and Telegram sender/chat identity and confirms subscription
+- **THEN** the bot stores a subscription bound to that admin and Telegram sender/chat identity and confirms subscription; any previously active binding for that same admin is invalidated
 
 #### Scenario: Non-admin submits a phone
 
@@ -82,6 +87,8 @@ The bot MUST support a safe stop/unsubscribe command. Unsubscribing disconnects 
 - **THEN** the underlying business task and in-system notification remain available; Telegram delivery can be retried safely without duplicate logical notifications
 
 ### Requirement: Telegram Bot configuration and security
+
+Each active admin account MUST have at most one active Telegram identity/chat binding. A rebind MUST require a fresh ownership verification and MUST invalidate the previous binding. Admins manage only their own subscription through Telegram; V1 MUST NOT provide an admin-panel interface to view or revoke other admins' subscriptions.
 
 The Telegram Bot token MUST be stored in server-only secret configuration and MUST never be included in client bundles, URLs, application logs, or audit payloads. Incoming webhook requests, if used, MUST be authenticated using a secret webhook path/header supported by the deployment and Telegram Bot API. The bot MUST accept only expected command/contact/update types, validate payloads, and apply rate limits to subscription attempts. Subscription records MUST use a unique binding that prevents one Telegram identity from being attached to unrelated accounts without an authorized rebind flow.
 

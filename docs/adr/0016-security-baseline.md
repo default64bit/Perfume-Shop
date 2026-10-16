@@ -1,6 +1,6 @@
 # ADR-0016: Security baseline
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-10-15
 
 ## Decision

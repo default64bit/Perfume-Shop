@@ -8,7 +8,6 @@ The products, inventory, orders, glossary, constitution, and decision-log files 
 
 No application feature code was changed. This archive is a specification/architecture handoff for coding agents.
 
-
 ## Design-system revision — 2026-10-15
 
 The product owner's design-system answers are now incorporated across the constitution,
@@ -24,7 +23,6 @@ No application feature code or actual Figma token values were changed/extracted 
 documentation update; the initial inventory must be populated by an agent using configured
 Figma MCP before implementation can be marked complete.
 
-
 ## Commerce discovery round 1 — 2026-10-16
 
 At the end of this first discovery round, the owner confirmed initial globally enabled bottle sizes (10, 20, 30, 50, 100 ml); unavailable-perfume visibility and cart blocking; one bottle per unique perfume-size line; guest-cart merge intent; Iranian address labels and recipient-phone placement with a 10-digit postal code; optional manual tracking; uncertainty-aware wallet-hold release; late-success reconciliation; a distinct `expired` state; admin review of pre-shipment cancellation requests; manual post-shipment exceptions; and a maximum of three Zarinpal redirects. Delivery threshold calculation/values and some address/cart policies were still unresolved at that point; the next discovery round resolved delivery configuration behavior and recipient-phone requiredness. No application implementation code was changed.
@@ -37,16 +35,13 @@ The owner confirmed the product lifecycle (`draft`, `published`, `archived`) sep
 
 Open decisions are maintained in `.specs/decision-log.md`. Remaining items include discount-code policy, refund and wallet policies, gateway uncertainty evidence, cart duplicate-add/sign-out behavior, two catalog filter semantics, OTP abuse limits, disabled-admin sign-in behavior, buyer-badge edge cases, shopper-facing behavior when gift wrapping is not configured, and technical readiness contracts. RustFS is the selected S3-compatible image object store, but the detailed storage contract remains for the technical round. No implementation source, dependency manifest, lockfile, or live Figma values were changed in this discovery round.
 
-
 ## Commerce discovery round 3 — 2026-10-16
 
 Added `.specs/discounts/spec.md` and `.specs/wallet/spec.md`; rewrote the cart spec to reflect one browser-local cart independent of login state, without per-account namespaces/merge or server persistence; expanded payment specification for a normalized provider abstraction, Zarinpal request→redirect→callback→server-verification flow, no automatic verification retries/polling, manual reconciliation, full-only manual refunds, and provider-independent results. Added accepted ADR-0021. Updated order discount/refund references, CONTEXT.md, AGENTS.md, decision log, ADR index, and handoff notes. Confirmed filter semantics and price-range basis, wallet balance display, no shop-configured top-up bounds, audited adjustments, discount limits/rounding/reservation lifecycle, and Buyer badge policy. Unresolved: interpretation of prior three-redirect rule vs “no retries,” manual reconciliation action, refund destination data retention, repeated-add feedback, OTP rate limits, disabled-admin behavior, shop timezone, technical readiness, RustFS contract, Popular event model, and measurable release thresholds. No application code or package manifest was changed.
 
-
 ## Commerce discovery round 3 — corrections incorporated, 2026-10-16
 
 This latest update supersedes earlier historical notes that described account-namespaced browser carts or sign-in merge. The current rule is a single browser-local cart shared across login/logout states and accounts using that browser profile; no account cart, merge, server persistence, or cross-device sync exists. Added dedicated wallet and discount specs and accepted ADR-0021 for a normalized provider abstraction; updated payments/orders/decision log/glossary/agent guidance. Confirmed full-only refunds using `refunded` order state after completion, manual external card/IBAN transfer or one wallet credit, no automatic verification polling/retry loops, wallet display and audited adjustment policy, and discount calculation/reservation rules. The prior three-user-redirect allowance is explicitly unresolved against the owner's latest “no retries” wording rather than silently changed. Refund-destination retention, manual reconciliation mechanism, repeated-add feedback, OTP rate limits, disabled-admin behavior, timezone, and technical readiness remain open. No application source code or package dependencies were changed.
-
 
 ## Round 4 — authentication, admin security, and updated cart behavior (2026-10-16)
 
@@ -56,11 +51,9 @@ This latest update supersedes earlier historical notes that described account-na
 - Expanded the seeded admin permission catalog, added explicit sensitive-read authorization and append-only audit rules, and created `.specs/audit-log/spec.md`. Bootstrap-only default-admin creation no longer mutates an existing account when env values change.
 - Full refund destinations are collected after approval, encrypted at rest, retained with the refund/order record for future operational reference, access-controlled and audit logged; full values must never be logged.
 
-
 ## Round 4 consolidated current-state note — 2026-10-16
 
 This section supersedes earlier revision-note statements about the cart quantity (it is now 1–5, not 1), guest-cart merge, and open payment/security decisions. Current canonical behavior is in the specs and decision log: browser-local cart remains unchanged across sign-in/sign-out and accounts; repeated same perfume-size add increments quantity up to 5; maximum three user-created payment redirects per order, +10 minutes per new redirect, no automated verification retry/polling; unknown outcomes are resolved manually from authoritative provider evidence; full refund destinations are provided after approval, encrypted, access-controlled, retained for future operational reference, and access-audited; Asia/Tehran is the business timezone; OTP rolling-window limits, phone normalization, session lifetimes, admin permission catalog, all-session revocation, bootstrap-only default-admin seeding, and append-only audit logging are specified. See `.specs/decision-log.md`, `.specs/cart/spec.md`, `.specs/payments/spec.md`, `.specs/authentication/spec.md`, `.specs/admin-accounts/spec.md`, and `.specs/audit-log/spec.md` for normative requirements.
-
 
 ## Round 4 answers consolidated — 2026-10-16
 
@@ -70,12 +63,41 @@ The cart quantity contract is 1–5 per unique perfume-size line: adding the sam
 
 Gift-wrap configuration behavior is finalized: when no valid fee is configured, the storefront hides/disables gift wrap; checkout without it remains possible if delivery fee and threshold are valid; server-side requests selecting gift wrap are rejected without a fallback fee. The ADR index now marks ADR-0010 Accepted, consistent with its own status. The admin-account scenarios use the canonical seeded permission names. No application feature implementation code or package manifest was changed.
 
-
 ## Round 5 — content, notifications, customer account behavior (2026-10-16)
 
 Added `.specs/shop-content/spec.md` and `.specs/notifications/spec.md`. Confirmed a fixed homepage layout with no general page builder; bilingual About content, FAQs with non-paginated admin ordering, required policy pages, and optional public contact/social details are managed through constrained forms. FAQ additions append to the end; ordering uses drag-and-drop. Rich content is sanitized; FAQ answers use simple text. Contact fields not configured are omitted. Customer transactional SMS covers paid, shipped, delivered, cancellation approved/rejected, and refund completed; OTP remains authentication-only. Admin alerts surface paid orders needing processing, cancellation requests, payment reconciliation, pending refunds, and review moderation in the dashboard/in-system inbox, and are delivered to subscribed active admins through Telegram. No admin SMS/email alerts. The Telegram bot requires phone ownership verification, not a freely typed phone alone. Added external Iran Post tracking-page behavior with manually entered tracking code, no provider API. Updated admin permission scope, audit coverage, decision log, architecture, AGENTS.md, and CONTEXT.md. No product code or package manifest was changed.
 
-
 ## Round 5 additional architecture note — 2026-10-16
 
 Added proposed ADR-0022 for a durable notification outbox and independent channel delivery. It is marked Proposed because the underlying product behavior is confirmed, while worker/retry/retention details are reserved for the technical-readiness round. Added server-only Telegram configuration placeholders to `.env.example`; no application dependencies or implementation code were changed.
+
+## Round 6 — landing, FAQ, cancellation, notifications, and reviews (2026-10-16)
+
+- Confirmed homepage slider automatically shows newest published perfumes; removed admin slider selection/order and its permission/audit scope.
+- FAQ entries publish immediately after valid bilingual save; no FAQ draft/hidden/publish states. FAQ table remains non-paginated and drag/drop ordered; new entries append to end. Admins may delete every FAQ, the empty section is hidden, and no topic coverage is enforced. The remaining decision is whether first-install seed content includes four starter FAQs or starts empty; deletion must never be undone by later seed/deploy runs.
+- Customer order SMS goes to the purchaser's verified account phone, not recipient phone. Telegram subscription management is self-service through the bot only, with one active Telegram binding per admin and ownership verification on rebind.
+- Pending-payment orders have no separate cancellation request flow and expire if unsettled; cancellation requests for eligible paid/processing orders cannot be withdrawn.
+- Shoppers cannot edit/delete pending or verified reviews. Admins with `moderate-reviews` may hide a verified review with a reason; hidden reviews are retained for history and excluded from public lists/averages.
+- Removed resolved product-policy questions from the decision log. No application source code or package/dependency changes were made in this round.
+
+## Round 7 technical-readiness update — 2026-10-16
+
+- Closed FAQ deletion policy: admins may delete all FAQ entries; an empty FAQ list removes the FAQ section from the public landing page. Versioned seed script MUST NOT resurrect FAQs after the starter seed version has completed.
+- Accepted Node 24 LTS + pnpm 12.14.0, `justfile` workflow, Docker Compose on a Linux VPS, PostgreSQL 18.x, RustFS 1.0.x, transactional notification outbox/worker, self-hosted monitoring requirement, backup/RTO/RPO targets, `prefix_except_default`, localized Jalali/Gregorian dates, and accepted SEO/performance thresholds.
+- Updated `package.json` with approved missing packages (Vue Query, Nuxt Auth Utils, Nuxt Image, Nuxt Security, Nuxt ESLint, Playwright, Vue Test Utils, axe integration, vue-tsc, tsx) and standard scripts for lint/typecheck/tests/migrations/seeding/storage/workers.
+- Updated `nuxt.config.ts` with modules and locale strategy; added `drizzle.config.ts`, Node pins, `.npmrc`, ESLint flat-config entry, Vue Query plugin, `justfile`, Dockerfile, Compose topology, `.dockerignore`, `.env.example`, Postgres app-role bootstrap, idempotent database-creation helper and RustFS bucket/policy bootstrap helper.
+- Added `docs/architecture/local-development-deployment.md` with safe repeatable setup/pre-deploy/release contract. Drizzle schema types are inferred and `db:types` runs Nuxt prepare/typecheck; it is not a database-client codegen step.
+- ADRs for migration workflow, runtime/package manager, test strategy, deployment, secrets, rendering, and notification outbox are marked Accepted. ADR-0015 remains Proposed only for the specific self-hosted monitoring product selection.
+- Provider-specific SMS choice remains intentionally deferred by owner, not an unknown product rule. The SMS interface is provider-agnostic; production is blocked until a real adapter is selected and configured.
+- Validation limitation: this archive excludes the full app source tree and lockfile, and the container environment does not have pnpm, Just or Docker installed and could not contact the npm registry. Therefore a `pnpm-lock.yaml` was not fabricated and install/build/Compose commands could not be executed here. Those verifications are explicitly assigned in `.specs/decision-log.md`.
+
+## Round 7 technical setup and decision closure
+
+- Accepted: Node 24 LTS + pnpm 12.14.0; pnpm build-script allowlist in `pnpm-workspace.yaml`; `justfile` as the task orchestration interface; reviewed Drizzle migrations; idempotent versioned seeds; Docker Compose on Linux VPS with app, notification worker, PostgreSQL and RustFS; operations jobs for migrations, seeding and bucket initialization.
+- Added config scaffolding: `Dockerfile`, `compose.yaml`, `.env.example`, Justfile commands, RustFS bucket bootstrap, explicit admin-backed database creation, application liveness/readiness routes, deployment smoke-check script, Vitest/Playwright configs, Vue Query plugin, Nuxt config updates and dependency additions in `package.json`.
+- Production deploy now requires `APP_ENV=production`, `DEPLOY_APPROVED=YES` and `BACKUP_CONFIRMED=YES`; non-mutating predeploy checks refuse the production environment.
+- Public locale URL strategy is `prefix_except_default`; Persian dates are Jalali, English dates Gregorian, timestamps are persisted UTC and formatted for `Asia/Tehran`.
+- Accepted operational targets: encrypted off-host database backups, PITR RPO <= 1 hour, RTO <= 4 hours, 7 daily / 4 weekly / 12 monthly backups and a monthly restore test. Self-hosted monitoring product remains for owner selection.
+- Accepted web-performance thresholds: p75 LCP <= 2.5 s, INP <= 200 ms, CLS <= 0.1; mobile Lighthouse targets Performance >= 85, Accessibility >= 95 and SEO >= 95.
+- Intentionally deferred SMS provider selection remains a production gate. The provider-neutral adapter and contract can be built without choosing a vendor.
+- Limitations: the supplied archive omits application source, `pnpm-lock.yaml` and live Figma exports; the environment cannot reach the package registry and has no `just`/Docker CLI. Dependency lock generation, Nuxt build, tests and Compose validation are not claimed as passing.
