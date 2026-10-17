@@ -1,0 +1,55 @@
+services:
+  app:
+    image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/app:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
+  notification-worker:
+    image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/tools:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
+  migrate:
+    image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/tools:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
+  seed:
+    image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/tools:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
+  storage-init:
+    image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/tools:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
+  monitoring-db-init:
+    image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/tools:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
+  caddy:
+    image: ${CADDY_IMAGE:-caddy:2.10.2-alpine}
+    profiles:
+    - edge
+    restart: unless-stopped
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
+      SITE_DOMAIN: ${SITE_DOMAIN:-shop.example.com}
+      MEDIA_DOMAIN: ${MEDIA_DOMAIN:-media.example.com}
+      ERRORS_DOMAIN: ${ERRORS_DOMAIN:-errors.example.com}
+      NUXT_S3_PUBLIC_BUCKET: ${NUXT_S3_PUBLIC_BUCKET:-perfume-public}
+    ports:
+    - 80:80
+    - 443:443
+    - 443:443/udp
+    volumes:
+    - ./Caddyfile:/etc/caddy/Caddyfile:ro
+    - caddy-data:/data
+    - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+      rustfs:
+        condition: service_started
+    networks:
+    - backend
+    healthcheck:
+      test:
+      - CMD
+      - caddy
+      - validate
+      - --config
+      - /etc/caddy/Caddyfile
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'

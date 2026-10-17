@@ -1,6 +1,10 @@
 set dotenv-load := true
 set export := true
 
+# Compose stack: `dev` (default) or `prod`. Selected once here so recipes never pass -f flags.
+stack := env("STACK", if env("APP_ENV", "") == "production" { "prod" } else { "dev" })
+export COMPOSE_FILE := "compose.yaml:compose." + stack + ".yaml"
+
 # Show every command and its help text.
 default:
     @just --list
@@ -128,11 +132,11 @@ deploy:
     @if [ "${NUXT_PUBLIC_SITE_URL:-}" != "https://${SITE_DOMAIN}" ]; then echo "Set NUXT_PUBLIC_SITE_URL=https://${SITE_DOMAIN} in production .env"; exit 1; fi
     @if [ "${NUXT_PUBLIC_MEDIA_BASE_URL:-}" != "https://${MEDIA_DOMAIN}/${NUXT_S3_PUBLIC_BUCKET:-perfume-public}" ]; then echo "Set NUXT_PUBLIC_MEDIA_BASE_URL=https://${MEDIA_DOMAIN}/${NUXT_S3_PUBLIC_BUCKET:-perfume-public} in production .env"; exit 1; fi
     just backup-status
-    docker compose --profile ops build app notification-worker migrate seed storage-init
+    docker compose --profile ops pull app notification-worker migrate seed storage-init
     docker compose --profile ops run --rm migrate
     docker compose --profile ops run --rm seed
     docker compose --profile ops run --rm storage-init
-    docker compose --profile edge up -d --build app notification-worker caddy
+    docker compose --profile edge up -d app notification-worker caddy
     @just monitoring-up
     just deploy-verify
 
@@ -142,4 +146,4 @@ deploy-verify:
 
 # Validate resolved Compose configuration without starting services.
 compose-check:
-    docker compose config --quiet
+    corepack pnpm exec node scripts/ops/compose-check.mjs

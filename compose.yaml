@@ -56,10 +56,6 @@ services:
         max-size: 10m
         max-file: '5'
   app:
-    build:
-      context: .
-      target: runtime
-    image: perfume-shop-app:${APP_IMAGE_TAG:-local}
     restart: unless-stopped
     environment:
       NODE_ENV: production
@@ -73,8 +69,7 @@ services:
       NUXT_S3_SECRET_KEY: ${NUXT_S3_SECRET_KEY:?Set least-privilege NUXT_S3_SECRET_KEY in .env}
       NUXT_S3_PRIVATE_BUCKET: ${NUXT_S3_PRIVATE_BUCKET:-perfume-private}
       NUXT_S3_PUBLIC_BUCKET: ${NUXT_S3_PUBLIC_BUCKET:-perfume-public}
-      NUXT_REFUND_DESTINATION_ENCRYPTION_KEY: ${NUXT_REFUND_DESTINATION_ENCRYPTION_KEY:?Set NUXT_REFUND_DESTINATION_ENCRYPTION_KEY
-        in .env}
+      NUXT_REFUND_DESTINATION_ENCRYPTION_KEY: ${NUXT_REFUND_DESTINATION_ENCRYPTION_KEY:?Set NUXT_REFUND_DESTINATION_ENCRYPTION_KEY in .env}
       NUXT_PUBLIC_SITE_URL: ${NUXT_PUBLIC_SITE_URL:?Set production site URL}
       NUXT_PUBLIC_MEDIA_BASE_URL: ${NUXT_PUBLIC_MEDIA_BASE_URL:?Set browser-reachable public media URL}
       NUXT_SMS_PROVIDER: ${NUXT_SMS_PROVIDER:-disabled}
@@ -109,10 +104,6 @@ services:
         max-size: 10m
         max-file: '5'
   notification-worker:
-    build:
-      context: .
-      target: tools
-    image: perfume-shop-tools:${APP_IMAGE_TAG:-local}
     restart: unless-stopped
     command:
     - corepack
@@ -128,8 +119,7 @@ services:
       NUXT_S3_SECRET_KEY: ${NUXT_S3_SECRET_KEY:?Set least-privilege NUXT_S3_SECRET_KEY in .env}
       NUXT_S3_PRIVATE_BUCKET: ${NUXT_S3_PRIVATE_BUCKET:-perfume-private}
       NUXT_S3_PUBLIC_BUCKET: ${NUXT_S3_PUBLIC_BUCKET:-perfume-public}
-      NUXT_REFUND_DESTINATION_ENCRYPTION_KEY: ${NUXT_REFUND_DESTINATION_ENCRYPTION_KEY:?Set NUXT_REFUND_DESTINATION_ENCRYPTION_KEY
-        in .env}
+      NUXT_REFUND_DESTINATION_ENCRYPTION_KEY: ${NUXT_REFUND_DESTINATION_ENCRYPTION_KEY:?Set NUXT_REFUND_DESTINATION_ENCRYPTION_KEY in .env}
       NUXT_SMS_PROVIDER: ${NUXT_SMS_PROVIDER:-disabled}
       NUXT_TELEGRAM_BOT_TOKEN: ${NUXT_TELEGRAM_BOT_TOKEN:-}
       NUXT_TELEGRAM_WEBHOOK_SECRET: ${NUXT_TELEGRAM_WEBHOOK_SECRET:-}
@@ -146,10 +136,6 @@ services:
   migrate:
     profiles:
     - ops
-    build:
-      context: .
-      target: tools
-    image: perfume-shop-tools:${APP_IMAGE_TAG:-local}
     command:
     - corepack
     - pnpm
@@ -169,10 +155,6 @@ services:
   seed:
     profiles:
     - ops
-    build:
-      context: .
-      target: tools
-    image: perfume-shop-tools:${APP_IMAGE_TAG:-local}
     command:
     - corepack
     - pnpm
@@ -192,10 +174,6 @@ services:
   storage-init:
     profiles:
     - ops
-    build:
-      context: .
-      target: tools
-    image: perfume-shop-tools:${APP_IMAGE_TAG:-local}
     command:
     - corepack
     - pnpm
@@ -220,10 +198,6 @@ services:
   monitoring-db-init:
     profiles:
     - ops
-    build:
-      context: .
-      target: tools
-    image: perfume-shop-tools:${APP_IMAGE_TAG:-local}
     command:
     - corepack
     - pnpm
@@ -265,48 +239,6 @@ services:
         condition: service_healthy
     networks:
     - backend
-    logging:
-      driver: json-file
-      options:
-        max-size: 10m
-        max-file: '5'
-  caddy:
-    image: ${CADDY_IMAGE:-caddy:2.10.2-alpine}
-    profiles:
-    - edge
-    restart: unless-stopped
-    environment:
-      ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
-      SITE_DOMAIN: ${SITE_DOMAIN:-shop.example.com}
-      MEDIA_DOMAIN: ${MEDIA_DOMAIN:-media.example.com}
-      ERRORS_DOMAIN: ${ERRORS_DOMAIN:-errors.example.com}
-      NUXT_S3_PUBLIC_BUCKET: ${NUXT_S3_PUBLIC_BUCKET:-perfume-public}
-    ports:
-    - 80:80
-    - 443:443
-    - 443:443/udp
-    volumes:
-    - ./Caddyfile:/etc/caddy/Caddyfile:ro
-    - caddy-data:/data
-    - caddy-config:/config
-    depends_on:
-      app:
-        condition: service_healthy
-      rustfs:
-        condition: service_started
-    networks:
-    - backend
-    healthcheck:
-      test:
-      - CMD
-      - caddy
-      - validate
-      - --config
-      - /etc/caddy/Caddyfile
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
     logging:
       driver: json-file
       options:
