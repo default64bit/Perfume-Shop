@@ -81,12 +81,12 @@ storage-ensure:
 # Production-like local run: prepared database/storage, then the app and worker from the images of the active stack.
 up: db-prepare storage-ensure
     docker compose up -d app notification-worker
-    @just monitoring-up
+    @if [ "${DEV_MONITORING:-}" = "1" ]; then just monitoring-up; else echo "GlitchTip skipped (set DEV_MONITORING=1 in .env to start it)."; fi
 
 # Whole development stack in Docker: idempotent DB/storage preparation, then the Nuxt dev server (HMR) and worker.
 dev: db-prepare storage-ensure
     docker compose up -d app notification-worker
-    @just monitoring-up
+    @if [ "${DEV_MONITORING:-}" = "1" ]; then just monitoring-up; else echo "GlitchTip skipped in development (set DEV_MONITORING=1 in .env to start it)."; fi
     @echo "Development app: http://127.0.0.1:${APP_HOST_PORT:-3000}  (just logs app | just shell app | just dev-down)"
 
 # Stop and remove containers; volumes (database, storage, node_modules) are kept.

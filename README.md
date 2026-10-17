@@ -38,7 +38,7 @@ just dev
 
 This is safe to repeat. It starts PostgreSQL and RustFS, creates the database if missing, applies committed migrations, runs the versioned seeds (permissions, `super` role, bottle sizes, default admin), creates the storage buckets, then starts the `app` and `notification-worker` containers. The app is at <http://127.0.0.1:3000> (change with `APP_HOST_PORT`). Editing files on your machine hot-reloads in the container.
 
-The first run builds the dev image and installs dependencies, so allow a couple of minutes. `GlitchTip` (error tracking) is best effort: if it cannot start you only see a warning.
+The first run builds the dev image and installs dependencies, so allow a couple of minutes. GlitchTip (error tracking) is **off by default in development**; set `DEV_MONITORING=1` in `.env` to start it (best effort: a failure only prints a warning). Production deploys always attempt it.
 
 ### Everyday commands
 
