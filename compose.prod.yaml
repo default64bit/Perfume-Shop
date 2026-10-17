@@ -11,6 +11,8 @@ services:
     image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/tools:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
   monitoring-db-init:
     image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/tools:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
+  db-ensure:
+    image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/tools:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
   caddy:
     image: ${CADDY_IMAGE:-caddy:2.10.2-alpine}
     profiles:

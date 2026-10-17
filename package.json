@@ -19,8 +19,6 @@
     "test:e2e:ui": "playwright test --ui",
     "test:a11y": "playwright test --grep @a11y",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
-    "db:up": "docker compose up -d --wait postgres",
-    "db:setup": "pnpm db:up && pnpm db:migrate",
     "db:ensure": "node scripts/db/ensure-database.mjs",
     "db:generate": "drizzle-kit generate",
     "db:check": "drizzle-kit check",

@@ -1,31 +1,40 @@
+# Development overlay: every Node-based service runs from the `dev` image with the repository bind-mounted.
+# node_modules lives in a named volume so host and container platform binaries never clash.
+x-dev-node: &dev-node
+  build:
+    context: .
+    target: dev
+  image: perfume-shop-dev:local
+  user: ${HOST_UID:-1000}:${HOST_GID:-1000}
+  volumes:
+  - .:/app
+  - node-modules:/app/node_modules
+
 services:
   app:
-    build:
-      context: .
-      target: runtime
-    image: perfume-shop-app:${APP_IMAGE_TAG:-local}
+    <<: *dev-node
+    command:
+    - corepack
+    - pnpm
+    - exec
+    - nuxt
+    - dev
+    - --host
+    - 0.0.0.0
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: ${DATABASE_URL_DOCKER:?Set DATABASE_URL_DOCKER in .env}
+    healthcheck:
+      start_period: 120s
   notification-worker:
-    build:
-      context: .
-      target: tools
-    image: perfume-shop-tools:${APP_IMAGE_TAG:-local}
-  migrate:
-    build:
-      context: .
-      target: tools
-    image: perfume-shop-tools:${APP_IMAGE_TAG:-local}
-  seed:
-    build:
-      context: .
-      target: tools
-    image: perfume-shop-tools:${APP_IMAGE_TAG:-local}
-  storage-init:
-    build:
-      context: .
-      target: tools
-    image: perfume-shop-tools:${APP_IMAGE_TAG:-local}
-  monitoring-db-init:
-    build:
-      context: .
-      target: tools
-    image: perfume-shop-tools:${APP_IMAGE_TAG:-local}
+    <<: *dev-node
+    environment:
+      NODE_ENV: development
+  migrate: *dev-node
+  seed: *dev-node
+  storage-init: *dev-node
+  monitoring-db-init: *dev-node
+  db-ensure: *dev-node
+
+volumes:
+  node-modules: null

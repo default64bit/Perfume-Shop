@@ -147,7 +147,7 @@ services:
         condition: service_healthy
     networks:
     - backend
-    logging:
+    logging: &id001
       driver: json-file
       options:
         max-size: 10m
@@ -244,6 +244,22 @@ services:
       options:
         max-size: 10m
         max-file: '5'
+  db-ensure:
+    profiles:
+    - ops
+    command:
+    - corepack
+    - pnpm
+    - db:ensure
+    environment:
+      DATABASE_URL: ${DATABASE_URL_DOCKER:?Set DATABASE_URL_DOCKER in .env}
+      DATABASE_ADMIN_URL: ${DATABASE_ADMIN_URL_DOCKER:?Set DATABASE_ADMIN_URL_DOCKER in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+    - backend
+    logging: *id001
 networks:
   backend:
     driver: bridge

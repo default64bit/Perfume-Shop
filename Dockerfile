@@ -12,6 +12,17 @@ RUN corepack pnpm install --frozen-lockfile
 RUN corepack pnpm exec nuxt prepare
 RUN corepack pnpm build
 
+# Development image: dependencies baked in, source is bind-mounted by compose.dev.yaml and node_modules lives in a
+# named volume. Runs as the unprivileged node user (uid 1000) so files written to the bind mount stay user-owned.
+FROM base AS dev
+ENV NODE_ENV=development
+RUN mkdir -p /app && chown node:node /app
+USER node
+COPY --chown=node:node . .
+RUN corepack pnpm install --frozen-lockfile
+ENTRYPOINT ["/app/scripts/docker/dev-entrypoint.sh"]
+CMD ["corepack", "pnpm", "exec", "nuxt", "dev", "--host", "0.0.0.0"]
+
 # Operational image includes source and dev tooling for migrations, versioned seed, bucket initialization and worker.
 FROM build AS tools
 ENV NODE_ENV=production
