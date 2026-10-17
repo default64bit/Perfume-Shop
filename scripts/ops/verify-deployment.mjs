@@ -1,6 +1,6 @@
 const healthUrl = process.env.APP_HEALTH_URL || `http://127.0.0.1:${process.env.APP_HOST_PORT || "3000"}/api/health/live`;
 const readyUrl = process.env.APP_READY_URL || `http://127.0.0.1:${process.env.APP_HOST_PORT || "3000"}/api/health/ready`;
-const siteUrl = process.env.NUXT_PUBLIC_SITE_URL;
+const siteUrl = process.env.VERIFY_SITE_URL || process.env.NUXT_PUBLIC_SITE_URL;
 
 if (!siteUrl) {
   console.error("NUXT_PUBLIC_SITE_URL must be configured before deployment verification.");

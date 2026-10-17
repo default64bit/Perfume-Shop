@@ -1,0 +1,31 @@
+# Dry-run overlay: replaces real images with local stubs. Layered after compose.yaml and compose.prod.yaml.
+x-release: &release
+  image: perfume-shop-stub:${APP_IMAGE_TAG}
+  pull_policy: never
+  volumes:
+  - ${DRYRUN_LOG_DIR}:/log
+x-infra: &infra
+  image: perfume-shop-stub:infra
+  pull_policy: never
+  command: !override [sleep, infinity]
+  ports: !reset []
+
+services:
+  app:
+    <<: *release
+    ports: !override
+    - 127.0.0.1:${APP_HOST_PORT}:3000
+  notification-worker: *release
+  migrate: *release
+  seed: *release
+  storage-init: *release
+  monitoring-db-init: *release
+  db-ensure: *release
+  postgres:
+    <<: *infra
+    volumes: !reset []
+    healthcheck:
+      test: !override [CMD, "true"]
+  rustfs:
+    <<: *infra
+  glitchtip: *infra

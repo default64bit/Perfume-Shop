@@ -3,7 +3,7 @@ set export := true
 
 # Compose stack: `dev` (default) or `prod`. Selected once here so recipes never pass -f flags.
 stack := env("STACK", if env("APP_ENV", "") == "production" { "prod" } else { "dev" })
-export COMPOSE_FILE := "compose.yaml:compose." + stack + ".yaml"
+export COMPOSE_FILE := env("DEPLOY_COMPOSE_FILE", "compose.yaml:compose." + stack + ".yaml")
 
 # Show every command and its help text.
 default:
@@ -141,27 +141,49 @@ predeploy-check:
     just test-e2e
     @echo "Pre-deploy checks passed. No production migrations or seeds were run."
 
-# VPS deploy. Missing external backup configuration is visible but never blocks deployment.
-deploy:
-    @if [ "${APP_ENV:-}" != "production" ]; then echo "Refusing deploy unless APP_ENV=production is explicitly set"; exit 1; fi
-    @if [ "${DEPLOY_APPROVED:-}" != "YES" ]; then echo "Refusing deploy unless DEPLOY_APPROVED=YES is explicitly set after CI checks passed"; exit 1; fi
-    @if [ -z "${SITE_DOMAIN:-}" ] || [ "${SITE_DOMAIN:-}" = "shop.example.com" ]; then echo "Set SITE_DOMAIN to the real production hostname before enabling Caddy/HTTPS"; exit 1; fi
-    @if [ -z "${MEDIA_DOMAIN:-}" ] || [ "${MEDIA_DOMAIN:-}" = "media.example.com" ] || [ -z "${ERRORS_DOMAIN:-}" ] || [ "${ERRORS_DOMAIN:-}" = "errors.example.com" ]; then echo "Set real MEDIA_DOMAIN and ERRORS_DOMAIN values before production deploy"; exit 1; fi
-    @if [ -z "${ACME_EMAIL:-}" ] || [ "${ACME_EMAIL:-}" = "admin@example.com" ]; then echo "Set ACME_EMAIL for Let's Encrypt certificate notifications"; exit 1; fi
-    @if [ "${NUXT_PUBLIC_SITE_URL:-}" != "https://${SITE_DOMAIN}" ]; then echo "Set NUXT_PUBLIC_SITE_URL=https://${SITE_DOMAIN} in production .env"; exit 1; fi
-    @if [ "${NUXT_PUBLIC_MEDIA_BASE_URL:-}" != "https://${MEDIA_DOMAIN}/${NUXT_S3_PUBLIC_BUCKET:-perfume-public}" ]; then echo "Set NUXT_PUBLIC_MEDIA_BASE_URL=https://${MEDIA_DOMAIN}/${NUXT_S3_PUBLIC_BUCKET:-perfume-public} in production .env"; exit 1; fi
-    just backup-status
-    docker compose --profile ops pull app notification-worker migrate seed storage-init
-    docker compose --profile ops run --rm migrate
-    docker compose --profile ops run --rm seed
-    docker compose --profile ops run --rm storage-init
-    docker compose --profile edge up -d app notification-worker caddy
-    @just monitoring-up
-    just deploy-verify
+# VPS deploy of a CI-built release: `just deploy <40-char-commit-sha>`. Never builds images on the host.
+# Missing external backup configuration is visible but never blocks deployment.
+# Test seams (used only by the dry-run test): DEPLOY_COMPOSE_FILE, DEPLOY_SERVICES, DEPLOY_PROFILE_ARGS,
+# DEPLOY_SKIP_MONITORING, DEPLOY_STATE_DIR, VERIFY_SITE_URL.
+deploy sha:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    step="guard"
+    trap 'echo "DEPLOY FAILED at step: ${step}" >&2' ERR
+    fail() { echo "$1" >&2; exit 1; }
+    [[ "{{sha}}" =~ ^[0-9a-f]{40}$ ]] || fail "Deploy requires the full 40-character lowercase commit SHA of a CI-built release"
+    [ "${APP_ENV:-}" = "production" ] || fail "Refusing deploy unless APP_ENV=production is explicitly set"
+    [ "${DEPLOY_APPROVED:-}" = "YES" ] || fail "Refusing deploy unless DEPLOY_APPROVED=YES is explicitly set after CI checks passed"
+    [ -n "${SITE_DOMAIN:-}" ] && [ "${SITE_DOMAIN}" != "shop.example.com" ] || fail "Set SITE_DOMAIN to the real production hostname before enabling Caddy/HTTPS"
+    [ -n "${MEDIA_DOMAIN:-}" ] && [ "${MEDIA_DOMAIN}" != "media.example.com" ] && [ -n "${ERRORS_DOMAIN:-}" ] && [ "${ERRORS_DOMAIN}" != "errors.example.com" ] || fail "Set real MEDIA_DOMAIN and ERRORS_DOMAIN values before production deploy"
+    [ -n "${ACME_EMAIL:-}" ] && [ "${ACME_EMAIL}" != "admin@example.com" ] || fail "Set ACME_EMAIL for Let's Encrypt certificate notifications"
+    [ "${NUXT_PUBLIC_SITE_URL:-}" = "https://${SITE_DOMAIN}" ] || fail "Set NUXT_PUBLIC_SITE_URL=https://${SITE_DOMAIN} in production .env"
+    [ "${NUXT_PUBLIC_MEDIA_BASE_URL:-}" = "https://${MEDIA_DOMAIN}/${NUXT_S3_PUBLIC_BUCKET:-perfume-public}" ] || fail "Set NUXT_PUBLIC_MEDIA_BASE_URL=https://${MEDIA_DOMAIN}/${NUXT_S3_PUBLIC_BUCKET:-perfume-public} in production .env"
+    state_dir="${DEPLOY_STATE_DIR:-.deploy}"
+    state_file="${state_dir}/release.env"
+    previous_sha=""
+    if [ -f "${state_file}" ]; then previous_sha="$(. "${state_file}"; echo "${CURRENT_SHA:-}")"; fi
+    export APP_IMAGE_TAG="{{sha}}"
+    services="${DEPLOY_SERVICES:-app notification-worker caddy}"
+    profiles="--profile edge"
+    if [ "${DEPLOY_PROFILE_ARGS+set}" = "set" ]; then profiles="${DEPLOY_PROFILE_ARGS}"; fi
+    step="backup-status"; just backup-status
+    step="pull images"; docker compose --profile ops pull app notification-worker migrate seed storage-init
+    step="verify images"; docker compose --profile ops config --images app notification-worker migrate seed storage-init | sort -u | xargs -r -n1 docker image inspect > /dev/null
+    step="migrate"; docker compose --profile ops run --rm migrate
+    step="seed"; docker compose --profile ops run --rm seed
+    step="storage-init"; docker compose --profile ops run --rm storage-init
+    step="start release"; docker compose ${profiles} up -d --no-build --wait --wait-timeout 180 ${services}
+    if [ "${DEPLOY_SKIP_MONITORING:-}" != "1" ]; then just monitoring-up; fi
+    step="verify"; docker compose ps; node scripts/ops/verify-deployment.mjs
+    step="record release"
+    mkdir -p "${state_dir}"
+    printf 'CURRENT_SHA=%s\nPREVIOUS_SHA=%s\n' "{{sha}}" "${previous_sha}" > "${state_file}.tmp" && mv "${state_file}.tmp" "${state_file}"
+    echo "Deployed {{sha}} (previous: ${previous_sha:-none})."
 
 deploy-verify:
     docker compose ps
-    corepack pnpm exec node scripts/ops/verify-deployment.mjs
+    node scripts/ops/verify-deployment.mjs
 
 # Validate resolved Compose configuration without starting services.
 compose-check:
