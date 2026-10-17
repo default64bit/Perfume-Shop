@@ -15,6 +15,11 @@ services:
     <<: *release
     ports: !override
     - 127.0.0.1:${APP_HOST_PORT}:3000
+    healthcheck:
+      interval: 2s
+      timeout: 3s
+      retries: 3
+      start_period: 0s
   notification-worker: *release
   migrate: *release
   seed: *release

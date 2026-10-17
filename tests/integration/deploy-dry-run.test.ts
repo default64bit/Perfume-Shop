@@ -1,5 +1,5 @@
-import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -17,6 +17,9 @@ const sha = (char: string) => char.repeat(40);
 const GOOD_A = sha("a");
 const GOOD_B = sha("b");
 const MISSING = sha("c");
+const FAIL_MIGRATE = sha("d");
+const UNREADY = sha("e");
+const UNREADY_2 = sha("f");
 const stateDir = mkdtempSync(join(tmpdir(), "deploy-state-"));
 const logDir = mkdtempSync(join(tmpdir(), "deploy-log-"));
 const fixture = Object.fromEntries(
@@ -41,6 +44,7 @@ const baseEnv: Record<string, string> = {
   DEPLOY_SERVICES: "app notification-worker",
   DEPLOY_PROFILE_ARGS: "",
   DEPLOY_SKIP_MONITORING: "1",
+  PRUNE_IMAGE_REPOS: "perfume-shop-stub",
   DEPLOY_STATE_DIR: stateDir,
   DRYRUN_LOG_DIR: logDir,
   COMPOSE_PROJECT_NAME: project,
@@ -50,8 +54,8 @@ const baseEnv: Record<string, string> = {
   APP_READY_URL: `http://127.0.0.1:${apiPort}/api/health/ready`,
 };
 
-function deploy(target: string, overrides: Record<string, string> = {}) {
-  const result = spawnSync("just", ["deploy", target], { encoding: "utf8", env: { ...baseEnv, ...overrides }, timeout: 280_000 });
+function release(command: "deploy" | "rollback", target: string, overrides: Record<string, string> = {}) {
+  const result = spawnSync("just", [command, target], { encoding: "utf8", env: { ...baseEnv, ...overrides }, timeout: 280_000 });
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 }
 
@@ -59,6 +63,21 @@ function compose(...args: string[]) {
   return spawnSync("docker", ["compose", ...args], { encoding: "utf8", env: { ...baseEnv, COMPOSE_FILE: baseEnv.DEPLOY_COMPOSE_FILE!, APP_IMAGE_TAG: GOOD_A } });
 }
 
+const deploy = (target: string, overrides: Record<string, string> = {}) => release("deploy", target, overrides);
+const rollback = (target: string) => release("rollback", target);
+const justRecipe = (recipe: string) => {
+  const result = spawnSync("just", [recipe], { encoding: "utf8", env: baseEnv, timeout: 120_000 });
+  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+};
+const serviceImages = () =>
+  Object.fromEntries(
+    compose("ps", "--format", "{{.Service}} {{.Image}}")
+      .stdout.trim()
+      .split("\n")
+      .map((line) => line.split(" ") as [string, string]),
+  );
+const imageExists = (tag: string) => spawnSync("docker", ["image", "inspect", `perfume-shop-stub:${tag}`]).status === 0;
+const ready = async () => (await fetch(`http://127.0.0.1:${apiPort}/api/health/ready`).catch(() => ({ status: 0 }))).status;
 const containers = () => compose("ps", "-a", "--format", "{{.Name}}").stdout.trim();
 const events = () => (existsSync(join(logDir, "events.log")) ? readFileSync(join(logDir, "events.log"), "utf8").trim().split("\n") : []);
 const state = () => readFileSync(join(stateDir, "release.env"), "utf8");
@@ -75,11 +94,14 @@ describe.skipIf(!available)("just deploy dry-run", () => {
     buildStub("infra", {});
     buildStub(GOOD_A, { SHA: GOOD_A });
     buildStub(GOOD_B, { SHA: GOOD_B });
+    buildStub(FAIL_MIGRATE, { SHA: FAIL_MIGRATE, BEHAVIOR: "fail-migrate" });
+    buildStub(UNREADY, { SHA: UNREADY, BEHAVIOR: "unready" });
+    buildStub(UNREADY_2, { SHA: UNREADY_2, BEHAVIOR: "unready" });
   }, 280_000);
 
   afterAll(() => {
     compose("--profile", "ops", "down", "--volumes", "--remove-orphans");
-    for (const tag of ["infra", GOOD_A, GOOD_B]) spawnSync("docker", ["rmi", "-f", `perfume-shop-stub:${tag}`]);
+    for (const tag of ["infra", GOOD_A, GOOD_B, FAIL_MIGRATE, UNREADY, UNREADY_2]) spawnSync("docker", ["rmi", "-f", `perfume-shop-stub:${tag}`]);
   }, 120_000);
 
   it("refuses on guard failures without starting or recording anything", () => {
@@ -122,4 +144,79 @@ describe.skipIf(!available)("just deploy dry-run", () => {
     expect(output.toLowerCase()).toContain("backup");
     expect(state()).toBe(`CURRENT_SHA=${GOOD_B}\nPREVIOUS_SHA=${GOOD_A}\n`);
   }, 290_000);
+
+  it("keeps the old release serving when a migration fails", async () => {
+    const before = events().length;
+    const { status, output } = deploy(FAIL_MIGRATE);
+    expect(status).not.toBe(0);
+    expect(output).toContain("DEPLOY FAILED at step: migrate");
+    expect(events().slice(before)).toEqual([`db:migrate ${FAIL_MIGRATE}`]);
+    expect(serviceImages().app).toBe(`perfume-shop-stub:${GOOD_B}`);
+    expect(await ready()).toBe(200);
+    expect(state()).toBe(`CURRENT_SHA=${GOOD_B}\nPREVIOUS_SHA=${GOOD_A}\n`);
+  }, 290_000);
+
+  it("reverts app and worker to the previous release when verification fails", async () => {
+    const { status, output } = deploy(UNREADY);
+    expect(status).not.toBe(0);
+    expect(output).toContain("DEPLOY FAILED at step: start release and verify");
+    expect(output).toContain(`Reverted to previous release ${GOOD_B}`);
+    const images = serviceImages();
+    expect(images.app).toBe(`perfume-shop-stub:${GOOD_B}`);
+    expect(images["notification-worker"]).toBe(`perfume-shop-stub:${GOOD_B}`);
+    expect(await ready()).toBe(200);
+    expect(state()).toBe(`CURRENT_SHA=${GOOD_B}\nPREVIOUS_SHA=${GOOD_A}\n`);
+  }, 290_000);
+
+  it("rolls back to an earlier release without running migrations or seeds", () => {
+    const before = events().length;
+    const { status, output } = rollback(GOOD_A);
+    expect(output).toContain(`Rolled back to ${GOOD_A}`);
+    expect(status).toBe(0);
+    expect(events().slice(before)).toEqual([`worker:start ${GOOD_A}`]);
+    expect(serviceImages().app).toBe(`perfume-shop-stub:${GOOD_A}`);
+    expect(state()).toBe(`CURRENT_SHA=${GOOD_A}\nPREVIOUS_SHA=${GOOD_B}\n`);
+  }, 290_000);
+
+  it("refuses a deploy while another deploy or rollback holds the lock", async () => {
+    const holder = spawn("flock", ["-n", join(stateDir, "deploy.lock"), "sleep", "60"], { detached: true });
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    try {
+      const { status, output } = deploy(GOOD_B);
+      expect(status).not.toBe(0);
+      expect(output).toContain("already in progress");
+      expect(serviceImages().app).toBe(`perfume-shop-stub:${GOOD_A}`);
+      expect(state()).toBe(`CURRENT_SHA=${GOOD_A}\nPREVIOUS_SHA=${GOOD_B}\n`);
+    } finally {
+      process.kill(-holder.pid!);
+    }
+  }, 60_000);
+
+  it("reports release status with backup and monitoring warnings", () => {
+    const { status, output } = justRecipe("release-status");
+    expect(status).toBe(0);
+    expect(output).toContain(`CURRENT_SHA=${GOOD_A}`);
+    expect(output).toContain(`PREVIOUS_SHA=${GOOD_B}`);
+    expect(output.toLowerCase()).toContain("backup");
+    expect(output).toContain("GlitchTip is not running");
+  }, 120_000);
+
+  it("reports a failed revert distinctly", () => {
+    writeFileSync(join(stateDir, "release.env"), `CURRENT_SHA=${MISSING}\nPREVIOUS_SHA=\n`);
+    const { status, output } = deploy(UNREADY_2);
+    expect(status).not.toBe(0);
+    expect(output).toContain("REVERT FAILED");
+    writeFileSync(join(stateDir, "release.env"), `CURRENT_SHA=${GOOD_A}\nPREVIOUS_SHA=${GOOD_B}\n`);
+  }, 290_000);
+
+  it("prunes old release images but keeps the current and previous ones", () => {
+    expect(imageExists(FAIL_MIGRATE)).toBe(true);
+    expect(imageExists(UNREADY)).toBe(true);
+    const { status } = justRecipe("prune-images");
+    expect(status).toBe(0);
+    expect(imageExists(FAIL_MIGRATE)).toBe(false);
+    expect(imageExists(UNREADY)).toBe(false);
+    expect(imageExists(GOOD_A)).toBe(true);
+    expect(imageExists(GOOD_B)).toBe(true);
+  }, 120_000);
 });

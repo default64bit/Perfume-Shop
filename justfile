@@ -142,48 +142,95 @@ predeploy-check:
     @echo "Pre-deploy checks passed. No production migrations or seeds were run."
 
 # VPS deploy of a CI-built release: `just deploy <40-char-commit-sha>`. Never builds images on the host.
-# Missing external backup configuration is visible but never blocks deployment.
-# Test seams (used only by the dry-run test): DEPLOY_COMPOSE_FILE, DEPLOY_SERVICES, DEPLOY_PROFILE_ARGS,
-# DEPLOY_SKIP_MONITORING, DEPLOY_STATE_DIR, VERIFY_SITE_URL.
+# Jobs (migrate, seed, storage-init) run before any container is switched; a failure there aborts with the old
+# release still running. A failure after the switch reverts app and worker to the previous release. The database
+# is never rolled back. Missing external backup configuration is visible but never blocks deployment.
 deploy sha:
     #!/usr/bin/env bash
-    set -euo pipefail
+    set -Eeuo pipefail
+    source scripts/ops/release-lib.sh
     step="guard"
     trap 'echo "DEPLOY FAILED at step: ${step}" >&2' ERR
-    fail() { echo "$1" >&2; exit 1; }
-    [[ "{{sha}}" =~ ^[0-9a-f]{40}$ ]] || fail "Deploy requires the full 40-character lowercase commit SHA of a CI-built release"
-    [ "${APP_ENV:-}" = "production" ] || fail "Refusing deploy unless APP_ENV=production is explicitly set"
-    [ "${DEPLOY_APPROVED:-}" = "YES" ] || fail "Refusing deploy unless DEPLOY_APPROVED=YES is explicitly set after CI checks passed"
-    [ -n "${SITE_DOMAIN:-}" ] && [ "${SITE_DOMAIN}" != "shop.example.com" ] || fail "Set SITE_DOMAIN to the real production hostname before enabling Caddy/HTTPS"
-    [ -n "${MEDIA_DOMAIN:-}" ] && [ "${MEDIA_DOMAIN}" != "media.example.com" ] && [ -n "${ERRORS_DOMAIN:-}" ] && [ "${ERRORS_DOMAIN}" != "errors.example.com" ] || fail "Set real MEDIA_DOMAIN and ERRORS_DOMAIN values before production deploy"
-    [ -n "${ACME_EMAIL:-}" ] && [ "${ACME_EMAIL}" != "admin@example.com" ] || fail "Set ACME_EMAIL for Let's Encrypt certificate notifications"
-    [ "${NUXT_PUBLIC_SITE_URL:-}" = "https://${SITE_DOMAIN}" ] || fail "Set NUXT_PUBLIC_SITE_URL=https://${SITE_DOMAIN} in production .env"
-    [ "${NUXT_PUBLIC_MEDIA_BASE_URL:-}" = "https://${MEDIA_DOMAIN}/${NUXT_S3_PUBLIC_BUCKET:-perfume-public}" ] || fail "Set NUXT_PUBLIC_MEDIA_BASE_URL=https://${MEDIA_DOMAIN}/${NUXT_S3_PUBLIC_BUCKET:-perfume-public} in production .env"
-    state_dir="${DEPLOY_STATE_DIR:-.deploy}"
-    state_file="${state_dir}/release.env"
-    previous_sha=""
-    if [ -f "${state_file}" ]; then previous_sha="$(. "${state_file}"; echo "${CURRENT_SHA:-}")"; fi
+    rl_guards "{{sha}}"
+    step="lock"; rl_lock
+    previous_sha="$(rl_current_sha)"
     export APP_IMAGE_TAG="{{sha}}"
-    services="${DEPLOY_SERVICES:-app notification-worker caddy}"
-    profiles="--profile edge"
-    if [ "${DEPLOY_PROFILE_ARGS+set}" = "set" ]; then profiles="${DEPLOY_PROFILE_ARGS}"; fi
     step="backup-status"; just backup-status
-    step="pull images"; docker compose --profile ops pull app notification-worker migrate seed storage-init
-    step="verify images"; docker compose --profile ops config --images app notification-worker migrate seed storage-init | sort -u | xargs -r -n1 docker image inspect > /dev/null
+    step="pull images"; docker compose --profile ops pull ${release_image_services}
+    step="verify images"; rl_verify_images
     step="migrate"; docker compose --profile ops run --rm migrate
     step="seed"; docker compose --profile ops run --rm seed
     step="storage-init"; docker compose --profile ops run --rm storage-init
-    step="start release"; docker compose ${profiles} up -d --no-build --wait --wait-timeout 180 ${services}
-    if [ "${DEPLOY_SKIP_MONITORING:-}" != "1" ]; then just monitoring-up; fi
-    step="verify"; docker compose ps; node scripts/ops/verify-deployment.mjs
-    step="record release"
-    mkdir -p "${state_dir}"
-    printf 'CURRENT_SHA=%s\nPREVIOUS_SHA=%s\n' "{{sha}}" "${previous_sha}" > "${state_file}.tmp" && mv "${state_file}.tmp" "${state_file}"
-    echo "Deployed {{sha}} (previous: ${previous_sha:-none})."
+    step="start release and verify"
+    trap - ERR
+    if rl_switch "{{sha}}" "${release_services}" \
+      && { [ "${DEPLOY_SKIP_MONITORING:-}" = "1" ] || just monitoring-up; } \
+      && rl_verify; then
+      rl_write_state "{{sha}}" "${previous_sha}"
+      echo "Deployed {{sha}} (previous: ${previous_sha:-none})."
+    else
+      echo "DEPLOY FAILED at step: ${step}" >&2
+      rl_revert "${previous_sha}" || true
+      exit 1
+    fi
 
-deploy-verify:
-    docker compose ps
-    node scripts/ops/verify-deployment.mjs
+# Switch app and worker to an already-built release without running migrations or seeds.
+rollback sha:
+    #!/usr/bin/env bash
+    set -Eeuo pipefail
+    source scripts/ops/release-lib.sh
+    step="guard"
+    trap 'echo "ROLLBACK FAILED at step: ${step}" >&2' ERR
+    rl_guards "{{sha}}"
+    step="lock"; rl_lock
+    live_sha="$(rl_current_sha)"
+    export APP_IMAGE_TAG="{{sha}}"
+    step="pull images"; docker compose --profile ops pull ${release_image_services}
+    step="verify images"; rl_verify_images
+    step="switch and verify"
+    trap - ERR
+    if rl_switch "{{sha}}" "${revert_services}" && rl_verify; then
+      rl_write_state "{{sha}}" "${live_sha}"
+      echo "Rolled back to {{sha}} (was: ${live_sha:-none}). No migrations or seeds were run."
+    else
+      echo "ROLLBACK FAILED at step: ${step}" >&2
+      rl_revert "${live_sha}" || true
+      exit 1
+    fi
+
+# Current/previous release, container health, and backup/monitoring warnings.
+release-status:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    source scripts/ops/release-lib.sh
+    if [ -f "${state_file}" ]; then
+      echo "Release state (${state_file}):"; cat "${state_file}"
+    else
+      echo "No release recorded yet (${state_file} does not exist)."
+    fi
+    docker compose ps || true
+    just backup-status || true
+    if ! docker compose ps --status running --services | grep -qx glitchtip; then
+      echo "WARNING: GlitchTip is not running; error tracking is unavailable (the shop is unaffected)."
+    fi
+
+# Remove release images that are neither the current nor the previous release. In-use images are never removed.
+prune-images:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source scripts/ops/release-lib.sh
+    [ -f "${state_file}" ] || rl_fail "No release recorded in ${state_file}; refusing to prune without knowing which releases to keep"
+    keep_current="$(. "${state_file}"; echo "${CURRENT_SHA:-}")"
+    keep_previous="$(. "${state_file}"; echo "${PREVIOUS_SHA:-}")"
+    [ -n "${keep_current}" ] || rl_fail "State file has no current release; refusing to prune"
+    repo="${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}"
+    for image_repo in ${PRUNE_IMAGE_REPOS:-${repo}/app ${repo}/tools}; do
+      docker image ls "${image_repo}" --format '{{"{{"}}.Repository}}:{{"{{"}}.Tag}}' | while read -r ref; do
+        tag="${ref##*:}"
+        if [ "${tag}" = "${keep_current}" ] || [ "${tag}" = "${keep_previous}" ]; then continue; fi
+        docker rmi "${ref}" || echo "Skipped ${ref} (in use)"
+      done
+    done
 
 # Validate resolved Compose configuration without starting services.
 compose-check:
