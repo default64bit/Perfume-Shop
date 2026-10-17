@@ -17,10 +17,12 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: externalBaseUrl ? undefined : {
-    command: "corepack pnpm dev --host 127.0.0.1 --port 3000",
-    url: "http://127.0.0.1:3000/api/health/live",
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  webServer: externalBaseUrl
+    ? undefined
+    : {
+        command: "corepack pnpm dev --host 127.0.0.1 --port 3000",
+        url: "http://127.0.0.1:3000/api/health/live",
+        reuseExistingServer: !process.env.CI,
+        timeout: 120_000,
+      },
 });
