@@ -18,7 +18,11 @@ Use `just --list` to see commands. Important workflows:
 - `just db-types`: Nuxt generated types + `nuxt typecheck`. Drizzle types are inferred from schema definitions; there is no separate generated ORM client.
 - `just storage-ensure`: ensure configured RustFS buckets and public-media policy exist. This uses RustFS bootstrap/admin credentials and MUST NOT pass those credentials into the app service.
 - `just predeploy-check`: run migration-chain consistency, lint, typecheck, unit/integration tests, production build, and critical Playwright checks in CI or a non-production checkout. It is non-mutating and refuses `APP_ENV=production`.
-- `just deploy`: on the VPS, requires `APP_ENV=production`, `DEPLOY_APPROVED=YES`, real shop/media/errors domains, ACME email, and HTTPS-matching public URLs; reports backup readiness non-blockingly, builds selected commit images, runs application migration, versioned-seed, and storage-initialization jobs, starts/updates web, worker, and Caddy, attempts GlitchTip initialization/start separately on a best-effort basis, then verifies app liveness/readiness and the public storefront. It MUST NOT require `BACKUP_CONFIRMED` or a configured external backup destination. Run `just predeploy-check` in CI or a non-production checkout first.
+- `just deploy <sha>`: on the VPS, requires `APP_ENV=production`, `DEPLOY_APPROVED=YES`, real shop/media/errors domains, ACME email, HTTPS-matching public URLs and the full commit SHA of a CI-built release. It never builds images: it pulls the SHA-tagged GHCR images, runs migration/seed/storage-init jobs, switches web, worker and Caddy, verifies the release and records it, and automatically reverts web and worker to the previous release if verification fails. Backup readiness is reported non-blockingly and GlitchTip is best effort. It MUST NOT require a configured external backup destination. Run the CI gates first.
+- `just rollback <sha>`: switch web and worker to an earlier release without migrations or seeds. `just release-status`: current/previous release, container health, backup and monitoring warnings. `just prune-images`: remove old release images, keeping the current and previous ones.
+- `just dev` / `just dev-down` / `just logs [service]` / `just shell [service]` / `just dev-reset`: the whole development stack runs in Docker (see below). `dev-reset` is the only volume-destroying command; it requires `APP_ENV=local` and a typed confirmation.
+- See `vps-runbook.md` for first-time server bootstrap and operations.
+- `just compose-check`: validate the resolved dev and prod Compose configurations (no floating tags, loopback-only ports, log rotation, no prod `build:`, RustFS root credentials confined to RustFS/storage-init).
 
 The `just db-push-local` command is for disposable local prototyping only and requires `APP_ENV=local` to be explicitly set. It MUST NOT be used in staging/production and MUST NOT replace reviewed migrations. Direct `db:push` package scripts are intentionally omitted.
 
@@ -31,6 +35,15 @@ The `just db-push-local` command is for disposable local prototyping only and re
 5. `db:types` does not generate an ORM client; it prepares Nuxt type artifacts and typechecks inferred types from the source schema.
 
 `just db-prepare` MUST stop immediately if any step fails. It MUST NOT silently create migrations from unreviewed schema changes, delete data, reset volumes, or apply destructive schema changes.
+
+## Compose layout and development stack
+
+`compose.yaml` is the shared base. `compose.dev.yaml` and `compose.prod.yaml` are overlays selected by the single `stack` variable in the `justfile` (`dev` unless `APP_ENV=production`; `STACK` overrides). The `justfile` exports `COMPOSE_FILE`, so recipes never pass `-f`; raw `docker compose` outside `just` sees only the base file.
+
+- **dev overlay:** the app, worker and all one-shot jobs run from the `dev` image (`perfume-shop-dev:local`) as the unprivileged `node` user (`HOST_UID`/`HOST_GID`, default 1000), with the repository bind-mounted and `node_modules` in a named volume that the entrypoint keeps in sync with the lockfile. The app runs the Nuxt dev server with HMR. Database and storage preparation (`db-ensure`, `migrate`, `seed`, `storage-init`) and `db-types` run in containers, so no host Node is needed for the dev workflow; lint, typecheck and tests remain host/CI commands.
+- **prod overlay:** images are `ghcr.io/<owner>/perfume-shop/{app,tools}:<APP_IMAGE_TAG>` (override the repository with `APP_IMAGE_REPO`), there are no `build:` sections, and Caddy lives here.
+- **Release state:** `.deploy/release.env` (git-ignored, host-local) records `CURRENT_SHA` and `PREVIOUS_SHA`; `.deploy/deploy.lock` serializes deploys and rollbacks. It is not a source of truth for schema state.
+- **Deploy dry-run test:** `tests/integration/deploy-dry-run.test.ts` exercises `deploy`, `rollback`, the lock, status and pruning against a disposable Compose project with stub images; it is skipped when Docker is unavailable.
 
 ## Compose topology
 
@@ -49,13 +62,13 @@ A private bucket stores pending/draft assets. A public bucket stores only approv
 
 ## Production release order
 
-1. Build the immutable app/tooling images from a commit and the committed `pnpm-lock.yaml`.
+1. CI builds the immutable app/tooling images once from the commit and the committed `pnpm-lock.yaml` and pushes them to GHCR tagged with the commit SHA; the VPS only pulls them.
 2. Run lint, typecheck, unit/component tests, PostgreSQL integration tests, `drizzle-kit check`, build, dependency/security scanning, and critical Playwright/A11y flows.
 3. Run `just backup-status`. If the external destination is not configured, emit a non-blocking warning and continue; do not state that off-host backup/RPO/RTO targets are active. If configured, verify the latest PostgreSQL/RustFS backup and restore status.
 4. Run the one-shot migration container against the production database. Do not start a new app version if migration fails.
 5. Apply versioned seed changes and idempotently initialize RustFS buckets/policies; then update web and notification-worker containers.
 6. Wait for liveness/readiness checks; verify public pages, database connectivity, private-bucket access, notification-worker health, and critical auth/checkout/payment flows. The included deployment smoke script checks liveness, readiness (database + private-bucket access), and the public root; it does not replace the full E2E suite.
-7. Keep previous image tags available for rollback. Database changes must use expand/contract so rolling back the app does not require destructive schema rollback.
+7. Keep previous image tags available for rollback (`just prune-images` always keeps the current and previous release; `just rollback <sha>` can pull older ones from the registry). Database changes must use expand/contract so rolling back the app does not require destructive schema rollback.
 
 ## Backup readiness behavior
 

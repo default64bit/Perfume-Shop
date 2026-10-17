@@ -272,6 +272,17 @@ Confirmed by the product owner while generating the Drizzle schema; the full tec
 3. **Recipient name:** not captured. Saved addresses and order snapshots keep exactly the fields the specs enumerate (the purchaser's given/family name and the recipient phone). Recorded as a known gap; adding a recipient name later is an additive change.
 4. **Small defaults accepted:** `province` and `city` are free text (no reference lists are seeded); perfumes are never hard-deleted in v1 (archive only); a shopper may file a new cancellation request after a rejection; the active delivery destination is the latest pre-shipment correction, otherwise the checkout snapshot; policy and About bodies are stored as server-sanitized HTML; ordering positions (FAQ, images, detail rows) are not unique and are rewritten transactionally on reorder.
 
+### Round 19 — deployment workflow decisions (resolved 2026-10-17)
+
+Confirmed by the product owner while specifying `.specs/deployment/spec.md` (GitHub issue #1).
+
+1. **Development runs in Docker with HMR:** the whole stack, including the Nuxt dev server, runs as containers via `just dev`; no host-pnpm path is required.
+2. **Images are built in CI, not on the VPS:** GitHub Actions builds the runtime and tools images once per commit and pushes them to GHCR tagged with the commit SHA; production only pulls. This amends the earlier "build selected commit images on the VPS" wording in ADR-0020 and the local-development architecture doc.
+3. **Automatic revert on failed verification:** a failed post-deploy verification reverts web and worker to the previous release automatically; `just rollback <sha>` is the manual path. The database is never rolled back (expand/contract).
+4. **Single test seam:** the `justfile` command surface, tested via `compose-check` and a deploy/rollback dry-run against a disposable Compose project.
+
+Unconfirmed assumptions (owner may change): GHCR is the registry; one production environment on one VPS (no staging in v1); a brief app restart during the switch is acceptable; the release branch is `master`; release tags are `vX.Y.Z`.
+
 ## Implementation-readiness prerequisites (confirmed decisions and external selections)
 
 Only entries in the “Confirmed decisions” section are binding, and MUST NOT be reopened unless the owner explicitly changes them. The following are implementation-readiness tasks or explicitly deferred environment/provider selections, not unresolved product decisions and not permission to invent a business policy.

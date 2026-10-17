@@ -1,0 +1,65 @@
+# VPS runbook: first-time bootstrap and operations
+
+Audience: the operator of the single production VPS. Design background: ADR-0020 and `local-development-deployment.md`. Images are built by CI and pulled from GHCR; nothing is built on the server.
+
+## 1. Host prerequisites
+
+- Linux VPS with a public IPv4 address.
+- Docker Engine with the Compose plugin (`docker compose version` works).
+- `just` 1.43 or newer, `flock` (util-linux), `git`.
+- Node.js 24 with Corepack (the pinned pnpm 12 is activated by `corepack enable`). The deploy recipes run the smoke check and `backup-status` with host Node; they do not install dependencies.
+- Firewall: allow SSH, TCP 80, TCP 443 and UDP 443 only. PostgreSQL, the RustFS S3 API/console and the GlitchTip port are bound to loopback and must never be opened.
+
+## 2. DNS
+
+Point `SITE_DOMAIN`, `MEDIA_DOMAIN` and `ERRORS_DOMAIN` (three A records) at the VPS before the first deploy. Caddy requests Let's Encrypt certificates on first start and renews them automatically; certificate state lives in the `caddy-data`/`caddy-config` volumes, so do not delete those volumes.
+
+## 3. Checkout and configuration
+
+1. Clone the repository on the server and check out the commit/tag you will deploy (the checkout supplies the justfile, Compose files, Caddyfile and scripts; the application itself comes from the registry image).
+2. Create `.env` from `.env.example` with **production values**. Never commit it. Required at minimum: `APP_ENV=production`, database passwords and URLs (`POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `DATABASE_URL_DOCKER`, `DATABASE_ADMIN_URL_DOCKER`), `NUXT_SESSION_PASSWORD`, `NUXT_IP_HASH_SECRET`, `NUXT_REFUND_DESTINATION_ENCRYPTION_KEY` (base64 32 bytes), RustFS root keys (`RUSTFS_ACCESS_KEY`/`RUSTFS_SECRET_KEY`), the separate least-privilege app S3 identity (`NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY`), the three domains, `ACME_EMAIL`, `NUXT_PUBLIC_SITE_URL=https://<SITE_DOMAIN>`, `NUXT_PUBLIC_MEDIA_BASE_URL=https://<MEDIA_DOMAIN>/<public bucket>`, and `APP_HEALTH_URL`/`APP_READY_URL` (default loopback URLs are correct). Restrict the file (`chmod 600`).
+3. Production refuses placeholder domains/emails and a production SMS provider that is disabled or mock. The SMS vendor is still undecided (see the decision log), so a real production release remains blocked on that decision.
+4. Optional: `BACKUP_S3_*` for off-host backups. Leaving them blank only produces a warning.
+
+## 4. Registry access
+
+CI publishes `ghcr.io/<owner>/perfume-shop/app:<sha>` and `.../tools:<sha>` (owner path in lowercase). If the packages are private, create a token with `read:packages` only and run `docker login ghcr.io` on the server. Use a read-only credential; CI uses its own write token.
+
+## 5. First deploy
+
+Find the full 40-character commit SHA of a commit whose CI run and image publishing succeeded, then:
+
+```bash
+APP_ENV=production DEPLOY_APPROVED=YES just deploy <full-commit-sha>
+```
+
+The command is fail-fast and names the failing step. On a first deploy there is no previous release, so a failure after the switch cannot be auto-reverted and the command says so.
+
+After the first deploy:
+
+1. Provision the least-privilege S3 identity in RustFS (`storage-init` only creates buckets and the public-read policy). `/api/health/ready` returns 503 until the app identity can reach both buckets.
+2. Complete the one-time GlitchTip bootstrap (admin, project, DSNs) and keep registration disabled.
+3. Create the default admin through the environment-driven seed as documented in the decision log.
+
+## 6. Everyday operations
+
+| Task | Command |
+| --- | --- |
+| Deploy a release | `APP_ENV=production DEPLOY_APPROVED=YES just deploy <sha>` |
+| Revert to an earlier release (no migrations) | `APP_ENV=production DEPLOY_APPROVED=YES just rollback <sha>` |
+| Current/previous release, health, warnings | `just release-status` |
+| Free disk (keeps current and previous release) | `just prune-images` |
+| Logs | `just logs app` |
+
+Deploys and rollbacks take a lock and refuse to run concurrently. If a deploy fails after the switch the command restores the previous release automatically and exits non-zero; read its output for `Reverted to previous release` or `REVERT FAILED`. Database changes are never rolled back, which is why schema changes must follow expand/contract.
+
+## 7. Not yet verified (do not assume these work)
+
+These can only be proven on the real server and have not been exercised:
+
+- Let's Encrypt issuance and renewal for the three hostnames, and Caddy routing.
+- Firewall exposure: only 80/443 reachable externally.
+- Pulling from GHCR on the VPS, including package visibility and the read token.
+- GlitchTip initialization and DSN wiring.
+- Backups: no off-host destination is configured or restore-tested, so no RPO/RTO is claimed.
+- The real seed (`server/database/seed.ts`) and notification worker are not implemented yet; the deploy dry-run uses stub images and cannot prove seed idempotency or that deleted FAQs stay deleted.
