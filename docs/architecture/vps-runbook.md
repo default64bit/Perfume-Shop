@@ -2,6 +2,14 @@
 
 Audience: the operator of the single production VPS. Design background: ADR-0020 and `local-development-deployment.md`. Images are built by CI and pulled from GHCR; nothing is built on the server.
 
+## 0. GitHub setup (once, before the first release)
+
+1. Push `master`. The `CI` workflow runs on pull requests; `Release images` runs CI again on every push to `master` and on `vX.Y.Z` tags, then pushes `ghcr.io/<owner>/perfume-shop/{app,tools}:<full-sha>`. Watch the first run end to end: it has not been exercised on GitHub yet.
+2. Settings → Actions → General: allow GitHub Actions to run. The release job requests `packages: write` itself, so no repository-wide write default is needed (if your account/org restricts workflow permissions, allow it for this repository).
+3. Settings → Branches: protect `master` and require the CI jobs (`checks`, `integration`, `deploy-automation`, `security`) to pass before merging.
+4. After the first successful `Release images` run, open the repository's Packages, link the `app` and `tools` packages to the repository, and decide visibility (private packages need the read token in section 4).
+5. Release: merge to `master`, wait for `Release images`, copy the full commit SHA from the run, then deploy that SHA on the VPS (section 5). Tag `vX.Y.Z` to add a human-readable alias to the same images.
+
 ## 1. Host prerequisites
 
 - Linux VPS with a public IPv4 address.
@@ -39,7 +47,7 @@ After the first deploy:
 
 1. Provision the least-privilege S3 identity in RustFS (`storage-init` only creates buckets and the public-read policy). `/api/health/ready` returns 503 until the app identity can reach both buckets.
 2. Complete the one-time GlitchTip bootstrap (admin, project, DSNs) and keep registration disabled.
-3. Create the default admin through the environment-driven seed as documented in the decision log.
+3. The default super admin is created by the seed from `DEFAULT_ADMIN_PHONE` (and optional `DEFAULT_ADMIN_GIVEN_NAME`/`DEFAULT_ADMIN_FAMILY_NAME`) in `.env`. If the phone was blank during the first deploy, set it and re-run the deploy (or `docker compose --profile ops run --rm seed`); the seed creates the admin once and never changes it afterwards.
 
 ## 6. Everyday operations
 
@@ -62,4 +70,5 @@ These can only be proven on the real server and have not been exercised:
 - Pulling from GHCR on the VPS, including package visibility and the read token.
 - GlitchTip initialization and DSN wiring.
 - Backups: no off-host destination is configured or restore-tested, so no RPO/RTO is claimed.
-- The real seed (`server/database/seed.ts`) and notification worker are not implemented yet; the deploy dry-run uses stub images and cannot prove seed idempotency or that deleted FAQs stay deleted.
+- The deploy dry-run uses stub images. Seed idempotency and the notification outbox are covered by the PostgreSQL integration tests instead (`seed.test.ts`, `notification-outbox.test.ts`); a real deploy has not been run.
+- Provisioning the least-privilege RustFS application identity is still manual and unsolved (see section 5). Until it exists `/api/health/ready` returns 503, the app container is unhealthy, and `just deploy` fails its health wait.
