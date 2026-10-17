@@ -46,7 +46,7 @@ db-generate name="schema-change":
 
 # Check migration-chain consistency without changing the schema.
 db-check:
-    docker compose run --rm --no-deps app corepack pnpm db:check
+    DATABASE_URL="${DATABASE_URL:-postgres://check:check@localhost:5432/check}" corepack pnpm db:check
 
 # Apply committed pending migrations only. Safe to repeat; not an auto-generation command.
 db-migrate:
@@ -128,6 +128,21 @@ playwright-install:
 
 build:
     corepack pnpm build
+
+# Compose validation tests and the deploy/rollback dry-run (needs Docker).
+test-compose:
+    corepack pnpm exec vitest run tests/integration/compose-check.test.ts
+
+test-deploy-dry-run:
+    corepack pnpm exec vitest run tests/integration/deploy-dry-run.test.ts
+
+# Dependency vulnerability audit (fails on high or critical advisories).
+audit:
+    corepack pnpm audit --audit-level high
+
+# Scan the working tree and git history for committed secrets (runs gitleaks in Docker).
+secret-scan:
+    docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.28.0 git /repo --config /repo/.gitleaks.toml --redact --no-banner
 
 predeploy-check:
     @if [ "${APP_ENV:-}" = "production" ]; then echo "Run predeploy-check in CI or a non-production checkout, never on the production host"; exit 1; fi
