@@ -2,6 +2,20 @@
 
 These instructions apply to every coding agent working in this repository.
 
+## Agent skills
+
+### Issue tracker
+
+Issues live as GitHub Issues on `default64bit/Perfume-Shop`; use the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default canonical labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `CONTEXT.md` (glossary), `.specs/decision-log.md` (confirmed product decisions), and `docs/adr/` (accepted technical ADRs). See `docs/agents/domain.md`.
+
 ## Before touching code
 
 Read the following, in this order:

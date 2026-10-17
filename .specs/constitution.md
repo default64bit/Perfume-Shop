@@ -277,24 +277,24 @@ Detailed requirements live in `.specs/shop-content/spec.md` and `.specs/notifica
 
 ## Technology Stack (locked for v1)
 
-| Concern              | Choice                                                                                                           |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Language             | TypeScript for the whole project, including Nitro server code                                                    |
-| Framework            | Nuxt. v1 API is Nitro. The browser calls only the shop origin                                                    |
-| Public API           | Same-origin `/api/v1/...`, implemented by Nuxt Nitro in v1                                                     |
-| Data fetching        | Vue Query (`@tanstack/vue-query`)                                                                                |
-| Database             | PostgreSQL via Drizzle ORM                                                                                            |
-| Validation           | Zod, on Nitro inputs and on specified interfaces                                                                 |
-| Internationalization | Nuxt i18n                                                                                                        |
-| Auth                 | `nuxt-auth-utils`, server-side sessions                                                                          |
-| UI components        | shadcn-vue via `shadcn-nuxt` (Reka UI underneath)                                                                |
-| Styling              | Tailwind CSS, mobile-first, CSS-variable design tokens imported from Figma                                       |
-| Design source        | Figma, through the Figma MCP server                                                                              |
-| Client state         | Pinia stores for shared client state                                                                             |
-| Frontend structure   | Nuxt composables for reused logic; Suspense per data region                                                      |
+| Concern              | Choice                                                                                                   |
+| -------------------- | -------------------------------------------------------------------------------------------------------- |
+| Language             | TypeScript for the whole project, including Nitro server code                                            |
+| Framework            | Nuxt. v1 API is Nitro. The browser calls only the shop origin                                            |
+| Public API           | Same-origin `/api/v1/...`, implemented by Nuxt Nitro in v1                                               |
+| Data fetching        | Vue Query (`@tanstack/vue-query`)                                                                        |
+| Database             | PostgreSQL via Drizzle ORM                                                                               |
+| Validation           | Zod, on Nitro inputs and on specified interfaces                                                         |
+| Internationalization | Nuxt i18n                                                                                                |
+| Auth                 | `nuxt-auth-utils`, server-side sessions                                                                  |
+| UI components        | shadcn-vue via `shadcn-nuxt` (Reka UI underneath)                                                        |
+| Styling              | Tailwind CSS, mobile-first, CSS-variable design tokens imported from Figma                               |
+| Design source        | Figma, through the Figma MCP server                                                                      |
+| Client state         | Pinia stores for shared client state                                                                     |
+| Frontend structure   | Nuxt composables for reused logic; Suspense per data region                                              |
 | Payments             | One v1 gateway behind the payment-provider interface (Principle V); details in `.specs/payments/spec.md` |
-| Hosting              | Self-hosted Docker container(s) on a VPS                                                                         |
-| Testing              | Vitest (unit and server routes), Playwright (end to end)                                                         |
+| Hosting              | Self-hosted Docker container(s) on a VPS                                                                 |
+| Testing              | Vitest (unit and server routes), Playwright (end to end)                                                 |
 
 Changing anything in this table is a constitution amendment, not a per-feature
 decision made in passing.
@@ -366,7 +366,6 @@ this constitution.
 
 **Version**: 3.5.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-10-16
 
-
 ## Additional v1 domain contracts
 
 - `.specs/cart/spec.md` is authoritative for browser-local cart semantics; `.specs/wallet/spec.md` defines wallet balances, holds, adjustments, and top-ups; `.specs/discounts/spec.md` defines discount calculations and reservations; `.specs/payments/spec.md` and ADR-0021 define provider abstraction and payment verification. Orders must call these contracts rather than duplicate business rules.
@@ -374,13 +373,11 @@ this constitution.
 - V1 refunds are full-only. Wallet refunds are idempotent ledger credits; external bank card/IBAN transfers are performed manually by an authorized admin, and the order reaches `refunded` only once the transfer is recorded as complete.
 - Every payment-provider outcome is normalized. Only verified success matched to the persisted payment attempt, amount, and order/user may settle. Unknown or late results are reconciled manually; do not automatically fulfill expired/cancelled orders or add automatic provider polling/retries. The shopper may initiate up to three redirects per order; every newly initiated redirect extends the deadline by 10 minutes, while automatic verification retries remain forbidden.
 
-
 ## Public content and notification contracts
 
 - `.specs/shop-content/spec.md` owns the limited bilingual About, FAQ, policy, contact, and social configuration behavior. The homepage layout/order is fixed; do not implement a general page builder.
 - `.specs/notifications/spec.md` owns customer order SMS, admin in-system notification queues, and Telegram Bot subscriptions. OTP stays in `.specs/authentication/spec.md`. Notification transport must not control or roll back domain state.
 - All new Telegram subscriptions must verify the sender owns the shared phone contact and that the canonical phone maps to an active admin account. A typed phone alone cannot authorize subscription.
-
 
 ## Runtime operations addendum (v1)
 
