@@ -1,75 +1,151 @@
-# Nuxt Minimal Starter
+# Perfume Shop
 
-Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
+Persian/English perfume storefront and admin panel (Nuxt 4, PostgreSQL + Drizzle, RustFS object storage). Iran-only v1.
 
-## Setup
+Product rules live in `.specs/` (start with `.specs/constitution.md` and `.specs/decision-log.md`); architecture and ADRs live in `docs/`. This README covers **running the project in development and deploying it to production**. Deeper operational detail: [docs/architecture/vps-runbook.md](docs/architecture/vps-runbook.md), [docs/architecture/local-development-deployment.md](docs/architecture/local-development-deployment.md), [ADR-0020](docs/adr/0020-ci-cd-and-deployment.md).
 
-Make sure to install dependencies:
+## How it fits together
 
-```bash
-# npm
-npm install
+- Everything runs in Docker via **Docker Compose**, driven only by **`just`** recipes (run `just` to list them). You never pass `-f` flags: the justfile selects the right Compose files.
+- Compose is split into a shared base (`compose.yaml`) plus a **dev** overlay (`compose.dev.yaml`) and a **prod** overlay (`compose.prod.yaml`). The stack is `dev` unless `APP_ENV=production`.
+- **Development** runs the Nuxt dev server (with hot reload) in a container with your source bind-mounted.
+- **Production** never builds on the server. GitHub Actions builds the images once per commit, pushes them to GitHub Container Registry (GHCR) tagged with the full commit SHA, and the server runs `just deploy <sha>` to pull and switch to that exact release.
 
-# pnpm
-pnpm install
+Services: `app` (Nuxt), `notification-worker`, `postgres`, `rustfs` (S3 storage), `glitchtip` (optional error tracking), `caddy` (production HTTPS reverse proxy only).
 
-# yarn
-yarn install
+---
 
-# bun
-bun install
-```
+## Development mode
 
-## Development Server
+### Prerequisites
 
-Start the development server on `http://localhost:3000`:
+- Docker Engine with the Compose plugin, and [`just`](https://github.com/casey/just) 1.43+.
+- Nothing else for running the app: Node and pnpm are **not** required on your machine for the dev workflow. (Node 24 + Corepack is only needed to run `lint`, `typecheck`, `test` and `build` directly on the host; the pinned pnpm is activated with `corepack enable`.)
 
-```bash
-# npm
-npm run dev
-
-# pnpm
-pnpm dev
-
-# yarn
-yarn dev
-
-# bun
-bun run dev
-```
-
-## Production
-
-Build the application for production:
+### First run
 
 ```bash
-# npm
-npm run build
-
-# pnpm
-pnpm build
-
-# yarn
-yarn build
-
-# bun
-bun run build
+cp .env.example .env
 ```
 
-Locally preview production build:
+Edit `.env` and replace the placeholders. At minimum for development: `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, the two database URLs (`DATABASE_URL_DOCKER`, `DATABASE_ADMIN_URL_DOCKER`, which use the host name `postgres`), `NUXT_SESSION_PASSWORD` and `NUXT_IP_HASH_SECRET` (32+ random characters each), `NUXT_REFUND_DESTINATION_ENCRYPTION_KEY` (`openssl rand -base64 32`), `RUSTFS_ACCESS_KEY`/`RUSTFS_SECRET_KEY`, `NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY`, and `DEFAULT_ADMIN_PHONE` (the Iranian mobile number of the first super admin, e.g. `09123456789`). Keep `APP_ENV=local`. `.env` is git-ignored; never commit it.
+
+Then start everything:
 
 ```bash
-# npm
-npm run preview
-
-# pnpm
-pnpm preview
-
-# yarn
-yarn preview
-
-# bun
-bun run preview
+just dev
 ```
 
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
+This is safe to repeat. It starts PostgreSQL and RustFS, creates the database if missing, applies committed migrations, runs the versioned seeds (permissions, `super` role, bottle sizes, default admin), creates the storage buckets, then starts the `app` and `notification-worker` containers. The app is at <http://127.0.0.1:3000> (change with `APP_HOST_PORT`). Editing files on your machine hot-reloads in the container.
+
+The first run builds the dev image and installs dependencies, so allow a couple of minutes. `GlitchTip` (error tracking) is best effort: if it cannot start you only see a warning.
+
+### Everyday commands
+
+| Task | Command |
+| --- | --- |
+| Start / update the whole dev stack | `just dev` |
+| Stop containers (keeps database, storage, node_modules) | `just dev-down` |
+| Follow logs (optionally for one service) | `just logs app` |
+| Shell inside a container | `just shell app` |
+| Create a migration after changing the Drizzle schema | `just db-generate <name>`, then **review the SQL and commit it** |
+| Apply pending migrations / seeds | `just db-migrate` / `just db-seed` |
+| Wipe all local data and volumes (**destructive**, needs `APP_ENV=local` and a typed confirmation) | `just dev-reset` |
+
+Quality gates run on the host (they need Node 24 + Corepack): `just ci-install`, `just lint`, `just typecheck`, `just test`, `just test-integration` (set `TEST_DATABASE_ADMIN_URL` to a disposable PostgreSQL superuser URL, otherwise the database tests are skipped), `just build`, `just test-e2e`, and `just compose-check`. `just predeploy-check` runs them all together and refuses to run with `APP_ENV=production`.
+
+### Known limitation (dev and prod)
+
+`/api/health/ready` currently returns **503** and the `app` container reports *unhealthy* until the least-privilege RustFS application identity (`NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY`) is created in RustFS. Provisioning it is not automated yet. The app still serves pages in development; `/api/health/live` returns 200.
+
+---
+
+## Production deployment
+
+Production targets a single Linux VPS. The flow is: **merge to `master` → CI builds images → you deploy that commit's SHA on the server.**
+
+### 1. One-time GitHub setup
+
+1. Push the repository to GitHub. Workflows live in `.github/workflows/`: `ci.yml` (runs on pull requests and is reused by releases) and `release-images.yml` (runs on pushes to `master` and on `vX.Y.Z` tags).
+2. Settings → Actions → General: allow Actions. The release job asks for `packages: write` itself.
+3. Settings → Branches: protect `master` and require the CI jobs (`checks`, `integration`, `deploy-automation`, `security`).
+4. After the first successful *Release images* run, link the `app` and `tools` packages to the repository and choose their visibility. Private packages need a read token on the server (step 4 below).
+
+### 2. One-time server setup
+
+- A Linux VPS with Docker Engine + Compose plugin, `just` 1.43+, `flock` (util-linux), `git`, and Node 24 with Corepack (the deploy recipes use host Node for the smoke check and backup status; they do not install dependencies).
+- Firewall: allow SSH, TCP 80, TCP 443 and UDP 443 only. PostgreSQL, RustFS and GlitchTip ports are bound to loopback and must never be exposed.
+- DNS: point three hostnames at the VPS before the first deploy: the shop (`SITE_DOMAIN`), public media (`MEDIA_DOMAIN`) and error tracking (`ERRORS_DOMAIN`). Caddy obtains and renews Let's Encrypt certificates automatically; keep its Docker volumes.
+- Clone the repository on the server and check out the commit or tag you will deploy. The checkout supplies the justfile, Compose files, Caddyfile and scripts; the application itself comes from the registry image.
+
+### 3. Production `.env`
+
+Create `.env` on the server from `.env.example` with **real, unique secrets** and `chmod 600` it. Differences from development:
+
+- `APP_ENV=production`.
+- Real values for `SITE_DOMAIN`, `MEDIA_DOMAIN`, `ERRORS_DOMAIN`, `ACME_EMAIL`, and matching URLs: `NUXT_PUBLIC_SITE_URL=https://<SITE_DOMAIN>` and `NUXT_PUBLIC_MEDIA_BASE_URL=https://<MEDIA_DOMAIN>/<public bucket>`. Placeholder domains/emails make `deploy` refuse to run.
+- Strong database, RustFS root and application S3 credentials. RustFS root credentials are used only by RustFS and the storage-init job, never by the app.
+- `DEFAULT_ADMIN_PHONE` for the first super admin (created once by the seed; later changes never modify it).
+- A real SMS provider. Production refuses a disabled or mock SMS adapter, and the vendor is still undecided, so a customer-facing release is blocked on that decision.
+- Optional: `BACKUP_S3_*` for off-host backups. Blank values only print a warning.
+
+### 4. Registry access (only if the packages are private)
+
+Create a GitHub token with `read:packages` only and log in on the server:
+
+```bash
+docker login ghcr.io
+```
+
+### 5. Release and deploy
+
+1. Merge your change to `master`. Wait for the **Release images** workflow to go green; it pushes `ghcr.io/<owner>/perfume-shop/app:<full-sha>` and `.../tools:<full-sha>`. Copy the full 40-character commit SHA. (Tagging `vX.Y.Z` adds a readable alias to the same images.)
+2. On the server:
+
+```bash
+APP_ENV=production DEPLOY_APPROVED=YES just deploy <full-commit-sha>
+```
+
+`deploy` runs these steps and names the failing one if anything breaks:
+
+1. Guards: production mode, approval flag, real domains and URLs, a full SHA.
+2. Takes a lock so two deploys can't run at once.
+3. Prints a non-blocking warning if off-host backups are not configured.
+4. Pulls the SHA-tagged images and checks they exist locally.
+5. Runs the one-shot jobs **before** touching the running release: database migrations, seeds, storage initialization. If one fails, the old release keeps serving.
+6. Switches the app, worker and Caddy to the new release and waits for container health.
+7. Runs the smoke checks (liveness, readiness, public storefront) and records the release.
+
+If anything fails after the switch, the app and worker are **automatically reverted** to the previous release and re-verified; the command still exits non-zero and says whether the revert worked. The database is never rolled back, which is why schema changes follow expand/contract.
+
+### 6. Operating production
+
+| Task | Command |
+| --- | --- |
+| Switch back to an earlier release (no migrations or seeds) | `APP_ENV=production DEPLOY_APPROVED=YES just rollback <sha>` |
+| Current/previous release, container health, backup and monitoring warnings | `just release-status` |
+| Free disk space (always keeps the current and previous release) | `just prune-images` |
+| Follow logs | `just logs app` |
+
+Release state is kept in `.deploy/release.env` on the server (git-ignored).
+
+### 7. First-deploy follow-ups and caveats
+
+- **Readiness:** as noted above, `/api/health/ready` stays 503 until the RustFS application identity is provisioned, which also makes the deploy's health wait fail. This must be solved before the first real deploy.
+- **GlitchTip:** complete the one-time admin/project bootstrap and set the DSNs; keep registration disabled.
+- **Not yet verified on a real server:** Let's Encrypt issuance, firewall exposure, pulling from GHCR on the VPS, GlitchTip, and backups. See the "Not yet verified" list in the [runbook](docs/architecture/vps-runbook.md) and do not assume these work until you have tried them.
+
+---
+
+## Project layout
+
+| Path | Purpose |
+| --- | --- |
+| `app/` | Nuxt application (pages, components, composables) |
+| `server/` | Nitro API, database schema/migrations/seeds, notification worker |
+| `shared/` | Constants shared by app and server |
+| `.specs/` | Feature specs and the decision log (source of truth for behavior) |
+| `docs/` | ADRs, architecture notes, VPS runbook |
+| `compose*.yaml`, `Dockerfile`, `Caddyfile`, `justfile` | Container and deployment definitions |
+| `.github/workflows/` | CI and image publishing |
+| `tests/` | Unit and integration tests (including the deploy dry-run) |
