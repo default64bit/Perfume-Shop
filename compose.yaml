@@ -121,8 +121,17 @@ services:
       NUXT_S3_PUBLIC_BUCKET: ${NUXT_S3_PUBLIC_BUCKET:-perfume-public}
       NUXT_REFUND_DESTINATION_ENCRYPTION_KEY: ${NUXT_REFUND_DESTINATION_ENCRYPTION_KEY:?Set NUXT_REFUND_DESTINATION_ENCRYPTION_KEY in .env}
       NUXT_SMS_PROVIDER: ${NUXT_SMS_PROVIDER:-disabled}
+      NUXT_APP_ENV: ${APP_ENV:-production}
       NUXT_TELEGRAM_BOT_TOKEN: ${NUXT_TELEGRAM_BOT_TOKEN:-}
       NUXT_TELEGRAM_WEBHOOK_SECRET: ${NUXT_TELEGRAM_WEBHOOK_SECRET:-}
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - test -n "$$(find /tmp/worker-heartbeat -mmin -2 2>/dev/null)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
     depends_on:
       postgres:
         condition: service_healthy
@@ -161,6 +170,9 @@ services:
     - db:seed
     environment:
       DATABASE_URL: ${DATABASE_URL_DOCKER:?Set DATABASE_URL_DOCKER in .env}
+      DEFAULT_ADMIN_PHONE: ${DEFAULT_ADMIN_PHONE:-}
+      DEFAULT_ADMIN_GIVEN_NAME: ${DEFAULT_ADMIN_GIVEN_NAME:-}
+      DEFAULT_ADMIN_FAMILY_NAME: ${DEFAULT_ADMIN_FAMILY_NAME:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -218,7 +230,7 @@ services:
         max-size: 10m
         max-file: '5'
   glitchtip:
-    image: ${GLITCHTIP_IMAGE:-glitchtip/glitchtip:v6.2.6}
+    image: ${GLITCHTIP_IMAGE:-glitchtip/glitchtip:6.2.6}
     restart: unless-stopped
     environment:
       DATABASE_URL: ${GLITCHTIP_DATABASE_URL_DOCKER:-}

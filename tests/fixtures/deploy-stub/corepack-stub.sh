@@ -8,5 +8,5 @@ if [ "$behavior" = "fail-migrate" ] && [ "$script" = "db:migrate" ]; then
   echo "stub migration failure" >&2
   exit 1
 fi
-if [ "$script" = "worker:start" ]; then exec sleep infinity; fi
+if [ "$script" = "worker:start" ]; then while true; do touch /tmp/worker-heartbeat; sleep 5; done; fi
 exit 0

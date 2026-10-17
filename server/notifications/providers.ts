@@ -1,0 +1,58 @@
+import type { Locale } from "../../shared/constants/database-enums";
+
+// Result of one delivery attempt. `category` is the only failure detail ever persisted: never provider messages,
+// recipients, tokens or credentials.
+export type DeliveryResult = { ok: true } | { ok: false; permanent: boolean; category: string };
+
+export interface SmsMessage {
+  eventKey: string;
+  locale: Locale;
+  recipient: string;
+  /** At most three provider-template token values, in the configured order. Never an OTP code. */
+  tokens: string[];
+}
+
+/** Stable provider-agnostic contract; the vendor (or a future in-house renderer) is chosen by configuration. */
+export interface SmsProvider {
+  send(message: SmsMessage): Promise<DeliveryResult>;
+}
+
+export interface TelegramMessage {
+  eventKey: string;
+  locale: Locale | null;
+  chatId: string;
+  tokens: string[];
+}
+
+export interface TelegramSender {
+  send(message: TelegramMessage): Promise<DeliveryResult>;
+}
+
+const notConfigured = (): DeliveryResult => ({ ok: false, permanent: true, category: "channel_not_configured" });
+
+export const disabledSmsProvider: SmsProvider = { send: async () => notConfigured() };
+export const disabledTelegramSender: TelegramSender = { send: async () => notConfigured() };
+
+/** Local/test adapter: accepts every message and logs only the semantic event key, never recipient or tokens. */
+export function createMockSmsProvider(log: (line: Record<string, unknown>) => void): SmsProvider {
+  return {
+    send: async (message) => {
+      log({ event: "mock_sms_accepted", eventKey: message.eventKey, locale: message.locale });
+      return { ok: true };
+    },
+  };
+}
+
+export function resolveSmsProvider(
+  name: string | undefined,
+  appEnv: string | undefined,
+  log: (line: Record<string, unknown>) => void,
+): SmsProvider {
+  const selected = (name || "disabled").trim();
+  if (appEnv === "production" && (selected === "disabled" || selected === "mock")) {
+    throw new Error("A real SMS provider must be configured in production; disabled/mock adapters are not allowed.");
+  }
+  if (selected === "disabled") return disabledSmsProvider;
+  if (selected === "mock") return createMockSmsProvider(log);
+  throw new Error(`Unknown NUXT_SMS_PROVIDER "${selected}". The vendor adapter has not been selected yet.`);
+}
