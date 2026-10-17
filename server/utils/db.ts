@@ -6,7 +6,7 @@ let _db: ReturnType<typeof createDb> | undefined;
 
 function createDb() {
   const pool = new Pool({ connectionString: useRuntimeConfig().databaseUrl });
-  return drizzle(pool, { schema });
+  return drizzle(pool, { schema, casing: "snake_case" });
 }
 
 export const useDb = () => (_db ??= createDb());

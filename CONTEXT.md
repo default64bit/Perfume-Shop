@@ -46,6 +46,10 @@ _Avoid_: trending, favorite
 A perfume's standing from the all-time number of bottle lines in orders with verified successful payment that have not been fully refunded. This is a bottle-quantity metric, not merely the number of orders containing the perfume. Ties use most recent qualifying paid order, publication timestamp descending, then slug ascending.
 _Avoid_: most seller
 
+**Visitor ID**:
+A random anonymous identifier stored in the browser and used only to deduplicate Popular events. It identifies a browser, never a person or account, and is not a Guest or Logged-in user.
+_Avoid_: user ID, device fingerprint, session ID
+
 **Favorite**:
 A perfume a logged-in user has saved.
 _Avoid_: wishlist, like
@@ -107,6 +111,22 @@ _Avoid_: shipping rate, postage
 **Gift wrap**:
 Optional paid wrapping of an order. An authorized admin configures the fee, and the fee is added to the order total when selected. The exact fee is snapshotted on the order. Discount codes apply only to merchandise subtotal and do not discount gift wrapping or delivery.
 _Avoid_: packaging fee
+
+**Payment intent**:
+One thing to be paid through the gateway: either the gateway remainder of one pending order or one wallet top-up. It owns the payment deadline and the count of shopper-initiated redirects (at most three). A wallet-only order has no payment intent. A user may have several top-up intents open at once.
+_Avoid_: payment session, checkout session
+
+**Payment attempt**:
+One shopper-initiated redirect to the gateway under a payment intent, identified by the gateway's authority. Only the latest attempt of an intent is current; earlier ones are superseded and can never settle the intent.
+_Avoid_: transaction, retry
+
+**Reconciliation case**:
+A manual, audited review of a payment outcome the system could not settle automatically: unknown, late, superseded-but-successful, or duplicate. It never holds funds, never reopens an order, and never triggers a second provider verification call. It ends in a recorded outcome: a one-time wallet credit (late top-up), a manual external return of the money the gateway actually received, or "no money received".
+_Avoid_: dispute, chargeback
+
+**Checkout quote**:
+A server-issued, single-use confirmation token valid for five minutes, bound to the shopper, cart lines, prices, address, locale, discount result, delivery and gift-wrap settings, and the complete payable total. A quote that is expired, used, or computed against older settings cannot create an order.
+_Avoid_: estimate, cart total
 
 ## Orders
 

@@ -263,6 +263,15 @@ All seven Round 17 questions are resolved and binding. Question 2 was reopened a
 
 No question from the Round 17 cross-spec pass remains open. The taxonomy-archiving reversal (#2) has been propagated to `.specs/products/spec.md`, `.specs/catalog-browsing/spec.md`, `CONTEXT.md`, and `docs/architecture/data-model.md`; the other six resolutions have been propagated to `.specs/orders/spec.md`, `.specs/catalog-browsing/spec.md`, `.specs/reviews/spec.md`, `docs/architecture/data-model.md`, and `docs/architecture/local-development-deployment.md`. If implementation reveals a new material ambiguity, agents must record it and ask the owner rather than silently inventing behavior.
 
+### Round 18 — database schema decisions (resolved 2026-10-17)
+
+Confirmed by the product owner while generating the Drizzle schema; the full technical shape is in `docs/architecture/data-model.md` ("Implemented schema decisions").
+
+1. **Order number:** a sequential identity number starting at 100001, shown as plain digits (Persian digits in `fa`). It is short enough to read aloud and ownership checks make it safe to be guessable.
+2. **Admin notification visibility:** each admin notification carries the permission required to act on it. The in-system inbox and the Telegram fan-out include only admins who currently hold that permission. This **narrows** the earlier wording that every subscribed Telegram chat receives every attention notification (see `.specs/notifications/spec.md`). An admin's unread count covers only unresolved notifications, so a newly created admin does not inherit historical unread items.
+3. **Recipient name:** not captured. Saved addresses and order snapshots keep exactly the fields the specs enumerate (the purchaser's given/family name and the recipient phone). Recorded as a known gap; adding a recipient name later is an additive change.
+4. **Small defaults accepted:** `province` and `city` are free text (no reference lists are seeded); perfumes are never hard-deleted in v1 (archive only); a shopper may file a new cancellation request after a rejection; the active delivery destination is the latest pre-shipment correction, otherwise the checkout snapshot; policy and About bodies are stored as server-sanitized HTML; ordering positions (FAQ, images, detail rows) are not unique and are rewritten transactionally on reorder.
+
 ## Implementation-readiness prerequisites (confirmed decisions and external selections)
 
 Only entries in the “Confirmed decisions” section are binding, and MUST NOT be reopened unless the owner explicitly changes them. The following are implementation-readiness tasks or explicitly deferred environment/provider selections, not unresolved product decisions and not permission to invent a business policy.

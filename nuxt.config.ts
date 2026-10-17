@@ -25,6 +25,8 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     // Private runtime values are supplied by NUXT_* variables at container runtime.
+    // Explicit environment flag (local | test | staging | production); not derived from NODE_ENV.
+    appEnv: "local",
     databaseUrl: "",
     session: {
       password: "",
@@ -38,6 +40,7 @@ export default defineNuxtConfig({
       publicBucket: "",
     },
     refundDestinationEncryptionKey: "",
+    ipHashSecret: "",
     glitchtipServerDsn: "",
     telegram: {
       botToken: "",

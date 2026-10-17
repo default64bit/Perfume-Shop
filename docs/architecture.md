@@ -134,7 +134,7 @@ The v1 browser-facing API is implemented directly by Nuxt Nitro under `server/ap
 
 ## Migrating the current setup
 
-The current Drizzle setup uses `server/utils/db.ts` with an auto-imported `useDb()`. To follow ADR-0005 and ADR-0006, move the pool and drizzle instance to `server/database/client.ts`, export `db`, and import it explicitly in repositories only. The schema path in `drizzle.config.ts` stays `./server/database/schema.ts` until you split it into `schema/` (then point it at `./server/database/schema`).
+The current Drizzle setup uses `server/utils/db.ts` with an auto-imported `useDb()`. To follow ADR-0005 and ADR-0006, move the pool and drizzle instance to `server/database/client.ts`, export `db`, and import it explicitly in repositories only. The schema is now split into `server/database/schema/` (one module per feature, `index.ts` re-exports) and `drizzle.config.ts` points at `./server/database/schema/index.ts`; the client move to `server/database/client.ts` is still pending.
 
 
 ## Wallet, discounts, and payments

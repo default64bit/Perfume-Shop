@@ -8,6 +8,7 @@ if (!databaseUrl) {
 
 export default defineConfig({
   dialect: "postgresql",
+  casing: "snake_case",
   schema: "./server/database/schema/index.ts",
   out: "./server/database/migrations",
   dbCredentials: { url: databaseUrl },
