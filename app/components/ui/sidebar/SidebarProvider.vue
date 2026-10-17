@@ -10,7 +10,7 @@ const sidebarOpenCookie = useCookie<string | null>(SIDEBAR_COOKIE_NAME, {
   maxAge: SIDEBAR_COOKIE_MAX_AGE,
   sameSite: 'lax',
   default: () => null,
-  decode: (value) => value,
+  decode: (value) => value ?? null,
   encode: (value) => value ?? '',
 })
 

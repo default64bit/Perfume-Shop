@@ -136,7 +136,8 @@ test-compose:
 test-deploy-dry-run:
     corepack pnpm exec vitest run tests/integration/deploy-dry-run.test.ts
 
-# Dependency vulnerability audit (fails on high or critical advisories).
+# Dependency vulnerability audit: fails on any high/critical advisory except the reviewed, currently unfixable ones
+# listed under auditConfig in pnpm-workspace.yaml.
 audit:
     corepack pnpm audit --audit-level high
 

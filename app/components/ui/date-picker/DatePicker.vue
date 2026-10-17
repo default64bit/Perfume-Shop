@@ -42,7 +42,7 @@ const selected = computed(() => {
   }
 })
 
-const placeholderDate = ref<DateValue>(inCalendar(today(getLocalTimeZone())))
+const placeholderDate = shallowRef<DateValue>(inCalendar(today(getLocalTimeZone())))
 
 watch(calendarId, () => {
   placeholderDate.value = selected.value ?? inCalendar(today(getLocalTimeZone()))

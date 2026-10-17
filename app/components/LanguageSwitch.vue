@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { IconCheck, IconChevronDown } from "@tabler/icons-vue";
+import { IconCheck } from "@tabler/icons-vue";
 import {
   Popover,
   PopoverContent,
@@ -7,7 +7,6 @@ import {
 } from "@/components/ui/popover";
 
 const { locale, setLocale } = useI18n();
-const { data, token } = useAuth();
 
 const open = ref(false);
 
@@ -19,10 +18,6 @@ const options = [
 const selected = computed(
   () => options.find((option) => option.code === locale.value) ?? options[0],
 );
-
-let pending: ReturnType<typeof setTimeout> | undefined;
-
-onUnmounted(() => clearTimeout(pending));
 </script>
 
 <template>
@@ -42,7 +37,6 @@ onUnmounted(() => clearTimeout(pending));
           class="size-4 rounded-full"
         />
         {{ selected.label }}
-        <!-- <IconChevronDown aria-hidden="true" class="size-3.5 opacity-60" /> -->
       </Button>
     </PopoverTrigger>
     <PopoverContent align="end" class="w-28 p-1">

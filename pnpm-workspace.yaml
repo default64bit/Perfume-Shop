@@ -6,3 +6,9 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
   vue-demi: true
+# Advisories with NO patched version as of 2026-10-17, reachable only through nuxt/nitropack build tooling
+# (node-forge via listhen, braces via micromatch). Re-check on every dependency update and remove when fixed.
+auditConfig:
+  ignoreGhsas:
+    - GHSA-86w9-cpqp-85rv
+    - GHSA-vfj7-8cjw-p6xm

@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 
-const { signOut } = useAuth();
+const { clear } = useUserSession();
 const { t } = useI18n();
 
 const open = ref(false);
@@ -21,7 +21,8 @@ const signingOut = ref(false);
 async function confirmLogout() {
   if (signingOut.value) return;
   signingOut.value = true;
-  await signOut({ callbackUrl: "/sign-in" });
+  await clear();
+  await navigateTo("/sign-in");
 }
 </script>
 
