@@ -112,6 +112,16 @@ Opening a perfume MUST list only its verified reviews. Each listed review MUST s
 - **WHEN** a perfume has a pending review
 - **THEN** that review is absent from the list and from the average ranking
 
+### Requirement: Disabling an account does not change its existing reviews
+
+Disabling a user's or admin's account affects sign-in and new actions only. It MUST NOT automatically hide, remove, or otherwise change that account's already-`verified` reviews, their contribution to the public average, or any Buyer badge those reviews display. A `moderate-reviews` admin may still separately hide one of those reviews with a reason under the normal moderation rules; disabling the account is not itself a moderation action.
+
+#### Scenario: Account is disabled after its review was verified
+
+- **GIVEN** a user has a `verified` review with a Buyer badge on a perfume
+- **WHEN** an admin disables that user's account
+- **THEN** the review remains public, still contributes to the average, and still displays the Buyer badge, unless a `moderate-reviews` admin separately hides it with a reason
+
 #### Scenario: Admin hides a verified review
 
 - **WHEN** an admin with `moderate-reviews` hides a verified review and records a reason

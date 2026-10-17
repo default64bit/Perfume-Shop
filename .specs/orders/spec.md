@@ -137,12 +137,18 @@ The server MUST issue an opaque checkout quote/confirmation token with an expiry
 
 ### Requirement: Server-calculated and immutable order totals
 
-The server MUST calculate the order amount from authoritative product/size prices, cart lines with validated integer quantities from 1 through 5, the threshold-based delivery policy, the gift-wrap fee when selected, and the discount rules. Client-calculated totals MUST NOT be trusted. At order creation, the server MUST persist a commercial snapshot including the checkout-selected locale (`fa` or `en`) used for transactional SMS templates, each line's perfume identity, bottle size, unit price, validated quantity (1–5), item subtotal, delivery threshold/value used, whether free delivery applied, delivery charge, gift-wrap selection and fee, applied discount and amount, and final payable total. Later changes to product prices, discount configuration, saved addresses, delivery configuration, or gift-wrap fees MUST NOT alter the snapshot for an existing order. The delivery fee and free-delivery threshold are admin-configurable integer-Toman settings. They MUST both be explicitly configured before the shop accepts order creation; the application MUST NOT invent default values. Free delivery qualifies when the merchandise subtotal after discount is greater than or equal to the configured threshold. Gift-wrap and delivery charges are excluded from the qualifying subtotal. Discount rules and reservation lifecycle are defined in `.specs/discounts/spec.md`.
+The server MUST calculate the order amount from authoritative product/size prices, cart lines with validated integer quantities from 1 through 5, the threshold-based delivery policy, the gift-wrap fee when selected, and the discount rules. Client-calculated totals MUST NOT be trusted. At order creation, the server MUST persist a commercial snapshot including the checkout-selected locale (`fa` or `en`) used for transactional SMS templates, each line's perfume identity, bottle size, unit price, validated quantity (1–5), item subtotal, delivery threshold/value used, whether free delivery applied, delivery charge, gift-wrap selection and fee, applied discount and amount, and final payable total. Later changes to product prices, discount configuration, saved addresses, delivery configuration, or gift-wrap fees MUST NOT alter the snapshot for an existing order. Likewise, a perfume becoming archived or unavailable, or a bottle size being disabled, after an order is created MUST NOT alter that order's snapshot or block it from settling: a `pending_payment` order created before such a change remains payable up to its own deadline exactly as quoted. These changes only affect new cart/quote/order activity — they never retroactively invalidate or block settlement of an order that already exists. The delivery fee and free-delivery threshold are admin-configurable integer-Toman settings. They MUST both be explicitly configured before the shop accepts order creation; the application MUST NOT invent default values. Free delivery qualifies when the merchandise subtotal after discount is greater than or equal to the configured threshold. Gift-wrap and delivery charges are excluded from the qualifying subtotal. Discount rules and reservation lifecycle are defined in `.specs/discounts/spec.md`.
 
 #### Scenario: Product price changes after order creation
 
 - **WHEN** an admin changes a perfume price after an order is created
 - **THEN** the existing order and its payment amount remain unchanged
+
+#### Scenario: Product or size change after order creation does not block settlement
+
+- **GIVEN** a `pending_payment` order was created while a perfume was available and its bottle size was enabled
+- **WHEN** an admin later archives that perfume, marks it unavailable, or disables that bottle size, before the order's payment deadline
+- **THEN** the existing order's snapshot is unchanged and it may still be paid/settled up to its own deadline exactly as quoted; only new cart/quote/order activity is affected
 
 #### Scenario: Client submits a modified total
 
@@ -180,6 +186,30 @@ The server MUST calculate the order amount from authoritative product/size price
 - **WHEN** a shopper attempts to create an order
 - **THEN** order creation is rejected with a clear configuration-unavailable error and no order or payment attempt is created
 
+### Requirement: Historical order-line display and media retention
+
+Each order line MUST snapshot, at order creation: the localized (Persian and English) perfume name, the selected bottle size/ml, the unit price in integer Toman, the validated quantity (1–5), the line subtotal, and the exact primary-image object key used for that perfume at order time. This snapshot is independent of later catalog edits — editing, unpublishing, archiving a perfume, or changing/removing its images MUST NOT alter the text or numeric values already stored on an existing order line.
+
+Any media object ever referenced by a stored order line's image-key snapshot MUST NOT be physically deleted while any order line still references it, even after that image is unlinked, replaced, or removed from the perfume's live gallery. If a referenced image is nonetheless missing when an order is displayed (for example, from legacy data), the UI MUST render one fixed generic bilingual placeholder (localized "Image unavailable" / "تصویر موجود نیست") instead of a broken image or an error.
+
+#### Scenario: Perfume edited after an order references it
+
+- **GIVEN** an order line snapshots a perfume's localized name, size, price, quantity, and primary-image key
+- **WHEN** an admin later edits, unpublishes, or archives that perfume, or changes its images
+- **THEN** the existing order line's snapshotted text, numeric values, and image reference remain exactly as they were at order time
+
+#### Scenario: Order-referenced image cannot be physically deleted
+
+- **GIVEN** a product image's object key is referenced by at least one order line snapshot
+- **WHEN** an admin removes or replaces that image in the perfume's live gallery
+- **THEN** the underlying media object is retained in storage (even if unlinked from the perfume's active gallery) so historical order-line rendering continues to work
+
+#### Scenario: Referenced historical image is missing
+
+- **GIVEN** an order line's snapshotted image object key does not resolve to a stored media object
+- **WHEN** the order is displayed to the customer or an admin
+- **THEN** the UI shows the fixed generic bilingual placeholder image instead of a broken image or error
+
 ### Requirement: Discount code
 
 The order form MUST provide an optional discount-code field. The server MUST validate and calculate the discount under `.specs/discounts/spec.md`; it MUST NOT trust client totals. The order MUST snapshot the canonical code, percentage, qualifying merchandise subtotal, and applied amount. Discount reservation creation/release/consumption MUST be transactionally coordinated with order/payment state. An unknown or ineligible code MUST NOT reduce the amount.
@@ -214,6 +244,26 @@ Delivery pricing is threshold-based: the configured fee applies below the free-d
 
 - **WHEN** an order is shipped or delivered manually by an authorized admin
 - **THEN** the application does not call a carrier/postal API and only the admin's accepted transition changes the order state
+
+### Requirement: Pre-shipment delivery correction
+
+An authorized admin holding `manage-order-fulfillment` MAY correct a paid/`processing` order's delivery destination and/or recipient contact (address text, province, city, postal code, recipient phone) before the order transitions to `shipped`, when the shopper has contacted support about an error. This is a fulfillment-only override: it MUST NOT change product lines, prices, discount, delivery fee, gift-wrap fee, or the payable total, and it MUST NOT re-run checkout quote/discount/delivery calculation. The original checkout-time snapshot (what the shopper actually confirmed and paid for) MUST remain readable; the correction is recorded as a distinct audited event with actor, reason, timestamp, and the corrected destination/contact fields, not as a silent overwrite. Once an order reaches `shipped`, no further delivery correction is permitted through this mechanism.
+
+#### Scenario: Admin corrects a delivery address before shipment
+
+- **GIVEN** a `paid` or `processing` order has not yet transitioned to `shipped`
+- **WHEN** an authorized admin with `manage-order-fulfillment` submits a corrected delivery address and/or recipient phone with a reason
+- **THEN** the order's active fulfillment destination is updated, the original checkout-time snapshot remains readable, and an audit event records the actor, reason, timestamp, and corrected fields
+
+#### Scenario: Admin without permission attempts a delivery correction
+
+- **WHEN** an admin lacking `manage-order-fulfillment` attempts to correct an order's delivery destination
+- **THEN** the server denies the action and makes no change
+
+#### Scenario: Delivery correction attempted after shipment
+
+- **WHEN** an admin attempts a delivery correction on an order already `shipped` or `delivered`
+- **THEN** the server rejects the correction; destination issues after shipment are handled outside the application in v1
 
 ### Requirement: Paid gift wrap
 

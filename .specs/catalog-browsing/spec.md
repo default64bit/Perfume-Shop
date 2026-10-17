@@ -118,7 +118,19 @@ Best seller ranks perfumes by the sum of purchased bottle quantities in orders w
 
 ### Requirement: Suggested ranking
 
-Suggested ranks published perfumes by the count of current active favorites from logged-in users. Archived perfumes are excluded while archived even when favorite rows remain; if republished, retained active favorites count again. A user may have at most one active favorite for each perfume. Removing a favorite removes it from the active count. Ties are resolved by most recent active favorite creation for the perfume, then most recent publication timestamp, then slug ascending. Favorites may refer to a published unavailable perfume; availability is not a stock state and does not automatically remove a favorite. Suggested MUST be available as a catalog sort option and as a fixed landing-page section immediately after Best seller. The section is implemented in code, not admin-reorderable.
+Suggested ranks published perfumes by the count of current active favorites from logged-in users whose accounts are not disabled. Archived perfumes are excluded while archived even when favorite rows remain; if republished, retained active favorites count again. A disabled account's favorite rows are retained but MUST be excluded from the live Suggested count while the account stays disabled; they become eligible again immediately on re-enable, subject to the favorited perfume's own publish/archive/availability state. A user may have at most one active favorite for each perfume. Removing a favorite removes it from the active count. Ties are resolved by most recent active favorite creation for the perfume, then most recent publication timestamp, then slug ascending. Favorites may refer to a published unavailable perfume; availability is not a stock state and does not automatically remove a favorite. Suggested MUST be available as a catalog sort option and as a fixed landing-page section immediately after Best seller. The section is implemented in code, not admin-reorderable.
+
+#### Scenario: Disabling an account excludes its favorites from Suggested
+
+- **GIVEN** a user's favorite counts toward a perfume's Suggested ranking
+- **WHEN** an admin disables that user's account
+- **THEN** the favorite record is retained but no longer counted toward Suggested while the account is disabled
+
+#### Scenario: Re-enabling an account restores its favorites to Suggested
+
+- **GIVEN** a disabled account's retained favorite was excluded from Suggested
+- **WHEN** an admin re-enables the account
+- **THEN** the favorite counts toward Suggested again immediately, subject to the favorited perfume's own publish/archive/availability state
 
 ### Requirement: Ranking consistency
 

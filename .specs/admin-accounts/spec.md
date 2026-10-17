@@ -107,7 +107,7 @@ The v1 permission catalog MUST be defined in code/migrations and seeded; permiss
 - **Roles:** `view-roles`, `manage-roles` (create/edit/delete roles and assign permissions, subject to super-role rules).
 - **Products:** `view-products`, `create-products`, `edit-products`, `publish-products`, `archive-products`, `manage-product-availability`, `manage-product-prices`, `manage-product-images`.
 - **Catalog taxonomy:** `manage-bottle-sizes`, `manage-brands`, `manage-scent-notes`, `manage-occasions`.
-- **Orders/fulfillment:** `view-orders`, `manage-order-fulfillment`, `review-cancellation-requests`.
+- **Orders/fulfillment:** `view-orders`, `manage-order-fulfillment` (advancing fulfillment states, recording a tracking code, and the audited pre-shipment delivery destination/contact correction defined in `.specs/orders/spec.md`), `review-cancellation-requests`.
 - **Payments/wallet:** `issue-refunds`, `view-refund-destinations`, `view-wallets`, `view-wallet-transactions`, `adjust-wallets`, `view-payment-reconciliation`, `resolve-payment-reconciliation`.
 - **Merchandising/content:** `manage-discounts`, `moderate-reviews`, `manage-shop-content` (About, policy-page copy, FAQ entries/order, contact details, messaging links, physical address, and social profiles). Homepage product-slider selection is not admin-configurable in V1.
 - **Settings/audit:** `view-shop-settings`, `manage-delivery-settings`, `manage-gift-wrap-settings`, `view-audit-log`.

@@ -27,15 +27,15 @@ One perfume in one bottle size. A cart line represents one unique perfume-size c
 _Avoid_: SKU, variant, line item
 
 **Brand**:
-A house defined by an admin user. A perfume belongs to one brand. A brand has an English official name, may have a Persian display alias, and may have one uploaded image with localized alt text. Referenced brands are archived rather than hard-deleted.
+A house defined by an admin user. A perfume belongs to one brand. A brand has an English official name, may have a Persian display alias, and may have one uploaded image with localized alt text. Brands have no archive state. An admin may permanently delete a brand only while no perfume references it; once referenced, it becomes permanent and edit-only — never hard-deleted, never archived.
 _Avoid_: designer, label
 
 **Note**:
-A scent impression defined by an admin user, with Persian and English labels and an optional uploaded image with localized alt text. A perfume has one or more notes. Referenced notes are archived rather than hard-deleted.
+A scent impression defined by an admin user, with Persian and English labels and an optional uploaded image with localized alt text. A perfume has one or more notes. Notes have no archive state. An admin may permanently delete a note only while no perfume references it; once referenced, it becomes permanent and edit-only — never hard-deleted, never archived.
 _Avoid_: accord, ingredient
 
 **Occasion**:
-A reusable product label, such as everyday or evening, with Persian and English display names. Referenced occasions are archived rather than hard-deleted.
+A reusable product label, such as everyday or evening, with Persian and English display names. Occasions have no archive state. An admin may permanently delete an occasion only while no perfume references it; once referenced, it becomes permanent and edit-only — never hard-deleted, never archived.
 _Avoid_: use-case tag
 
 **Popular**:

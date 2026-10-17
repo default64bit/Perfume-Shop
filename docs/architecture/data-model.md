@@ -41,10 +41,10 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 
 ### `brands`, `scent_notes`, `occasions`
 
-- Brands have canonical official name, optional localized display name/alias, optional image key, timestamps, and active/archive status.
-- Scent notes have `name_fa`, `name_en`, optional image key, timestamps and active/archive status.
-- Occasions have `name_fa`, `name_en`, timestamps and active/archive status.
-- Referenced taxonomy values cannot be hard-deleted; archive them so existing perfume/order display remains meaningful.
+- Brands have canonical official name, optional localized display name/alias, optional image key, and timestamps. No active/archive status column: a brand either exists or has been deleted.
+- Scent notes have `name_fa`, `name_en`, optional image key, and timestamps. No active/archive status column.
+- Occasions have `name_fa`, `name_en`, and timestamps. No active/archive status column.
+- Brands/notes/occasions have no archive lifecycle. Deletion is allowed only while zero perfumes reference the row (check via the relevant FK/join table before allowing the delete); once any perfume references it, the row becomes permanent and update-only — the delete operation must reject it rather than hard-delete or soft-archive it.
 
 ### `bottle_sizes`
 
@@ -91,10 +91,12 @@ Architecture contract for ticket decomposition. Entity shapes and the list below
 - UUID, human-readable unique order number, purchaser user reference, order state, created/updated timestamp, `payment_deadline_at`, gateway redirect count, `checkout_locale` (`fa` or `en`) captured at checkout, purchaser's verified `purchaser_phone_snapshot` captured at order creation, optional additional order-only telephone, delivery destination snapshot fields, recipient phone snapshot, delivery fee snapshot, gift-wrap selection/fee snapshot, merchandise subtotal, discount amount, final payable amount, discount code/percentage/qualifying-subtotal/discount-amount snapshot, cancellation request fields/flag, and optional shipped tracking code. The Iran Post tracking URL prefix/template is one global shop setting and is not snapshotted per order; when a code exists, customer order detail uses the current prefix plus the URL-encoded tracking code. Only basic HTTP(S) URL syntax is validated; no external network, availability, or TLS certificate check occurs in v1. Existing order purchaser phone snapshots are stable if the account phone later changes.
 - Delivery fee and free-delivery threshold must be configured before checkout is enabled. An order snapshots the current fee/threshold evaluation; later setting changes do not rewrite existing orders.
 - Order address snapshot is not a live foreign-key rendering of a saved address. Editing a saved address never changes historical orders.
+- A separate `order_delivery_corrections` (or equivalent audit-linked) record holds any pre-shipment fulfillment-only destination/contact correction: actor, reason, timestamp, and corrected address/recipient-phone fields. It never overwrites the original checkout-time snapshot and never touches product lines, prices, discount, delivery fee, gift-wrap fee, or payable total. Only permitted while the order is `paid`/`processing` and before `shipped`; requires `manage-order-fulfillment`.
 
 ### `order_items`
 
-- Each row snapshots perfume ID/slug/display names, bottle size/ml, unit price Toman, quantity, line subtotal, and image reference/key if the UI needs a historical reference. Order data remains meaningful after a perfume is edited/archived.
+- Each row snapshots perfume ID/slug/display names (Persian and English), bottle size/ml, unit price Toman, quantity, line subtotal, and the primary-image object key used at order time (mandatory, not conditional). Order data remains meaningful after a perfume is edited/archived.
+- Media objects referenced by any `order_items.image_key` MUST NOT be physically deleted, even once unlinked/replaced in the perfume's live gallery (e.g. via reference counting or a retained-media flag checked before storage deletion). If a referenced object is ever missing, the UI falls back to one fixed generic bilingual placeholder image rather than erroring.
 - The checkout quote/confirmation token is opaque, server-generated, and expires five minutes after issuance. It is bound to the authenticated user, exact cart lines, current product/size prices, address/contact choice, checkout locale, discount reservation/eligibility result, delivery/gift-wrap configuration (including a persisted settings revision or equivalently reliable fingerprint), and computed total. Any material input change invalidates the quote, including an admin change to delivery fee, free-delivery threshold, or gift-wrap fee while the quote is outstanding. Order creation validates the token's owner, expiry, unused state, binding, and current data and recomputes all inputs transactionally; a changed/expired quote requires a fresh customer confirmation, and one quote token can create at most one order. Do not trust a client-computed quote or total. Product cards show the lowest enabled-size price with a localized “From”/“از” label and explicit Toman/تومان currency; detail pages show the selected size's price.
 - Cart line uniqueness is `(perfume_id, bottle_size_id)` in the browser, with integer quantity 1–5. The cart and last-displayed unit prices remain browser-local; displayed prices are comparison data only, not authoritative checkout prices.
 

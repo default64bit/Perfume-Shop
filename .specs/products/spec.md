@@ -121,15 +121,27 @@ An admin MUST be able to upload and manage up to 10 images per perfume. Accepted
 
 ### Requirement: Brands
 
-A perfume MUST reference one active reusable brand entity when it is published. A brand MUST have an English official name, MAY have a Persian display alias, and MAY have one uploaded brand image. An uploaded brand image MUST use JPEG, PNG, or WebP and MUST be no larger than 10 MiB; if present, it MUST have appropriate Persian and English alt text. Brand names/aliases and images MUST be managed by authorized admins. Brands referenced by perfumes MUST NOT be hard-deleted; an admin MAY archive a brand to prevent new assignments while preserving existing perfume and order history. The brand's image MAY be absent, in which case the storefront uses the design-system fallback.
+A perfume MUST reference one reusable brand entity when it is published. A brand MUST have an English official name, MAY have a Persian display alias, and MAY have one uploaded brand image. An uploaded brand image MUST use JPEG, PNG, or WebP and MUST be no larger than 10 MiB; if present, it MUST have appropriate Persian and English alt text. Brand names/aliases and images MUST be managed by authorized admins. Brands have no archive state. An authorized admin MAY permanently delete a brand only while zero perfumes reference it; once any perfume references a brand, it becomes permanent and editable only — it MUST NOT be hard-deleted or archived. The brand's image MAY be absent, in which case the storefront uses the design-system fallback.
 
 ### Requirement: Scent notes
 
-A scent note MUST be a reusable entity with a Persian label and English label. An admin MAY provide one image for a scent note. If provided, the image MUST use JPEG, PNG, or WebP, be no larger than 10 MiB, and have appropriate Persian and English alt text. A perfume MUST reference at least one active scent note before publication. Notes referenced by perfumes MUST NOT be hard-deleted; authorized admins MAY archive notes to prevent new assignments while preserving existing product display/history. Archiving a note MUST NOT make existing published perfume pages unreadable or remove the archived note's localized historical label/image from those products. Archived notes MUST NOT be assigned to new or newly published/republished perfumes.
+A scent note MUST be a reusable entity with a Persian label and English label. An admin MAY provide one image for a scent note. If provided, the image MUST use JPEG, PNG, or WebP, be no larger than 10 MiB, and have appropriate Persian and English alt text. A perfume MUST reference at least one scent note before publication. Notes have no archive state. An authorized admin MAY permanently delete a note only while zero perfumes reference it; once any perfume references a note, it becomes permanent and editable only — it MUST NOT be hard-deleted or archived.
 
 ### Requirement: Occasions and localized labels
 
-Occasions are reusable, admin-managed labels with Persian and English display names. Published perfumes MUST reference at least one active occasion. Occasion labels MUST be localized according to the active storefront locale. Referenced occasions MUST NOT be hard-deleted; they MAY be archived and must remain available for historical rendering. Occasion values MAY use icons from the existing icon library; custom occasion image uploads are not required by v1.
+Occasions are reusable, admin-managed labels with Persian and English display names. Published perfumes MUST reference at least one occasion. Occasion labels MUST be localized according to the active storefront locale. Occasions have no archive state. An authorized admin MAY permanently delete an occasion only while zero perfumes reference it; once any perfume references an occasion, it becomes permanent and editable only — it MUST NOT be hard-deleted or archived. Occasion values MAY use icons from the existing icon library; custom occasion image uploads are not required by v1.
+
+#### Scenario: Admin deletes an unreferenced taxonomy entity
+
+- **GIVEN** a brand, scent note, or occasion that no perfume currently references
+- **WHEN** an authorized admin deletes it
+- **THEN** the entity is permanently removed and the deletion is audit logged
+
+#### Scenario: Admin attempts to delete a referenced taxonomy entity
+
+- **GIVEN** at least one perfume references a brand, scent note, or occasion
+- **WHEN** an authorized admin attempts to delete it
+- **THEN** the operation is rejected; the entity remains editable but cannot be deleted or archived while referenced
 
 ### Requirement: Product attributes
 
