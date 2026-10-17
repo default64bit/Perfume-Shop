@@ -28,7 +28,7 @@ Services: `app` (Nuxt), `notification-worker`, `postgres`, `rustfs` (S3 storage)
 cp .env.example .env
 ```
 
-Edit `.env` and replace the placeholders. At minimum for development: `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, the two database URLs (`DATABASE_URL_DOCKER`, `DATABASE_ADMIN_URL_DOCKER`, which use the host name `postgres`), `NUXT_SESSION_PASSWORD` and `NUXT_IP_HASH_SECRET` (32+ random characters each), `NUXT_REFUND_DESTINATION_ENCRYPTION_KEY` (`openssl rand -base64 32`), `RUSTFS_ACCESS_KEY`/`RUSTFS_SECRET_KEY`, `NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY`, and `DEFAULT_ADMIN_PHONE` (the Iranian mobile number of the first super admin, e.g. `09123456789`). Keep `APP_ENV=local`. `.env` is git-ignored; never commit it.
+Edit `.env` and replace the placeholders. At minimum for development: `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, the two database URLs (`DATABASE_URL_DOCKER`, `DATABASE_ADMIN_URL_DOCKER`, which use the host name `postgres`; the host-side `DATABASE_URL`/`DATABASE_ADMIN_URL`/`NUXT_DATABASE_URL` must use the same port as `POSTGRES_HOST_PORT`, change all four together if 5432 is taken on your machine), `NUXT_SESSION_PASSWORD` and `NUXT_IP_HASH_SECRET` (32+ random characters each), `NUXT_REFUND_DESTINATION_ENCRYPTION_KEY` (`openssl rand -base64 32`), `RUSTFS_ACCESS_KEY`/`RUSTFS_SECRET_KEY`, `NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY`, and `DEFAULT_ADMIN_PHONE` (the Iranian mobile number of the first super admin, e.g. `09123456789`). Keep `APP_ENV=local`. `.env` is git-ignored; never commit it.
 
 Then start everything:
 
