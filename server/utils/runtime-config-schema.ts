@@ -51,6 +51,11 @@ export function validateRuntimeConfig(config: unknown): RuntimeConfigIssue[] {
 
   const appEnv = (config as { appEnv?: unknown } | null)?.appEnv;
   if (appEnv === "production") {
+    // OTP and order SMS are required in production, so the disabled and mock adapters are refused.
+    const provider = String((config as { sms?: { provider?: unknown } }).sms?.provider || "disabled").trim() || "disabled";
+    if (provider === "disabled" || provider === "mock") {
+      issues.push({ path: "sms.provider", message: "a real SMS provider is required in production" });
+    }
     for (const leaf of stringLeaves(config)) {
       if (PLACEHOLDER_PATTERN.test(leaf.value)) {
         issues.push({

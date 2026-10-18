@@ -1,0 +1,26 @@
+import type { SiteInfo } from "../schemas/site-info";
+
+export interface SiteInfoVisibility {
+  contact: boolean;
+  social: boolean;
+  faq: boolean;
+}
+
+/** What the shell shows. An absent feed (loading is handled by callers; failure) hides every optional part. */
+export function siteInfoVisibility(info: SiteInfo | undefined): SiteInfoVisibility {
+  if (!info) return { contact: false, social: false, faq: false };
+  const c = info.contact;
+  return {
+    contact: !!(c && (c.phone || c.email || c.hours || c.address)) || !!info.links?.messaging?.length,
+    social: !!info.links?.social?.length,
+    faq: info.hasFaqs,
+  };
+}
+
+/** Active-locale hours and address only; the other locale's text is never substituted. */
+export function localizedContact(info: SiteInfo | undefined, locale: "fa" | "en") {
+  const c = info?.contact;
+  const hours = c?.hours?.[locale];
+  const address = c?.address?.[locale];
+  return { ...(hours && { hours }), ...(address && { address }) };
+}

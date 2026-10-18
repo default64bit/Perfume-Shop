@@ -23,7 +23,7 @@ An authenticated user MUST have a profile page. A visitor without an authenticat
 #### Scenario: Guest opens the profile
 
 - **WHEN** a visitor without an authenticated session opens the profile page
-- **THEN** the profile page is not shown until the visitor has an authenticated session
+- **THEN** the profile page is not shown: the server redirects (302) to `/sign-in?redirect=<profile path>`, and after signing in the visitor lands on the profile (see `.specs/authentication/spec.md`)
 
 ### Requirement: Wallet balance
 

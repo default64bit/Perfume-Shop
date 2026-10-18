@@ -36,3 +36,13 @@ The shop uses phone-number OTP authentication, needs short user/admin session li
 - Tests cover regular/admin idle expiry and absolute lifetime.
 - Authorization tests prove UI-hidden actions are still denied by the server without the matching permission.
 - No password-authentication path is introduced in v1.
+
+## Amendment 2026-10-18 (auth contract, sign-in dialog, rendering)
+
+Recorded by the wayfinder shell effort; the original decision above stays in force except where stated.
+
+- **Own session read.** `GET /api/v1/auth/session` (always 200; `{ loggedIn: false }` or `{ loggedIn: true, user: { givenName, familyName, isAdmin, permissions } }`, no id/phone/wallet/status) plus an own `useAuthSession()` composable replaces the module's `/api/_auth/session`; `auth.loadStrategy` is `'none'`, `sessionHeader` is `false`, and the module routes are neutralised. `nuxt-auth-utils` remains for sealing and cookie helpers. The server stays authoritative; `permissions` are UX gating only.
+- **Cookie.** The cookie holds only `{ secure: { token }, user: { id } }`; `cookie.maxAge` is set per issue from `absolute_expires_at`. Because h3/auth-utils mark cookies `Secure` in every environment, `Secure` is made environment-dependent: mandatory on every HTTPS deployment, off only for local `http` development. This refines "secure in production" above.
+- **Lifetime.** The policy follows the account's current role (admin 30 min idle / 12 h absolute whenever a role is held, even for older user-policy rows); demotion revokes sessions; activity writes are throttled to once per 60 s per session; verify while signed in revokes the browser's current session and issues a fresh one; the cleanup job nulls `code` on expired challenges.
+- **Endpoints and errors.** `otp/request` (also resend), stateless `otp/verify` (registers new phones), `logout` (POST, 204, idempotent), `session`; non-enumerating error codes in `.specs/authentication/spec.md`; `testCode` only for mock + `APP_ENV` in {`local`,`test`}; disabled accounts are indistinguishable from undelivered SMS.
+- **Cross-cutting.** CSRF is ADR-0026, CSP is ADR-0025, rendering and `private, no-store` auth responses are ADR-0023.

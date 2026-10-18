@@ -4,7 +4,8 @@ import { useEventListener, useMediaQuery } from '@vueuse/core'
 import { TooltipProvider } from 'reka-ui'
 import { computed, ref, watch } from 'vue'
 import { cn } from '@/lib/utils'
-import { provideSidebarContext, SIDEBAR_COOKIE_MAX_AGE, SIDEBAR_COOKIE_NAME, SIDEBAR_KEYBOARD_SHORTCUT, SIDEBAR_WIDTH, SIDEBAR_WIDTH_ICON } from './utils'
+import { isSidebarShortcut } from '~~/shared/utils/sidebar-shortcut'
+import { provideSidebarContext, SIDEBAR_COOKIE_MAX_AGE, SIDEBAR_COOKIE_NAME, SIDEBAR_WIDTH, SIDEBAR_WIDTH_ICON } from './utils'
 
 const sidebarOpenCookie = useCookie<string | null>(SIDEBAR_COOKIE_NAME, {
   maxAge: SIDEBAR_COOKIE_MAX_AGE,
@@ -68,8 +69,11 @@ function toggleSidebar() {
   return isMobile.value ? setOpenMobile(!openMobile.value) : setOpen(!open.value)
 }
 
+// Patched generated primitive (ADR-0012 allows correctness edits): match the physical B key
+// (`event.code`) so the shortcut works on a Persian layout, and ignore editable targets so inputs and
+// rich-text editors keep Ctrl+B. The decision lives in a shared, unit-tested helper.
 useEventListener('keydown', (event: KeyboardEvent) => {
-  if (event.key === SIDEBAR_KEYBOARD_SHORTCUT && (event.metaKey || event.ctrlKey)) {
+  if (isSidebarShortcut(event)) {
     event.preventDefault()
     toggleSidebar()
   }

@@ -1,0 +1,106 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { flushPromises } from "@vue/test-utils";
+import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
+import SiteFooter from "~/components/shop/SiteFooter.vue";
+import SiteHeader from "~/components/shop/SiteHeader.vue";
+import MobileTopBar from "~/components/shop/MobileTopBar.vue";
+
+let siteInfo: unknown = { hasFaqs: false };
+let siteInfoStatus = 200;
+registerEndpoint("/api/v1/public/site-info", (event) => {
+  event.node.res.statusCode = siteInfoStatus;
+  return siteInfoStatus === 200 ? siteInfo : { statusCode: siteInfoStatus };
+});
+registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: false }));
+
+const settle = async () => {
+  await flushPromises();
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  await flushPromises();
+};
+const mounted: { unmount: () => void }[] = [];
+async function mount(component: object) {
+  const wrapper = await mountSuspended(component, { attachTo: document.body });
+  mounted.push(wrapper);
+  await settle();
+  return wrapper;
+}
+
+describe("site footer, header and mobile bar", () => {
+  beforeEach(() => {
+    useNuxtApp().$queryClient.clear();
+    siteInfo = { hasFaqs: false };
+    siteInfoStatus = 200;
+  });
+  afterEach(() => {
+    mounted.splice(0).forEach((wrapper) => wrapper.unmount());
+    document.body.innerHTML = "";
+  });
+
+  it("with nothing configured shows no Contact, Social or FAQ, but always the two switches", async () => {
+    const wrapper = await mount(SiteFooter);
+    expect(wrapper.find('[data-slot="footer-contact"]').exists()).toBe(false);
+    expect(wrapper.find('[data-slot="footer-social"]').exists()).toBe(false);
+    expect(wrapper.find('a[href$="#faq"]').exists()).toBe(false);
+    expect(wrapper.findAll('[data-slot="language-switch-trigger"]')).toHaveLength(1);
+    expect(wrapper.findAll('[data-slot="appearance-switch"]')).toHaveLength(1);
+    expect(wrapper.text()).not.toMatch(/undefined|null|placeholder/i);
+  });
+
+  it("with data present shows FAQ, Contact (dialog with tel and mailto) and Social (safe links)", async () => {
+    siteInfo = {
+      contact: { phone: "02112345678", email: "hi@shop.test", hours: { fa: "ساعت", en: "9-5" } },
+      links: { social: [{ platform: "Instagram", url: "https://instagram.com/shop" }] },
+      hasFaqs: true,
+    };
+    const wrapper = await mount(SiteFooter);
+    expect(wrapper.find('a[href$="#faq"]').exists()).toBe(true);
+
+    await wrapper.find('[data-slot="footer-contact"]').trigger("click");
+    await settle();
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.querySelector('a[href="tel:02112345678"]')).not.toBeNull();
+    expect(dialog.querySelector('a[href="mailto:hi@shop.test"]')).not.toBeNull();
+    // The test app renders in Persian: its hours show and the English text is never substituted.
+    expect(dialog.textContent).toContain("ساعت");
+    expect(dialog.textContent).not.toContain("9-5");
+  });
+
+  it("opens the social popover with noopener links in a new tab", async () => {
+    siteInfo = { links: { social: [{ platform: "Instagram", url: "https://instagram.com/shop" }] }, hasFaqs: false };
+    const wrapper = await mount(SiteFooter);
+    await wrapper.find('[data-slot="footer-social"]').trigger("click");
+    await settle();
+    const link = document.querySelector('a[href="https://instagram.com/shop"]')!;
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.textContent).toContain("Instagram");
+  });
+
+  it("renders without the optional parts when the site-info request fails", async () => {
+    siteInfoStatus = 500;
+    const wrapper = await mount(SiteFooter);
+    expect(wrapper.find("footer").exists()).toBe(true);
+    expect(wrapper.find('[data-slot="footer-contact"]').exists()).toBe(false);
+    expect(wrapper.find('a[href$="#faq"]').exists()).toBe(false);
+    expect(wrapper.find('[data-slot="appearance-switch"]').exists()).toBe(true);
+  });
+
+  it("has no language or theme switch in the header or the mobile top bar", async () => {
+    for (const component of [SiteHeader, MobileTopBar]) {
+      const wrapper = await mount(component);
+      expect(wrapper.find('[data-slot="language-switch-trigger"]').exists()).toBe(false);
+      expect(wrapper.find('[data-slot="appearance-switch"]').exists()).toBe(false);
+    }
+  });
+
+  it("shows the header FAQ item only when FAQ entries exist", async () => {
+    let wrapper = await mount(SiteHeader);
+    expect(wrapper.find('nav a[href$="#faq"]').exists()).toBe(false);
+    wrapper.unmount();
+    useNuxtApp().$queryClient.clear();
+    siteInfo = { hasFaqs: true };
+    wrapper = await mount(SiteHeader);
+    expect(wrapper.find('nav a[href$="#faq"]').exists()).toBe(true);
+  });
+});

@@ -12,7 +12,7 @@ Manage the limited set of customer-facing content that must be editable without 
 
 ### Requirement: Fixed page layouts; no general page builder
 
-The homepage layout and section order MUST be implemented as the fixed design specified by `.specs/landing/spec.md`. Admins MUST NOT be able to create arbitrary page layouts, move homepage sections, or add arbitrary widget types. Only the explicitly specified content fields and FAQ ordering are configurable. Dedicated About and policy page layouts are fixed in code; their approved content is editable through the constrained content editor.
+The homepage layout and section order (hero carousel, search, Popular, Why us, Notes, FAQ) MUST be implemented as the fixed design specified by `.specs/landing/spec.md`. Admins MUST NOT be able to create arbitrary page layouts, move homepage sections, or add arbitrary widget types. Only the explicitly specified content fields and FAQ ordering are configurable. Dedicated About and policy page layouts are fixed in code; their approved content is editable through the constrained content editor.
 
 #### Scenario: Admin opens content management
 
@@ -21,7 +21,7 @@ The homepage layout and section order MUST be implemented as the fixed design sp
 
 ### Requirement: Bilingual About content
 
-An admin with `manage-shop-content` MUST be able to manage Persian and English About content. The content MUST include a shorter homepage excerpt and a longer body for the dedicated About page. The storefront MUST select the correct locale version. An About page MUST be available at a stable public route, and the homepage excerpt MUST link to it. Both locale versions MUST be complete before the content is published. Draft edits MUST NOT partially replace the currently published content until validation succeeds.
+An admin with `manage-shop-content` MUST be able to manage Persian and English About content. The content MUST include a shorter excerpt and a longer body for the dedicated About page; the excerpt is no longer displayed on the landing (see `.specs/landing/spec.md`). The storefront MUST select the correct locale version. An About page MUST be available at a stable public route, and the shell navigation and footer MUST link to it. Both locale versions MUST be complete before the content is published. Draft edits MUST NOT partially replace the currently published content until validation succeeds.
 
 About and policy bodies use a constrained rich-text editor supporting headings, paragraphs, ordered/unordered lists, and safe links. Raw HTML, script elements, event-handler attributes, arbitrary embeds, and unsafe URL protocols MUST be rejected or sanitized. The renderer MUST apply server-side or trusted sanitization; client-side editor validation alone is insufficient.
 
@@ -104,3 +104,18 @@ All content changes MUST be server-authorized using `manage-shop-content`; hidin
 - **WHEN** an authorized admin deletes the last saved FAQ entry
 - **THEN** the FAQ table is empty and the public landing page renders no FAQ section, heading, placeholder, or empty-state block
 - **AND** subsequent deployments, seed runs, and migration replays do not create or recreate FAQ entries
+
+### Requirement: Public site-info read
+
+The public shell MUST read contact, link and FAQ-existence data through one public, read-only endpoint, `GET /api/v1/public/site-info`, specified in `.specs/storefront-shell/spec.md` (payload, locale handling, cache and client contract). The endpoint returns only configured values (absent fields are omitted, never `null` or an empty string), both locales in one response, `http(s)` links only, and a boolean `hasFaqs` derived from whether any FAQ entry exists. It exposes no user data, requires no permission and creates no audit record. Admin edits MUST become visible publicly within about one minute (`s-maxage=60, stale-while-revalidate=300`). Messaging and social links are rendered as their admin-entered `platform` text label, in a new tab with `rel="noopener noreferrer"`; v1 uses no brand icons. The public site presents contact data through the footer Contact dialog and Social profiles popover, and the header and footer FAQ links, which are hidden while the relevant data is absent.
+
+#### Scenario: Public read after an admin edit
+
+- **WHEN** an authorized admin saves a new support phone
+- **THEN** the site-info response includes it within about one minute and no authenticated state is needed to read it
+
+#### Scenario: Nothing configured
+
+- **WHEN** no contact field, link or FAQ exists
+- **THEN** the response is `{ "hasFaqs": false }` and no shell part renders a placeholder
+

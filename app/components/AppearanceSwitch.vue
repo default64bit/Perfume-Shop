@@ -1,39 +1,41 @@
 <script setup lang="ts">
 import { IconMoon, IconSun } from "@tabler/icons-vue";
-import { useScreenPreferences } from "~/composables/useScreenPreferences";
 
-const { screen, rememberAppearance } = useScreenPreferences();
+const props = withDefaults(
+  defineProps<{ variant?: "footer" | "admin" }>(),
+  { variant: "footer" },
+);
 
-function pick(dark: boolean) {
-  rememberAppearance(dark ? "dark" : "light");
-}
+const { t } = useI18n();
+const { isDark, setDark } = useAppearance();
+
+// The variant changes only size and spacing. Thumb travel = track width - thumb size - 4px.
+const sizing = computed(() =>
+  props.variant === "footer"
+    ? "h-8 w-14 **:data-[slot=switch-thumb]:size-7 dark:ltr:**:data-[slot=switch-thumb]:translate-x-6! dark:rtl:**:data-[slot=switch-thumb]:-translate-x-6!"
+    : "h-7 w-12 **:data-[slot=switch-thumb]:size-6 dark:ltr:**:data-[slot=switch-thumb]:translate-x-5! dark:rtl:**:data-[slot=switch-thumb]:-translate-x-5!",
+);
 </script>
 
 <template>
-  <span
-    class="inline-grid h-7 w-12 shrink-0 place-items-center transition-[width,height] duration-200 ease-linear motion-reduce:transition-none [grid-template-columns:minmax(0,1fr)] group-data-[collapsible=icon]:h-12 group-data-[collapsible=icon]:w-7"
+  <!--
+    State is shown by CSS from the `.dark` class that the pre-paint script sets, so cached HTML
+    has the right thumb position on first paint; `aria-checked` follows after mount.
+  -->
+  <Switch
+    :model-value="isDark"
+    :aria-label="t('theme.switch.label')"
+    data-slot="appearance-switch"
+    :class="[
+      'border-border/50 bg-input! dark:bg-muted! relative motion-reduce:transition-none **:data-[slot=switch-thumb]:absolute **:data-[slot=switch-thumb]:inset-s-0.5 **:data-[slot=switch-thumb]:grid **:data-[slot=switch-thumb]:place-items-center **:data-[slot=switch-thumb]:translate-x-0! **:data-[slot=switch-thumb]:bg-background! motion-reduce:**:data-[slot=switch-thumb]:transition-none',
+      sizing,
+    ]"
+    @update:model-value="setDark"
   >
-    <Switch
-      :model-value="screen.appearance === 'dark'"
-      class="relative h-7 w-12 origin-center duration-200! ease-linear! motion-reduce:transition-none! rtl:[--appearance-switch-turn:-90deg] group-data-[collapsible=icon]:[rotate:var(--appearance-switch-turn,90deg)] dark:data-[state=checked]:bg-muted **:data-[slot=switch-thumb]:absolute **:data-[slot=switch-thumb]:top-0.5 **:data-[slot=switch-thumb]:inset-s-0.5 **:data-[slot=switch-thumb]:size-5.5 **:data-[slot=switch-thumb]:translate-x-0! **:data-[slot=switch-thumb]:data-[state=checked]:inset-s-auto **:data-[slot=switch-thumb]:data-[state=checked]:inset-e-0.5 dark:**:data-[slot=switch-thumb]:bg-background! dark:**:data-[slot=switch-thumb]:data-[state=checked]:bg-background! dark:**:data-[slot=switch-thumb]:data-[state=unchecked]:bg-background!"
-      @update:model-value="pick"
-    >
-      <span
-        class="pointer-events-none absolute inset-0 mx-0.5 z-10 grid grid-cols-2 place-items-center text-foreground"
-      >
-        <IconSun
-          role="img"
-          aria-label="Sun"
-          :size="14"
-          class="origin-center transition-[rotate] duration-200 ease-linear motion-reduce:transition-none rtl:[--appearance-icon-turn:90deg] group-data-[collapsible=icon]:[rotate:var(--appearance-icon-turn,-90deg)]"
-        />
-        <IconMoon
-          role="img"
-          aria-label="Moon"
-          :size="14"
-          class="origin-center transition-[rotate] duration-200 ease-linear motion-reduce:transition-none rtl:[--appearance-icon-turn:90deg] group-data-[collapsible=icon]:[rotate:var(--appearance-icon-turn,-90deg)]"
-        />
-      </span>
-    </Switch>
-  </span>
+    <template #thumb>
+      <!-- One icon, centered in the thumb; which one shows follows the `.dark` class. -->
+      <IconSun aria-hidden="true" :size="14" class="text-foreground dark:hidden" />
+      <IconMoon aria-hidden="true" :size="14" class="text-foreground hidden dark:block" />
+    </template>
+  </Switch>
 </template>

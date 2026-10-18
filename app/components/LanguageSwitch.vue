@@ -6,66 +6,81 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-const { locale, setLocale } = useI18n();
+const props = withDefaults(
+  defineProps<{ variant?: "footer" | "admin" }>(),
+  { variant: "footer" },
+);
+
+const { t } = useI18n();
+const { options, current, other } = useLocaleSwitch();
 
 const open = ref(false);
 
-const options = [
-  { code: "fa" as const, label: "Fa", flag: "/flags/fa.png" },
-  { code: "en" as const, label: "En", flag: "/flags/en.png" },
-] as const;
-
-const selected = computed(
-  () => options.find((option) => option.code === locale.value) ?? options[0],
-);
+const flags = { fa: "/flags/fa.png", en: "/flags/en.png" } as const;
+const size = computed(() => (props.variant === "footer" ? "h-8" : "h-7"));
 </script>
 
 <template>
   <Popover v-model:open="open">
+    <!--
+      The trigger is a real link to the other language, so it works before hydration and without
+      JavaScript; with JavaScript the click opens the menu instead of navigating.
+    -->
     <PopoverTrigger as-child>
-      <Button
-        type="button"
-        variant="outline"
-        size="xs"
-        class="gap-1.5 h-7 px-1.5 border-border/50 shadow-none"
+      <a
+        :href="other.href"
+        :hreflang="other.code"
+        data-slot="language-switch-trigger"
+        :class="[
+          'border-border/50 bg-background hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring/50 inline-flex items-center gap-1.5 rounded-full border px-1.5 text-xs font-medium whitespace-nowrap outline-none focus-visible:ring-3',
+          size,
+        ]"
+        @click.prevent
+        @keydown.space.prevent="open = !open"
       >
         <img
-          :src="selected.flag"
+          :src="flags[current.code]"
           alt=""
           width="16"
           height="16"
           class="size-4 rounded-full"
-        />
-        {{ selected.label }}
-      </Button>
+        >
+        {{ t(`language.options.${current.code}.short`) }}
+        <span class="sr-only">, {{ t("language.switch.triggerLabel", { name: t(`language.options.${current.code}.name`) }) }}</span>
+      </a>
     </PopoverTrigger>
-    <PopoverContent align="end" class="w-28 p-1">
-      <div class="flex flex-col gap-0.5">
-        <Button
+    <PopoverContent
+      :side="variant === 'footer' ? 'top' : 'bottom'"
+      align="end"
+      class="w-36 p-1"
+      :aria-label="t('language.switch.menuLabel')"
+    >
+      <nav :aria-label="t('language.switch.label')" class="flex flex-col gap-0.5">
+        <NuxtLink
           v-for="option in options"
           :key="option.code"
-          type="button"
-          variant="ghost"
-          size="sm"
-          class="w-full justify-start gap-2 px-2"
-          :disabled="locale === option.code"
-          @click="setLocale(option.code)"
+          :to="option.href"
+          :lang="option.code"
+          :hreflang="option.code"
+          :aria-current="option.current ? 'true' : undefined"
+          class="hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring/50 flex items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none focus-visible:ring-3"
+          @click="open = false"
         >
           <img
-            :src="option.flag"
+            :src="flags[option.code]"
             alt=""
             width="16"
             height="16"
             class="size-4 rounded-full"
-          />
-          <span>{{ option.label }}</span>
+          >
+          <span>{{ t(`language.options.${option.code}.name`) }}</span>
           <IconCheck
-            v-if="locale === option.code"
+            v-if="option.current"
             aria-hidden="true"
             class="ms-auto size-4"
           />
-        </Button>
-      </div>
+        </NuxtLink>
+      </nav>
     </PopoverContent>
   </Popover>
 </template>

@@ -55,6 +55,14 @@ organization. Do not create empty abstractions just to fill the directory tree.
 - Follow the specific feature spec for behavior; do not put business rules into generic
   design-system controls.
 
+### Shared switches
+
+`LanguageSwitch.vue` and `AppearanceSwitch.vue` are single shared components built from
+`components/ui/` primitives and styled only with bridged semantic tokens. They take a `variant`
+(`footer`, `admin`) that changes only size and spacing, and are used by the storefront
+footer (desktop and mobile) and the admin top bar. They are not copied into
+`design-system/` or `admin/`. Their logic lives in `useLocaleSwitch()` and `useAppearance()`.
+
 ### `components/admin/` — admin compositions
 
 - Contains admin-specific compositions such as product editing forms, admin table

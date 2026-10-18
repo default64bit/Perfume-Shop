@@ -1,12 +1,104 @@
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+/* Self-hosted fonts (ADR-0024): Inter for Latin, Vazirmatn for Persian; 400/500/600 only. */
+@import "@fontsource/inter/latin-400.css";
+@import "@fontsource/inter/latin-500.css";
+@import "@fontsource/inter/latin-600.css";
+@import "@fontsource/vazirmatn/arabic-400.css";
+@import "@fontsource/vazirmatn/arabic-500.css";
+@import "@fontsource/vazirmatn/arabic-600.css";
 
 @import "tailwindcss";
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * shadcn-vue `data-*` variants, copied verbatim from `shadcn-vue/dist/tailwind.css` so the
+ * installed primitives' `data-open:`/`data-closed:` animations take effect. Do not edit.
+ */
+@custom-variant data-open {
+  &:where([data-state="open"]),
+  &:where([data-open]:not([data-open="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-closed {
+  &:where([data-state="closed"]),
+  &:where([data-closed]:not([data-closed="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-checked {
+  &:where([data-state="checked"]),
+  &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-unchecked {
+  &:where([data-state="unchecked"]),
+  &:where([data-unchecked]:not([data-unchecked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-selected {
+  &:where([data-selected="true"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-disabled {
+  &:where([data-disabled="true"]),
+  &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-active {
+  &:where([data-state="active"]),
+  &:where([data-active]:not([data-active="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-horizontal {
+  &:where([data-orientation="horizontal"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-vertical {
+  &:where([data-orientation="vertical"]) {
+    @slot;
+  }
+}
+
 @theme inline {
+  /* Reka UI exposes the measured height as --reka-accordion-content-height. */
+  @keyframes accordion-down {
+    from {
+      height: 0;
+    }
+    to {
+      height: var(--reka-accordion-content-height, auto);
+    }
+  }
+
+  @keyframes accordion-up {
+    from {
+      height: var(--reka-accordion-content-height, auto);
+    }
+    to {
+      height: 0;
+    }
+  }
+
+  --animate-accordion-down: accordion-down 0.2s ease-out;
+  --animate-accordion-up: accordion-up 0.2s ease-out;
+
   --font-heading: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -43,6 +135,36 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+
+  /* Storefront aliases. Values live in the `--shop-*` layer below (Figma `Shop` collection). */
+  --color-shop-bg: var(--shop-bg);
+  --color-shop-surface: var(--shop-surface);
+  --color-shop-ink: var(--shop-ink);
+  --color-shop-muted: var(--shop-muted);
+  --color-shop-line: var(--shop-line);
+  --color-shop-inverse: var(--shop-inverse);
+  --color-shop-inverse-ink: var(--shop-inverse-ink);
+  --color-shop-soft: var(--shop-soft);
+  --color-shop-popover: var(--shop-popover);
+  --color-shop-popover-foreground: var(--shop-popover-foreground);
+  --color-shop-card-foreground: var(--shop-card-foreground);
+  --color-shop-secondary: var(--shop-secondary);
+  --color-shop-secondary-foreground: var(--shop-secondary-foreground);
+  --color-shop-destructive: var(--shop-destructive);
+  --color-shop-success: var(--shop-success);
+  --color-shop-warning: var(--shop-warning);
+  --color-shop-info: var(--shop-info);
+  --color-shop-ring: var(--shop-ring);
+  --color-shop-scrim: var(--shop-scrim);
+  --radius-shop-card: var(--shop-radius-card);
+  --radius-shop-panel: var(--shop-radius-panel);
+  --radius-shop-pill: var(--shop-radius-pill);
+  --spacing-shop-page: var(--shop-space-page);
+  --shadow-shop-sm: var(--shop-shadow-sm);
+  --shadow-shop-md: var(--shop-shadow-md);
+  --shadow-shop-lg: var(--shop-shadow-lg);
+  --shadow-shop-xl: var(--shop-shadow-xl);
+  --font-shop-sans: var(--shop-font-sans);
 }
 
 :root {
@@ -112,6 +234,137 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+}
+
+/*
+ * Persian text in the admin falls back to Vazirmatn; Latin keeps the default Tailwind stack.
+ * The storefront uses --shop-font-sans instead and never changes --font-sans.
+ */
+html:lang(fa) {
+  --font-sans: "Vazirmatn", ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * Storefront surface (ADR-0024). `<html data-surface="storefront">` is set from the URL;
+ * without the attribute the admin shadcn contract above applies. Light values here, dark
+ * values on `.dark` (set by @nuxtjs/color-mode before first paint). Literal values exist
+ * only in this block; Tailwind aliases (`--color-shop-*`) reference them.
+ */
+html[data-surface="storefront"] {
+  --shop-bg: #f3f1ee;
+  --shop-surface: #ffffff;
+  --shop-ink: #161616;
+  --shop-muted: #6e6964;
+  --shop-line: #e4e0da;
+  --shop-inverse: #161616;
+  --shop-inverse-ink: #ffffff;
+  --shop-soft: #f7f5f2;
+  --shop-popover: var(--shop-surface);
+  --shop-popover-foreground: var(--shop-ink);
+  --shop-card-foreground: var(--shop-ink);
+  --shop-secondary: var(--shop-surface);
+  --shop-secondary-foreground: var(--shop-ink);
+  --shop-destructive: #9c3b32;
+  --shop-success: #2e9e61;
+  --shop-warning: #d49129;
+  --shop-info: #3b6ed9;
+  /* Inferred (not in Figma): 2px ring, 2px offset in `bg`. */
+  --shop-ring: var(--shop-ink);
+
+  --shop-radius-card: 16px;
+  --shop-radius-panel: 28px;
+  --shop-radius-pill: 999px;
+  --shop-space-page: 24px;
+
+  /* Promoted from hard-coded Figma drop shadows (y / blur / alpha). */
+  --shop-shadow-sm: 0 4px 12px rgb(0 0 0 / 0.1);
+  --shop-shadow-md: 0 8px 24px rgb(0 0 0 / 0.14);
+  --shop-shadow-lg: 0 16px 36px rgb(0 0 0 / 0.16);
+  --shop-shadow-xl: 0 18px 40px rgb(0 0 0 / 0.16);
+  --shop-scrim: rgb(0 0 0 / 0.18);
+  /* Reduced from Figma's 24 px (owner request 2026-10-18); one value for every overlay backdrop. */
+  --shop-scrim-blur: 6px;
+
+  --shop-font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  /*
+   * Scoped bridge: re-point the shadcn semantic variables at the shop tokens so unwrapped
+   * `ui/` primitives, body portals and the Toaster follow the surface. Radius and fonts are
+   * deliberately not bridged. Admin values at :root and .dark are untouched.
+   */
+  --background: var(--shop-bg);
+  --foreground: var(--shop-ink);
+  --card: var(--shop-surface);
+  --card-foreground: var(--shop-card-foreground);
+  --popover: var(--shop-popover);
+  --popover-foreground: var(--shop-popover-foreground);
+  --primary: var(--shop-inverse);
+  --primary-foreground: var(--shop-inverse-ink);
+  --secondary: var(--shop-secondary);
+  --secondary-foreground: var(--shop-secondary-foreground);
+  --muted: var(--shop-soft);
+  --muted-foreground: var(--shop-muted);
+  --accent: var(--shop-soft);
+  --accent-foreground: var(--shop-ink);
+  --destructive: var(--shop-destructive);
+  --border: var(--shop-line);
+  --input: var(--shop-line);
+  --ring: var(--shop-ring);
+}
+
+html[data-surface="storefront"].dark {
+  --shop-bg: #0e0e0e;
+  --shop-surface: #171717;
+  --shop-ink: #f6f3ee;
+  --shop-muted: #a39e96;
+  --shop-line: #2c2c2c;
+  --shop-inverse: #f6f3ee;
+  --shop-inverse-ink: #161616;
+  --shop-soft: #22201e;
+  --shop-secondary: #2a2a2a;
+  --shop-destructive: #f0b4ae;
+}
+
+html[data-surface="storefront"]:lang(fa) {
+  --shop-font-sans: "Vazirmatn", "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+html[data-surface="storefront"] body {
+  font-family: var(--shop-font-sans);
+}
+
+html {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+/*
+ * Storefront toast (Figma `Toast`): surface fill and a 5px status bar at the inline-start
+ * edge. The admin keeps stock Sonner.
+ */
+html[data-surface="storefront"] [data-sonner-toast] {
+  border-radius: 8px;
+  box-shadow: var(--shop-shadow-sm);
+  border-inline-start: 5px solid var(--shop-line);
+}
+
+html[data-surface="storefront"] [data-sonner-toast][data-type="success"] {
+  border-inline-start-color: var(--shop-success);
+}
+
+html[data-surface="storefront"] [data-sonner-toast][data-type="warning"] {
+  border-inline-start-color: var(--shop-warning);
+}
+
+html[data-surface="storefront"] [data-sonner-toast][data-type="info"] {
+  border-inline-start-color: var(--shop-info);
+}
+
+html[data-surface="storefront"] [data-sonner-toast][data-type="error"] {
+  border-inline-start-color: var(--shop-destructive);
 }
 
 @layer base {

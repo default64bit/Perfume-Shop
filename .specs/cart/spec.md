@@ -97,7 +97,7 @@ A guest who continues to checkout MUST be asked to sign in through the authentic
 #### Scenario: Guest continues to checkout
 
 - **WHEN** a guest continues to checkout
-- **THEN** the sign-in dialog/page is shown and order creation is blocked until authentication succeeds; the cart remains unchanged
+- **THEN** the global sign-in dialog opens with a `checkout` sign-in intent (a visitor arriving by deep link to `/checkout` is redirected to `/sign-in?redirect=/checkout` instead), order creation is blocked until authentication succeeds, and the cart remains unchanged; after sign-in the shopper lands on `/checkout`
 
 #### Scenario: Shopper completes sign-in
 

@@ -1,6 +1,6 @@
 # ADR-0016: Security baseline
 
-- **Status:** Accepted
+- **Status:** Accepted (CSRF bullet amended by ADR-0026; CSP supplemented by ADR-0025)
 - **Date:** 2026-10-15
 
 ## Decision

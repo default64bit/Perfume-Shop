@@ -1,8 +1,18 @@
+import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
+import { buildRouteRules } from "./shared/utils/route-rules";
 
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   devtools: { enabled: false },
+
+  // Storefront compositions and design-system wrappers are used by their bare file name (no
+  // directory prefix); everything else keeps Nuxt's default naming.
+  components: [
+    { path: "~/components/shop", pathPrefix: false },
+    { path: "~/components/design-system", pathPrefix: false },
+    "~/components",
+  ],
 
   css: ["~/assets/css/tailwind.css"],
 
@@ -22,6 +32,55 @@ export default defineNuxtConfig({
     "nuxt-security",
     "shadcn-nuxt",
   ],
+
+  // Light/dark is owned by @nuxtjs/color-mode alone (ADR-0024): a static pre-paint script reads
+  // localStorage and sets `dark` on <html>. No cookie, so cached HTML never varies per visitor.
+  colorMode: {
+    classSuffix: "",
+    preference: "system",
+    fallback: "light",
+    storage: "localStorage",
+    storageKey: "color-mode",
+  },
+
+  // Rendering and cache policy per page class, mirrored for `/en/` (ADR-0023).
+  routeRules: {
+    ...buildRouteRules(),
+    // The coarse per-IP route limiter applies to the OTP endpoints only (authentication spec); the
+    // per-phone and per-IP rolling send limits live in the auth service. It is off everywhere else
+    // so ordinary page loads, assets and the session read are never throttled.
+    "/**": { security: { rateLimiter: false } },
+    "/api/v1/auth/otp/**": { security: { rateLimiter: { tokensPerInterval: 20, interval: 60_000 } } },
+  },
+
+  hooks: {
+    // Put the standard `/api/v1` error body (ADR-0015) in front of Nuxt's own error renderer, which
+    // keeps answering every non-API request. Setting `nitro.errorHandler` directly would replace it.
+    "nitro:config"(nitroConfig) {
+      // Drop nuxt-auth-utils' own session routes; `server/api/_auth/session.*` answers 404 instead.
+      nitroConfig.handlers = (nitroConfig.handlers ?? []).filter((handler) => handler?.route !== "/api/_auth/session");
+      const apiHandler = fileURLToPath(new URL("./server/error-handler.ts", import.meta.url));
+      const existing = nitroConfig.errorHandler;
+      nitroConfig.errorHandler = [apiHandler, ...(Array.isArray(existing) ? existing : existing ? [existing] : [])];
+    },
+  },
+
+  // Token CSRF is off: it cannot work on shared-cached pages. `server/middleware/10.csrf.ts`
+  // guards state-changing `/api/v1` requests by origin instead (ADR-0026).
+  // The CSP is built from content hashes by `server/plugins/csp.ts` (ADR-0025), so the module's
+  // per-request nonce and its own CSP header are off.
+  security: {
+    csrf: false,
+    nonce: false,
+    headers: {
+      contentSecurityPolicy: false,
+    },
+  },
+
+  // nuxt-auth-utils only seals the cookie; the own session read replaces its client plugins.
+  auth: {
+    loadStrategy: "none",
+  },
 
   runtimeConfig: {
     // Private runtime values are supplied by NUXT_* variables at container runtime.
@@ -47,7 +106,8 @@ export default defineNuxtConfig({
       webhookSecret: "",
     },
     sms: {
-      provider: "disabled",
+      // Blank = the dev adapter (mock) in local/test, disabled elsewhere; see effectiveSmsProvider.
+      provider: "",
     },
     public: {
       siteUrl: "",

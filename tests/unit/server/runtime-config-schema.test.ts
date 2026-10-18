@@ -17,11 +17,18 @@ const valid = (overrides: Record<string, unknown> = {}) => ({
     privateBucket: "private",
     publicBucket: "public",
   },
+  sms: { provider: "real-vendor" },
   public: { siteUrl: "https://shop.test.ir", mediaBaseUrl: "https://media.test.ir/public" },
   ...overrides,
 });
 
 describe("validateRuntimeConfig", () => {
+  it.each(["disabled", "mock", " mock ", ""])("rejects the %j SMS provider in production only", (provider) => {
+    expect(validateRuntimeConfig(valid({ sms: { provider } })).map((i) => i.path)).toEqual(["sms.provider"]);
+    expect(validateRuntimeConfig(valid({ sms: { provider }, appEnv: "local" }))).toEqual([]);
+    expect(validateRuntimeConfig(valid({ sms: { provider }, appEnv: "staging" }))).toEqual([]);
+  });
+
   it("accepts a complete production configuration", () => {
     expect(validateRuntimeConfig(valid())).toEqual([]);
   });

@@ -4,7 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "../database/schema";
 import { purgeExpiredPayloads, processDue } from "../notifications/outbox";
-import { disabledTelegramSender, resolveSmsProvider } from "../notifications/providers";
+import { disabledTelegramSender, effectiveSmsProvider, resolveSmsProvider, smsStartupWarning } from "../notifications/providers";
 
 // Notification outbox worker (separate Compose process). Delivers queued SMS/Telegram rows after the business
 // transaction committed; a transport failure never changes order/payment/refund state.
@@ -31,6 +31,8 @@ if (!databaseUrl) {
 
 let sms;
 try {
+  const warning = smsStartupWarning(effectiveSmsProvider(process.env.NUXT_SMS_PROVIDER, process.env.NUXT_APP_ENV), process.env.NUXT_APP_ENV);
+  if (warning) log({ level: "warn", event: "config_warning", message: warning });
   sms = resolveSmsProvider(process.env.NUXT_SMS_PROVIDER, process.env.NUXT_APP_ENV, log);
 } catch (error) {
   log({ level: "error", event: "config_error", message: error instanceof Error ? error.message : "invalid SMS configuration" });

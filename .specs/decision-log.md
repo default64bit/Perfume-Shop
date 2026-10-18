@@ -2,7 +2,7 @@
 
 This file is the source of truth for confirmed product decisions, intentionally deferred external selections, and implementation-readiness prerequisites. A recommendation is not approved until the product owner confirms it. Coding agents MUST NOT silently invent behavior for a genuinely unresolved business rule. Resolved questions are recorded under Confirmed decisions; intentionally deferred provider/environment choices and engineering validation work are listed separately and are not open product-policy questions.
 
-Last updated: 2026-10-17
+Last updated: 2026-10-18
 
 ## Confirmed decisions
 
@@ -18,7 +18,7 @@ Last updated: 2026-10-17
 - Each perfume-size combination has one current selling price. V1 has no separate sale/compare-at price or scheduled/automatic product markdown; discounts are available only through the approved percentage discount-code system. Bottle sizes are a global list. The initial enabled sizes are **10, 20, 30, 50, and 100 ml**. Every published perfume, including published-but-unavailable perfumes, MUST have a valid positive integer-Toman price for every globally enabled size. Drafts do not block activation of a new size, but must have prices for every enabled size before publication. Archived perfumes do not block activation but must have prices for every enabled size before republishing. A new size cannot become purchasable until every published perfume has a valid price for it; activation is atomic from the shopper's perspective.
 - A perfume marked unavailable remains visible in catalog, search, and its product page. Its unavailable state MUST be shown and purchasing disabled. Existing cart lines remain visible with an unavailable warning. Checkout MUST be blocked until unavailable lines are removed from the cart.
 - Perfumes have lifecycle status `draft`, `published`, or `archived`, separate from `available`/`unavailable` purchase availability. Drafts may be incomplete and admin-only; published perfumes require Persian/English names and descriptions, localized notes/occasion labels, required attributes, at least one image with Persian/English alt text, and a positive integer-Toman price for every enabled bottle size. Archived perfumes leave normal public discovery but retain order history.
-- Suggested ranking is exposed in both the catalog sort options and as a fixed landing-page section immediately after Best seller. The design remains hardcoded; it is not admin-reorderable. The Figma inventory must record whether this section is represented in the current file; if absent, agents reuse the closest existing product-section pattern and flag the missing design for owner review without blocking the specification. Archived perfumes are excluded from Suggested while archived. Existing favorite records are retained; the favorites page shows a non-linked localized ‘No longer listed’ row with a remove action. If the perfume is republished, the retained favorite becomes eligible for Suggested again. Favorites are listed most-recently-favorited first.
+- Suggested ranking is exposed in the catalog sort options (the landing Suggested section was removed in the Landing redesign below). The design remains hardcoded; it is not admin-reorderable. The Figma inventory must record whether this section is represented in the current file; if absent, agents reuse the closest existing product-section pattern and flag the missing design for owner review without blocking the specification. Archived perfumes are excluded from Suggested while archived. Existing favorite records are retained; the favorites page shows a non-linked localized ‘No longer listed’ row with a remove action. If the perfume is republished, the retained favorite becomes eligible for Suggested again. Favorites are listed most-recently-favorited first.
 - Optional additional product detail rows are an ordered list of bilingual plain-text label/value pairs (`labelFa`, `valueFa`, `labelEn`, `valueEn`). Rows are optional, can be reordered, and do not use arbitrary HTML/rich text.
 - Checkout quote/confirmation tokens are server-generated, opaque, and expire five minutes after issuance. They are bound to the authenticated user, exact cart lines, current product/size prices, address/contact choice, checkout locale, discount eligibility/reservation result, delivery/gift-wrap configuration, and calculated total. Any material input change or quote expiry invalidates the token and requires a fresh quote and explicit confirmation. When the current server-authoritative price differs from the price the shopper last saw/acknowledged in the cart or checkout, checkout MUST show the changed price and require explicit confirmation of the new complete total before creating the order. Client-submitted prices/totals are comparison evidence only and never authoritative. If a price changes again after confirmation but before order creation, the server MUST reject the stale quote and require confirmation again. See `.specs/orders/spec.md` and `.specs/cart/spec.md`.
 - Public verified reviews are shown newest-first by verification timestamp descending, then stable creation timestamp/ID tie-break; initial page size is 10, followed by cursor-based load-more pagination. Only verified reviews contribute to the average. Hiding a review retains its history but allows the author to submit a new review; only one active pending/verified review per user/perfume is allowed.
@@ -41,7 +41,7 @@ Last updated: 2026-10-17
 - When the catalog URL has no explicit sort, default to Newest: publication timestamp descending, then canonical slug ascending. Product cards show localized “From/از [lowest enabled-size price] Toman/تومان”; product detail shows selected-size price.
 - Suggested is exposed in the catalog and fixed homepage section after Best seller, as approved in Round 10.
 
-- Homepage layout is fixed in code and not managed by a page builder. The first product slider is automatically populated with the newest published perfumes in deterministic order; admins cannot select or reorder slider items in V1. The slider shows the specified empty state when no published products exist. The slider layout remains visually fixed.
+- Homepage layout is fixed in code and not managed by a page builder. The first region is a hero carousel, automatically populated by Popular ranking (up to 10) with a newest-published fill (see "Landing redesign" below, which supersedes the earlier newest-only rule); admins cannot select or reorder carousel items in V1.
 - Storefront catalog supports brand, gender, cold/warm temperature, occasion, scent note, inclusive price range, and category filters where relevant. Filter groups combine with AND; multiple values within a group combine with OR. Search/filter/sort state is represented in URL query parameters. Women includes `women` and `both`; Men includes `men` and `both`; a standalone `both`/Unisex filter returns only `both`. Without a selected size, price range is based on the minimum price across enabled sizes; when a size is selected, it uses that size price.
 - Search covers Persian/English perfume names, localized brand names, scent-note labels, occasion labels, and category names. Full-description search is out of v1 scope. Normalize Persian/Arabic Yeh and Kaf variants, whitespace, diacritics, and English case consistently. V1 requires normalized partial matching; typo-tolerant fuzzy matching is out of scope.
 - The public storefront uses infinite scrolling in batches of up to 24 perfumes per request, with cursor pagination and stable deterministic ordering. Admin tables use explicit Previous/Next pagination controls.
@@ -283,6 +283,69 @@ Confirmed by the product owner while specifying `.specs/deployment/spec.md` (Git
 
 Unconfirmed assumptions (owner may change): GHCR is the registry; one production environment on one VPS (no staging in v1); a brief app restart during the switch is acceptable; the release branch is `master`; release tags are `vX.Y.Z`.
 
+### Round 20 — storefront shell decisions (resolved 2026-10-17; spec: `.specs/storefront-shell/spec.md`)
+
+- **Layouts and breakpoint:** one `default` storefront layout (no minimal sign-in layout); `/sign-in` renders the card inline in it. One breakpoint, `lg` (1024 px), gates the desktop header against the mobile top bar plus floating bottom tab bar (Home, Shop, Cart → `/cart`, Login dialog / Profile); no tablet layout; both sets are never rendered together.
+- **Header:** sticky, solid, no scrolled variant. Home, Shop, About, FAQ; inline-end cluster cart, Login/avatar (language and theme switches moved to the footer, see the 2026-10-18 amendment). Active rules: Home `/` only, Shop `/shop/**` and perfume pages, About `/about`, FAQ never route-active. Avatar menu: Profile, Orders, Wallet, Favorites, Admin panel (admins only), Sign out (asks for confirmation first since 2026-10-18; then toast, cart untouched).
+- **Site-info and FAQ link:** `GET /api/v1/public/site-info` returns only configured values for both locales plus `hasFaqs`; Contact is a dialog, Social profiles a popover of text links (no brand icons); FAQ links go to `/#faq` (no `/faq` route) and hide when no FAQ exists; About always visible; public cache 60 s + 300 s SWR.
+- **Mega menu:** desktop-only Reka `NavigationMenu` (Brands default, Notes, Popular); "Shop" is a trigger, "View the shop" links to `/shop`; `GET /api/v1/catalog/menu` returns both locales (8 brands, 10 notes, 6 Popular via a stub `PopularRanking.top` that is empty until catalog-browsing); price line is "From … Toman/تومان" (overrides Figma's bare price).
+- **Cart popover shell:** desktop-only popover with count/status props, default slot and `useCartPopover()`; empty state until the cart effort; only one header overlay open at a time; toasts top inline-start (desktop) and top-center (mobile).
+- **Footer:** hosts the storefront language and theme switches in its base row (see the 2026-10-18 amendment). Account column follows session state (Figma showed Orders/Wallet to guests); Contact/Social/FAQ hidden when data is absent; mobile footer stacks in two columns.
+- **Rendering of shell pages:** SEO pages are shared-cached `swr` SSR with no session in HTML and a fixed-size auth-slot skeleton (shell CLS 0); private pages are uncached SSR. Supersedes ADR-0013 prerendering via ADR-0023.
+- **Language and theme:** language comes from the URL only (no cookie, no detection, `screen-preferences` removed); language options are real locale-switch links keeping path, query and hash; one shared `LanguageSwitch`/`AppearanceSwitch` with a `variant` (`footer` on the storefront, `admin` in the admin top bar); `@nuxtjs/color-mode` is the only light/dark mechanism (static pre-paint script, `localStorage`, default `system`).
+- **Surface and tokens:** path-derived `data-surface` on `<html>`; `--shop-*` layer from the Figma `Shop` collection (21 tokens, Light/Dark) with a selector-scoped bridge to shadcn variables; self-hosted Inter and Vazirmatn 400/500/600 (Vazirmatn for `fa` owner-confirmed); ADR-0024 supplements ADR-0012.
+- **Placeholders and copy:** shop name and logo are placeholders (`ShopLogo`, one translation key); Persian shell copy is drafted and flagged unapproved until the owner signs off.
+- **Open design item for the owner (not blocking):** Figma `line` border contrast is below 3:1 for input boundaries; kept as drawn.
+
+### Admin shell decisions (map issue #10; resolved via #15, #16, #18, #19, #22; recorded 2026-10-18)
+
+Confirmed by the product owner while specifying `.specs/admin-shell/spec.md` (GitHub issue #24).
+
+1. **Admin address is a true 404 for non-admins:** a Nitro gate on `^/(en/)?admin(/|$)` (case-insensitive, any trailing slash) returns the storefront 404 for guests, normal users, disabled and expired sessions; a parent-page Vue middleware is UX only. An admin lacking a page's permission also gets the 404 (no 403 page). Admin pages are uncached private SSR, `private, no-store`, `noindex`; `ssr:false` is not allowed.
+2. **Admin API semantics:** `/api/v1/admin/**` answers 401 `unauthenticated` (no valid session) and 403 `forbidden` (not an admin, or missing the permission); page URLs are hidden, API paths are not. `requirePermission(event, key)` returns an `AdminActor`.
+3. **Mid-session expiry:** an admin API 401 opens one non-dismissible "session ended" dialog linking to the shop; no auto-redirect, polling or in-panel sign-in.
+4. **Menu contract:** a typed nav config pre-declares all admin destinations (Dashboard plus 16 permission-gated items); an item shows only if the session holds its entry permission **and** its route exists. Corrects the earlier premise that every item has a `view-*` key (only eight resources do).
+5. **Shell chrome:** collapsible icon sidebar on the inline-start side (offcanvas on mobile) with the `sidebar_state` cookie; top bar with trigger, breadcrumb, language, theme and user menu (Back to shop, Sign out); placeholder Dashboard; no inbox bell. Sidebar shortcut becomes layout-independent (`KeyB`) and ignores editable targets.
+6. **Scaffold:** `app/components/panel/` is deleted; `PageHeader` is ported to `AdminPageHeader`.
+7. **Surface isolation:** the admin keeps stock shadcn tokens and the default sans stack (Vazirmatn only as Persian fallback); lint and Playwright checks enforce it.
+
+### Amendment 2026-10-18 — storefront language and theme switches move to the footer (owner request; supersedes the header/mobile-bar placement above and in #19/#20)
+
+- **Placement:** on the storefront the language switch and theme switch live only in the footer base row (language first, then theme), on desktop and mobile. The desktop header cluster is now cart, then Login/avatar. `MobileTopBar` shows the logo only, as drawn in Figma. The admin top bar keeps both switches (`variant="admin"`); the admin is unchanged.
+- **Variants:** `LanguageSwitch`/`AppearanceSwitch` variants are `footer` and `admin`; `header` and `mobile-bar` are removed. Components stay single shared files, built from `ui/` primitives.
+- **Unchanged:** URL-only language with real links and no-JS behavior, the two-state `@nuxtjs/color-mode` preference shared by both surfaces, and accessibility rules. The switches are always rendered and never hidden by site-info or footer collapse rules.
+- **Assumptions (visual, not yet owner-confirmed):** the footer menu opens upward/flips to stay in the viewport; on mobile the switches wrap in the base row under the tagline. No ADR changes: ADR-0023 and ADR-0024 do not mention switch placement.
+
+### Implementation notes — tickets #40, #44, #45 (2026-10-18)
+
+- **Footer links:** Brands and Notes link to plain `/shop` because catalog-browsing defines no brand-list or notes view route in v1; Women, Men and Popular use `gender=women|men` and `sort=popular`.
+- **Intent handlers:** the shell registers `checkout` (navigate to `/checkout`, cart untouched) and `review` (navigate to the intent's return path). `favorite` is registered by the favorites feature; until then a favorite intent is dropped with a toast explaining it, never faked.
+- **Expired code step:** reopening or reloading after the two-minute window shows the expired state (number kept) instead of the phone step.
+- **Private-route guard:** a server middleware 302s guests on profile, orders, wallet and checkout (cart stays public, admin keeps its 404) and signed-in visitors on `/sign-in`.
+- **Cart popover:** the Figma empty-state art is not available as an asset; a cart icon stands in until it is supplied.
+- **Header overlays:** `useHeaderOverlayStore` enforces one open overlay (cart, avatar now; the mega menu and language reuse it).
+
+### Dev SMS adapter default (2026-10-18)
+
+- The existing `mock` adapter is the **dev adapter**; no second adapter was written. An unset or blank `NUXT_SMS_PROVIDER` resolves to `mock` in `local`/`test` and to `disabled` in staging and production; an explicit value always wins. `.env.example` and compose no longer default to `disabled`. Production still refuses `mock` and `disabled`.
+- "In-house adapter" stays reserved for the future production renderer of localized message text.
+- Test-code behavior is unchanged: only the dev adapter under `local`/`test` returns `testCode`, the form fills the boxes without auto-submitting. Startup warns (no secrets) when local/test resolves to `disabled`. The notification worker uses the same adapter and logs only the event key.
+
+### Amendment 2026-10-18 — avatar menu polish and sign-out confirmation (owner request)
+
+- Storefront Sign out now asks for confirmation (Cancel / destructive Sign out) before the logout request; this supersedes "immediate" in the storefront shell and in ticket #42. The admin user menu is unchanged (immediate, per the admin-shell spec).
+- Avatar menu items get leading icons, more height and corners concentric with the panel; Sign out is destructive-colored in normal and hover states.
+- The overlay backdrop blur is 6 px (token `--shop-scrim-blur`, down from Figma's 24), one `HeaderBackdrop` component for the cart and the avatar menu.
+- The cart scrim also serves the avatar menu and covers the whole page including the header, except the open control.
+
+### Round 22 — catalog hand-offs from the Shop mega menu (resolved 2026-10-18)
+
+Confirmed by the product owner while amending `.specs/catalog-browsing/spec.md` (GitHub issue #27, from #21).
+
+1. **Zero-score Popular eligibility — confirmed as proposed:** a published perfume with a Popular score of 0 in the rolling 30-day window is not eligible for `PopularRanking.top(limit)`, the Shop mega menu Popular panel, or the landing Popular section (they show their empty state when nothing qualifies). The Popular catalog sort still lists every matching published perfume, zero-score ones last by publication timestamp descending then slug ascending.
+
+Technical contracts recorded in the spec (not product policy): stable `/shop` query names (`brand`, `note`, `occasion` by id; `gender`, `temperature`, `priceMin`, `priceMax`, `size`, `sort`, `q`) and the perfume route `/perfume/{slug}` (`/en/perfume/{slug}`).
+
 ## Implementation-readiness prerequisites (confirmed decisions and external selections)
 
 Only entries in the “Confirmed decisions” section are binding, and MUST NOT be reopened unless the owner explicitly changes them. The following are implementation-readiness tasks or explicitly deferred environment/provider selections, not unresolved product decisions and not permission to invent a business policy.
@@ -314,3 +377,44 @@ Only entries in the “Confirmed decisions” section are binding, and MUST NOT 
 - Do not silently invent a business policy. Ask only when a newly discovered question materially changes expected behavior; otherwise follow the accepted contracts and document implementation assumptions.
 - Keep discovery/prerequisite tasks separate from implementation tickets. Independent work may proceed in parallel.
 - Every implementation ticket should have an observable outcome, dependencies, authorization/data boundaries, acceptance scenarios, failure/boundary cases, and verification commands.
+
+### Round 21 — authentication, sign-in dialog and cross-cutting rendering/CSP decisions (resolved 2026-10-17/18; spec: `.specs/authentication/spec.md`)
+
+Appended here (after the readiness sections) to keep parallel spec branches merge-safe; it is a confirmed-decisions round like the ones above.
+
+- **Sign-in is a dialog:** one global `SignInDialog` opened only via `useSignInDialog().open({ intent? })`, plus thin `/sign-in` and `/en/sign-in` pages rendering the same component for deep links and private-route guards. This resolves the stale "Shared sign-in page" wording. Admins use the same dialog, stay on the storefront and are never redirected.
+- **Private user routes redirect:** a guest or expired session opening profile, orders, wallet or checkout by URL gets 302 to `/sign-in?redirect=<path>`; `/admin` and `/en/admin` still return the 404 page. One shared `sanitizeReturnPath()` guards the redirect.
+- **Sign-in intent:** `favorite | review | checkout` actions carried through sign-in execute exactly once; review resumes but never submits; checkout leaves the cart untouched; the intent expires after 30 minutes and on dismissal or sign-out. A 401 `unauthenticated` mid-action re-opens the dialog with the failed action as the intent.
+- **Dialog behavior:** no OTP auto-submit; five LTR boxes with Persian-digit display; the code step survives close/reload within the 2-minute window via per-tab `sessionStorage` (phone and times only, never the code); outside-click closes only the phone step; every undrawn state is inline; mobile is a centered modal.
+- **Auth API:** `POST otp/request` (also resend), `POST otp/verify` (stateless, registers new phones), `POST logout` (204, idempotent), own `GET session` (always 200, no id/phone). Relative-second timings, the 400/422/429/503/403 error-code table, disabled accounts indistinguishable from undelivered SMS, and a failed provider send not counted against limits.
+- **Session lifecycle:** admin lifetime follows current role; 60 s activity-write throttle; cookie `Max-Age` from the absolute expiry; sign-in while signed in revokes only the browser's current session; the cookie `Secure` flag is environment-dependent (off only for local `http`). Sign-in and sign-out write no audit rows.
+- **Test mode:** `testCode` in the `otp/request` body only for `NUXT_SMS_PROVIDER=mock` and `APP_ENV` of `local` or `test`; never logged or stored.
+- **CSRF:** `nuxt-security` CSRF stays off; an `Origin`/`Sec-Fetch-Site` plus JSON-content-type guard covers all state-changing `/api/v1/**` requests (ADR-0026).
+- **Rendering:** SEO pages are shared-cached `swr` SSR (no session in HTML); private pages are uncached SSR; `prerender` is dropped for landing/About; auth responses are `private, no-store` (ADR-0023, superseding ADR-0013).
+- **CSP:** content hashes replace nonces on every SSR response, enforced in all environments, reporting only with a GlitchTip DSN (ADR-0025). Surface and theme scoping is recorded as ADR-0024.
+- **Open (not blocking):** Persian sign-in copy awaits owner approval; the per-IP coarse limiter values are set at implementation.
+
+## Implementation assumptions (confirmed by the owner; tickets #28-#31)
+
+Proposed by the implementer where no spec fixes the value; the owner confirmed them and delegated the remaining open points (admin toast `rich-colors` removal, placeholder routes) to the implementer. They may still be amended by later specs.
+
+- **Route-rule paths:** `shared/utils/route-rules.ts` assumes `/policies/**` for the four policy pages, `/shop/**`, `/perfume/**`, `/about`, `/` as SEO pages, and `/cart`, `/checkout/**`, `/profile/**`, `/wallet/**`, `/orders/**`, `/sign-in`, `/admin/**` as private pages (each also under `/en/`). The catalog and policy specs must confirm or amend these when they add pages.
+- **Public API allowlist:** `/api/v1/public/site-info` and `/api/v1/catalog/menu` carry `public, s-maxage=60, stale-while-revalidate=300`; site-info now lives at its final path (ticket #44).
+- **SEO TTL:** every SEO page uses `swr: 60`; catalog-browsing/SEO specs own the shop and perfume TTL and cache-key bounding.
+- **Request ids:** an inbound `X-Request-Id` is accepted when it matches `^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$`, otherwise replaced by a UUID.
+- **Temporary landing page:** `app/pages/index.vue` is a placeholder (the two switches only) so Nuxt I18n can serve `/` and `/en`; the landing/shell tickets replace it.
+
+## Landing redesign (confirmed by the owner; wayfinder map "landing page")
+
+Source tickets: hero carousel, landing search, Popular section, Why us (prototype), Notes section, landing data loading, FAQ section; spec changes are in `.specs/landing/spec.md` and `.specs/catalog-browsing/spec.md`.
+
+- **Landing sections:** hero carousel, search, Popular, Why us, Notes, FAQ. Best seller, Suggested, the About excerpt and the category links are dropped from the landing (Best seller and Suggested remain catalog sorts; About is reached through nav/footer). This supersedes the earlier "Suggested section after Best seller" and "Landing empty states" entries for those sections.
+- **Hero source:** `PopularRanking.top(10)` then filled with the newest published perfumes when fewer are eligible. A deliberate hero-only exception to the no-padding rule; Popular sections never use the fill. Supersedes "slider = newest published".
+- **Hero behavior:** multi-up arch carousel (5/3/1.5 visible), always-visible "From" pill, 4 s autoplay after hydration, pause on hover/focus/touch/hidden tab, never under reduced motion, visible Pause/Play, fixed fa/en copy, CTA to `/shop?sort=popular`.
+- **Search suggestions:** inline combobox, 5 perfumes + 3 brand/note entries + "See all results"; at least 2 characters, 250 ms debounce; `GET /api/v1/catalog/search-suggestions` (no-store, rate limited); suggestion appearances earn no Popular points.
+- **Popular tabs:** Women (women or both), Men (men or both), Cold, Warm; 7 items, rank 1 large; `PopularRanking.top(limit, filter?)`; `GET /api/v1/catalog/popular`; "View all popular" button; hearts resolve after hydration through a private favorites lookup.
+- **Why us:** the "Arches" design, three fixed fa/en points, no admin editing; Persian copy needs a native-speaker pass.
+- **Notes:** chips from the same function as the mega-menu Notes panel (max 10), linking to `/shop?note=<id>`; section omitted when empty or failed.
+- **FAQ:** single-open accordion, first item open, plain text, omitted when empty or failed, focus moves to the heading from FAQ links.
+- **Data loading:** one cached `GET /api/v1/public/landing` (both locales, SSR-prefetched) with per-section failure isolation; added to the ADR-0023 public-cache allowlist together with `GET /api/v1/catalog/popular`; below-the-fold sections hydrate lazily.
+- **Open (not blocking):** (1) the About excerpt (`shop-content`) no longer has a landing consumer; it stays a required field in v1 until the owner decides to drop or reuse it. (2) Persian copy for hero, Why us, Notes and FAQ headings needs owner/native review. (3) The `both` (products) versus `unisex` (catalog filter) gender naming should be unified at implementation. (4) `shared/utils/route-rules.ts` must add the two new public endpoints to the allowlist and its test.
