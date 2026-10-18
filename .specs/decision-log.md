@@ -2,7 +2,7 @@
 
 This file is the source of truth for confirmed product decisions, intentionally deferred external selections, and implementation-readiness prerequisites. A recommendation is not approved until the product owner confirms it. Coding agents MUST NOT silently invent behavior for a genuinely unresolved business rule. Resolved questions are recorded under Confirmed decisions; intentionally deferred provider/environment choices and engineering validation work are listed separately and are not open product-policy questions.
 
-Last updated: 2026-10-17
+Last updated: 2026-10-18
 
 ## Confirmed decisions
 
@@ -283,6 +283,40 @@ Confirmed by the product owner while specifying `.specs/deployment/spec.md` (Git
 
 Unconfirmed assumptions (owner may change): GHCR is the registry; one production environment on one VPS (no staging in v1); a brief app restart during the switch is acceptable; the release branch is `master`; release tags are `vX.Y.Z`.
 
+### Round 20 — storefront shell decisions (resolved 2026-10-17; spec: `.specs/storefront-shell/spec.md`)
+
+- **Layouts and breakpoint:** one `default` storefront layout (no minimal sign-in layout); `/sign-in` renders the card inline in it. One breakpoint, `lg` (1024 px), gates the desktop header against the mobile top bar plus floating bottom tab bar (Home, Shop, Cart → `/cart`, Login dialog / Profile); no tablet layout; both sets are never rendered together.
+- **Header:** sticky, solid, no scrolled variant. Home, Shop, About, FAQ; inline-end cluster language, theme, cart, Login/avatar. Active rules: Home `/` only, Shop `/shop/**` and perfume pages, About `/about`, FAQ never route-active. Avatar menu: Profile, Orders, Wallet, Favorites, Admin panel (admins only), Sign out (immediate, toast, cart untouched).
+- **Site-info and FAQ link:** `GET /api/v1/public/site-info` returns only configured values for both locales plus `hasFaqs`; Contact is a dialog, Social profiles a popover of text links (no brand icons); FAQ links go to `/#faq` (no `/faq` route) and hide when no FAQ exists; About always visible; public cache 60 s + 300 s SWR.
+- **Mega menu:** desktop-only Reka `NavigationMenu` (Brands default, Notes, Popular); "Shop" is a trigger, "View the shop" links to `/shop`; `GET /api/v1/catalog/menu` returns both locales (8 brands, 10 notes, 6 Popular via a stub `PopularRanking.top` that is empty until catalog-browsing); price line is "From … Toman/تومان" (overrides Figma's bare price).
+- **Cart popover shell:** desktop-only popover with count/status props, default slot and `useCartPopover()`; empty state until the cart effort; only one header overlay open at a time; toasts top inline-start (desktop) and top-center (mobile).
+- **Footer:** Account column follows session state (Figma showed Orders/Wallet to guests); Contact/Social/FAQ hidden when data is absent; mobile footer stacks in two columns.
+- **Rendering of shell pages:** SEO pages are shared-cached `swr` SSR with no session in HTML and a fixed-size auth-slot skeleton (shell CLS 0); private pages are uncached SSR. Supersedes ADR-0013 prerendering via ADR-0023.
+- **Language and theme:** language comes from the URL only (no cookie, no detection, `screen-preferences` removed); language options are real locale-switch links keeping path, query and hash; one shared `LanguageSwitch`/`AppearanceSwitch` with a `variant`; `@nuxtjs/color-mode` is the only light/dark mechanism (static pre-paint script, `localStorage`, default `system`).
+- **Surface and tokens:** path-derived `data-surface` on `<html>`; `--shop-*` layer from the Figma `Shop` collection (21 tokens, Light/Dark) with a selector-scoped bridge to shadcn variables; self-hosted Inter and Vazirmatn 400/500/600 (Vazirmatn for `fa` owner-confirmed); ADR-0024 supplements ADR-0012.
+- **Placeholders and copy:** shop name and logo are placeholders (`ShopLogo`, one translation key); Persian shell copy is drafted and flagged unapproved until the owner signs off.
+- **Open design item for the owner (not blocking):** Figma `line` border contrast is below 3:1 for input boundaries; kept as drawn.
+
+### Admin shell decisions (map issue #10; resolved via #15, #16, #18, #19, #22; recorded 2026-10-18)
+
+Confirmed by the product owner while specifying `.specs/admin-shell/spec.md` (GitHub issue #24).
+
+1. **Admin address is a true 404 for non-admins:** a Nitro gate on `^/(en/)?admin(/|$)` (case-insensitive, any trailing slash) returns the storefront 404 for guests, normal users, disabled and expired sessions; a parent-page Vue middleware is UX only. An admin lacking a page's permission also gets the 404 (no 403 page). Admin pages are uncached private SSR, `private, no-store`, `noindex`; `ssr:false` is not allowed.
+2. **Admin API semantics:** `/api/v1/admin/**` answers 401 `unauthenticated` (no valid session) and 403 `forbidden` (not an admin, or missing the permission); page URLs are hidden, API paths are not. `requirePermission(event, key)` returns an `AdminActor`.
+3. **Mid-session expiry:** an admin API 401 opens one non-dismissible "session ended" dialog linking to the shop; no auto-redirect, polling or in-panel sign-in.
+4. **Menu contract:** a typed nav config pre-declares all admin destinations (Dashboard plus 16 permission-gated items); an item shows only if the session holds its entry permission **and** its route exists. Corrects the earlier premise that every item has a `view-*` key (only eight resources do).
+5. **Shell chrome:** collapsible icon sidebar on the inline-start side (offcanvas on mobile) with the `sidebar_state` cookie; top bar with trigger, breadcrumb, language, theme and user menu (Back to shop, Sign out); placeholder Dashboard; no inbox bell. Sidebar shortcut becomes layout-independent (`KeyB`) and ignores editable targets.
+6. **Scaffold:** `app/components/panel/` is deleted; `PageHeader` is ported to `AdminPageHeader`.
+7. **Surface isolation:** the admin keeps stock shadcn tokens and the default sans stack (Vazirmatn only as Persian fallback); lint and Playwright checks enforce it.
+
+### Round 22 — catalog hand-offs from the Shop mega menu (resolved 2026-10-18)
+
+Confirmed by the product owner while amending `.specs/catalog-browsing/spec.md` (GitHub issue #27, from #21).
+
+1. **Zero-score Popular eligibility — confirmed as proposed:** a published perfume with a Popular score of 0 in the rolling 30-day window is not eligible for `PopularRanking.top(limit)`, the Shop mega menu Popular panel, or the landing Popular section (they show their empty state when nothing qualifies). The Popular catalog sort still lists every matching published perfume, zero-score ones last by publication timestamp descending then slug ascending.
+
+Technical contracts recorded in the spec (not product policy): stable `/shop` query names (`brand`, `note`, `occasion` by id; `gender`, `temperature`, `priceMin`, `priceMax`, `size`, `sort`, `q`) and the perfume route `/perfume/{slug}` (`/en/perfume/{slug}`).
+
 ## Implementation-readiness prerequisites (confirmed decisions and external selections)
 
 Only entries in the “Confirmed decisions” section are binding, and MUST NOT be reopened unless the owner explicitly changes them. The following are implementation-readiness tasks or explicitly deferred environment/provider selections, not unresolved product decisions and not permission to invent a business policy.
@@ -314,3 +348,19 @@ Only entries in the “Confirmed decisions” section are binding, and MUST NOT 
 - Do not silently invent a business policy. Ask only when a newly discovered question materially changes expected behavior; otherwise follow the accepted contracts and document implementation assumptions.
 - Keep discovery/prerequisite tasks separate from implementation tickets. Independent work may proceed in parallel.
 - Every implementation ticket should have an observable outcome, dependencies, authorization/data boundaries, acceptance scenarios, failure/boundary cases, and verification commands.
+
+### Round 21 — authentication, sign-in dialog and cross-cutting rendering/CSP decisions (resolved 2026-10-17/18; spec: `.specs/authentication/spec.md`)
+
+Appended here (after the readiness sections) to keep parallel spec branches merge-safe; it is a confirmed-decisions round like the ones above.
+
+- **Sign-in is a dialog:** one global `SignInDialog` opened only via `useSignInDialog().open({ intent? })`, plus thin `/sign-in` and `/en/sign-in` pages rendering the same component for deep links and private-route guards. This resolves the stale "Shared sign-in page" wording. Admins use the same dialog, stay on the storefront and are never redirected.
+- **Private user routes redirect:** a guest or expired session opening profile, orders, wallet or checkout by URL gets 302 to `/sign-in?redirect=<path>`; `/admin` and `/en/admin` still return the 404 page. One shared `sanitizeReturnPath()` guards the redirect.
+- **Sign-in intent:** `favorite | review | checkout` actions carried through sign-in execute exactly once; review resumes but never submits; checkout leaves the cart untouched; the intent expires after 30 minutes and on dismissal or sign-out. A 401 `unauthenticated` mid-action re-opens the dialog with the failed action as the intent.
+- **Dialog behavior:** no OTP auto-submit; five LTR boxes with Persian-digit display; the code step survives close/reload within the 2-minute window via per-tab `sessionStorage` (phone and times only, never the code); outside-click closes only the phone step; every undrawn state is inline; mobile is a centered modal.
+- **Auth API:** `POST otp/request` (also resend), `POST otp/verify` (stateless, registers new phones), `POST logout` (204, idempotent), own `GET session` (always 200, no id/phone). Relative-second timings, the 400/422/429/503/403 error-code table, disabled accounts indistinguishable from undelivered SMS, and a failed provider send not counted against limits.
+- **Session lifecycle:** admin lifetime follows current role; 60 s activity-write throttle; cookie `Max-Age` from the absolute expiry; sign-in while signed in revokes only the browser's current session; the cookie `Secure` flag is environment-dependent (off only for local `http`). Sign-in and sign-out write no audit rows.
+- **Test mode:** `testCode` in the `otp/request` body only for `NUXT_SMS_PROVIDER=mock` and `APP_ENV` of `local` or `test`; never logged or stored.
+- **CSRF:** `nuxt-security` CSRF stays off; an `Origin`/`Sec-Fetch-Site` plus JSON-content-type guard covers all state-changing `/api/v1/**` requests (ADR-0026).
+- **Rendering:** SEO pages are shared-cached `swr` SSR (no session in HTML); private pages are uncached SSR; `prerender` is dropped for landing/About; auth responses are `private, no-store` (ADR-0023, superseding ADR-0013).
+- **CSP:** content hashes replace nonces on every SSR response, enforced in all environments, reporting only with a GlitchTip DSN (ADR-0025). Surface and theme scoping is recorded as ADR-0024.
+- **Open (not blocking):** Persian sign-in copy awaits owner approval; the per-IP coarse limiter values are set at implementation.

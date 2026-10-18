@@ -7,7 +7,7 @@ Phase: **v1**. This feature is included in the first release.
 
 ## Purpose
 
-How admins are created and demoted, which roles and permissions they hold, and how non-default accounts are disabled. Account deletion is not supported in v1; accounts are retained to preserve order, payment, wallet, review, and audit history. Permissions are seeded, not created in the panel. The shared sign-in page and the seeded admin phone number stay in the authentication spec.
+How admins are created and demoted, which roles and permissions they hold, and how non-default accounts are disabled. Account deletion is not supported in v1; accounts are retained to preserve order, payment, wallet, review, and audit history. Permissions are seeded, not created in the panel. The shared sign-in dialog (and its `/sign-in` fallback page) and the seeded admin phone number stay in the authentication spec. The admin panel's route guard, layout and menu live in `.specs/admin-shell/spec.md`.
 
 ## Requirements
 
@@ -117,7 +117,17 @@ Every admin API action MUST enforce its required permission server-side even if 
 #### Scenario: An admin invokes an action without permission
 
 - **WHEN** an authenticated admin calls a protected endpoint without its required permission
-- **THEN** the server denies the action without performing any mutation, regardless of frontend visibility
+- **THEN** the server denies the action with 403 `forbidden` without performing any mutation, regardless of frontend visibility
+
+#### Scenario: A caller without a valid session invokes an admin endpoint
+
+- **WHEN** a request with no valid, unexpired session calls an admin endpoint
+- **THEN** the response is 401 `unauthenticated` and nothing is performed
+
+#### Scenario: An admin opens a page whose permission they lack
+
+- **WHEN** an admin opens the address of an admin page whose entry permission (see `.specs/admin-shell/spec.md`) is not among their effective permissions
+- **THEN** the response is the 404 error page, and the page's menu entry is not shown to them
 
 #### Scenario: New seeded permission is introduced
 
@@ -206,6 +216,12 @@ An admin other than the default admin MUST be disableable by an admin who has `d
 
 - **WHEN** a disabled admin requests the admin panel address
 - **THEN** the response is the 404 error page
+
+#### Scenario: Admin is disabled or demoted while the panel is open
+
+- **GIVEN** an admin has the panel open
+- **WHEN** another admin disables or demotes them and their next admin API call is made
+- **THEN** the call fails with 401 `unauthenticated` because their sessions were revoked, the panel shows the "session ended" dialog, and a reload of the admin address returns the 404 error page
 
 ### Requirement: Normal users can be disabled
 

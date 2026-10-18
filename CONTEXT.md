@@ -152,6 +152,11 @@ _Avoid_: storefront theme, branded theme
 system and its isolated tokens for light and dark modes.
 _Avoid_: admin theme
 
+**Admin gate**: The server check in front of every admin address. It lets only an enabled
+account holding a role through; everyone else gets the same 404 as an unknown page, so the
+admin panel's existence is not revealed.
+_Avoid_: admin login redirect, forbidden page
+
 **shadcn primitive**: A reusable base component in `app/components/ui/`, generally built
 on Reka UI where interactive behavior is needed. It provides shared semantics, keyboard
 interaction, and accessibility behavior.
@@ -223,3 +228,41 @@ _Avoid_: OTP notification
 ## SMS provider configuration
 
 The SMS contract is provider-agnostic. For an external provider with provider-managed templates, configure locale/event template names or IDs through provider-specific server-only environment settings (the current `.env.example` placeholders are illustrative and may be revised when a vendor is selected); send at most three scalar token values per provider-template request. A future in-house adapter may render approved bilingual message content itself behind the same `SmsProvider` interface, without changing authentication/notification services. Do not add an admin UI for template text. The SMS vendor remains intentionally deferred; production must reject a disabled/mock adapter and validate the selected adapter’s required locale/event configuration.
+
+## Storefront shell
+
+**Storefront shell**: The frame around every storefront page: `default` layout, desktop header or mobile top bar plus bottom tab bar, footer, global sign-in dialog host, Toaster and the language/theme switches. Specified in `.specs/storefront-shell/spec.md`.
+_Avoid_: chrome, layout (alone)
+
+**Site info**: The public, read-only feed (`GET /api/v1/public/site-info`) of configured contact data, messaging/social links and `hasFaqs` that decides which footer parts and FAQ links appear.
+_Avoid_: settings, shop info
+
+**Auth slot**: The fixed-size region of the header (and the fourth mobile tab) that shows a neutral skeleton on shared-cached pages until the single client session read settles to Login or the avatar.
+_Avoid_: login area
+
+**Shop mega menu**: The desktop-only Brands/Notes/Popular drop-down opened from the header's Shop item, fed by `GET /api/v1/catalog/menu`.
+_Avoid_: catalog dropdown
+
+**Surface selector**: The path-derived `data-surface="storefront|admin"` attribute on `<html>` that scopes the `--shop-*` tokens and the storefront bridge.
+_Avoid_: theme class
+
+
+## Sign-in and auth shell
+
+**Sign-in dialog**: The one global modal, mounted in the storefront `default` layout and opened only through `useSignInDialog().open({ intent? })`, where every visitor (shopper or admin) enters a phone number and then a five-digit code. Specified in `.specs/authentication/spec.md`.
+_Avoid_: login page, auth page, shared sign-in page
+
+**Sign-in page**: The thin `/sign-in` (`/en/sign-in`) route that renders the same component inline as a card, used for deep links and as the redirect target for private user routes.
+_Avoid_: login route
+
+**Sign-in intent**: A guest-gated action (`favorite`, `review` or `checkout`) carried through sign-in and executed exactly once afterwards; discarded on dismissal, sign-out or after 30 minutes.
+_Avoid_: pending action, post-login redirect
+
+**Session read**: `GET /api/v1/auth/session`, the only way the browser learns who is signed in; always 200, `{ loggedIn: false }` for a guest, otherwise display names, `isAdmin` and UX-only permission keys.
+_Avoid_: whoami, current user endpoint
+
+**Test code**: The active OTP returned as `testCode` by `otp/request` only when the mock SMS provider runs with `APP_ENV` of `local` or `test`.
+_Avoid_: dev OTP, OTP autofill in production
+
+**Shared-cached page**: A public SEO page served from Nitro's `swr` cache whose HTML is identical for every visitor and never contains session data (contrast with **Private page**: uncached SSR, `private, no-store`, noindex).
+_Avoid_: static page, prerendered page

@@ -3,18 +3,20 @@
 ## Scope
 
 Phase: **v1**. This specification defines how the Figma design variables are represented
-in the Nuxt/Tailwind codebase. It deliberately does not invent token names or values
-before the configured Figma MCP source is inspected.
+in the Nuxt/Tailwind codebase. The Figma `Shop` collection was inspected on 2026-10-17; the
+resulting names and mapping are recorded in `.specs/design-system/component-inventory.md`
+and the "Storefront shell implementation decisions" section below. Do not invent tokens
+beyond those recorded.
 
 ## Current project facts
 
 - `nuxt.config.ts` imports `~/assets/css/tailwind.css` and registers `@tailwindcss/vite`.
 - The dependency manifest uses Tailwind CSS v4. Use CSS-first theme configuration.
-- `@fontsource/inter` and `@fontsource/vazirmatn` are currently declared dependencies.
-  Inspect Figma typography before deciding which weights/styles to import or whether an
-  additional font dependency is genuinely required.
-- `@nuxtjs/color-mode` is already configured. Preserve and integrate with the existing
-  mode mechanism; do not add a second mode-switching system.
+- `@fontsource/inter` and `@fontsource/vazirmatn` are declared dependencies and are used
+  self-hosted (see Fonts); no third-party font host is used.
+- `@nuxtjs/color-mode` is already configured and is the **only** light/dark mechanism for both
+  surfaces. Do not add a second mode-switching system (the `screen-preferences` cookie
+  appearance path, `data-appearance` and the `useHead` class in `app.vue` are removed).
 
 ## Token source and ownership
 
@@ -138,3 +140,99 @@ when Figma does not define one.
 - **WHEN** an implementation needs a token or state not explicitly drawn in Figma
 - **THEN** the agent follows a nearby documented pattern, records material inferred values,
   and does not block specified product behavior
+
+## Storefront shell implementation decisions
+
+These record the surface/theme decisions of the storefront-shell effort (to be restated in
+ADR-0024, which supplements ADR-0012).
+
+### Light/dark
+
+`@nuxtjs/color-mode` injects one static inline script in `<head>` that reads `localStorage` and
+sets the `dark` class on `<html>` before first paint. Config: `classSuffix: ''`, storage
+`localStorage` (no cookie), first-visit preference `system`. The output never varies per visitor,
+so it is correct on shared-cached HTML; the CSP allows it by hash. The preference is shared by
+both surfaces and the switch is two-state (an explicit light/dark choice; `system` is only the
+unset default). `html { color-scheme }` follows the mode.
+
+### Surface selector
+
+`<html data-surface="storefront|admin">` is derived from the URL by one pure function
+`surfaceForPath(path)` (strip the locale prefix; first segment `admin` is admin, otherwise
+storefront) and emitted through `useHead` in `app.vue`. Without the attribute the CSS falls back
+to the admin shadcn contract. Moving between surfaces is a full page load. `error.vue` always
+forces `data-surface="storefront"`.
+
+### `--shop-*` layer
+
+- Defined once: light values under `html[data-surface="storefront"]`, dark under
+  `html[data-surface="storefront"].dark`. Admin values stay at `:root` and `.dark`, untouched.
+- 17 colors as `--shop-<kebab-name>` with Figma's hex literals; the four pure aliases
+  (`popover`, `popover-foreground`, `card-foreground`, `secondary-foreground`) are `var()`
+  references. Tailwind maps `--color-shop-*` through `@theme inline`.
+- Radii `--shop-radius-card/panel/pill` (16/28/999) mapped as `--radius-shop-*`; spacing
+  `--spacing-shop-page` (64). `space/2|3|4` are intentionally not imported.
+- Promoted hard-coded values: shadows `--shop-shadow-sm/md/lg/xl` and `--shop-scrim`.
+- Inferred: `--shop-ring` = `ink` in both modes (2 px ring, 2 px offset in `bg`). Hover and
+  pressed use the nearest existing token without a new hue.
+
+### Scoped bridge (amends "Surface isolation")
+
+One block under `html[data-surface="storefront"]` re-points a short list of shadcn semantic color
+variables (`--background`, `--foreground`, `--card`, `--popover`, `--primary`, `--muted`,
+`--border`, `--ring`, and the paired foregrounds) at the `--shop-*` tokens, so unwrapped `ui/`
+primitives, every body portal and the Toaster render in storefront colors without wrapper work.
+This is a scoped override, not a global one: the admin values at `:root` and `.dark` are
+unchanged and `--radius` and fonts are not bridged. The rule "do not put storefront token values
+into the global shadcn semantic token selectors" still holds; the bridge is selector-scoped to
+`data-surface="storefront"`. Wrappers still use `shop-*` utilities for Figma-specific roles
+(`inverse`, `soft`, `line`).
+
+### Fonts
+
+Remove the Google Fonts `@import`; self-host Fontsource packages. Inter 400/500/600 (Latin
+subset) and Vazirmatn 400/500/600 (Arabic subset); no 700 (Figma uses none). Vazirmatn for `fa`
+is owner-confirmed. `--shop-font-sans` follows the document language (`:lang(fa)` Vazirmatn then
+Inter; `:lang(en)` Inter), `font-display: swap`, and a `<link rel="preload">` for the active
+language's regular weight. The admin keeps the default shadcn/Tailwind sans stack for Latin and
+falls back to Vazirmatn for Persian; the current global `--font-sans` leak into the admin is
+removed. The existing `app/assets/css/theme-shop.css` approach (overriding global shadcn names under
+`.theme-shop`, with dark values that drift from Figma) is replaced by this layer.
+
+### Inert shadcn-vue variants
+
+Copy the nine upstream `@custom-variant` blocks (`data-open`, `data-closed`, `data-checked`,
+`data-unchecked`, `data-selected`, `data-disabled`, `data-active`, `data-horizontal`,
+`data-vertical`, from `shadcn-vue` `dist/tailwind.css`) into `app/assets/css/tailwind.css` with a
+comment naming the upstream file, so primitive animation variants work. Set `components.json`
+`"rtl": true` before adding any primitive.
+
+### Toaster
+
+One `<Toaster>` in `app.vue` for both surfaces, `theme` from the resolved color-mode value,
+`dir` as today, `rich-colors` removed. Surface looks are scoped by `[data-surface]`: the
+storefront gets the Figma toast (surface fill, 5 px side bar in `success`/`warning`/`info`/
+`destructive`), the admin keeps stock Sonner.
+
+### Additional scenarios
+
+#### Scenario: Cached HTML and dark mode
+
+- **WHEN** a visitor with a stored dark preference loads a shared-cached storefront page
+- **THEN** the page paints dark before first paint using the static inline script, and the HTML bytes are the same as for any other visitor
+
+#### Scenario: Portal on the storefront
+
+- **WHEN** a dialog, dropdown or toast opens on a storefront route
+- **THEN** it renders in storefront colors in the active mode without a wrapper, and the same primitive on `/admin` renders in default shadcn colors
+
+#### Scenario: Navigation across surfaces
+
+- **WHEN** a user follows "Admin panel" or "Back to shop"
+- **THEN** a full page load occurs and no frame mixes tokens from both surfaces
+
+### Open design item (not changed)
+
+Figma's `line` border measures 1.17:1 (light) and 1.38:1 (dark) against `bg`, below WCAG 1.4.11
+for input boundaries. It is kept as drawn and listed in the component inventory for the
+owner's decision.

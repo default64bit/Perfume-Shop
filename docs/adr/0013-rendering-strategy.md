@@ -1,6 +1,6 @@
 # ADR-0013: Rendering strategy with route rules
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0023
 - **Date:** 2026-10-15
 
 ## Context

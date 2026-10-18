@@ -26,7 +26,7 @@ An ADR captures one architecturally significant decision: the context, the choic
 | 0010 | Authentication and authorization                         | Accepted |
 | 0011 | Data fetching and state management                       | Accepted |
 | 0012 | UI architecture with Tailwind CSS v4 and shadcn-vue      | Accepted |
-| 0013 | Rendering strategy with route rules                      | Accepted |
+| 0013 | Rendering strategy with route rules                      | Superseded by ADR-0023 |
 | 0014 | Configuration and secrets                                | Accepted |
 | 0015 | Error handling, logging, observability                   | Accepted |
 | 0016 | Security baseline                                        | Accepted |
@@ -36,8 +36,12 @@ An ADR captures one architecturally significant decision: the context, the choic
 | 0020 | CI/CD and deployment                                     | Accepted |
 | 0021 | Provider-agnostic payment gateway interface              | Accepted |
 | 0022 | Durable notification delivery with Telegram admin alerts | Accepted |
+| 0023 | Rendering: shared-cached SEO pages, uncached private pages | Accepted |
+| 0024 | Surface and theme scoping (supplements 0012)             | Accepted |
+| 0025 | CSP for shared-cached pages (supplements 0016)           | Accepted |
+| 0026 | CSRF protection by request-origin checks (amends 0016)   | Accepted |
 
-All ADRs 0001–0022 are Accepted. ADR-0003 is reconciled with ADR-0012: feature-oriented organization coexists with the dedicated `components/ui/`, `components/design-system/`, `components/shop/`, and `components/admin/` folders. ADR-0015 records GlitchTip as the selected self-hosted monitoring stack; ADR-0020 records Caddy/Let’s Encrypt and explicitly non-blocking optional external backups. Future changes to accepted decisions must be made by a new superseding ADR.
+All ADRs 0001–0026 are Accepted except ADR-0013, which ADR-0023 supersedes. ADR-0010 carries a dated amendment section (session read, lifecycle, cookie `Secure`). ADR-0003 is reconciled with ADR-0012: feature-oriented organization coexists with the dedicated `components/ui/`, `components/design-system/`, `components/shop/`, and `components/admin/` folders. ADR-0015 records GlitchTip as the selected self-hosted monitoring stack; ADR-0020 records Caddy/Let’s Encrypt and explicitly non-blocking optional external backups. Future changes to accepted decisions must be made by a new superseding ADR.
 
 ## Implementation references
 

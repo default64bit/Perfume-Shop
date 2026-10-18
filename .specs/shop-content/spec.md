@@ -104,3 +104,18 @@ All content changes MUST be server-authorized using `manage-shop-content`; hidin
 - **WHEN** an authorized admin deletes the last saved FAQ entry
 - **THEN** the FAQ table is empty and the public landing page renders no FAQ section, heading, placeholder, or empty-state block
 - **AND** subsequent deployments, seed runs, and migration replays do not create or recreate FAQ entries
+
+### Requirement: Public site-info read
+
+The public shell MUST read contact, link and FAQ-existence data through one public, read-only endpoint, `GET /api/v1/public/site-info`, specified in `.specs/storefront-shell/spec.md` (payload, locale handling, cache and client contract). The endpoint returns only configured values (absent fields are omitted, never `null` or an empty string), both locales in one response, `http(s)` links only, and a boolean `hasFaqs` derived from whether any FAQ entry exists. It exposes no user data, requires no permission and creates no audit record. Admin edits MUST become visible publicly within about one minute (`s-maxage=60, stale-while-revalidate=300`). Messaging and social links are rendered as their admin-entered `platform` text label, in a new tab with `rel="noopener noreferrer"`; v1 uses no brand icons. The public site presents contact data through the footer Contact dialog and Social profiles popover, and the header and footer FAQ links, which are hidden while the relevant data is absent.
+
+#### Scenario: Public read after an admin edit
+
+- **WHEN** an authorized admin saves a new support phone
+- **THEN** the site-info response includes it within about one minute and no authenticated state is needed to read it
+
+#### Scenario: Nothing configured
+
+- **WHEN** no contact field, link or FAQ exists
+- **THEN** the response is `{ "hasFaqs": false }` and no shell part renders a placeholder
+

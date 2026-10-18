@@ -51,8 +51,30 @@ The landing MUST show a bilingual About excerpt managed under `.specs/shop-conte
 
 ### Requirement: Contact and social links
 
-Contact and social links MUST come from optional configuration defined in `.specs/shop-content/spec.md`. Each missing value MUST be omitted, and the empty contact/social region MUST be omitted if it has no configured values. The application MUST NOT invent a phone number, email, address, business hour, messaging link, or social profile.
+Contact and social links MUST come from optional configuration defined in `.specs/shop-content/spec.md`, read through the public site-info feed (`GET /api/v1/public/site-info`). Each missing value MUST be omitted, and the empty contact/social region MUST be omitted if it has no configured values. The application MUST NOT invent a phone number, email, address, business hour, messaging link, or social profile. On the landing page these values are presented by the storefront footer (Contact dialog and Social profiles popover) specified in `.specs/storefront-shell/spec.md`; the landing body has no separate contact region in v1.
+
+#### Scenario: No contact data configured
+
+- **WHEN** the landing page loads and site-info has no contact fields or links
+- **THEN** the footer shows no Contact or Social profiles control and the landing body shows no contact region
 
 ### FAQ empty state
 
 If the admin has deleted every FAQ entry, omit the entire FAQ section from the public landing page, including its heading and reserved vertical spacing. Do not show an empty placeholder. The fixed ordering of sections that remain is unchanged.
+
+### Requirement: Shell, rendering mode and FAQ anchor
+
+The landing page renders inside the storefront shell (header, footer, mobile bars) specified in `.specs/storefront-shell/spec.md`; the landing spec does not restate it. The landing is a shared-cached `swr` SSR page (60 s), not build-time prerendered, because it embeds runtime site-info. Its HTML MUST be identical for every visitor and MUST NOT contain session data; the header auth slot is filled by a client session read. This replaces the earlier `prerender: true` assumption of ADR-0013 (superseded by ADR-0023).
+
+The FAQ section MUST carry the anchor `id="faq"` so the shell's FAQ links (`/#faq`, `/en/#faq`) land on it from any page, with a scroll margin equal to the sticky header height. When the FAQ section is omitted (no FAQ entries) the FAQ links are hidden by the shell, so no link targets a missing anchor.
+
+#### Scenario: Visitor follows the FAQ link from another page
+
+- **GIVEN** at least one FAQ entry exists
+- **WHEN** a visitor activates the header FAQ item on `/about`
+- **THEN** the app navigates to `/#faq` (or `/en/#faq`) and the FAQ heading is visible below the sticky header
+
+#### Scenario: Cached landing HTML
+
+- **WHEN** a guest and a signed-in user request the landing page
+- **THEN** both receive the same cached HTML, and the signed-in state appears only after the client session read

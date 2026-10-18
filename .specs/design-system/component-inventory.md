@@ -3,13 +3,17 @@
 ## Purpose and status
 
 Phase: **v1**. This is a living coverage register, not a replacement for the Figma file
-or the design-system specifications. The initial inventory must be populated by an agent
-with access to the configured Figma MCP. The ZIP used to prepare these specifications did
-not contain Figma variable values or frame exports; therefore this file intentionally does
-not fabricate a list of actual Figma components/tokens.
+or the design-system specifications. The shell inventory below was populated from the live Figma file
+(`CC2UAvtrSVZeDoH9pWni5m`, "Atrr") through the Figma MCP on 2026-10-17 (research ticket
+default64bit/Perfume-Shop#11, findings in `docs/research/figma-shell-inventory.md` on branch
+`research/figma-shell-inventory`), then reconciled with the shell decisions of the
+storefront-shell effort.
 
-**Initial status: Not yet inventoried from live Figma.** Do not mark design-system setup
-complete until the live file has been inspected and the tables below populated.
+**Status: shell inventory complete (`discovered`/`mapped`); non-shell components inventoried
+by name only.** Rows for catalog, product, checkout, profile and order components stay
+`discovered` and are expanded by the feature that implements them. The design system is not
+complete until the checklist below is `verified`. Rows reach `verified` only after
+implementation checks, never from this specification pass.
 
 ## Inspection procedure
 
@@ -30,26 +34,129 @@ complete until the live file has been inspected and the tables below populated.
 
 ## Component inventory
 
-Add one row per reusable component or materially distinct component family. Use stable
-Figma names from the live file. Split rows if variants have different behavior, theme
-coverage, or code mapping.
+Surface values: `storefront`, `admin-default`, `shared-behavior-only`. All rows below are
+`storefront`; the admin has no Figma and uses default shadcn primitives. No Code Connect
+mappings exist. Components on the Figma `Components` canvas were drawn in Light only; Dark is
+evidenced through explicit frame modes on the Landing canvas. Behavior comes from
+`.specs/storefront-shell/spec.md` and `.specs/authentication/spec.md`.
+
+### Shell components (implemented in the storefront-shell effort)
 
 | Figma page/component | Surface | Variants/states to cover | Responsive / RTL / dark requirements | Intended Vue path | Status | Gaps / source reference |
 |---|---|---|---|---|---|---|
-| _Populate from Figma MCP_ | — | — | — | — | not-inventoried | Do not replace with guessed component names |
+| Header `33:62` (guest/signed-in x Home/Shop: `33:13`, `33:14`, `35:4`, `77:197`) | storefront | guest, signed in, active item; skeleton auth slot (added); sticky | `lg`+ only; nav and cluster mirror in RTL; dark via mode | `components/shop/SiteHeader.vue` | mapped | Signed-in variants mis-drawn (G1-G3): derive from guest + 40 px avatar. Language/theme controls undrawn (G11). No hover/focus (G20) |
+| Logo `33:16` | storefront | mark 36 px r10 `inverse` + wordmark | Persian wordmark unknown | `components/design-system/ShopLogo.vue` | mapped | Placeholder name and mark; one translation key |
+| Navbar `33:20` | storefront | pill, 4 items, active `inverse` | order mirrors in RTL | `components/design-system/PillNav.vue` | mapped | FAQ hide rule is spec-side |
+| Cart icon button `33:32` | storefront | 44 px, bag icon, count badge slot (added), open state | both modes | `components/design-system/IconButton.vue` | mapped | 3 px ink stroke is unique to this button; no badge/focus drawn |
+| Account guest `33:36` (Login pill) | storefront | default, busy | height 41 | `components/design-system/Button.vue` (primary, md) | mapped | Button scale inconsistent (G: 37/41/44/46); no disabled/loading |
+| Account signed in `33:59` (Avatar) | storefront | initial, user-icon fallback (added), open | Persian initial untested | `components/design-system/Avatar.vue` over `ui/avatar` | mapped | No image variant needed; avatar menu undrawn (G10) |
+| Avatar menu (undrawn) | storefront | Profile, Orders, Wallet, Favorites, Admin panel (admins), Sign out | popover surface, `rounded-shop-panel`, logical alignment | `components/shop/UserMenu.vue` over `ui/dropdown-menu` | mapped | Inferred from cart dropdown surface + catalog rail item style |
+| Mobile nav `102:393` (8 variants) | storefront | guest/signed-in x Home/Shop/Cart/Profile; Login tab (added); skeleton tab | mobile only; order mirrors in RTL; safe-area | `components/shop/MobileTabBar.vue`, `components/design-system/TabBarItem.vue` | mapped | No `Active=Login`; no badge; safe-area undrawn |
+| Mobile top bar `56:1212` | storefront | logo + language + theme (added) | 390 x 60 | `components/shop/MobileTopBar.vue` | mapped | Figma draws logo only (G12) |
+| Cart dropdown `40:25` / empty `171:9015` | storefront | shell: trigger, panel, loading (added), empty; filled content out of scope | desktop only; scrim 18 % + blur 24 | `components/shop/CartPopover.vue` | mapped | Filled content belongs to the cart effort; loading/error undrawn (G13) |
+| Empty state `170:513` (7 kinds) | storefront | Cart now; Products, Addresses, Orders, Reviews, Favorites, Wallet later | 320 x 172 stack | `components/design-system/EmptyState.vue` | mapped | Only Cart needed by the shell; also reused for menu empty panels and 404 |
+| Sign-in dialog `44:106` (5 steps) | storefront | phone, code, wrong code, expired, too many attempts; undrawn states per authentication spec | 420 px desktop; centered modal on mobile | `components/shop/SignInDialog.vue` over design-system Dialog shell, TextField, OtpField | mapped | G6-G9: sending, rate-limited, network error, success, intent line, test-mode notice undrawn |
+| Text field (sign-in input / `Checkout field` `105:197`) | storefront | default, error, disabled, readonly | 48 vs 52 px variants | `components/design-system/TextField.vue` over `ui/input`, `ui/label` | mapped | Pick the 52 px `soft` variant for the shell; checkout may add the other |
+| OTP field | storefront | empty, filled, error, expired, focus (added) | `dir="ltr"`, Persian digit display | `components/design-system/OtpField.vue` | mapped | No focus/active box drawn; paste behavior is spec-side |
+| Catalog menu `21:2`, `21:76`, `21:150` (+ dark `25:*`) | storefront | Brands, Notes, Popular; loading, empty, error (added) | desktop only; rail at inline-start; chevrons flip | `components/shop/ShopMegaMenu.vue` on Reka `NavigationMenu` | mapped | Hard-coded hex (G4), per-frame widths (G5), no empty/loading/error (G14) |
+| Brand card `35:397`, Note `35:401`, Menu product `35:406` | storefront | with image, name-only (added), skeleton (added), unavailable label (added) | fixed width/height images | `components/shop/MenuBrandCard.vue`, `MenuNoteTile.vue`, `MenuProductCard.vue` | mapped | Price line reads "From ... Toman" (deviation); note label 22 px is large |
+| Landing footer `9:233` | storefront | full, collapsed (data absent), guest/signed-in Account, mobile stacked (undrawn) | mirrors in RTL | `components/shop/SiteFooter.vue`, `FooterContactDialog.vue`, `FooterSocialPopover.vue` | mapped | Contact dialog, Social popover, hide rules and mobile layout undrawn (G18) |
+| Toast `167:518` (6 types) | storefront | Default, Success, Error, Warning, Info, Loading | 356 px; 5 px side bar flips in RTL; desktop top inline-start, mobile top-center | `components/design-system/` Toaster wrapper over `ui/sonner` | mapped | Placement/RTL/dismiss undrawn (G19); radius 8 is component-local |
+| Language switch (existing `LanguageSwitch.vue`) | storefront and admin | trigger, menu with native names + flags; variants `header`, `mobile-bar`, `admin` | `aria-current`; real links | single `components/LanguageSwitch.vue` (shared, from `ui/`) | mapped | One shared component, not copied into design-system or admin |
+| Theme switch (existing `AppearanceSwitch.vue`) | storefront and admin | `role="switch"`, light/dark, reduced motion | CSS-driven thumb from `.dark` | single `components/AppearanceSwitch.vue` (shared, from `ui/`) | mapped | Sidebar-only classes removed; localized accessible name |
+| Skip link, 404 page (undrawn) | storefront | skip link; 404 with Empty-state art + Home CTA | RTL/LTR, both modes | `components/shop/` / `app/error.vue` | mapped | G16, G21 |
+
+### Components inventoried by name only (not shell; implemented with their features)
+
+| Figma component (node) | Variants | Surface | Intended Vue path | Status |
+|---|---|---|---|---|
+| Product card `39:258` | Card, Featured | storefront | `components/shop/` | discovered |
+| Note chip `39:259`, Brand chip `61:5`, Filter chip `61:85`, Note pill `61:86` | Selected / Note yes-no | storefront | `components/shop/` | discovered |
+| Why card `41:120`, About point `159:8761` | single | storefront | `components/shop/` | discovered |
+| FAQ item `41:136` | Open yes/no | storefront | `components/shop/` (Accordion) | discovered |
+| Shop product `61:87`, Search field `61:2` | Desktop/Compact x Available/Unavailable; single | storefront | `components/shop/`, `design-system/SearchField.vue` | discovered |
+| Ranking `74:68`, Review `75:132`, Reviews `76:428`, Review form `150:361`, Buyer mark `150:369` | as drawn | storefront | `components/shop/` | discovered |
+| Checkout checkbox `105:209`, Address option `110:209` | as drawn | storefront | `components/design-system/` / `components/shop/` | discovered |
+| Favorite row `116:398`, Profile nav `116:404`, Wallet transaction `116:406` | as drawn | storefront | `components/shop/` | discovered |
+| Order product `127:197`, Order status `127:276`, Order card `127:405`, Order filter `143:440` | 8 states / 9 statuses | storefront | `components/shop/` | discovered; Figma shows `Refunded` after shipping, which the order spec forbids: resolve with the orders effort |
+| Active filter `150:350`, Price range `150:355`, Availability switch `150:372`, Shop filters `152:7931` | as drawn | storefront | `components/shop/` | discovered |
+
+### Shell-implementation set
+
+Implement only these in the shell effort: button, icon button, pill nav, text field, OTP field,
+dialog, dropdown menu/popover, navigation menu, avatar, toast, cart empty state, logo mark,
+tab-bar item, skeleton usage, the two switches. Primitives to add under `components/ui/` first
+(after setting `components.json` `rtl: true`): `dropdown-menu`, `avatar`, `navigation-menu`.
 
 Suggested status values: `discovered`, `mapped`, `in-progress`, `verified`, `blocked`,
 `not-applicable`. Record the reason when a row is blocked or not applicable.
 
 ## Token mapping inventory
 
-Add one row for each actual Figma token or semantic token family used by v1. Preserve Figma
-names and mode context; do not write a copied value in this table when the CSS source is
-already linked. The canonical literal values belong in the CSS token file.
+Source: Figma collection `Shop` (id `VariableCollectionId:8:3`), modes `Light` (default) and
+`Dark`, 24 variables. Literal values live only in the CSS token file. Figma's shadcn-style
+names exist only as WEB code syntax and are NOT imported (they would restyle the admin).
 
 | Figma collection / variable | Figma mode | Semantic meaning | CSS custom property | Tailwind v4 utility/alias | Used by | Status / notes |
 |---|---|---|---|---|---|---|
-| _Populate from Figma MCP_ | — | — | — | — | — | not-inventoried |
+| Shop / `bg` | Light, Dark | Page background | `--shop-bg` | `bg-shop-bg` | header, page, top bar | mapped |
+| Shop / `surface` | Light, Dark | Card, pill, toast, footer | `--shop-surface` | `bg-shop-surface` | navbar, toast, footer, cart button | mapped |
+| Shop / `ink` | Light, Dark | Primary text | `--shop-ink` | `text-shop-ink` | all text; `--shop-ring` | mapped |
+| Shop / `muted` | Light, Dark | Secondary text | `--shop-muted` | `text-shop-muted` | helper text, inactive nav | mapped |
+| Shop / `line` | Light, Dark | Borders | `--shop-line` | `border-shop-line` | navbar, inputs, dialog, footer | mapped; contrast below 3:1, see open items |
+| Shop / `inverse` | Light, Dark | Primary action fill | `--shop-inverse` | `bg-shop-inverse` | Login, active nav, logo mark, avatar | mapped |
+| Shop / `inverseInk` | Light, Dark | Text on `inverse` | `--shop-inverse-ink` | `text-shop-inverse-ink` | same | mapped |
+| Shop / `soft` | Light, Dark | Recessed fill | `--shop-soft` | `bg-shop-soft` | inputs, OTP, close button, active tab, hover, menu active item | mapped |
+| Shop / `popover` | Light, Dark (alias `surface`) | Overlay surface | `--shop-popover` (`var(--shop-surface)`) | `bg-shop-popover` | dialog, menus, tab bar | mapped; alias |
+| Shop / `popoverForeground`, `cardForeground`, `secondaryForeground` | Light, Dark (alias `ink`) | Foreground pairs | `--shop-popover-foreground`, `--shop-card-foreground`, `--shop-secondary-foreground` (`var(--shop-ink)`) | `text-shop-*-foreground` | overlays, cards | mapped; aliases |
+| Shop / `secondary` | Light (alias `surface`), Dark | Raised tile | `--shop-secondary` | `bg-shop-secondary` | brand/product tiles, note disc | mapped |
+| Shop / `destructive` | Light, Dark | Error | `--shop-destructive` | `text-shop-destructive` | OTP error, error toast | mapped; Dark is a tint: text only |
+| Shop / `success`, `warning`, `info` | Light = Dark | Status accents | `--shop-success`, `--shop-warning`, `--shop-info` | `bg-shop-success` ... | toast side bar | mapped; bars/icons only, never text |
+| Shop / `radius/card` | n/a | 16 px | `--shop-radius-card` | `rounded-shop-card` (`--radius-shop-card`) | inputs, OTP, tiles | mapped |
+| Shop / `radius/panel` | n/a | 28 px | `--shop-radius-panel` | `rounded-shop-panel` | dialog, popovers, menu | mapped |
+| Shop / `radius/pill` | n/a | 999 px | `--shop-radius-pill` | `rounded-shop-pill` | buttons, navbar, tab bar | mapped |
+| Shop / `space/page` | n/a | 64 px gutter | `--spacing-shop-page` | `px-shop-page` | desktop gutter | mapped |
+| Shop / `space/2`, `space/3`, `space/4` | n/a | 8, 12, 16 px | none | Tailwind default `2`, `3`, `4` | gaps | **intentionally not imported**: equal to Tailwind defaults and barely bound |
+| (hardcoded) shadow recipes | n/a | y/blur/alpha 4/12/.10, 8/24/.14, 16/36/.16, 18/40/.16 | `--shop-shadow-sm/md/lg/xl` | `shadow-shop-sm/md/lg/xl` | toast, tab bar, cart popover, dialog/menu | promoted (4 of the 10+ recipes; others are landing) |
+| (hardcoded) scrim | n/a | black 18 %, blur 24, same in both modes | `--shop-scrim` | `bg-shop-scrim` | dialog stage, cart scrim | promoted |
+| Menu kicker `#8a847c`, divider, active rail item `#f3f1ee` / `#2a2a2a` | Light, Dark | hard-coded in Figma | uses `muted`, `line`, `soft` | existing utilities | mega menu | **inferred deviation**: kicker 3.70:1 fails AA; mapped to `muted` |
+| (inferred) focus ring | n/a | 2 px ring, 2 px offset in `bg`, color `ink` | `--shop-ring` | `ring-shop-ring` | all shell controls | **inferred**, not in Figma (G20) |
+
+## Typography, fonts and layout facts
+
+- Figma uses **Inter only**, Regular 400, Medium 500, Semi Bold 600; no local text styles; no
+  Persian type. **Vazirmatn 400/500/600 for `fa` is owner-confirmed** (no Figma source). No 700.
+- Shell sizes: kicker/tab label 11, caption 12, small body/labels/helper/toast 13, body 14,
+  nav/button 14, input/footer link 15, CTA/avatar initial/menu item 15, logo/empty title 16,
+  OTP digit/cart title 20, dialog title/panel heading 22.
+- Layout: desktop 1440 (content 1312, gutter 64), mobile 390; no tablet frame; header 87 px;
+  mobile top bar 390 x 60; tab bar 358 x 67; cart popover 420; dialog 420; mega-menu rail 248;
+  control heights 44 (icon), 41 (Login), 46 (CTA), 37 (nav item), 52 (input), 52 x 56 (OTP digit),
+  40 (avatar), 32 (close button).
+
+## Gaps and conflicts register
+
+Figma defects or omissions the shell resolves by inference; ids refer to the Figma research.
+
+| Id | Gap | Resolution |
+|---|---|---|
+| G1-G3 | Signed-in header variants mis-drawn | Derive from guest header + 40 px avatar spec |
+| G4-G5 | Mega menu hard-coded hex, dark border missing, per-frame widths | Use tokens; one panel width inside the 64 px slot |
+| G6-G9 | Sign-in sending, rate-limited, network error, success, intent line, mobile, test-mode notice | Inline presentation per authentication spec; centered modal on mobile |
+| G10 | Avatar menu | Dropdown on cart-dropdown surface |
+| G11-G12 | Language/theme controls, mobile top-bar controls | Shared switches with `variant` |
+| G13-G15 | Cart popover loading/error; mega-menu empty/loading/error | Skeleton + EmptyState + Retry |
+| G16 | 404 page | EmptyState + primary CTA to Home |
+| G18 | Mobile footer, Persian footer, footer without data | Stacked two-column grid; collapse rules |
+| G19 | Toast placement, RTL | Top inline-start desktop, top-center mobile |
+| G20 | Focus, hover, pressed, disabled, loading states | `--shop-ring`, `soft` hover, opacity dim |
+| G21-G23 | Skip link, RTL/Persian versions, component-level dark | Specified in storefront-shell; verified by tests |
+| Price | Menu product price bare in Figma | "From ... Toman" per catalog spec |
+| Refunded | Order status `Refunded` after shipping contradicts order spec | Orders effort |
+
+Open design items for the owner (recorded, not blocking): Figma `line` borders give 1.17:1
+(light) and 1.38:1 (dark) against `bg`, below WCAG 1.4.11 for input boundaries; kept as drawn.
+Kicker `#8a847c` fails AA at 11 px; replaced by `muted`.
 
 ## Explicit comparison checklist
 

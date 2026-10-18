@@ -10,6 +10,27 @@ Phase: **v1**. The public shop and authenticated UI support Persian (`fa`, defau
 
 The application MUST use Nuxt I18n `prefix_except_default`: Persian is served at unprefixed routes and English at `/en/...`. Locale switching MUST preserve the equivalent page where one exists (for example the same perfume slug/page concept or catalog state); when no equivalent localized route exists, navigate to the nearest safe localized route rather than a broken URL. Query parameters representing search, filters, and sorting should be preserved when semantically valid.
 
+### Requirement: Language switch behavior
+
+The URL is the only source of the active language: `/` is `fa`, `/en/` is `en`. The application MUST NOT keep a remembered-language cookie, redirect by saved preference, or detect the browser language (`detectBrowserLanguage` stays off), and the legacy `screen-preferences` cookie and its `setLocale` call are removed; an existing cookie is ignored. This keeps shared-cached pages free of cookie variation.
+
+The language switch options MUST be real links (`switchLocalePath(code)`) carrying `lang` and `hreflang`, so they work without JavaScript and are crawlable. The target is the same page's equivalent in the other locale (including localized slugs and `/admin` ↔ `/en/admin`, which is a soft navigation that stays on the admin surface). Query string and hash are preserved unchanged unless a feature spec names a locale-bound parameter. When no equivalent route exists (for example an error page), the target is the other locale's home. The sign-in dialog and its OTP step stay open across the switch and re-render in the new language. The current locale's option is marked `aria-current="true"` and is not disabled. Menu items show native names ("فارسی", "English") with decorative flags; the trigger shows the short code. The control itself is specified in `.specs/storefront-shell/spec.md`.
+
+#### Scenario: Switch preserves query and hash
+
+- **WHEN** a visitor on `/shop?sort=popular#results` follows the English option
+- **THEN** the browser navigates to `/en/shop?sort=popular#results`
+
+#### Scenario: No equivalent route
+
+- **WHEN** a visitor on the 404 page follows the other-language option
+- **THEN** the browser navigates to that locale's home page
+
+#### Scenario: Stored cookie is ignored
+
+- **WHEN** a visitor with an old `screen-preferences` cookie requests `/`
+- **THEN** the Persian page is served and the cookie has no effect
+
 ### Requirement: Both locales are first-class
 
 All public interface text, validation/error messages, empty/loading/error states, transactional SMS templates, email-like future adapters (if introduced), admin interface text, content pages, and product publication-required fields MUST use explicit Persian and English translations. V1 MUST NOT silently substitute English for missing Persian or Persian for missing English in publishable content. Code-level fixed-locale product/content fields use explicit `fa` and `en` fields; do not introduce a generic translation table/JSONB framework in v1.
@@ -37,3 +58,4 @@ Public equivalent Persian and English pages MUST have correct canonical and `hre
 - A displayed money string is never sent back as the authoritative API amount; API/DB values remain integer Toman.
 - The same absolute timestamp is stored once in UTC but shown in the active locale's calendar and the configured business timezone.
 - Localized metadata, canonical URLs, and `hreflang` point to the correct route pair.
+- A visitor on `/about` who follows the English option lands on `/en/about` with no JavaScript, the sign-in dialog (if open) stays open across the switch, and no language cookie is set or read.
