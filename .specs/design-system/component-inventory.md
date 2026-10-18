@@ -73,6 +73,9 @@ evidenced through explicit frame modes on the Landing canvas. Behavior comes fro
 | Product card `39:258` | Card, Featured | storefront | `components/shop/` | discovered |
 | Note chip `39:259`, Brand chip `61:5`, Filter chip `61:85`, Note pill `61:86` | Selected / Note yes-no | storefront | `components/shop/` | discovered |
 | Why card `41:120`, About point `159:8761` | single | storefront | `components/shop/` | discovered |
+| Hero arch carousel (Hero `9:26`) | arch slide, From pill, Pause/Play, Prev/Next; unavailable | storefront | `components/shop/` (built on `ui/carousel`) | decided (landing spec); not drawn: Pause/Play, unavailable, empty, reduced motion |
+| Landing search combobox (Search `9:77`) | suggestion panel: perfume row, brand/note entry, See-all row; loading/empty/error | storefront | `design-system/SearchField.vue` + `components/shop/` | decided (landing spec); panel not drawn in Figma |
+| Why us arch panel (replaces Why card `41:120` on the landing) | single; numbered badge | storefront | `components/shop/` | decided: variant "Arches"; prototype on branch `prototype/why-us` |
 | FAQ item `41:136` | Open yes/no | storefront | `components/shop/` (Accordion) | discovered |
 | Shop product `61:87`, Search field `61:2` | Desktop/Compact x Available/Unavailable; single | storefront | `components/shop/`, `design-system/SearchField.vue` | discovered |
 | Ranking `74:68`, Review `75:132`, Reviews `76:428`, Review form `150:361`, Buyer mark `150:369` | as drawn | storefront | `components/shop/` | discovered |
@@ -162,6 +165,9 @@ Figma defects or omissions the shell resolves by inference; ids refer to the Fig
 | G21-G23 | Skip link, RTL/Persian versions, component-level dark | Specified in storefront-shell; verified by tests |
 | Price | Menu product price bare in Figma | "From ... Toman" per catalog spec |
 | Refunded | Order status `Refunded` after shipping contradicts order spec | Orders effort |
+| L1 | Landing: Figma lacks Pause/Play, carousel/empty/error/unavailable/reduced-motion states, suggestion panel, Popular "View all" | Completed from the closest shop patterns and tokens; behavior per `.specs/landing/spec.md` |
+| L2 | Landing: Figma "Why pick us" is three plain numbered cards | Replaced by the owner-chosen "Arches" panels |
+| L3 | Landing: Figma shows the hero "From" pill on one arch only | Always visible on every slide |
 
 Open design items for the owner (recorded, not blocking): Figma `line` borders give 1.17:1
 (light) and 1.38:1 (dark) against `bg`, below WCAG 1.4.11 for input boundaries; kept as drawn.

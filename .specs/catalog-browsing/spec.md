@@ -39,6 +39,35 @@ Before matching, search text and indexed fields MUST be normalized consistently 
 - **WHEN** a query matches no published perfume, brand, note, occasion, or category
 - **THEN** the result state is empty and does not reveal drafts or archived records
 
+### Requirement: Landing search suggestions
+
+The landing search box (`.specs/landing/spec.md`) MUST show an inline suggestion panel while the shopper types. Suggestions use the same normalization, published-only rule and "From" price rule as catalog search.
+
+**Contents.** The panel lists up to 5 perfume rows (thumbnail, localized name, localized brand, "From [lowest enabled-size price] Toman/تومان", and an "Unavailable" label where it applies), then up to 3 brand and note entries combined, then a final "See all results for “q”" option. Brand and note entries link to the filtered catalog through the shared route helper. Categories and occasions have no entries of their own but still match perfumes.
+
+**Querying.** Suggestions start at 2 or more characters after a 250 ms debounce; the latest query wins and stale responses are ignored. Empty or 1-character input shows no panel and no recent searches. The previous results stay visible while the next load.
+
+**API.** `GET /api/v1/catalog/search-suggestions?q=` is a public read returning perfumes, brands and notes grouped in the active locale. It MUST validate `q` with Zod (at most 100 characters), apply a server-side rate limit, send `Cache-Control: no-store`, and never return drafts or archived perfumes. The "See all" link is built on the client as `/shop?q=<raw text>`.
+
+**Popularity.** A perfume shown in the suggestion panel does NOT count as a search-result appearance for Popular; only the full catalog results page does.
+
+**Accessibility and states.** The control uses the ARIA combobox/listbox pattern with `aria-activedescendant`. Arrow keys traverse the rows including the "See all" row; Enter on a highlighted row opens it; Enter with no highlight navigates to `/shop?q=`; Esc closes the panel and a second Esc clears the text; a polite live region announces the result count. The panel opens inline below the input at every screen size (no full-screen takeover), mirrors in RTL and uses storefront tokens in light and dark. Loading shows an inline spinner row; no matches shows "No matches for “q”" plus the "See all" option; an error shows a short message with Retry while the "See all" option keeps working.
+
+#### Scenario: Suggestions for a note
+
+- **WHEN** a shopper types a localized scent-note label of at least 2 characters
+- **THEN** matching perfumes and the note entry appear, followed by the "See all results" option
+
+#### Scenario: Enter without a highlighted row
+
+- **WHEN** a shopper presses Enter with text in the box and no row highlighted
+- **THEN** the browser navigates to the catalog results URL carrying that text as `q`
+
+#### Scenario: Suggestions do not inflate Popular
+
+- **WHEN** a perfume appears in the suggestion panel
+- **THEN** no search-result appearance event is recorded for it
+
 ### Requirement: Catalog filters
 
 The product list MUST support these filter groups:
@@ -151,7 +180,7 @@ The product list MUST support cheapest, most expensive, newest, oldest, Popular,
 
 ### Requirement: Popular ranking
 
-Popular is a rolling 30-day score. Each unique perfume-detail view contributes 1.0 point. Each unique search-result appearance contributes 0.2 points. Events MUST exclude identified bots/crawlers and be deduplicated so repeated rerenders or repeated event delivery do not inflate the metric. For v1, count at most one detail-view event per perfume per visitor/session per calendar day, and at most one search-result appearance per perfume per normalized search query and visitor/session per calendar day. A perfume's score is the sum of qualifying weighted events in the rolling 30-day window. The score MUST be computed from first-party event data, not inferred from favorite counts. Ties are resolved by most recent qualifying Popular event, then most recent publication timestamp, then slug ascending.
+Popular is a rolling 30-day score. Each unique perfume-detail view contributes 1.0 point. Each unique search-result appearance contributes 0.2 points (a landing suggestion-panel appearance is not a search-result appearance). Events MUST exclude identified bots/crawlers and be deduplicated so repeated rerenders or repeated event delivery do not inflate the metric. For v1, count at most one detail-view event per perfume per visitor/session per calendar day, and at most one search-result appearance per perfume per normalized search query and visitor/session per calendar day. A perfume's score is the sum of qualifying weighted events in the rolling 30-day window. The score MUST be computed from first-party event data, not inferred from favorite counts. Ties are resolved by most recent qualifying Popular event, then most recent publication timestamp, then slug ascending.
 
 #### Scenario: Popular ranking is calculated
 
@@ -160,10 +189,11 @@ Popular is a rolling 30-day score. Each unique perfume-detail view contributes 1
 
 ### Requirement: Popular ranking interface
 
-Popular scoring MUST be implemented once, behind a narrow server-side interface, `PopularRanking.top(limit: number): Promise<perfumeId[]>`. It MUST be the only source of Popular order for the Shop mega menu endpoint `GET /api/v1/catalog/menu`, the landing Popular section, and the Popular catalog sort; callers MUST NOT re-implement the score or substitute another signal such as favorites.
+Popular scoring MUST be implemented once, behind a narrow server-side interface, `PopularRanking.top(limit: number, filter?: { gender?: 'women' | 'men'; temperature?: 'cold' | 'warm' }): Promise<perfumeId[]>`. It MUST be the only source of Popular order for the Shop mega menu endpoint `GET /api/v1/catalog/menu`, the landing Popular section, and the Popular catalog sort; callers MUST NOT re-implement the score or substitute another signal such as favorites.
 
 - `limit` is a positive integer. For a non-positive `limit` the result is an empty array.
 - The result lists distinct ids of published perfumes (available or unavailable; never draft or archived) that have a Popular score greater than 0, ordered by score descending and then the canonical tie-break chain defined in "Popular ranking", containing at most `limit` ids.
+- The optional `filter` restricts eligible perfumes before ranking, using the same score and tie-break chain: `gender: 'women'` matches perfumes whose gender is women or both, `gender: 'men'` matches men or both, and `temperature` matches the perfume's classification. A perfume low in the overall order but top in its filtered set is therefore returned. Zero-score perfumes remain ineligible and the result is never padded. (Product spec stores gender as `women`/`men`/`both`; the catalog filter parameter value `unisex` and `both` denote the same group.)
 - A perfume with a score of 0 (no qualifying event in the rolling 30-day window) is not eligible, so the result MAY contain fewer than `limit` ids, including none. Callers MUST NOT pad it with another ranking, placeholder perfumes, drafts, or archived perfumes; an empty result is shown as the section's or panel's empty state.
 - The 30-day window MUST be evaluated against the request time from the event time, not inferred from the 35-day event retention.
 - The interface returns ids only. Callers hydrate the perfumes and MUST re-check that each is still published; a perfume that is no longer published when hydrated is omitted without back-filling.
@@ -196,6 +226,18 @@ The Popular catalog sort (`sort=popular`) lists every published perfume that mat
 - **WHEN** the caller builds its response
 - **THEN** that perfume is omitted
 
+### Requirement: Public Popular endpoint and favorite lookup
+
+`GET /api/v1/catalog/popular?gender=women|men` or `?temperature=cold|warm` (exactly one filter) is a public read returning up to 7 hydrated published perfumes in `PopularRanking.top(7, filter)` order, with both locales' labels, the primary image, the "From" price and the availability flag. It is on the public-cache allowlist (`Cache-Control: public, s-maxage=60, stale-while-revalidate=300`), carries no user data and rejects an invalid or missing filter with a validation error. It serves the landing Popular tabs other than the server-rendered Women tab.
+
+A signed-in shopper's favorite state for visible perfumes is read through one private, `Cache-Control: private, no-store` call that accepts a bounded list of perfume ids and returns which of them the shopper has actively favorited. Guests make no such call.
+
+#### Scenario: Popular endpoint for a filter
+
+- **GIVEN** three cold perfumes have positive scores
+- **WHEN** a client requests `/api/v1/catalog/popular?temperature=cold`
+- **THEN** the three perfumes are returned in score order with no padding
+
 ### Requirement: Best seller ranking
 
 Best seller ranks perfumes by the sum of purchased bottle quantities in orders with verified successful payment, excluding orders that have been fully refunded. Each order line quantity is from 1 through 5; sum the actual quantity rather than counting lines or orders. V1 supports full refunds only. Ties are resolved by most recent qualifying paid order containing the perfume, then most recent publication timestamp, then slug ascending.
@@ -218,7 +260,7 @@ Suggested ranks published perfumes by the count of current active favorites from
 
 ### Requirement: Ranking consistency
 
-The landing page's Most popular section MUST use Popular ranking. The Best sellers section MUST use Best seller ranking. Catalog sorting MUST use these same canonical definitions rather than feature-specific approximations.
+The landing page's Popular section and the hero's Popular-first selection MUST use Popular ranking (`PopularRanking`), never a feature-specific approximation; Best seller and Suggested are catalog sorts only (they are not landing sections). Catalog sorting MUST use these same canonical definitions rather than feature-specific approximations.
 
 
 ### Requirement: Ranked catalog results respect publication and availability separately

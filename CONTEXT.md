@@ -189,7 +189,7 @@ _Avoid_: OTP notification
 
 - Customer order SMS goes to the purchaser's verified account phone, not the delivery recipient phone.
 - Every saved bilingual FAQ is immediately public; V1 has no FAQ draft/hidden/publish states. Admins may delete all FAQs; topic coverage is editorial and is not enforced by the application. The initial installation starts with an empty FAQ list; FAQs are never created by database seeds.
-- The landing product slider automatically shows newest published perfumes and has no admin selection/reordering UI.
+- The landing hero carousel lists the top Popular perfumes (up to 10), filled with the newest published perfumes when fewer are eligible (a hero-only exception), and has no admin selection/reordering UI.
 - A shopper cannot withdraw a submitted cancellation request for a paid/processing order; it remains until admin approval/rejection. A `pending_payment` order can be directly cancelled by its owner without admin approval (this is not a request workflow); if not cancelled or settled, it expires at its payment deadline.
 - A shopper cannot edit/delete pending or verified reviews. Admins with `moderate-reviews` may hide a verified review with a reason; hidden reviews are preserved for history and removed from public results and averages.
 - Telegram subscriptions are self-managed through the bot, one active Telegram binding per admin, with ownership re-verification for rebind.
