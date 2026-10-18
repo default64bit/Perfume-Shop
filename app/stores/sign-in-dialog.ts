@@ -50,6 +50,13 @@ export const useSignInDialogStore = defineStore("sign-in-dialog", {
       this.clearIntent();
       return intent;
     },
+    /** Takes the pending intent once and says whether one existed but had expired (so it can be explained). */
+    consumeIntent(): { intent: SignInIntent | null; stale: boolean } {
+      const pending = this.intent;
+      this.clearIntent();
+      if (!pending) return { intent: null, stale: false };
+      return isIntentStale(pending, Date.now()) ? { intent: null, stale: true } : { intent: pending, stale: false };
+    },
     clearIntent() {
       this.intent = null;
       mirror(null);

@@ -182,3 +182,57 @@ test("the menu mirrors in RTL and still opens", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByRole("menu")).toBeVisible();
 });
+
+async function signInOnPage(page: Page) {
+  const form = page.locator("main form");
+  await form.locator("input[type=tel]").fill(PHONE_INPUT);
+  await form.locator("input[type=tel]").press("Enter");
+  await expect(form.locator('[data-slot="otp-box"]')).toHaveCount(5);
+  await form.getByRole("button", { name: /Continue|ادامه/ }).click();
+}
+
+test.describe("deep link sign-in", () => {
+  test("a guest opening /en/profile is sent to /en/sign-in and lands back after signing in", async ({ page }) => {
+    await page.goto("/en/profile");
+    await expect(page).toHaveURL(/\/en\/sign-in\?redirect=%2Fen%2Fprofile$/);
+    await expect(page.locator("main form")).toBeVisible();
+    await page.evaluate((cart) => localStorage.setItem("cart", cart), CART);
+    await signInOnPage(page);
+    await expect(page).toHaveURL(/\/en\/profile$/);
+    expect(await page.evaluate(() => localStorage.getItem("cart"))).toBe(CART);
+  });
+
+  test("open-redirect attempts land on the home page", async ({ page }) => {
+    await page.goto("/en/sign-in?redirect=%2F%2Fevil.example");
+    await signInOnPage(page);
+    await expect(page).toHaveURL(/\/en\/?$/);
+  });
+
+  test("/sign-in is uncached and noindex", async ({ request }) => {
+    const response = await request.get("/en/sign-in");
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    expect(response.headers()["x-robots-tag"]).toContain("noindex");
+  });
+});
+
+test.describe("sign-in intent", () => {
+  const seed = (page: Page) =>
+    page.evaluate(() =>
+      sessionStorage.setItem(
+        "sign-in-intent",
+        JSON.stringify({ kind: "favorite", payload: { perfumeId: "p1" }, returnPath: "/en/shop", createdAt: Date.now() }),
+      ),
+    );
+
+  test("a favorite intent shows its context, runs once after sign-in and is then gone", async ({ page }) => {
+    await page.goto("/en/sign-in");
+    await seed(page);
+    await page.reload();
+    await expect(page.locator('[data-slot="intent-context"]')).toBeVisible();
+    await signInOnPage(page);
+    // No favorites feature is registered yet, so the intent is dropped with an explanation, once.
+    await expect(page.getByText(/couldn't finish that action/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/shop$/);
+    expect(await page.evaluate(() => sessionStorage.getItem("sign-in-intent"))).toBeNull();
+  });
+});

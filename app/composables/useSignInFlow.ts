@@ -6,6 +6,7 @@ import { classifyRequestError, classifyVerifyError } from "~~/shared/utils/sign-
 import { formatPhoneForDisplay, toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { normalizeDigits, normalizeIranianMobile } from "~~/shared/utils/phone";
 import type { SessionPayload } from "~~/shared/utils/session-state";
+import { parseSavedStep, type SavedStep as SavedStepState } from "~~/shared/utils/sign-in-step";
 
 export type SignInStep = "phone" | "code" | "expired" | "attempts";
 export type SignInError = "invalid_phone" | "rate_limited" | "sms_unavailable" | "network" | "incorrect" | "generic";
@@ -25,14 +26,9 @@ interface SavedStep {
   resendAt: number;
 }
 
-function readSaved(now: number): SavedStep | { phone: string } | null {
+function readSaved(now: number): SavedStepState | null {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const value = JSON.parse(raw) as Partial<SavedStep>;
-    if (typeof value.phone !== "string" || typeof value.expiresAt !== "number" || typeof value.resendAt !== "number") return null;
-    // After expiry the number is prefilled but the code step is gone.
-    return value.expiresAt > now ? (value as SavedStep) : { phone: value.phone };
+    return parseSavedStep(sessionStorage.getItem(STORAGE_KEY), now);
   } catch {
     return null;
   }
@@ -61,6 +57,7 @@ export function useSignInFlow() {
   const { locale } = useI18n();
   const dialog = useSignInDialog();
   const sessionCache = useSessionCache();
+  const { finishSignIn } = useSignInOutcome();
   const { t } = useI18n();
   // One-second tick driving the resend countdown and the rate-limit lock.
   const tick = ref(Date.now());
@@ -114,7 +111,7 @@ export function useSignInFlow() {
 
   /** Resend from the code step: inside the two-minute window the server re-sends the same code. */
   async function resend(): Promise<void> {
-    const inWindow = Boolean(readSaved(Date.now()) && "expiresAt" in (readSaved(Date.now()) ?? {}));
+    const inWindow = readSaved(Date.now())?.kind === "code";
     await sendCode();
     resentSameCode.value = inWindow && step.value === "code" && error.value === null;
   }
@@ -159,6 +156,7 @@ export function useSignInFlow() {
       sessionCache.setSession(session);
       dialog.close("signed-in");
       toast.success(t("auth.signedIn"));
+      await finishSignIn();
     } catch (cause) {
       const failure = classifyVerifyError(parseApiError(cause));
       if (failure === "incorrect") {
@@ -186,16 +184,19 @@ export function useSignInFlow() {
     step.value = "phone";
   }
 
-  /** Resume the code step (or prefill the number) from this tab's saved state. */
+  /** Resume the code step (remaining time kept), or show the expired state, from this tab's saved step. */
   function restore() {
     const saved = readSaved(Date.now());
     if (!saved) return;
     phone.value = saved.phone;
     phoneInput.value = saved.phone.replace(/^\+98/, "0");
-    if ("expiresAt" in saved) {
+    if (saved.kind === "code") {
       resendAt.value = saved.resendAt;
       step.value = "code";
-    } else clearSaved();
+    } else {
+      clearSaved();
+      step.value = "expired";
+    }
   }
 
   // The wrong-code message clears on the next keystroke (the boxes were just emptied, so only a

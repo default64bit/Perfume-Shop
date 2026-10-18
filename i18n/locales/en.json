@@ -99,7 +99,9 @@
         "generic": "Something went wrong.",
         "reload": "Reload the page"
       },
-      "busy": "Please wait"
+      "busy": "Please wait",
+      "pageTitle": "Sign in",
+      "intentDropped": "We couldn't finish that action after signing in. Please try it again."
     },
     "signedOut": "You have been signed out.",
     "signOutFailed": "Signing out failed. Please try again.",

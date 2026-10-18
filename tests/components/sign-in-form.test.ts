@@ -197,7 +197,7 @@ describe("sign-in form", () => {
     expect(wrapper.find("[role=alert]").exists()).toBe(true);
   });
 
-  it("resumes the code step from this tab's saved state and prefills after expiry", async () => {
+  it("resumes the code step from this tab's saved state and shows the expired state after expiry", async () => {
     const now = Date.now();
     sessionStorage.setItem("sign-in-step", JSON.stringify({ phone: "+989120000000", expiresAt: now + 60_000, resendAt: now + 10_000 }));
     const resumed = await mountForm();
@@ -206,8 +206,10 @@ describe("sign-in form", () => {
 
     sessionStorage.setItem("sign-in-step", JSON.stringify({ phone: "+989120000000", expiresAt: now - 1000, resendAt: now - 2000 }));
     const expired = await mountForm();
-    const input = expired.find("input[type=tel]");
-    expect((input.element as HTMLInputElement).value).toBe("۰۹۱۲۰۰۰۰۰۰۰");
+    // After the window closes the expired state shows (a send-new-code action, no code boxes).
+    expect(codeInput(expired).exists()).toBe(false);
+    expect(expired.find("input[type=tel]").exists()).toBe(false);
+    expect(expired.find("button[type=button]").exists()).toBe(true);
     expect(sessionStorage.getItem("sign-in-step")).toBeNull();
   });
 

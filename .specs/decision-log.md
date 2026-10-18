@@ -316,6 +316,15 @@ Confirmed by the product owner while specifying `.specs/admin-shell/spec.md` (Gi
 - **Unchanged:** URL-only language with real links and no-JS behavior, the two-state `@nuxtjs/color-mode` preference shared by both surfaces, and accessibility rules. The switches are always rendered and never hidden by site-info or footer collapse rules.
 - **Assumptions (visual, not yet owner-confirmed):** the footer menu opens upward/flips to stay in the viewport; on mobile the switches wrap in the base row under the tagline. No ADR changes: ADR-0023 and ADR-0024 do not mention switch placement.
 
+### Implementation notes — tickets #40, #44, #45 (2026-10-18)
+
+- **Footer links:** Brands and Notes link to plain `/shop` because catalog-browsing defines no brand-list or notes view route in v1; Women, Men and Popular use `gender=women|men` and `sort=popular`.
+- **Intent handlers:** the shell registers `checkout` (navigate to `/checkout`, cart untouched) and `review` (navigate to the intent's return path). `favorite` is registered by the favorites feature; until then a favorite intent is dropped with a toast explaining it, never faked.
+- **Expired code step:** reopening or reloading after the two-minute window shows the expired state (number kept) instead of the phone step.
+- **Private-route guard:** a server middleware 302s guests on profile, orders, wallet and checkout (cart stays public, admin keeps its 404) and signed-in visitors on `/sign-in`.
+- **Cart popover:** the Figma empty-state art is not available as an asset; a cart icon stands in until it is supplied.
+- **Header overlays:** `useHeaderOverlayStore` enforces one open overlay (cart, avatar now; the mega menu and language reuse it).
+
 ### Round 22 — catalog hand-offs from the Shop mega menu (resolved 2026-10-18)
 
 Confirmed by the product owner while amending `.specs/catalog-browsing/spec.md` (GitHub issue #27, from #21).
