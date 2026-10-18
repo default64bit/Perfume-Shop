@@ -4,7 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-The shell is everything around a storefront page's content: the `default` layout, the desktop header, the mobile top bar and bottom tab bar, the Shop mega menu, the cart popover shell, the footer, the public site-info feed that drives link visibility, the host of the global sign-in dialog, the toast placement, and the language and theme switches. Page content (landing sections, shop, perfume, cart, profile) belongs to the feature specs.
+The shell is everything around a storefront page's content: the `default` layout, the desktop header, the mobile top bar and bottom tab bar, the Shop mega menu, the cart popover shell, the footer, the public site-info feed that drives link visibility, the host of the global sign-in dialog, the toast placement, and the language and theme switches (hosted in the footer). Page content (landing sections, shop, perfume, cart, profile) belongs to the feature specs.
 
 Related specs:
 
@@ -66,7 +66,7 @@ SEO pages (landing, about, policy pages, shop/catalog, perfume) are shared-cache
 
 ### Requirement: Header (desktop)
 
-At `lg` and above `SiteHeader` MUST be sticky, with solid `shop-bg` and a 1 px `line` bottom border. There is no scroll-hide, shrink or scrolled variant. Content width is 1312 px inside 64 px (`--spacing-shop-page`) gutters; height is 87 px as drawn. The logo (`ShopLogo`) is at the inline-start edge, the pill navigation (Home, Shop, About, FAQ) is centered, and the inline-end cluster contains, in this order and mirrored in RTL: language switch, theme switch, cart icon button, then the Login pill or the avatar.
+At `lg` and above `SiteHeader` MUST be sticky, with solid `shop-bg` and a 1 px `line` bottom border. There is no scroll-hide, shrink or scrolled variant. Content width is 1312 px inside 64 px (`--spacing-shop-page`) gutters; height is 87 px as drawn. The logo (`ShopLogo`) is at the inline-start edge, the pill navigation (Home, Shop, About, FAQ) is centered, and the inline-end cluster contains, in this order and mirrored in RTL: cart icon button, then the Login pill or the avatar. The language and theme switches are not in the header; they live in the footer (see "Language and theme switches").
 
 The FAQ item MUST be hidden when site-info reports `hasFaqs: false` or the feed has failed; About is always visible. The FAQ item links to `/#faq` (`/en/#faq`), scrolling to the landing FAQ section from any other page, and the anchor target uses a scroll margin equal to the header height. There is no `/faq` route.
 
@@ -148,7 +148,7 @@ Sign-out calls `POST /api/v1/auth/logout` immediately, clears the session cache 
 
 ### Requirement: Mobile top bar and tab bar
 
-Below `lg`, `MobileTopBar` MUST show the logo at inline-start and the language and theme switches (`variant="mobile-bar"`) at inline-end; it has no cart control. `MobileTabBar` MUST be a floating 358 × 67 px pill as drawn, respecting the bottom safe-area inset, with four tabs in order: Home (`/`), Shop (`/shop`), Cart (`/cart`), and Login (button, opens the dialog with no intent) for guests or Profile (`/profile`) for signed-in users. While the session is unknown (cached pages) the fourth tab shows a fixed icon and a reserved-width label skeleton. Page content gets bottom padding that clears the bar (95 px as drawn plus the safe-area inset). On mobile there is no mega menu and no cart popover; the Shop tab goes straight to `/shop` and the Cart tab to the `/cart` page.
+Below `lg`, `MobileTopBar` MUST show the logo only, as drawn in Figma; it has no cart control and no language or theme switches (those are in the footer). `MobileTabBar` MUST be a floating 358 × 67 px pill as drawn, respecting the bottom safe-area inset, with four tabs in order: Home (`/`), Shop (`/shop`), Cart (`/cart`), and Login (button, opens the dialog with no intent) for guests or Profile (`/profile`) for signed-in users. While the session is unknown (cached pages) the fourth tab shows a fixed icon and a reserved-width label skeleton. Page content gets bottom padding that clears the bar (95 px as drawn plus the safe-area inset). On mobile there is no mega menu and no cart popover; the Shop tab goes straight to `/shop` and the Cart tab to the `/cart` page.
 
 Tab bar items are links except Login, which is a `<button>`. The tab bar is a `nav` with its own `aria-label`.
 
@@ -288,7 +288,7 @@ At most one header overlay (mega menu, cart popover, avatar menu, language popov
 
 ### Requirement: Footer
 
-The footer is a full-width `surface` band with a 1 px `line` top border: an About blurb ("About the house" link to `/about`), three link columns and a base row. Links:
+The footer is a full-width `surface` band with a 1 px `line` top border: an About blurb ("About the house" link to `/about`), three link columns and a base row. The base row also hosts the storefront's language switch and theme switch (`variant="footer"`), always visible and independent of site-info. Links:
 
 | Column | Items | Target |
 |---|---|---|
@@ -299,18 +299,19 @@ The footer is a full-width `surface` band with a 1 px `line` top border: an Abou
 | Account | guest | Sign in (opens the global dialog, no intent) |
 |  | signed in | Profile, Orders, Wallet |
 | Base row | tagline | fixed translated copy |
+|  | Language switch, Theme switch | shared `LanguageSwitch` and `AppearanceSwitch`, `variant="footer"`, at the inline-end of the base row beside Social profiles; language first, then theme |
 |  | Social profiles | button opening `FooterSocialPopover`; hidden when no social link exists |
 
-Empty columns and parts collapse without a placeholder; the Visit column disappears when all three of its items are hidden, and the base row collapses to the tagline alone. About is always visible. `FooterContactDialog` lists, only when configured: support phone (`tel:`), support email (`mailto:`), business hours, address (active-locale values only) and messaging links. `FooterSocialPopover` lists social links as text links. Every external link shows its admin-entered `platform` label (no brand icons in v1), opens in a new tab and uses `rel="noopener noreferrer"`.
+Empty columns and parts collapse without a placeholder; the Visit column disappears when all three of its items are hidden, and the base row collapses to the tagline and the two switches (the switches never hide). About is always visible. `FooterContactDialog` lists, only when configured: support phone (`tel:`), support email (`mailto:`), business hours, address (active-locale values only) and messaging links. `FooterSocialPopover` lists social links as text links. Every external link shows its admin-entered `platform` label (no brand icons in v1), opens in a new tab and uses `rel="noopener noreferrer"`.
 
-Mobile (not drawn in Figma): the footer renders at the end of the page content, stacked, with the link columns in a two-column grid, and bottom padding that clears the tab bar and the safe-area inset.
+Mobile (not drawn in Figma): the footer renders at the end of the page content, stacked, with the link columns in a two-column grid, the two switches in the base row (wrapping under the tagline if needed), and bottom padding that clears the tab bar and the safe-area inset.
 
 The footer's optional parts MUST NOT cause layout shift: on SEO pages they come with the SSR HTML; on non-SEO pages they render inside `<Suspense>` with skeleton fallbacks that reserve their space.
 
 #### Scenario: Nothing configured
 
 - **WHEN** site-info has no contact, no links and `hasFaqs: false`
-- **THEN** the footer shows the About blurb, the Shop column, the Account column and the tagline; Visit has only Notes; no Contact, FAQ or Social profiles control and no placeholder text exists
+- **THEN** the footer shows the About blurb, the Shop column, the Account column, the tagline and the language and theme switches; Visit has only Notes; no Contact, FAQ or Social profiles control and no placeholder text exists
 
 #### Scenario: Guest sees Account
 
@@ -382,11 +383,16 @@ The shell mounts exactly one `SignInDialog` in the `default` layout and exposes 
 
 ### Requirement: Language and theme switches
 
-One `LanguageSwitch` and one `AppearanceSwitch` serve the storefront header (`variant="header"`), the mobile top bar (`variant="mobile-bar"`) and the admin top bar (`variant="admin"`); the variant changes only size and spacing. They are built from `components/ui/` primitives (Popover, Switch, Button), styled only with bridged semantic tokens, and they are not copied into `design-system/` or `admin/`. Logic lives in `useLocaleSwitch()` (options, current locale, target paths) and `useAppearance()` (color-mode wrapper).
+One `LanguageSwitch` and one `AppearanceSwitch` serve the storefront footer (`variant="footer"`, used on desktop and mobile alike) and the admin top bar (`variant="admin"`); the variant changes only size and spacing. The storefront header and mobile top bar do not contain them. The footer popover/menu opens upward (or flips) so it stays inside the viewport at the bottom of the page. They are built from `components/ui/` primitives (Popover, Switch, Button), styled only with bridged semantic tokens, and they are not copied into `design-system/` or `admin/`. Logic lives in `useLocaleSwitch()` (options, current locale, target paths) and `useAppearance()` (color-mode wrapper).
 
 **Language.** The URL is the only language source: no cookie, no redirect, no browser-language detection. Options are real links (`NuxtLink` to `switchLocalePath(code)`) with `lang` and `hreflang`, so they work without JavaScript. The trigger label is short ("Fa" / "En"); menu items show native names "فارسی" / "English" with decorative flags (`alt=""`, self-hosted `public/flags/fa.png` and `en.png`). The current locale's option has `aria-current="true"` and is not disabled. Path, query and hash are preserved; locale equivalence rules are in `.specs/localization/spec.md`.
 
 **Theme.** The control is a `role="switch"` bound to `useColorMode()`; checked means the resolved mode is dark; a click stores an explicit light or dark choice. The thumb position and sun/moon emphasis are driven by CSS from the `.dark` class set by the pre-paint script, so cached HTML shows no flash and no hydration mismatch; `aria-checked` syncs after mount. The accessible name is a localized key (for example "Dark mode"); icons are `aria-hidden`; `prefers-reduced-motion` disables the slide. First-visit preference is `system`.
+
+#### Scenario: Switches on every storefront page
+
+- **WHEN** any storefront page renders on desktop or mobile
+- **THEN** exactly one language switch and one theme switch exist, both inside the footer; neither the header nor the mobile top bar contains one
 
 #### Scenario: Language switch without JavaScript
 
@@ -440,11 +446,11 @@ Shell visuals use the `--shop-*` token layer defined in `.specs/design-system/to
 ## Recorded deviations from Figma
 
 - Header is sticky; no scrolled state is drawn.
-- Language switch, theme switch and avatar menu are added (undrawn).
+- Language switch, theme switch and avatar menu are added (undrawn). The switches are placed in the footer base row at the owner's request (2026-10-18), not in the header or mobile top bar.
 - Signed-in header is derived from the guest header plus the 40 px avatar spec, because Figma's signed-in variants are mis-drawn (inventory G1–G3).
 - Footer Account column depends on session state (Figma shows Orders and Wallet to guests); Contact and Social profiles are a dialog and a popover instead of single links; Visit items hide when empty.
 - Mega menu price line reads "From [price] Toman/تومان" (Figma shows a bare price).
-- Mobile footer, mobile top-bar switches and the mobile sign-in presentation are invented from the nearest pattern.
+- The mobile footer (including its switches) and the mobile sign-in presentation are invented from the nearest pattern.
 - Mega-menu kicker, divider and active-item colors map to `muted`, `line` and `soft` instead of Figma's hard-coded hex.
 
 ## Constitution check
@@ -463,7 +469,7 @@ Per ADR-0017 (Playwright + axe for critical flows, component and unit tests else
 
 - Unit: active-route rules (with `/en/`), site-info visibility derivation, logical arrow-key handler, `surfaceForPath`, link serialization (omit absent fields).
 - Component: header guest/signed-in/admin variants, tab bar variants, cart popover states, footer collapse, switches.
-- Playwright + axe: breakpoint swap at 1023/1024 px; RTL and LTR; light and dark; overlay exclusivity; mega-menu hover/keyboard/Esc/route-change; sign-in dialog focus return; toast placement desktop/mobile; no layout shift of the shell (CLS 0) on a cached page with a delayed session read; cached HTML identical for guest and signed-in requests; no-JS language link.
+- Playwright + axe: breakpoint swap at 1023/1024 px; RTL and LTR; light and dark; overlay exclusivity; mega-menu hover/keyboard/Esc/route-change; sign-in dialog focus return; toast placement desktop/mobile; no layout shift of the shell (CLS 0) on a cached page with a delayed session read; cached HTML identical for guest and signed-in requests; no-JS language link in the footer; the switches are absent from the header and mobile top bar.
 - Contract: both read endpoints' shapes and cache headers; `Set-Cookie` and `Vary: cookie` never present.
 
 ## Assumptions

@@ -231,7 +231,7 @@ The SMS contract is provider-agnostic. For an external provider with provider-ma
 
 ## Storefront shell
 
-**Storefront shell**: The frame around every storefront page: `default` layout, desktop header or mobile top bar plus bottom tab bar, footer, global sign-in dialog host, Toaster and the language/theme switches. Specified in `.specs/storefront-shell/spec.md`.
+**Storefront shell**: The frame around every storefront page: `default` layout, desktop header or mobile top bar plus bottom tab bar, footer (which hosts the storefront language and theme switches), global sign-in dialog host and Toaster. Specified in `.specs/storefront-shell/spec.md`.
 _Avoid_: chrome, layout (alone)
 
 **Site info**: The public, read-only feed (`GET /api/v1/public/site-info`) of configured contact data, messaging/social links and `hasFaqs` that decides which footer parts and FAQ links appear.

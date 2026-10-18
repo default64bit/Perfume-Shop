@@ -59,8 +59,8 @@ organization. Do not create empty abstractions just to fill the directory tree.
 
 `LanguageSwitch.vue` and `AppearanceSwitch.vue` are single shared components built from
 `components/ui/` primitives and styled only with bridged semantic tokens. They take a `variant`
-(`header`, `mobile-bar`, `admin`) that changes only size and spacing, and are used by the
-storefront header, the mobile top bar and the admin top bar. They are not copied into
+(`footer`, `admin`) that changes only size and spacing, and are used by the storefront
+footer (desktop and mobile) and the admin top bar. They are not copied into
 `design-system/` or `admin/`. Their logic lives in `useLocaleSwitch()` and `useAppearance()`.
 
 ### `components/admin/` — admin compositions
