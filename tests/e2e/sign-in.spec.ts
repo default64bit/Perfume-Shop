@@ -110,3 +110,75 @@ test("the dialog fits a 320px viewport", async ({ page }) => {
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(320);
 });
+
+async function signIn(page: Page, path = "/en") {
+  await openDialog(page, path, false);
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("input[type=tel]").fill(PHONE_INPUT);
+  await dialog.locator("input[type=tel]").press("Enter");
+  const boxes = dialog.locator('[data-slot="otp-box"]');
+  await expect(boxes).toHaveCount(5);
+  const code = (await boxes.allInnerTexts()).join("").replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0));
+  return { dialog, code };
+}
+
+test("a wrong code clears the boxes and announces it, then the right code signs in", async ({ page }) => {
+  const { dialog, code } = await signIn(page);
+  const wrong = code === "99999" ? "11111" : "99999";
+  await dialog.locator("input[autocomplete=one-time-code]").fill(wrong);
+  await dialog.getByRole("button", { name: /Continue|ادامه/ }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  const boxes = dialog.locator('[data-slot="otp-box"]');
+  expect((await boxes.allInnerTexts()).join("")).toBe("");
+  await expect(dialog.locator("input[autocomplete=one-time-code]")).toBeFocused();
+  // the message clears on the next keystroke
+  await page.keyboard.type(code);
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await dialog.getByRole("button", { name: /Continue|ادامه/ }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Account menu|منوی حساب/ })).toBeVisible();
+});
+
+test("sign in, open the avatar menu from the keyboard, then sign out without a reload", async ({ page }) => {
+  const { dialog } = await signIn(page);
+  await page.evaluate((cart) => localStorage.setItem("cart", cart), CART);
+  await dialog.getByRole("button", { name: /Continue|ادامه/ }).click();
+  const avatar = page.getByRole("button", { name: /Account menu|منوی حساب/ });
+  await expect(avatar).toBeVisible();
+  // a name-less account shows the user icon, not an initial
+  await expect(avatar.locator("svg")).toBeVisible();
+
+  await page.evaluate(() => ((window as unknown as { __noReload: boolean }).__noReload = true));
+  await avatar.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem")).toHaveCount(5);
+  await expect(menu.getByText(/Admin panel/)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(avatar).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.locator('[data-slot="auth-slot"] button').filter({ hasText: /Login/ })).toBeVisible();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: /signed out/i })).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true);
+  expect(await page.evaluate(() => localStorage.getItem("cart"))).toBe(CART);
+  // the session is really gone
+  const session = await page.evaluate(() => fetch("/api/v1/auth/session").then((r) => r.json()));
+  expect(session).toEqual({ loggedIn: false });
+});
+
+test("the menu mirrors in RTL and still opens", async ({ page }) => {
+  await signIn(page, "/");
+  await page.getByRole("button", { name: /Continue|ادامه/ }).click();
+  const avatar = page.getByRole("button", { name: /منوی حساب/ });
+  await expect(avatar).toBeVisible();
+  const box = await avatar.boundingBox();
+  // in RTL the inline-end cluster sits at the left edge of the header
+  expect(box!.x).toBeLessThan(640);
+  await avatar.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menu")).toBeVisible();
+});

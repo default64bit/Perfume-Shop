@@ -28,7 +28,7 @@ for (const path of ["/", "/en"]) {
       await expect(page.locator('[data-slot="mobile-tab-bar"]')).toHaveCount(0);
     });
 
-    test("the auth slot keeps its size when the session resolves", async ({ page }) => {
+    test("the auth slot does not shift the header vertically when the session resolves", async ({ page }) => {
       await page.setViewportSize(DESKTOP);
       let release!: () => void;
       const gate = new Promise<void>((resolve) => (release = resolve));
@@ -43,7 +43,9 @@ for (const path of ["/", "/en"]) {
       release();
       await expect(page.locator('[data-slot="auth-slot"] button')).toBeVisible();
       const after = await slot.boundingBox();
-      expect(after).toEqual(before);
+      // The Login pill sizes itself to its label, so only the vertical metrics are fixed.
+      expect(after!.y).toBe(before!.y);
+      expect(Math.round(after!.height)).toBe(Math.round(before!.height));
     });
 
     test("Login opens the sign-in dialog and Escape returns focus to it", async ({ page }) => {

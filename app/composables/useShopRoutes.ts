@@ -1,10 +1,13 @@
+import { localizedPath } from "~~/shared/utils/locale-path";
+
 /**
  * Typed route helpers for the shell. Route paths and query names are owned by the catalog and
  * account specs; the shell only links to these reserved paths and never hard-codes a locale prefix.
  * Pages that do not exist yet simply answer with the normal 404.
  */
 export function useShopRoutes() {
-  const localePath = useLocalePath();
+  const { locale } = useI18n();
+  const localePath = (path: string) => localizedPath(path, locale.value === "en" ? "en" : "fa");
   return {
     home: () => localePath("/"),
     shop: () => localePath("/shop"),

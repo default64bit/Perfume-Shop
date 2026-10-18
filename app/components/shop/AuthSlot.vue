@@ -14,7 +14,7 @@ const dialog = useSignInDialog();
         <span
           aria-hidden="true"
           data-slot="auth-skeleton"
-          class="bg-shop-soft rounded-shop-pill block h-10.25 w-full motion-safe:animate-pulse"
+          class="bg-shop-soft rounded-shop-pill block h-7.75 w-20 motion-safe:animate-pulse"
         />
       </template>
       <template #guest>
