@@ -1,11 +1,11 @@
 <script setup lang="ts">
-// Placeholder Dashboard so the gate has a page to protect; the layout ticket replaces it.
+// Placeholder Dashboard: no fake metrics. Features add their own pages and menu entries.
 const { t } = useI18n();
 useHead({ title: () => t("admin.dashboard.title") });
 </script>
 
 <template>
-  <main class="p-6">
-    <h1 class="text-2xl font-semibold">{{ t("admin.dashboard.title") }}</h1>
-  </main>
+  <AdminPageHeader :title="t('admin.dashboard.title')">
+    <p class="text-muted-foreground text-sm">{{ t("admin.dashboard.empty") }}</p>
+  </AdminPageHeader>
 </template>

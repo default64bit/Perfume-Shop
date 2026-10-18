@@ -142,7 +142,18 @@
   },
   "admin": {
     "dashboard": {
-      "title": "Dashboard"
+      "title": "Dashboard",
+      "empty": "Nothing to show yet. Pages appear here as features are added."
+    },
+    "shell": {
+      "userFallback": "Admin",
+      "userMenu": "Account menu",
+      "backToShop": "Back to shop",
+      "signOut": "Sign out",
+      "signOutFailed": "Couldn't sign out. Please try again.",
+      "toggleSidebar": "Toggle sidebar",
+      "pageError": "This page failed to load.",
+      "retry": "Retry"
     }
   },
   "megaMenu": {
