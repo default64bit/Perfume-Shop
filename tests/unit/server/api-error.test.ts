@@ -38,6 +38,17 @@ describe("toApiErrorBody", () => {
     expect(withMessage.data).toEqual({ code: "internal-error" });
   });
 
+  it("carries a positive integer retryAfter and ignores anything else", () => {
+    const body = (retryAfter: unknown) =>
+      toApiErrorBody(createError({ statusCode: 429, data: { code: "otp_rate_limited", retryAfter } }));
+    expect(body(42)).toEqual({
+      statusCode: 429,
+      statusMessage: "Too Many Requests",
+      data: { code: "otp_rate_limited", retryAfter: 42 },
+    });
+    for (const bad of [0, -1, 1.5, "10", null]) expect(body(bad).data).toEqual({ code: "otp_rate_limited" });
+  });
+
   it("drops malformed fieldErrors", () => {
     const body = toApiErrorBody(
       createError({ statusCode: 400, data: { fieldErrors: { a: "not-an-array", b: ["ok"] } } }),

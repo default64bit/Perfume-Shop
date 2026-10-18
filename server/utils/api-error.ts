@@ -8,6 +8,7 @@ export interface ApiErrorBody {
   statusMessage: string;
   data: {
     code: string;
+    retryAfter?: number;
     fieldErrors?: Record<string, string[]>;
   };
 }
@@ -33,6 +34,7 @@ const DEFAULT_MESSAGES: Record<number, string> = {
   409: "Conflict",
   422: "Unprocessable Entity",
   429: "Too Many Requests",
+  503: "Service Unavailable",
   500: "Internal Server Error",
 };
 
@@ -75,10 +77,18 @@ export function toApiErrorBody(error: unknown): ApiErrorBody {
       ? rawMessage
       : (DEFAULT_MESSAGES[statusCode] ?? (statusCode >= 500 ? "Internal Server Error" : "Error"));
   const fieldErrors = readFieldErrors(data.fieldErrors);
+  const retryAfter =
+    typeof data.retryAfter === "number" && Number.isInteger(data.retryAfter) && data.retryAfter > 0
+      ? data.retryAfter
+      : undefined;
   return {
     statusCode,
     statusMessage,
-    data: { code, ...(fieldErrors ? { fieldErrors } : {}) },
+    data: {
+      code,
+      ...(retryAfter ? { retryAfter } : {}),
+      ...(fieldErrors ? { fieldErrors } : {}),
+    },
   };
 }
 

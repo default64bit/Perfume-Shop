@@ -15,5 +15,6 @@ export default function apiErrorHandler(error: unknown, event: H3Event) {
 
   setResponseStatus(event, body.statusCode, body.statusMessage);
   setResponseHeader(event, "cache-control", "private, no-store");
+  if (body.data.retryAfter) setResponseHeader(event, "retry-after", body.data.retryAfter);
   return send(event, JSON.stringify(body), "application/json; charset=utf-8");
 }

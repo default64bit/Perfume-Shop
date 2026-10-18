@@ -8,7 +8,7 @@ export interface SmsMessage {
   eventKey: string;
   locale: Locale;
   recipient: string;
-  /** At most three provider-template token values, in the configured order. Never an OTP code. */
+  /** At most three provider-template token values, in the configured order. Never an OTP code in outbox payloads. */
   tokens: string[];
 }
 
