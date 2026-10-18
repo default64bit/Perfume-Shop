@@ -37,7 +37,7 @@ defineExpose({ focus: () => root.value?.querySelector("input")?.focus() });
       :aria-label="label"
       :aria-invalid="invalid ? 'true' : undefined"
       :disabled="readonly"
-      container-class="flex items-center justify-center gap-2"
+      class="w-full justify-center gap-2"
     >
       <template #default="{ slots }">
         <div
