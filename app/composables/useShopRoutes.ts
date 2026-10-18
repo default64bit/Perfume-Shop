@@ -1,0 +1,24 @@
+/**
+ * Typed route helpers for the shell. Route paths and query names are owned by the catalog and
+ * account specs; the shell only links to these reserved paths and never hard-codes a locale prefix.
+ * Pages that do not exist yet simply answer with the normal 404.
+ */
+export function useShopRoutes() {
+  const localePath = useLocalePath();
+  return {
+    home: () => localePath("/"),
+    shop: () => localePath("/shop"),
+    about: () => localePath("/about"),
+    /** The FAQ is a landing-page anchor; there is no `/faq` route. */
+    faq: () => {
+      const home = localePath("/");
+      return `${home.endsWith("/") ? home : `${home}/`}#faq`;
+    },
+    cart: () => localePath("/cart"),
+    profile: () => localePath("/profile"),
+    orders: () => localePath("/profile/orders"),
+    wallet: () => localePath("/profile/wallet"),
+    favorites: () => localePath("/profile/favorites"),
+    admin: () => localePath("/admin"),
+  };
+}

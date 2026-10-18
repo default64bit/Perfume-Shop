@@ -30,11 +30,6 @@ const size = computed(() => (props.variant === "header" ? "h-8" : "h-7"));
       <a
         :href="other.href"
         :hreflang="other.code"
-        :aria-label="
-          t('language.switch.triggerLabel', {
-            name: t(`language.options.${current.code}.name`),
-          })
-        "
         data-slot="language-switch-trigger"
         :class="[
           'border-border/50 bg-background hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring/50 inline-flex items-center gap-1.5 rounded-md border px-1.5 text-xs font-medium whitespace-nowrap outline-none focus-visible:ring-3',
@@ -51,6 +46,7 @@ const size = computed(() => (props.variant === "header" ? "h-8" : "h-7"));
           class="size-4 rounded-full"
         >
         {{ t(`language.options.${current.code}.short`) }}
+        <span class="sr-only">, {{ t("language.switch.triggerLabel", { name: t(`language.options.${current.code}.name`) }) }}</span>
       </a>
     </PopoverTrigger>
     <PopoverContent

@@ -6,8 +6,14 @@
       "menuLabel": "انتخاب زبان"
     },
     "options": {
-      "fa": { "name": "فارسی", "short": "Fa" },
-      "en": { "name": "English", "short": "En" }
+      "fa": {
+        "name": "فارسی",
+        "short": "Fa"
+      },
+      "en": {
+        "name": "English",
+        "short": "En"
+      }
     }
   },
   "theme": {
@@ -25,5 +31,39 @@
       "description": "خطای غیرمنتظره‌ای رخ داد. لطفاً دوباره تلاش کنید."
     },
     "backHome": "بازگشت به صفحه اصلی"
+  },
+  "shop": {
+    "name": "عطر شاپ"
+  },
+  "a11y": {
+    "skipToContent": "پرش به محتوا"
+  },
+  "nav": {
+    "header": "ناوبری اصلی",
+    "mobile": "ناوبری موبایل",
+    "home": "خانه",
+    "shop": "فروشگاه",
+    "about": "درباره ما",
+    "faq": "پرسش‌های متداول",
+    "cart": "سبد خرید",
+    "login": "ورود",
+    "profile": "پروفایل",
+    "orders": "سفارش‌ها",
+    "wallet": "کیف پول",
+    "favorites": "علاقه‌مندی‌ها",
+    "adminPanel": "پنل مدیریت",
+    "signOut": "خروج",
+    "accountMenu": "منوی حساب کاربری"
+  },
+  "auth": {
+    "signIn": {
+      "title": "ورود",
+      "description": "با شماره موبایل خود وارد شوید."
+    },
+    "signedOut": "از حساب خود خارج شدید.",
+    "signOutFailed": "خروج انجام نشد. لطفاً دوباره تلاش کنید."
+  },
+  "home": {
+    "placeholderHeading": "عطر شاپ"
   }
 }

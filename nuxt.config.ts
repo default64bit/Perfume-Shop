@@ -6,6 +6,14 @@ export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   devtools: { enabled: false },
 
+  // Storefront compositions and design-system wrappers are used by their bare file name (no
+  // directory prefix); everything else keeps Nuxt's default naming.
+  components: [
+    { path: "~/components/shop", pathPrefix: false },
+    { path: "~/components/design-system", pathPrefix: false },
+    "~/components",
+  ],
+
   css: ["~/assets/css/tailwind.css"],
 
   vite: {
@@ -36,7 +44,14 @@ export default defineNuxtConfig({
   },
 
   // Rendering and cache policy per page class, mirrored for `/en/` (ADR-0023).
-  routeRules: buildRouteRules(),
+  routeRules: {
+    ...buildRouteRules(),
+    // The coarse per-IP route limiter applies to the OTP endpoints only (authentication spec); the
+    // per-phone and per-IP rolling send limits live in the auth service. It is off everywhere else
+    // so ordinary page loads, assets and the session read are never throttled.
+    "/**": { security: { rateLimiter: false } },
+    "/api/v1/auth/otp/**": { security: { rateLimiter: { tokensPerInterval: 20, interval: 60_000 } } },
+  },
 
   hooks: {
     // Put the standard `/api/v1` error body (ADR-0015) in front of Nuxt's own error renderer, which
