@@ -286,7 +286,7 @@ Unconfirmed assumptions (owner may change): GHCR is the registry; one production
 ### Round 20 — storefront shell decisions (resolved 2026-10-17; spec: `.specs/storefront-shell/spec.md`)
 
 - **Layouts and breakpoint:** one `default` storefront layout (no minimal sign-in layout); `/sign-in` renders the card inline in it. One breakpoint, `lg` (1024 px), gates the desktop header against the mobile top bar plus floating bottom tab bar (Home, Shop, Cart → `/cart`, Login dialog / Profile); no tablet layout; both sets are never rendered together.
-- **Header:** sticky, solid, no scrolled variant. Home, Shop, About, FAQ; inline-end cluster cart, Login/avatar (language and theme switches moved to the footer, see the 2026-10-18 amendment). Active rules: Home `/` only, Shop `/shop/**` and perfume pages, About `/about`, FAQ never route-active. Avatar menu: Profile, Orders, Wallet, Favorites, Admin panel (admins only), Sign out (immediate, toast, cart untouched).
+- **Header:** sticky, solid, no scrolled variant. Home, Shop, About, FAQ; inline-end cluster cart, Login/avatar (language and theme switches moved to the footer, see the 2026-10-18 amendment). Active rules: Home `/` only, Shop `/shop/**` and perfume pages, About `/about`, FAQ never route-active. Avatar menu: Profile, Orders, Wallet, Favorites, Admin panel (admins only), Sign out (asks for confirmation first since 2026-10-18; then toast, cart untouched).
 - **Site-info and FAQ link:** `GET /api/v1/public/site-info` returns only configured values for both locales plus `hasFaqs`; Contact is a dialog, Social profiles a popover of text links (no brand icons); FAQ links go to `/#faq` (no `/faq` route) and hide when no FAQ exists; About always visible; public cache 60 s + 300 s SWR.
 - **Mega menu:** desktop-only Reka `NavigationMenu` (Brands default, Notes, Popular); "Shop" is a trigger, "View the shop" links to `/shop`; `GET /api/v1/catalog/menu` returns both locales (8 brands, 10 notes, 6 Popular via a stub `PopularRanking.top` that is empty until catalog-browsing); price line is "From … Toman/تومان" (overrides Figma's bare price).
 - **Cart popover shell:** desktop-only popover with count/status props, default slot and `useCartPopover()`; empty state until the cart effort; only one header overlay open at a time; toasts top inline-start (desktop) and top-center (mobile).
@@ -330,6 +330,12 @@ Confirmed by the product owner while specifying `.specs/admin-shell/spec.md` (Gi
 - The existing `mock` adapter is the **dev adapter**; no second adapter was written. An unset or blank `NUXT_SMS_PROVIDER` resolves to `mock` in `local`/`test` and to `disabled` in staging and production; an explicit value always wins. `.env.example` and compose no longer default to `disabled`. Production still refuses `mock` and `disabled`.
 - "In-house adapter" stays reserved for the future production renderer of localized message text.
 - Test-code behavior is unchanged: only the dev adapter under `local`/`test` returns `testCode`, the form fills the boxes without auto-submitting. Startup warns (no secrets) when local/test resolves to `disabled`. The notification worker uses the same adapter and logs only the event key.
+
+### Amendment 2026-10-18 — avatar menu polish and sign-out confirmation (owner request)
+
+- Storefront Sign out now asks for confirmation (Cancel / destructive Sign out) before the logout request; this supersedes "immediate" in the storefront shell and in ticket #42. The admin user menu is unchanged (immediate, per the admin-shell spec).
+- Avatar menu items get leading icons, more height and corners concentric with the panel; Sign out is destructive-colored in normal and hover states.
+- The cart scrim also serves the avatar menu and covers the whole page including the header, except the open control.
 
 ### Round 22 — catalog hand-offs from the Shop mega menu (resolved 2026-10-18)
 

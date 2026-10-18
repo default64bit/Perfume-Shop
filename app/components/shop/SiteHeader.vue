@@ -9,6 +9,9 @@ const { t } = useI18n();
 const route = useRoute();
 const routes = useShopRoutes();
 const error = useError();
+const overlays = useHeaderOverlayStore();
+// The scrim covers the whole page, header included; the control that opened the overlay sits above it.
+const scrimmed = computed(() => overlays.active === "cart" || overlays.active === "avatar");
 
 // FAQ shows only when site-info reports FAQs; a failed feed hides it, loading reserves its space.
 const siteInfo = useSiteInfo();
@@ -48,6 +51,12 @@ const items = computed<PillNavItem[]>(() => {
     class="bg-shop-bg border-shop-line sticky top-0 z-40"
     data-slot="site-header"
   >
+    <div
+      v-if="scrimmed"
+      data-slot="header-scrim"
+      class="bg-shop-scrim fixed inset-0 z-10 backdrop-blur-[24px]"
+      aria-hidden="true"
+    />
     <div
       class="px-shop-page mx-auto flex h-21.75 max-w-[calc(1312px+2*var(--spacing-shop-page))] items-center gap-6"
     >

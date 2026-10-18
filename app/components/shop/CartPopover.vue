@@ -33,7 +33,7 @@ watch(() => route.fullPath, close);
 <template>
   <Popover v-model:open="isOpen">
     <PopoverTrigger as-child>
-      <IconButton :label="t('nav.cart')" class="border-[3px] transition-all hover:border-foreground">
+      <IconButton :label="t('nav.cart')" class="border-[3px] transition-all hover:border-foreground" :class="isOpen && 'z-20'">
         <IconShoppingBag aria-hidden="true" :size="20" />
         <span
           v-if="count > 0"
@@ -44,14 +44,6 @@ watch(() => route.fullPath, close);
         </span>
       </IconButton>
     </PopoverTrigger>
-    <Teleport to="body">
-      <div
-        v-if="isOpen"
-        data-slot="cart-scrim"
-        class="bg-shop-scrim fixed inset-0 z-30 backdrop-blur-[24px]"
-        aria-hidden="true"
-      />
-    </Teleport>
     <PopoverContent
       align="end"
       :side-offset="12"

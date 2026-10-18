@@ -105,7 +105,10 @@
     },
     "signedOut": "You have been signed out.",
     "signOutFailed": "Signing out failed. Please try again.",
-    "signedIn": "You are signed in."
+    "signedIn": "You are signed in.",
+    "signOutTitle": "Sign out?",
+    "signOutBody": "You will need to sign in again to see your orders and wallet. Your cart stays as it is.",
+    "cancel": "Cancel"
   },
   "home": {
     "placeholderHeading": "Perfume Shop"

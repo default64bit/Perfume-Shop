@@ -117,9 +117,9 @@ The header auth slot is rendered through the shared `<AuthState>` component with
 
 Guest: the Login pill opens the global dialog with no intent (`useSignInDialog().open()`), staying on the current page.
 
-Signed in: a 40 px avatar (the initial of `givenName`, or a user icon when `givenName` is null) opens a Reka `DropdownMenu` with, in order: Profile, Orders, Wallet, Favorites, **Admin panel** (only when `isAdmin`; a full page load to `/admin` or `/en/admin`), a separator, Sign out. The menu has no header label (the session payload carries no phone). Items are links except Sign out.
+Signed in: a 40 px avatar (the initial of `givenName`, or a user icon when `givenName` is null) opens a Reka `DropdownMenu` with, in order: Profile, Orders, Wallet, Favorites, **Admin panel** (only when `isAdmin`; a full page load to `/admin` or `/en/admin`), a separator, Sign out. The menu has no header label (the session payload carries no phone). Each item has a leading icon (Profile, Orders, Wallet, Favorites, Admin panel, Sign out) and a comfortable row height; item corners are concentric with the panel (panel radius minus the panel padding). Items are links except Sign out, which is styled destructive in its normal and hover/focus states.
 
-Sign-out calls `POST /api/v1/auth/logout` immediately, clears the session cache and any pending sign-in intent, shows a toast, leaves the cart untouched, and keeps the visitor on the page unless it is a private user route or admin, in which case it navigates to `/`. A failed sign-out shows an error toast and leaves the state unchanged (no retry).
+Choosing Sign out first opens a confirmation dialog (Cancel and a destructive Sign out); nothing is sent until the visitor confirms, and Cancel leaves the session untouched. On confirmation, sign-out calls `POST /api/v1/auth/logout`, clears the session cache and any pending sign-in intent, shows a toast, leaves the cart untouched, and keeps the visitor on the page unless it is a private user route or admin, in which case it navigates to `/`. A failed sign-out shows an error toast and leaves the state unchanged (no retry).
 
 #### Scenario: Admin opens the avatar menu
 
@@ -138,8 +138,13 @@ Sign-out calls `POST /api/v1/auth/logout` immediately, clears the session cache 
 
 #### Scenario: Sign out on a cached page
 
-- **WHEN** the user chooses Sign out on the landing page
+- **WHEN** the user chooses Sign out on the landing page and confirms
 - **THEN** the header flips to the guest state in place without a reload, a toast confirms, and the cart contents are unchanged
+
+#### Scenario: Sign-out is cancelled
+
+- **WHEN** the user chooses Sign out and then Cancel (or presses Esc)
+- **THEN** no request is sent and the visitor stays signed in
 
 #### Scenario: Sign out on a private page
 
@@ -260,7 +265,7 @@ The server resolves `image.url` from `mediaBaseUrl` plus the object key. Drafts 
 | no slot content, or `count` 0, with `status='ready'` | the empty state ("The cart is empty", draft copy) |
 | `useCartPopover()` | exposes `open`, `close`, `toggle` and an `isOpen` ref |
 
-When open, the Figma scrim (`--shop-scrim`: black at 18 %, blur 24, identical in both modes) shows behind the panel and header-level content stays above it. The popover closes on Esc, outside click and any navigation; focus returns to the trigger. The trigger has an accessible name and exposes `aria-expanded`. Clicking the trigger when the cart page is open still opens the popover.
+When open, the Figma scrim (`--shop-scrim`: black at 18 %, blur 24, identical in both modes) covers the whole page, header included, except the control that opened it, which stays above the scrim. The avatar menu uses the same scrim, so while either is open the other header controls (for example the cart button when the avatar menu is open) are blurred too. The popover closes on Esc, outside click and any navigation; focus returns to the trigger. The trigger has an accessible name and exposes `aria-expanded`. Clicking the trigger when the cart page is open still opens the popover.
 
 #### Scenario: Empty cart
 

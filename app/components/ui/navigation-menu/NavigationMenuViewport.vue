@@ -1,18 +1,17 @@
 <script setup lang="ts">
-import type { NavigationMenuViewportProps } from 'reka-ui'
-import type { HTMLAttributes } from 'vue'
-import { reactiveOmit } from '@vueuse/core'
-import { cn } from '@/lib/utils'
-import {
-  NavigationMenuViewport,
-  useForwardProps,
-} from 'reka-ui'
+import type { NavigationMenuViewportProps } from "reka-ui";
+import type { HTMLAttributes } from "vue";
+import { reactiveOmit } from "@vueuse/core";
+import { cn } from "@/lib/utils";
+import { NavigationMenuViewport, useForwardProps } from "reka-ui";
 
-const props = defineProps<NavigationMenuViewportProps & { class?: HTMLAttributes['class'] }>()
+const props = defineProps<
+  NavigationMenuViewportProps & { class?: HTMLAttributes["class"] }
+>();
 
-const delegatedProps = reactiveOmit(props, 'class')
+const delegatedProps = reactiveOmit(props, "class");
 
-const forwardedProps = useForwardProps(delegatedProps)
+const forwardedProps = useForwardProps(delegatedProps);
 </script>
 
 <template>

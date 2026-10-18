@@ -106,25 +106,57 @@ describe("signed-in header (auth slot)", () => {
     expect(admin).toBeTruthy();
   });
 
-  it("signs out immediately: guarded request, cache flips to guest, no confirmation", async () => {
+  const dialog = () => document.querySelector('[role="alertdialog"]');
+  const chooseSignOut = async () => {
+    ([...document.querySelectorAll('[role="menuitem"]')].at(-1) as HTMLElement).click();
+    await settle();
+  };
+  const dialogButton = (name: RegExp) =>
+    [...(dialog()?.querySelectorAll("button") ?? [])].find((b) => name.test(b.textContent ?? "")) as HTMLElement;
+
+  it("gives every menu item a leading icon and marks Sign out destructive", async () => {
+    payload = user({ isAdmin: true });
+    const wrapper = await mountSlot();
+    await openMenu(wrapper);
+    const rows = [...document.querySelectorAll('[role="menuitem"]')] as HTMLElement[];
+    for (const row of rows) expect(row.querySelector("svg"), row.textContent ?? "").not.toBeNull();
+    expect(rows.at(-1)!.dataset.variant).toBe("destructive");
+    expect(rows.slice(0, -1).every((row) => row.dataset.variant !== "destructive")).toBe(true);
+  });
+
+  it("asks for confirmation before signing out, sending nothing until confirmed", async () => {
     payload = user();
     const wrapper = await mountSlot();
     await openMenu(wrapper);
-    const items = [...document.querySelectorAll('[role="menuitem"]')] as HTMLElement[];
-    items.at(-1)!.click();
+    await chooseSignOut();
+    expect(dialog()).not.toBeNull();
+    expect(logouts).toBe(0);
+    dialogButton(/Cancel|انصراف/).click();
+    await settle();
+    expect(logouts).toBe(0);
+    expect(dialog()).toBeNull();
+    expect(wrapper.find("button[aria-haspopup=menu]").exists()).toBe(true);
+  });
+
+  it("signs out after confirmation: guarded request, cache flips to guest", async () => {
+    payload = user();
+    const wrapper = await mountSlot();
+    await openMenu(wrapper);
+    await chooseSignOut();
+    dialogButton(/Sign out|خروج/).click();
     await settle();
     expect(logouts).toBe(1);
     expect(useNuxtApp().$queryClient.getQueryData(["auth", "session"])).toEqual({ loggedIn: false });
     expect(wrapper.find("button[aria-haspopup=menu]").exists()).toBe(false);
-    expect(document.querySelector('[role="alertdialog"], [role="dialog"]')).toBeNull();
   });
 
-  it("leaves the state unchanged when sign-out fails", async () => {
+  it("leaves the state unchanged when a confirmed sign-out fails", async () => {
     payload = user();
     logoutStatus = 500;
     const wrapper = await mountSlot();
     await openMenu(wrapper);
-    ([...document.querySelectorAll('[role="menuitem"]')].at(-1) as HTMLElement).click();
+    await chooseSignOut();
+    dialogButton(/Sign out|خروج/).click();
     await settle();
     expect(logouts).toBe(1);
     expect(wrapper.find("button[aria-haspopup=menu]").exists()).toBe(true);
