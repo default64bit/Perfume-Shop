@@ -80,7 +80,8 @@
         "testMode": "Test mode: code filled in",
         "resendIn": "Send again in {seconds} seconds",
         "resend": "Send the code again",
-        "useDifferent": "Use a different number"
+        "useDifferent": "Use a different number",
+        "resentSame": "We sent the same code again."
       },
       "expired": {
         "title": "Code expired",

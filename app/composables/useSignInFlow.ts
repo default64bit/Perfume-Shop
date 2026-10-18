@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/vue-query";
 import { useIntervalFn } from "@vueuse/core";
 import { toast } from "vue-sonner";
 import { parseApiError } from "~~/shared/utils/api-error-client";
+import { classifyRequestError, classifyVerifyError } from "~~/shared/utils/sign-in-errors";
 import { formatPhoneForDisplay, toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { normalizeDigits, normalizeIranianMobile } from "~~/shared/utils/phone";
 import type { SessionPayload } from "~~/shared/utils/session-state";
@@ -76,6 +77,7 @@ export function useSignInFlow() {
   const retryAfter = ref<number | null>(null);
   const rateLimitedUntil = ref<number | null>(null);
   const testCodeFilled = ref(false);
+  const resentSameCode = ref(false);
   const resendAt = ref(0);
 
   const phoneDisplay = computed(() => toLocaleDigits(phoneInput.value, digitLocale.value));
@@ -110,8 +112,16 @@ export function useSignInFlow() {
     writeSaved({ phone: response.phone, expiresAt: at + response.expiresIn * 1000, resendAt: resendAt.value });
   }
 
+  /** Resend from the code step: inside the two-minute window the server re-sends the same code. */
+  async function resend(): Promise<void> {
+    const inWindow = Boolean(readSaved(Date.now()) && "expiresAt" in (readSaved(Date.now()) ?? {}));
+    await sendCode();
+    resentSameCode.value = inWindow && step.value === "code" && error.value === null;
+  }
+
   async function sendCode(): Promise<void> {
     error.value = null;
+    resentSameCode.value = false;
     phoneTouched.value = true;
     const normalized = normalizeIranianMobile(phoneInput.value);
     if (!normalized) return;
@@ -124,19 +134,19 @@ export function useSignInFlow() {
       step.value = "code";
     } catch (cause) {
       const parsed = parseApiError(cause);
-      if (parsed.code === "otp_resend_too_soon") {
+      const failure = classifyRequestError(parsed);
+      if (failure === "resend_sync") {
         // Not an error: stay on the code step and re-sync the countdown from the server.
         phone.value = normalized;
-        resendAt.value = Date.now() + (parsed.retryAfter ?? 30) * 1000;
+        tick.value = Date.now();
+        resendAt.value = tick.value + (parsed.retryAfter ?? 30) * 1000;
         step.value = "code";
-      } else if (parsed.code === "otp_rate_limited") {
+      } else if (failure === "rate_limited") {
         retryAfter.value = parsed.retryAfter;
         rateLimitedUntil.value = Date.now() + (parsed.retryAfter ?? 60) * 1000;
         error.value = "rate_limited";
         step.value = "phone";
-      } else if (parsed.code === "sms_unavailable") error.value = "sms_unavailable";
-      else if (parsed.network) error.value = "network";
-      else error.value = "generic";
+      } else error.value = failure;
     }
   }
 
@@ -150,18 +160,14 @@ export function useSignInFlow() {
       dialog.close("signed-in");
       toast.success(t("auth.signedIn"));
     } catch (cause) {
-      const parsed = parseApiError(cause);
-      if (parsed.code === "otp_incorrect") {
+      const failure = classifyVerifyError(parseApiError(cause));
+      if (failure === "incorrect") {
         code.value = "";
         error.value = "incorrect";
-      } else if (parsed.code === "otp_expired") {
+      } else if (failure === "expired" || failure === "attempts") {
         clearSaved();
-        step.value = "expired";
-      } else if (parsed.code === "otp_attempts_exceeded") {
-        clearSaved();
-        step.value = "attempts";
-      } else if (parsed.network) error.value = "network"; // the typed code stays
-      else error.value = "generic";
+        step.value = failure === "expired" ? "expired" : "attempts";
+      } else error.value = failure; // network keeps the typed code
     }
   }
 
@@ -173,6 +179,7 @@ export function useSignInFlow() {
 
   function changeNumber() {
     clearSaved();
+    resentSameCode.value = false;
     code.value = "";
     error.value = null;
     testCodeFilled.value = false;
@@ -214,6 +221,8 @@ export function useSignInFlow() {
     rateLimitedMinutes,
     setPhoneInput,
     sendCode,
+    resend,
+    resentSameCode,
     verifyCode,
     sendNewCode,
     changeNumber,

@@ -220,4 +220,80 @@ describe("sign-in form", () => {
     const without = await mountForm();
     expect(without.find('[data-slot="intent-context"]').exists()).toBe(false);
   });
+
+  it("offers a retry after an SMS transport failure, with neutral copy", async () => {
+    onRequest = () => {
+      throw fail(503, "sms_unavailable");
+    };
+    const wrapper = await mountForm();
+    await typePhone(wrapper, "09120000000");
+    await submit(wrapper);
+    expect(wrapper.find("[role=alert]").exists()).toBe(true);
+    expect(wrapper.find("button[type=submit]").attributes("disabled")).toBeUndefined();
+    onRequest = () => ({ phone: "+989120000000", expiresIn: 120, resendIn: 30 });
+    await submit(wrapper);
+    expect(codeInput(wrapper).exists()).toBe(true);
+    expect(requests).toHaveLength(2);
+  });
+
+  it("shows the generic state with a reload action for csrf_rejected and unknown codes", async () => {
+    for (const code of ["csrf_rejected", "brand_new_code"]) {
+      onRequest = () => {
+        throw fail(403, code);
+      };
+      const wrapper = await mountForm();
+      await typePhone(wrapper, "09120000000");
+      await submit(wrapper);
+      expect(wrapper.find('[data-slot="reload"]').exists()).toBe(true);
+      wrapper.unmount();
+    }
+  });
+
+  it("re-syncs the countdown on resend-too-soon instead of showing an error", async () => {
+    const now = Date.now();
+    sessionStorage.setItem("sign-in-step", JSON.stringify({ phone: "+989120000000", expiresAt: now + 60_000, resendAt: now - 1000 }));
+    onRequest = () => {
+      throw fail(429, "otp_resend_too_soon", { retryAfter: 17 });
+    };
+    const wrapper = await mountForm();
+    await wrapper.findAll("button[type=button]")[0]!.trigger("click");
+    await flushPromises();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(codeInput(wrapper).exists()).toBe(true);
+    expect(wrapper.find("[role=alert]").exists()).toBe(false);
+    expect(wrapper.text()).toMatch(/۱[۵-۷]/);
+  });
+
+  it("says the same code was sent again when resending inside the window, keeping the attempts untouched", async () => {
+    const now = Date.now();
+    sessionStorage.setItem("sign-in-step", JSON.stringify({ phone: "+989120000000", expiresAt: now + 60_000, resendAt: now - 1000 }));
+    const wrapper = await mountForm();
+    await wrapper.findAll("button[type=button]")[0]!.trigger("click");
+    await flushPromises();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(requests).toHaveLength(1);
+    expect(verifies).toHaveLength(0);
+    expect(wrapper.find('[data-slot="resent-notice"]').exists()).toBe(true);
+    // the countdown restarts from the server's resendIn
+    expect(wrapper.text()).toMatch(/۳۰|۲۹/);
+  });
+
+  it("keeps the typed code and offers an immediate retry after a network failure on verify", async () => {
+    let calls = 0;
+    onVerify = () => {
+      calls += 1;
+      if (calls === 1) throw fail(500, "x");
+      return signedIn;
+    };
+    const wrapper = await mountForm();
+    await typePhone(wrapper, "09120000000");
+    await submit(wrapper);
+    await codeInput(wrapper).setValue("24680");
+    await flushPromises();
+    await submit(wrapper);
+    expect(wrapper.find("[role=alert]").exists()).toBe(true);
+    await submit(wrapper);
+    expect(calls).toBe(2);
+    expect(useSignInDialogStore().isOpen).toBe(false);
+  });
 });

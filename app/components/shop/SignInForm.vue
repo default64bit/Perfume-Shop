@@ -30,6 +30,10 @@ const transportError = computed(() => {
   return null;
 });
 
+function reload() {
+  if (import.meta.client) window.location.reload();
+}
+
 function onPhoneInput(event: Event) {
   const input = event.target as HTMLInputElement;
   flow.setPhoneInput(input.value);
@@ -83,6 +87,7 @@ watch(
         <p v-if="phoneError" id="signin-phone-error" class="text-shop-destructive text-sm" role="alert">{{ phoneError }}</p>
       </div>
       <p v-if="transportError" class="text-shop-destructive text-sm" role="alert">{{ transportError }}</p>
+      <button v-if="flow.error.value === 'generic'" type="button" class="text-shop-ink text-sm underline" data-slot="reload" @click="reload()">{{ t("auth.signIn.errors.reload") }}</button>
       <ShopButton type="submit" class="h-11.5 w-full" :disabled="flow.busy.value || flow.rateLimitedNow.value">
         <IconLoader2 v-if="flow.busy.value" aria-hidden="true" class="me-2 size-4 animate-spin" />
         {{ t("auth.signIn.phone.continue") }}
@@ -103,9 +108,11 @@ watch(
         :readonly="flow.busy.value"
         :locale="digitLocale"
       />
+      <p v-if="flow.resentSameCode.value" class="text-shop-muted text-center text-xs" role="status" data-slot="resent-notice">{{ t("auth.signIn.code.resentSame") }}</p>
       <p v-if="flow.testCodeFilled.value" class="text-shop-muted text-center text-xs" data-slot="test-mode-notice">{{ t("auth.signIn.code.testMode") }}</p>
       <p v-if="flow.error.value === 'incorrect'" class="text-shop-destructive text-center text-sm" role="alert" aria-live="polite">{{ t("auth.signIn.code.wrong") }}</p>
       <p v-if="transportError" class="text-shop-destructive text-center text-sm" role="alert">{{ transportError }}</p>
+      <button v-if="flow.error.value === 'generic'" type="button" class="text-shop-ink text-sm underline" data-slot="reload" @click="reload()">{{ t("auth.signIn.errors.reload") }}</button>
       <ShopButton type="submit" class="h-11.5 w-full" :disabled="flow.busy.value || flow.code.value.length !== 5">
         <IconLoader2 v-if="flow.busy.value" aria-hidden="true" class="me-2 size-4 animate-spin" />
         {{ t("auth.signIn.code.continue") }}
@@ -115,7 +122,7 @@ watch(
           type="button"
           class="text-shop-muted enabled:hover:text-shop-ink focus-visible:ring-shop-ring rounded px-2 py-1 outline-none focus-visible:ring-2 disabled:cursor-not-allowed"
           :disabled="flow.resendSeconds.value > 0 || flow.busy.value"
-          @click="flow.sendCode()"
+          @click="flow.resend()"
         >
           {{
             flow.resendSeconds.value > 0
