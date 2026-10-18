@@ -62,11 +62,7 @@ function onRailKey(event: KeyboardEvent) {
   event.preventDefault();
   if (action.type === "move") {
     activePanel.value = MEGA_PANELS[action.index]!;
-    nextTick(() =>
-      railEl.value
-        ?.querySelectorAll<HTMLElement>("button")
-        [action.index]?.focus(),
-    );
+    nextTick(() => railEl.value?.querySelectorAll<HTMLElement>("button").item(action.index)?.focus());
   } else {
     nextTick(() =>
       panelEl.value?.querySelector<HTMLElement>("a, button")?.focus(),
@@ -91,7 +87,7 @@ const panelState = computed(() => {
     v-model="value"
     :viewport="false"
     :dir="dir"
-    class="static max-w-none flex-none [&>div]:static!"
+    :class="WRAPPER_CLASS"
     data-slot="mega-menu"
   >
     <NavigationMenuList>
