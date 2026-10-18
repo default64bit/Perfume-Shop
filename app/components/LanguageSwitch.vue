@@ -30,7 +30,6 @@ const size = computed(() => (props.variant === "header" ? "h-8" : "h-7"));
       <a
         :href="other.href"
         :hreflang="other.code"
-        :lang="other.code"
         :aria-label="
           t('language.switch.triggerLabel', {
             name: t(`language.options.${current.code}.name`),
@@ -42,6 +41,7 @@ const size = computed(() => (props.variant === "header" ? "h-8" : "h-7"));
           size,
         ]"
         @click.prevent
+        @keydown.space.prevent="open = !open"
       >
         <img
           :src="flags[current.code]"
