@@ -1,33 +1,35 @@
 <script setup lang="ts">
-import { IconLayoutDashboard } from "@tabler/icons-vue";
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
-import { localizedPath } from "~~/shared/utils/locale-path";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { useAdminNav } from "~/composables/admin/useAdminNav";
+import { ADMIN_NAV_ICONS } from "./admin-nav-icons";
 
-// Only the Dashboard exists in the shell; the nav-config ticket replaces this list with the typed,
-// permission-gated config.
-const { t, locale } = useI18n();
-const route = useRoute();
-const dashboard = computed(() => localizedPath("/admin", locale.value === "en" ? "en" : "fa"));
-const dashboardActive = computed(() => route.path.replace(/\/+$/, "").toLowerCase() === dashboard.value);
+// The menu is the typed config filtered by the session's permissions and by which pages exist.
+// Groups with no visible item are not rendered (no empty headings), so the shell ships with the
+// Dashboard only.
+const { t } = useI18n();
+const { groups, current, hrefFor } = useAdminNav();
+const localePath = useLocalePath();
+const dashboardHref = computed(() => localePath("/admin"));
 </script>
 
 <template>
   <Sidebar side="start" collapsible="icon">
     <SidebarHeader>
       <!-- Placeholder shop name: the one shared translation key, rendered as plain text. -->
-      <NuxtLink :to="dashboard" class="truncate px-2 py-1.5 text-base font-semibold group-data-[collapsible=icon]:hidden">
+      <NuxtLink :to="dashboardHref" class="truncate px-2 py-1.5 text-base font-semibold group-data-[collapsible=icon]:hidden">
         {{ t("shop.name") }}
       </NuxtLink>
     </SidebarHeader>
     <SidebarContent>
-      <SidebarGroup>
+      <SidebarGroup v-for="group in groups" :key="group.group">
+        <SidebarGroupLabel v-if="group.group !== 'dashboard'">{{ t(`admin.nav.groups.${group.group}`) }}</SidebarGroupLabel>
         <SidebarGroupContent>
           <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton as-child :is-active="dashboardActive" :tooltip="t('admin.dashboard.title')">
-                <NuxtLink :to="dashboard" :aria-current="dashboardActive ? 'page' : undefined">
-                  <IconLayoutDashboard aria-hidden="true" />
-                  <span>{{ t("admin.dashboard.title") }}</span>
+            <SidebarMenuItem v-for="item in group.items" :key="item.key">
+              <SidebarMenuButton as-child :is-active="current?.key === item.key" :tooltip="t(item.labelKey)">
+                <NuxtLink :to="hrefFor(item)" :aria-current="current?.key === item.key ? 'page' : undefined">
+                  <component :is="ADMIN_NAV_ICONS[item.key]" aria-hidden="true" />
+                  <span>{{ t(item.labelKey) }}</span>
                 </NuxtLink>
               </SidebarMenuButton>
             </SidebarMenuItem>

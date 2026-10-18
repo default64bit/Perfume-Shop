@@ -10,6 +10,11 @@ export async function requireUser(event: H3Event): Promise<ResolvedSession> {
 }
 
 /** Call first in every admin handler: 401 without a session, 403 without the permission. */
-export async function requirePermission(event: H3Event, key: PermissionKey): Promise<AdminActor> {
-  return authorizePermission(await resolveAuthSession(event), key);
+export async function requirePermission(
+  event: H3Event,
+  key: PermissionKey,
+  // Injectable so the guard can be exercised without a database; handlers never pass it.
+  resolve: (event: H3Event) => Promise<ResolvedSession | null> = resolveAuthSession,
+): Promise<AdminActor> {
+  return authorizePermission(await resolve(event), key);
 }

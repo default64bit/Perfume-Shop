@@ -1,0 +1,87 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { defineComponent, h } from "vue";
+import { flushPromises } from "@vue/test-utils";
+import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
+import AdminSidebar from "~/components/admin/AdminSidebar.vue";
+import AdminTopBar from "~/components/admin/AdminTopBar.vue";
+import { SidebarProvider } from "@/components/ui/sidebar";
+
+let permissions: string[] = [];
+registerEndpoint("/api/v1/auth/session", () => ({
+  loggedIn: true,
+  user: { givenName: "Sara", familyName: null, isAdmin: true, permissions },
+}));
+
+const settle = async () => {
+  await flushPromises();
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  await flushPromises();
+};
+const Page = defineComponent({ render: () => h("div") });
+const added: string[] = [];
+const addPage = (name: string, path: string) => {
+  useRouter().addRoute({ name: `${name}___fa`, path, component: Page });
+  added.push(`${name}___fa`);
+};
+const mounted: { unmount: () => void }[] = [];
+async function mountInProvider(component: object, route = "/admin") {
+  const Wrapper = defineComponent({ render: () => h(SidebarProvider, null, { default: () => h(component) }) });
+  const wrapper = await mountSuspended(Wrapper, { attachTo: document.body, route });
+  mounted.push(wrapper);
+  await settle();
+  return wrapper;
+}
+
+describe("admin navigation", () => {
+  beforeEach(() => {
+    useNuxtApp().$queryClient.clear();
+    permissions = [];
+  });
+  afterEach(() => {
+    mounted.splice(0).forEach((w) => w.unmount());
+    added.splice(0).forEach((name) => useRouter().removeRoute(name));
+    document.body.innerHTML = "";
+  });
+
+  it("ships showing the Dashboard only, with no group headings", async () => {
+    permissions = ["view-users", "manage-discounts"];
+    const wrapper = await mountInProvider(AdminSidebar);
+    const links = wrapper.findAll('[data-slot="sidebar-content"] a');
+    expect(links).toHaveLength(1);
+    expect(links[0]!.attributes("href")).toBe("/admin");
+    expect(wrapper.find('[data-slot="sidebar-group-label"]').exists()).toBe(false);
+  });
+
+  it("shows an item once its page exists and the admin holds the permission, under its group", async () => {
+    addPage("admin-users", "/admin/users");
+    permissions = ["view-users"];
+    const wrapper = await mountInProvider(AdminSidebar);
+    const hrefs = wrapper.findAll('[data-slot="sidebar-content"] a').map((a) => a.attributes("href"));
+    expect(hrefs).toEqual(["/admin", "/admin/users"]);
+    expect(wrapper.findAll('[data-slot="sidebar-group-label"]')).toHaveLength(1);
+  });
+
+  it("hides the item for an admin without the permission, even though the page exists", async () => {
+    addPage("admin-users", "/admin/users");
+    permissions = ["manage-brands"];
+    const wrapper = await mountInProvider(AdminSidebar);
+    expect(wrapper.findAll('[data-slot="sidebar-content"] a')).toHaveLength(1);
+  });
+
+  it("marks the active item with aria-current and derives the breadcrumb from the config", async () => {
+    addPage("admin-users", "/admin/users");
+    permissions = ["view-users"];
+    const sidebar = await mountInProvider(AdminSidebar, "/admin/users");
+    expect(sidebar.find('a[aria-current="page"]').attributes("href")).toBe("/admin/users");
+    const bar = await mountInProvider(AdminTopBar, "/admin/users");
+    const crumbs = bar.findAll('[data-slot="breadcrumb-item"], li').map((li) => li.text()).filter(Boolean);
+    expect(crumbs).toEqual(["افراد", "کاربران"]);
+    expect(bar.find('[aria-current="page"]').text()).toBe("کاربران");
+  });
+
+  it("shows a single Dashboard crumb on the Dashboard", async () => {
+    const bar = await mountInProvider(AdminTopBar, "/admin");
+    expect(bar.find('[aria-current="page"]').text()).toBe("داشبورد");
+    expect(bar.findAll("li").filter((li) => li.text()).length).toBe(1);
+  });
+});

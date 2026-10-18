@@ -153,7 +153,44 @@
       "signOutFailed": "خروج انجام نشد. لطفاً دوباره تلاش کنید.",
       "toggleSidebar": "تغییر وضعیت نوار کناری",
       "pageError": "بارگذاری این صفحه ناموفق بود.",
-      "retry": "تلاش دوباره"
+      "retry": "تلاش دوباره",
+      "forbiddenToast": "دیگر اجازه‌ی انجام این کار را ندارید."
+    },
+    "nav": {
+      "groups": {
+        "dashboard": "داشبورد",
+        "catalog": "کاتالوگ",
+        "sales": "فروش",
+        "merchandising": "بازاریابی",
+        "people": "افراد",
+        "system": "سیستم"
+      },
+      "items": {
+        "dashboard": "داشبورد",
+        "products": "محصولات",
+        "brands": "برندها",
+        "scentNotes": "نت‌های رایحه",
+        "occasions": "مناسبت‌ها",
+        "bottleSizes": "اندازه‌های بطری",
+        "orders": "سفارش‌ها",
+        "cancellationRequests": "درخواست‌های لغو",
+        "paymentReconciliation": "تطبیق پرداخت",
+        "wallets": "کیف پول‌ها",
+        "discounts": "تخفیف‌ها",
+        "reviews": "نظرات",
+        "shopContent": "محتوای فروشگاه",
+        "users": "کاربران",
+        "roles": "نقش‌ها",
+        "shopSettings": "تنظیمات فروشگاه",
+        "auditLog": "گزارش رویدادها"
+      }
+    },
+    "session": {
+      "endedTitle": "نشست پایان یافت",
+      "endedBody": "نشست شما پایان یافته است. برای ادامه، از فروشگاه دوباره وارد شوید.",
+      "endedAction": "رفتن به فروشگاه",
+      "forbiddenTitle": "دیگر به این بخش دسترسی ندارید.",
+      "forbiddenBody": "دسترسی‌های شما تغییر کرده است. منو به‌روز شد."
     }
   },
   "megaMenu": {

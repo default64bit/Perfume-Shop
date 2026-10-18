@@ -25,5 +25,6 @@ const { t } = useI18n();
         </NuxtErrorBoundary>
       </main>
     </SidebarInset>
+    <AdminSessionEndedDialog />
   </SidebarProvider>
 </template>

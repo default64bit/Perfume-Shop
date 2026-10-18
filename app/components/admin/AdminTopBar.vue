@@ -3,14 +3,20 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useAdminBreadcrumbs } from "~/composables/admin/useAdminBreadcrumbs";
+import { useAdminNav } from "~/composables/admin/useAdminNav";
 import { resolveCrumbs } from "~~/shared/utils/admin-breadcrumbs";
+import { navCrumbKeys } from "~~/shared/utils/admin-nav";
 
 // Sidebar trigger, breadcrumb, the admin-variant switches and the user menu. No bell, search or
 // notification surface in the shell.
 const { t } = useI18n();
 const { override } = useAdminBreadcrumbs();
-// The nav-config ticket derives "Group > Item" here; until then every page is the Dashboard.
-const crumbs = computed(() => resolveCrumbs(override.value, [{ label: t("admin.dashboard.title") }]));
+const { current } = useAdminNav();
+// Default crumbs come from the nav config ("Group > Item"; the Dashboard is one crumb); a deeper
+// page replaces them through `useAdminBreadcrumbs`.
+const crumbs = computed(() =>
+  resolveCrumbs(override.value, (current.value ? navCrumbKeys(current.value) : ["admin.nav.items.dashboard"]).map((key) => ({ label: t(key) }))),
+);
 </script>
 
 <template>

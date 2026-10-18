@@ -153,7 +153,44 @@
       "signOutFailed": "Couldn't sign out. Please try again.",
       "toggleSidebar": "Toggle sidebar",
       "pageError": "This page failed to load.",
-      "retry": "Retry"
+      "retry": "Retry",
+      "forbiddenToast": "You no longer have permission to do that."
+    },
+    "nav": {
+      "groups": {
+        "dashboard": "Dashboard",
+        "catalog": "Catalog",
+        "sales": "Sales",
+        "merchandising": "Merchandising",
+        "people": "People",
+        "system": "System"
+      },
+      "items": {
+        "dashboard": "Dashboard",
+        "products": "Products",
+        "brands": "Brands",
+        "scentNotes": "Scent notes",
+        "occasions": "Occasions",
+        "bottleSizes": "Bottle sizes",
+        "orders": "Orders",
+        "cancellationRequests": "Cancellation requests",
+        "paymentReconciliation": "Payment reconciliation",
+        "wallets": "Wallets",
+        "discounts": "Discounts",
+        "reviews": "Reviews",
+        "shopContent": "Shop content",
+        "users": "Users",
+        "roles": "Roles",
+        "shopSettings": "Shop settings",
+        "auditLog": "Audit log"
+      }
+    },
+    "session": {
+      "endedTitle": "Session ended",
+      "endedBody": "Your session has ended. Sign in again from the shop to continue.",
+      "endedAction": "Go to the shop",
+      "forbiddenTitle": "You no longer have access to this.",
+      "forbiddenBody": "Your permissions changed. The menu has been refreshed."
     }
   },
   "megaMenu": {
