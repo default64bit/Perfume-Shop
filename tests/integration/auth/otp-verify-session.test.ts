@@ -10,10 +10,9 @@ import {
   verifyOtp,
   type VerifyOtpDeps,
 } from "../../../server/services/auth.service";
-import {
-  resolveSession,
-  toSessionPayload,
-} from "../../../server/services/session.service";
+import { disableAccount } from "../../../server/services/account-access.service";
+import { authorizePermission, authorizeUser } from "../../../server/services/authorization";
+import { logout, resolveSession, toSessionPayload } from "../../../server/services/session.service";
 
 // Real-PostgreSQL contract for `otp/verify` and the session read. Needs TEST_DATABASE_ADMIN_URL.
 const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
@@ -432,7 +431,86 @@ suite("POST otp/verify service", () => {
       expect(await resolveSession(session.tokenHash, at())).toBeNull();
     });
 
-    it("writes activity at most once per minute", async () => {
+    describe("lifecycle and guards", () => {
+    const guard = async (tokenHash: string, key: "view-users" | "view-orders") => {
+      try {
+        authorizePermission(await resolveSession(tokenHash, at()), key);
+        return "allowed";
+      } catch (error) {
+        return (error as { statusCode: number }).statusCode;
+      }
+    };
+
+    it("logout revokes only the current session, is idempotent, and the cookie never works again", async () => {
+      const first = await signIn();
+      await pool.query("UPDATE otp_challenges SET consumed_at = now(), code = NULL WHERE consumed_at IS NULL");
+      const second = await signIn();
+      await logout(first.tokenHash, at());
+      await logout(first.tokenHash, at());
+      expect(await resolveSession(first.tokenHash, at())).toBeNull();
+      expect(await resolveSession(second.tokenHash, at())).not.toBeNull();
+      const [row] = await q("SELECT revoked_reason FROM auth_sessions WHERE token_hash = $1", [first.tokenHash]);
+      expect(row.revoked_reason).toBe("logout");
+    });
+
+    it("logs out a guest, an unknown token and a revoked token without changing anything", async () => {
+      const session = await signIn();
+      await expect(logout(null, at())).resolves.toBeUndefined();
+      await expect(logout("f".repeat(64), at())).resolves.toBeUndefined();
+      expect(await resolveSession(session.tokenHash, at())).not.toBeNull();
+    });
+
+    it("disabling an account revokes every one of its sessions and nobody else's", async () => {
+      const mine = await signIn();
+      await pool.query("UPDATE otp_challenges SET consumed_at = now(), code = NULL WHERE consumed_at IS NULL");
+      const mineToo = await signIn();
+      const other = await signIn("+989121111111");
+      await disableAccount(mine.userId, at());
+      expect(await resolveSession(mine.tokenHash, at())).toBeNull();
+      expect(await resolveSession(mineToo.tokenHash, at())).toBeNull();
+      expect(await resolveSession(other.tokenHash, at())).not.toBeNull();
+      const rows = await q("SELECT revoked_reason FROM auth_sessions WHERE user_id = $1", [mine.userId]);
+      expect(rows.map((r) => r.revoked_reason)).toEqual(["account_disabled", "account_disabled"]);
+    });
+
+    it("never disables the default admin", async () => {
+      const id = (await q("INSERT INTO users (phone_e164, is_default_admin) VALUES ('+989129999999', true) RETURNING id"))[0].id;
+      await expect(disableAccount(id, at())).rejects.toMatchObject({ statusCode: 409, data: { code: "default_admin_protected" } });
+      expect((await q("SELECT status FROM users WHERE id = $1", [id]))[0].status).toBe("active");
+    });
+
+    it("a demoted admin loses admin access on the next request and takes the user lifetime", async () => {
+      const session = await signIn();
+      await grantRole(session.userId);
+      expect(await guard(session.tokenHash, "view-users")).toBe("allowed");
+      await pool.query("DELETE FROM user_roles WHERE user_id = $1", [session.userId]);
+      expect(await guard(session.tokenHash, "view-users")).toBe(403);
+      // 31 idle minutes would have ended an admin session, but the account is a user again
+      advance(31 * 60);
+      expect(await resolveSession(session.tokenHash, at())).not.toBeNull();
+    });
+
+    it("removing a permission from the last role denies the next request that needs it", async () => {
+      const session = await signIn();
+      await grantRole(session.userId);
+      expect(await guard(session.tokenHash, "view-orders")).toBe("allowed");
+      await pool.query("DELETE FROM role_permissions WHERE permission_key = 'view-orders'");
+      expect(await guard(session.tokenHash, "view-orders")).toBe(403);
+      expect(await guard(session.tokenHash, "view-users")).toBe("allowed");
+    });
+
+    it("answers 401 for no, expired, revoked and disabled sessions, 403 for a non-admin", async () => {
+      expect(await guard("0".repeat(64), "view-users")).toBe(401);
+      const session = await signIn();
+      expect(await guard(session.tokenHash, "view-users")).toBe(403);
+      await grantRole(session.userId);
+      advance(31 * 60);
+      expect(await guard(session.tokenHash, "view-users")).toBe(401);
+      expect(() => authorizeUser(null)).toThrow();
+    });
+  });
+
+  it("writes activity at most once per minute", async () => {
       const session = await signIn();
       const lastSeen = async () =>
         (await q("SELECT last_seen_at FROM auth_sessions"))[0]

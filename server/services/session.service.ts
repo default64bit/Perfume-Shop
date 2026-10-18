@@ -1,4 +1,4 @@
-import type { Db } from "../database/types";
+import type { Db, Executor } from "../database/types";
 import * as sessions from "../repositories/auth-sessions.repository";
 import { isSessionLive, policyFor, shouldWriteActivity } from "./session-policy";
 
@@ -63,4 +63,22 @@ export function toSessionPayload(session: ResolvedSession | null): SessionPayloa
       permissions: session.permissions,
     },
   };
+}
+
+/**
+ * Revokes the session behind this token (reason `logout`). Idempotent: an unknown, expired or
+ * already-revoked token, or no token at all, changes nothing. Other sessions of the account stay valid.
+ */
+export async function logout(tokenHash: string | null, deps: { db: Db; now: () => Date }): Promise<void> {
+  if (!tokenHash) return;
+  await sessions.revokeByTokenHash(deps.db, tokenHash, "logout", deps.now());
+}
+
+/** Signs an account out everywhere, used by disablement and demotion. */
+export async function revokeAllSessions(
+  userId: string,
+  reason: string,
+  deps: { db: Executor; now: () => Date },
+): Promise<number> {
+  return sessions.revokeAllForUser(deps.db, userId, reason, deps.now());
 }

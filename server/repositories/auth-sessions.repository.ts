@@ -60,3 +60,13 @@ export async function permissionKeysForUser(db: Executor, userId: string): Promi
     .where(eq(userRoles.userId, userId));
   return { hasRole: true, keys: rows.map((row) => row.key).sort() };
 }
+
+/** Revokes every live session of an account (disablement, demotion). Returns how many were revoked. */
+export async function revokeAllForUser(db: Executor, userId: string, reason: string, at: Date): Promise<number> {
+  const rows = await db
+    .update(authSessions)
+    .set({ revokedAt: at, revokedReason: reason })
+    .where(and(eq(authSessions.userId, userId), isNull(authSessions.revokedAt)))
+    .returning({ id: authSessions.id });
+  return rows.length;
+}

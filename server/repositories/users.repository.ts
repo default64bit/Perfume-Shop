@@ -32,3 +32,16 @@ export async function insertVerified(db: Executor, phoneE164: string, verifiedAt
 export async function markPhoneVerified(db: Executor, id: string, verifiedAt: Date) {
   await db.update(users).set({ phoneVerifiedAt: verifiedAt }).where(eq(users.id, id));
 }
+
+export async function findAccessById(db: Executor, id: string) {
+  const [row] = await db
+    .select({ status: users.status, isDefaultAdmin: users.isDefaultAdmin })
+    .from(users)
+    .where(eq(users.id, id))
+    .limit(1);
+  return row ?? null;
+}
+
+export async function setStatus(db: Executor, id: string, status: "active" | "disabled") {
+  await db.update(users).set({ status }).where(eq(users.id, id));
+}
