@@ -335,6 +335,7 @@ Confirmed by the product owner while specifying `.specs/admin-shell/spec.md` (Gi
 
 - Storefront Sign out now asks for confirmation (Cancel / destructive Sign out) before the logout request; this supersedes "immediate" in the storefront shell and in ticket #42. The admin user menu is unchanged (immediate, per the admin-shell spec).
 - Avatar menu items get leading icons, more height and corners concentric with the panel; Sign out is destructive-colored in normal and hover states.
+- The overlay backdrop blur is 6 px (token `--shop-scrim-blur`, down from Figma's 24), one `HeaderBackdrop` component for the cart and the avatar menu.
 - The cart scrim also serves the avatar menu and covers the whole page including the header, except the open control.
 
 ### Round 22 — catalog hand-offs from the Shop mega menu (resolved 2026-10-18)

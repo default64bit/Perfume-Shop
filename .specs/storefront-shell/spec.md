@@ -265,7 +265,7 @@ The server resolves `image.url` from `mediaBaseUrl` plus the object key. Drafts 
 | no slot content, or `count` 0, with `status='ready'` | the empty state ("The cart is empty", draft copy) |
 | `useCartPopover()` | exposes `open`, `close`, `toggle` and an `isOpen` ref |
 
-When open, the Figma scrim (`--shop-scrim`: black at 18 %, blur 24, identical in both modes) covers the whole page, header included, except the control that opened it, which stays above the scrim. The avatar menu uses the same scrim, so while either is open the other header controls (for example the cart button when the avatar menu is open) are blurred too. The popover closes on Esc, outside click and any navigation; focus returns to the trigger. The trigger has an accessible name and exposes `aria-expanded`. Clicking the trigger when the cart page is open still opens the popover.
+When open, the Figma scrim (`--shop-scrim`: black at 18 %, blur `--shop-scrim-blur` = 6 px (reduced from Figma's 24 by owner request), identical in both modes) covers the whole page, header included, except the control that opened it, which stays above the scrim. The avatar menu uses the same scrim, so while either is open the other header controls (for example the cart button when the avatar menu is open) are blurred too. The popover closes on Esc, outside click and any navigation; focus returns to the trigger. The trigger has an accessible name and exposes `aria-expanded`. Clicking the trigger when the cart page is open still opens the popover.
 
 #### Scenario: Empty cart
 

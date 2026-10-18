@@ -51,12 +51,7 @@ const items = computed<PillNavItem[]>(() => {
     class="bg-shop-bg border-shop-line sticky top-0 z-40"
     data-slot="site-header"
   >
-    <div
-      v-if="scrimmed"
-      data-slot="header-scrim"
-      class="bg-shop-scrim fixed inset-0 z-10 backdrop-blur-[24px]"
-      aria-hidden="true"
-    />
+    <HeaderBackdrop v-if="scrimmed" />
     <div
       class="px-shop-page mx-auto flex h-21.75 max-w-[calc(1312px+2*var(--spacing-shop-page))] items-center gap-6"
     >

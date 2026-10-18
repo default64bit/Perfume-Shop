@@ -282,6 +282,8 @@ html[data-surface="storefront"] {
   --shop-shadow-lg: 0 16px 36px rgb(0 0 0 / 0.16);
   --shop-shadow-xl: 0 18px 40px rgb(0 0 0 / 0.16);
   --shop-scrim: rgb(0 0 0 / 0.18);
+  /* Reduced from Figma's 24 px (owner request 2026-10-18); one value for every overlay backdrop. */
+  --shop-scrim-blur: 6px;
 
   --shop-font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
 

@@ -118,7 +118,7 @@ names exist only as WEB code syntax and are NOT imported (they would restyle the
 | Shop / `space/page` | n/a | 64 px gutter | `--shop-space-page` (alias `--spacing-shop-page`) | `px-shop-page` | desktop gutter | verified |
 | Shop / `space/2`, `space/3`, `space/4` | n/a | 8, 12, 16 px | none | Tailwind default `2`, `3`, `4` | gaps | **intentionally not imported**: equal to Tailwind defaults and barely bound |
 | (hardcoded) shadow recipes | n/a | y/blur/alpha 4/12/.10, 8/24/.14, 16/36/.16, 18/40/.16 | `--shop-shadow-sm/md/lg/xl` | `shadow-shop-sm/md/lg/xl` | toast, tab bar, cart popover, dialog/menu | verified; promoted (4 of the 10+ recipes; others are landing) |
-| (hardcoded) scrim | n/a | black 18 %, blur 24, same in both modes | `--shop-scrim` | `bg-shop-scrim` | dialog stage, cart scrim | verified; promoted |
+| (hardcoded) scrim | n/a | black 18 %, blur 6 (Figma 24, reduced by owner request), same in both modes | `--shop-scrim`, `--shop-scrim-blur` | `bg-shop-scrim` | dialog stage, cart scrim | verified; promoted |
 | Menu kicker `#8a847c`, divider, active rail item `#f3f1ee` / `#2a2a2a` | Light, Dark | hard-coded in Figma | uses `muted`, `line`, `soft` | existing utilities | mega menu | **inferred deviation**: kicker 3.70:1 fails AA; mapped to `muted` |
 | (inferred) focus ring | n/a | 2 px ring, 2 px offset in `bg`, color `ink` | `--shop-ring` | `ring-shop-ring` | all shell controls | verified (defined); **inferred**, not in Figma (G20) |
 
