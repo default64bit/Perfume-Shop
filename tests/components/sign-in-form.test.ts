@@ -1,0 +1,223 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { flushPromises } from "@vue/test-utils";
+import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
+import { createError, readBody } from "h3";
+import SignInForm from "~/components/shop/SignInForm.vue";
+import { useSignInDialogStore } from "~/stores/sign-in-dialog";
+
+type Handler = (body: Record<string, unknown>) => unknown;
+let onRequest: Handler;
+let onVerify: Handler;
+const requests: Record<string, unknown>[] = [];
+const verifies: Record<string, unknown>[] = [];
+
+registerEndpoint("/api/v1/auth/otp/request", {
+  method: "POST",
+  handler: async (event) => {
+    const body = (await readBody(event)) as Record<string, unknown>;
+    requests.push(body);
+    return onRequest(body);
+  },
+});
+registerEndpoint("/api/v1/auth/otp/verify", {
+  method: "POST",
+  handler: async (event) => {
+    const body = (await readBody(event)) as Record<string, unknown>;
+    verifies.push(body);
+    return onVerify(body);
+  },
+});
+
+const fail = (statusCode: number, code: string, extra: Record<string, unknown> = {}) =>
+  createError({ statusCode, statusMessage: "x", data: { code, ...extra } });
+
+const signedIn = { loggedIn: true, user: { givenName: null, familyName: null, isAdmin: false, permissions: [] } };
+
+async function mountForm() {
+  const wrapper = await mountSuspended(SignInForm);
+  await flushPromises();
+  return wrapper;
+}
+async function typePhone(wrapper: Awaited<ReturnType<typeof mountForm>>, value: string) {
+  const input = wrapper.find("input[type=tel]");
+  await input.setValue(value);
+  return input;
+}
+async function submit(wrapper: Awaited<ReturnType<typeof mountForm>>) {
+  await wrapper.find("form").trigger("submit");
+  await flushPromises();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await flushPromises();
+}
+const codeInput = (wrapper: Awaited<ReturnType<typeof mountForm>>) => wrapper.find("input[autocomplete=one-time-code]");
+
+describe("sign-in form", () => {
+  beforeEach(() => {
+    requests.length = 0;
+    verifies.length = 0;
+    sessionStorage.clear();
+    useNuxtApp().$queryClient.clear();
+    onRequest = () => ({ phone: "+989120000000", expiresIn: 120, resendIn: 30 });
+    onVerify = () => signedIn;
+    useSignInDialogStore().open();
+  });
+
+  it("starts at the phone step with tel semantics", async () => {
+    const wrapper = await mountForm();
+    const input = wrapper.find("input[type=tel]");
+    expect(input.attributes()).toMatchObject({ inputmode: "tel", autocomplete: "tel-national", dir: "ltr" });
+  });
+
+  it("normalizes Persian digits on submit and shows the code step with the number", async () => {
+    const wrapper = await mountForm();
+    await typePhone(wrapper, "۰۹۱۲ ۰۰۰ ۰۰۰۰");
+    await submit(wrapper);
+    expect(requests).toEqual([{ phone: "+989120000000", locale: "fa" }]);
+    expect(wrapper.text()).toContain("۰۹۱۲ ۰۰۰ ۰۰۰۰");
+    expect(codeInput(wrapper).exists()).toBe(true);
+    // the countdown shows and the saved step carries no code
+    expect(wrapper.text()).toMatch(/۳۰|۲۹/);
+    const saved = JSON.parse(sessionStorage.getItem("sign-in-step")!);
+    expect(Object.keys(saved).sort()).toEqual(["expiresAt", "phone", "resendAt"]);
+  });
+
+  it("shows an invalid-number line only after submit and sends nothing", async () => {
+    const wrapper = await mountForm();
+    await typePhone(wrapper, "12345");
+    expect(wrapper.find("[role=alert]").exists()).toBe(false);
+    await submit(wrapper);
+    expect(wrapper.find("[role=alert]").exists()).toBe(true);
+    expect(requests).toHaveLength(0);
+  });
+
+  it("accepts a pasted Persian code in LTR order and does not submit by itself", async () => {
+    const wrapper = await mountForm();
+    await typePhone(wrapper, "09120000000");
+    await submit(wrapper);
+    await codeInput(wrapper).setValue("۰۱۲۳۴");
+    await flushPromises();
+    const boxes = wrapper.findAll('[data-slot="otp-box"]').map((box) => box.text());
+    expect(boxes).toEqual(["۰", "۱", "۲", "۳", "۴"]);
+    expect(wrapper.find('[data-slot="otp-field"]').attributes("dir")).toBe("ltr");
+    expect(verifies).toHaveLength(0);
+  });
+
+  it("verifies on Continue, flips the session cache and closes the dialog", async () => {
+    const wrapper = await mountForm();
+    await typePhone(wrapper, "09120000000");
+    await submit(wrapper);
+    await codeInput(wrapper).setValue("01234");
+    await flushPromises();
+    await submit(wrapper);
+    expect(verifies).toEqual([{ phone: "+989120000000", code: "01234" }]);
+    expect(useSignInDialogStore().isOpen).toBe(false);
+    expect(useNuxtApp().$queryClient.getQueryData(["auth", "session"])).toEqual(signedIn);
+    expect(sessionStorage.getItem("sign-in-step")).toBeNull();
+  });
+
+  it("fills the code from testCode and shows the test-mode notice", async () => {
+    onRequest = () => ({ phone: "+989120000000", expiresIn: 120, resendIn: 30, testCode: "55555" });
+    const wrapper = await mountForm();
+    await typePhone(wrapper, "09120000000");
+    await submit(wrapper);
+    expect(wrapper.findAll('[data-slot="otp-box"]').map((box) => box.text().replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)))).toEqual(["5", "5", "5", "5", "5"]);
+    expect(wrapper.find('[data-slot="test-mode-notice"]').exists()).toBe(true);
+    expect(verifies).toHaveLength(0);
+  });
+
+  it("does not show the test-mode notice when the response has no testCode", async () => {
+    const wrapper = await mountForm();
+    await typePhone(wrapper, "09120000000");
+    await submit(wrapper);
+    expect(wrapper.find('[data-slot="test-mode-notice"]').exists()).toBe(false);
+  });
+
+  it("clears the boxes on a wrong code and announces it", async () => {
+    onVerify = () => {
+      throw fail(422, "otp_incorrect");
+    };
+    const wrapper = await mountForm();
+    await typePhone(wrapper, "09120000000");
+    await submit(wrapper);
+    await codeInput(wrapper).setValue("99999");
+    await flushPromises();
+    await submit(wrapper);
+    expect(wrapper.find("[role=alert]").exists()).toBe(true);
+    expect(wrapper.findAll('[data-slot="otp-box"]').every((box) => box.text() === "")).toBe(true);
+    // the error clears on the next keystroke
+    await codeInput(wrapper).setValue("1");
+    await flushPromises();
+    expect(wrapper.find("[role=alert]").exists()).toBe(false);
+  });
+
+  it("moves to the expired and too-many-attempts states with a send-new-code action", async () => {
+    for (const code of ["otp_expired", "otp_attempts_exceeded"]) {
+      onVerify = () => {
+        throw fail(422, code);
+      };
+      const wrapper = await mountForm();
+      await typePhone(wrapper, "09120000000");
+      await submit(wrapper);
+      await codeInput(wrapper).setValue("11111");
+      await flushPromises();
+      await submit(wrapper);
+      const before = requests.length;
+      await wrapper.find("button[type=button]").trigger("click");
+      await flushPromises();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(requests.length).toBe(before + 1);
+      wrapper.unmount();
+      sessionStorage.clear();
+    }
+  });
+
+  it("shows a static rate-limit line on the phone step and disables sending", async () => {
+    onRequest = () => {
+      throw fail(429, "otp_rate_limited", { retryAfter: 600 });
+    };
+    const wrapper = await mountForm();
+    await typePhone(wrapper, "09120000000");
+    await submit(wrapper);
+    expect(wrapper.find("input[type=tel]").exists()).toBe(true);
+    expect(wrapper.find("[role=alert]").text()).toContain("۱۰");
+    expect(wrapper.find("button[type=submit]").attributes("disabled")).toBeDefined();
+  });
+
+  it("keeps the typed code after a verify failure that is not a code problem", async () => {
+    onVerify = () => {
+      throw fail(500, "internal_error");
+    };
+    const wrapper = await mountForm();
+    await typePhone(wrapper, "09120000000");
+    await submit(wrapper);
+    await codeInput(wrapper).setValue("12345");
+    await flushPromises();
+    await submit(wrapper);
+    expect(wrapper.findAll('[data-slot="otp-box"]').map((box) => box.text()).join("")).toBe("۱۲۳۴۵");
+    expect(wrapper.find("[role=alert]").exists()).toBe(true);
+  });
+
+  it("resumes the code step from this tab's saved state and prefills after expiry", async () => {
+    const now = Date.now();
+    sessionStorage.setItem("sign-in-step", JSON.stringify({ phone: "+989120000000", expiresAt: now + 60_000, resendAt: now + 10_000 }));
+    const resumed = await mountForm();
+    expect(codeInput(resumed).exists()).toBe(true);
+    resumed.unmount();
+
+    sessionStorage.setItem("sign-in-step", JSON.stringify({ phone: "+989120000000", expiresAt: now - 1000, resendAt: now - 2000 }));
+    const expired = await mountForm();
+    const input = expired.find("input[type=tel]");
+    expect((input.element as HTMLInputElement).value).toBe("۰۹۱۲۰۰۰۰۰۰۰");
+    expect(sessionStorage.getItem("sign-in-step")).toBeNull();
+  });
+
+  it("shows the intent context line only when an intent is pending", async () => {
+    useSignInDialogStore().open({ intent: { kind: "checkout", payload: null, returnPath: "/cart" } });
+    const withIntent = await mountForm();
+    expect(withIntent.find('[data-slot="intent-context"]').exists()).toBe(true);
+    withIntent.unmount();
+    useSignInDialogStore().open();
+    const without = await mountForm();
+    expect(without.find('[data-slot="intent-context"]').exists()).toBe(false);
+  });
+});

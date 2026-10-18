@@ -22,6 +22,8 @@ export default defineConfig({
     : {
         command: "corepack pnpm dev --host 127.0.0.1 --port 3000",
         url: "http://127.0.0.1:3000/api/health/live",
+        // The sign-in flow is tested end to end with the mock SMS adapter (test mode fills the code).
+        env: { NUXT_SMS_PROVIDER: "mock" },
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
       },

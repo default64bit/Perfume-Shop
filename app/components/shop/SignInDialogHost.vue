@@ -36,11 +36,15 @@ function restoreFocus(event: Event) {
 
 <template>
   <Dialog v-model:open="open">
-    <DialogContent class="rounded-shop-panel bg-shop-popover border-shop-line shadow-shop-xl sm:max-w-105" @close-auto-focus="restoreFocus">
+    <DialogContent
+      class="rounded-shop-panel bg-shop-popover border-shop-line shadow-shop-xl max-h-[calc(100dvh-2rem)] w-[min(420px,calc(100vw-2rem))] max-w-none overflow-y-auto p-6 sm:max-w-none"
+      @close-auto-focus="restoreFocus"
+    >
       <DialogHeader>
         <DialogTitle>{{ t("auth.signIn.title") }}</DialogTitle>
         <DialogDescription>{{ t("auth.signIn.description") }}</DialogDescription>
       </DialogHeader>
+      <SignInForm />
     </DialogContent>
   </Dialog>
 </template>

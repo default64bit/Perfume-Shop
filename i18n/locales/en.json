@@ -58,10 +58,51 @@
   "auth": {
     "signIn": {
       "title": "Sign in",
-      "description": "Sign in with your phone number."
+      "description": "Sign in with your phone number.",
+      "context": {
+        "checkout": "Sign in to continue to checkout. Your cart stays as it is.",
+        "favorite": "Sign in to save this to your favorites.",
+        "review": "Sign in to write a review."
+      },
+      "phone": {
+        "label": "Phone number",
+        "placeholder": "0912 000 0000",
+        "continue": "Send code",
+        "invalid": "Enter a valid Iranian mobile number.",
+        "rateLimited": "Too many codes requested. Try again in about {minutes} minutes."
+      },
+      "code": {
+        "title": "Enter the code",
+        "sentTo": "We sent a code to {phone}.",
+        "label": "Verification code",
+        "continue": "Continue",
+        "wrong": "That code is wrong.",
+        "testMode": "Test mode: code filled in",
+        "resendIn": "Send again in {seconds} seconds",
+        "resend": "Send the code again",
+        "useDifferent": "Use a different number"
+      },
+      "expired": {
+        "title": "Code expired",
+        "body": "This code is no longer valid.",
+        "cta": "Send a new code"
+      },
+      "attempts": {
+        "title": "Too many attempts",
+        "body": "Too many wrong codes were entered.",
+        "cta": "Send a new code"
+      },
+      "errors": {
+        "sms": "We couldn't send the code. Please try again.",
+        "network": "We couldn't reach the server. Please try again.",
+        "generic": "Something went wrong.",
+        "reload": "Reload the page"
+      },
+      "busy": "Please wait"
     },
     "signedOut": "You have been signed out.",
-    "signOutFailed": "Signing out failed. Please try again."
+    "signOutFailed": "Signing out failed. Please try again.",
+    "signedIn": "You are signed in."
   },
   "home": {
     "placeholderHeading": "Perfume Shop"
