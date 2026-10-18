@@ -27,17 +27,15 @@ const sizing = computed(() =>
     :aria-label="t('theme.switch.label')"
     data-slot="appearance-switch"
     :class="[
-      'border-border/50 bg-input! dark:bg-muted! relative motion-reduce:transition-none **:data-[slot=switch-thumb]:absolute **:data-[slot=switch-thumb]:inset-s-0.5 **:data-[slot=switch-thumb]:translate-x-0! **:data-[slot=switch-thumb]:bg-background! motion-reduce:**:data-[slot=switch-thumb]:transition-none',
+      'border-border/50 bg-input! dark:bg-muted! relative motion-reduce:transition-none **:data-[slot=switch-thumb]:absolute **:data-[slot=switch-thumb]:inset-s-0.5 **:data-[slot=switch-thumb]:grid **:data-[slot=switch-thumb]:place-items-center **:data-[slot=switch-thumb]:translate-x-0! **:data-[slot=switch-thumb]:bg-background! motion-reduce:**:data-[slot=switch-thumb]:transition-none',
       sizing,
     ]"
     @update:model-value="setDark"
   >
-    <span
-      aria-hidden="true"
-      class="text-foreground pointer-events-none absolute inset-0 z-10 mx-1.5 grid grid-cols-2 place-items-center"
-    >
-      <IconSun :size="14" class="opacity-100 dark:opacity-40" />
-      <IconMoon :size="14" class="opacity-40 dark:opacity-100" />
-    </span>
+    <template #thumb>
+      <!-- One icon, centered in the thumb; which one shows follows the `.dark` class. -->
+      <IconSun aria-hidden="true" :size="14" class="text-foreground dark:hidden" />
+      <IconMoon aria-hidden="true" :size="14" class="text-foreground hidden dark:block" />
+    </template>
   </Switch>
 </template>
