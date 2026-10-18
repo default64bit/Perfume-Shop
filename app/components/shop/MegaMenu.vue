@@ -62,9 +62,9 @@ const panelState = computed(() => {
 </script>
 
 <template>
-  <NavigationMenu v-model="value" :viewport="false" :dir="dir" class="max-w-none flex-none" data-slot="mega-menu">
+  <NavigationMenu v-model="value" :viewport="false" :dir="dir" class="static max-w-none flex-none [&>div]:static!" data-slot="mega-menu">
     <NavigationMenuList>
-      <NavigationMenuItem value="shop">
+      <NavigationMenuItem value="shop" class="static">
         <NavigationMenuTrigger
           class="rounded-shop-pill h-9.25 px-4 text-sm font-medium"
           :class="active ? 'bg-shop-inverse text-shop-inverse-ink hover:bg-shop-inverse' : 'text-shop-muted hover:bg-shop-soft hover:text-shop-ink bg-transparent'"
@@ -73,7 +73,7 @@ const panelState = computed(() => {
         >
           {{ label }}
         </NavigationMenuTrigger>
-        <NavigationMenuContent class="bg-shop-popover border-shop-line rounded-shop-panel shadow-shop-lg border p-0 md:w-[760px]">
+        <NavigationMenuContent class="bg-shop-popover border-shop-line rounded-shop-panel shadow-shop-lg inset-e-0 mx-auto mt-2 w-[760px] max-w-[calc(100vw-2rem)] border p-0 md:w-[760px]">
           <div class="flex min-h-72">
             <div ref="railEl" data-slot="mega-rail" class="border-shop-line flex w-56 shrink-0 flex-col gap-1 border-e p-3" role="group" :aria-label="t('megaMenu.rail')" @keydown="onRailKey">
               <button
