@@ -1,15 +1,13 @@
-import { createHash } from "node:crypto";
 import type { H3Event } from "h3";
+import { hashSessionToken } from "../services/auth.service";
 import { resolveSession, type ResolvedSession } from "../services/session.service";
 import { useDb } from "./db";
-
-const hash = (token: string) => createHash("sha256").update(token).digest("hex");
 
 /** Hash of the opaque session token in this request's cookie, or null. Never the token itself. */
 export async function currentTokenHash(event: H3Event): Promise<string | null> {
   const session = (await getUserSession(event)) as { secure?: { token?: unknown } };
   const token = session.secure?.token;
-  return typeof token === "string" && token.length > 0 ? hash(token) : null;
+  return typeof token === "string" && token.length > 0 ? hashSessionToken(token) : null;
 }
 
 /**
