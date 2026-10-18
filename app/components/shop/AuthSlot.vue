@@ -8,7 +8,7 @@ const dialog = useSignInDialog();
 </script>
 
 <template>
-  <div class="grid h-10.5 w-28 shrink-0 place-items-center" data-slot="auth-slot">
+  <div class="grid shrink-0 place-items-center" data-slot="auth-slot">
     <AuthState>
       <template #placeholder>
         <span
@@ -18,7 +18,9 @@ const dialog = useSignInDialog();
         />
       </template>
       <template #guest>
-        <ShopButton class="w-full" @click="dialog.open()">{{ t("nav.login") }}</ShopButton>
+        <ShopButton class="w-auto h-auto py-2" @click="dialog.open()">{{
+          t("nav.login")
+        }}</ShopButton>
       </template>
       <template #user="{ user, isAdmin }">
         <UserMenu :given-name="user?.givenName ?? null" :is-admin="isAdmin" />

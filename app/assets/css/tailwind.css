@@ -274,7 +274,7 @@ html[data-surface="storefront"] {
   --shop-radius-card: 16px;
   --shop-radius-panel: 28px;
   --shop-radius-pill: 999px;
-  --shop-space-page: 64px;
+  --shop-space-page: 24px;
 
   /* Promoted from hard-coded Figma drop shadows (y / blur / alpha). */
   --shop-shadow-sm: 0 4px 12px rgb(0 0 0 / 0.1);
