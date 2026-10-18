@@ -6,7 +6,8 @@ export interface PillNavItem {
   active: boolean;
 }
 
-defineProps<{ items: PillNavItem[]; label: string }>();
+// `pending` appends a skeleton pill that reserves the space of an item still being decided.
+defineProps<{ items: PillNavItem[]; label: string; pending?: boolean }>();
 </script>
 
 <template>
@@ -30,5 +31,11 @@ defineProps<{ items: PillNavItem[]; label: string }>();
         </NuxtLink>
       </slot>
     </template>
+    <span
+      v-if="pending"
+      aria-hidden="true"
+      data-slot="pill-nav-skeleton"
+      class="bg-shop-soft rounded-shop-pill block h-9.25 w-16 motion-safe:animate-pulse"
+    />
   </nav>
 </template>

@@ -36,7 +36,7 @@ describe("http policy", () => {
   });
 
   it("lets an allowlisted read carry the public policy", async () => {
-    const res = await appWith(() => ({}))(new Request("http://x/api/v1/site-info"));
+    const res = await appWith(() => ({}))(new Request("http://x/api/v1/public/site-info"));
     expect(res.headers.get("cache-control")).toBe(PUBLIC_API_CACHE_CONTROL);
   });
 
@@ -44,7 +44,7 @@ describe("http policy", () => {
     const res = await appWith((event) => {
       setResponseStatus(event, 500);
       return {};
-    })(new Request("http://x/api/v1/site-info"));
+    })(new Request("http://x/api/v1/public/site-info"));
     expect(res.headers.get("cache-control")).toBe(PRIVATE_CACHE_CONTROL);
   });
 

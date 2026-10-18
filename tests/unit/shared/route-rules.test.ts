@@ -83,11 +83,11 @@ describe("apiCacheControlFor", () => {
   it("is private for unlisted and auth paths", () => {
     expect(apiCacheControlFor("/api/v1/orders")).toBe(PRIVATE_CACHE_CONTROL);
     expect(apiCacheControlFor("/api/v1/auth/session")).toBe(PRIVATE_CACHE_CONTROL);
-    expect(apiCacheControlFor("/api/v1/site-info/extra")).toBe(PRIVATE_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/public/site-info/extra")).toBe(PRIVATE_CACHE_CONTROL);
   });
 
   it("is public only for allowlisted reads", () => {
-    expect(apiCacheControlFor("/api/v1/site-info?x=1")).toBe(PUBLIC_API_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/public/site-info?x=1")).toBe(PUBLIC_API_CACHE_CONTROL);
     expect(apiCacheControlFor("/api/v1/catalog/menu")).toBe(PUBLIC_API_CACHE_CONTROL);
   });
 

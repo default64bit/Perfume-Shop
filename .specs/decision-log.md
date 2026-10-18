@@ -377,7 +377,7 @@ Appended here (after the readiness sections) to keep parallel spec branches merg
 Proposed by the implementer where no spec fixes the value; the owner confirmed them and delegated the remaining open points (admin toast `rich-colors` removal, placeholder routes) to the implementer. They may still be amended by later specs.
 
 - **Route-rule paths:** `shared/utils/route-rules.ts` assumes `/policies/**` for the four policy pages, `/shop/**`, `/perfume/**`, `/about`, `/` as SEO pages, and `/cart`, `/checkout/**`, `/profile/**`, `/wallet/**`, `/orders/**`, `/sign-in`, `/admin/**` as private pages (each also under `/en/`). The catalog and policy specs must confirm or amend these when they add pages.
-- **Public API allowlist:** `/api/v1/site-info` and `/api/v1/catalog/menu` carry `public, s-maxage=60, stale-while-revalidate=300`; the endpoint paths are placeholders until the shell feed tickets create them.
+- **Public API allowlist:** `/api/v1/public/site-info` and `/api/v1/catalog/menu` carry `public, s-maxage=60, stale-while-revalidate=300`; site-info now lives at its final path (ticket #44).
 - **SEO TTL:** every SEO page uses `swr: 60`; catalog-browsing/SEO specs own the shop and perfume TTL and cache-key bounding.
 - **Request ids:** an inbound `X-Request-Id` is accepted when it matches `^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$`, otherwise replaced by a UUID.
 - **Temporary landing page:** `app/pages/index.vue` is a placeholder (the two switches only) so Nuxt I18n can serve `/` and `/en`; the landing/shell tickets replace it.

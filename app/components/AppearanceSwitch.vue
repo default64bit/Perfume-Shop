@@ -2,8 +2,8 @@
 import { IconMoon, IconSun } from "@tabler/icons-vue";
 
 const props = withDefaults(
-  defineProps<{ variant?: "header" | "mobile-bar" | "admin" }>(),
-  { variant: "header" },
+  defineProps<{ variant?: "footer" | "admin" }>(),
+  { variant: "footer" },
 );
 
 const { t } = useI18n();
@@ -11,7 +11,7 @@ const { isDark, setDark } = useAppearance();
 
 // The variant changes only size and spacing. Thumb travel = track width - thumb size - 4px.
 const sizing = computed(() =>
-  props.variant === "header"
+  props.variant === "footer"
     ? "h-8 w-14 **:data-[slot=switch-thumb]:size-7 dark:ltr:**:data-[slot=switch-thumb]:translate-x-6! dark:rtl:**:data-[slot=switch-thumb]:-translate-x-6!"
     : "h-7 w-12 **:data-[slot=switch-thumb]:size-6 dark:ltr:**:data-[slot=switch-thumb]:translate-x-5! dark:rtl:**:data-[slot=switch-thumb]:-translate-x-5!",
 );

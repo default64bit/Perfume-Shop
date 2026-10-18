@@ -10,9 +10,9 @@ const route = useRoute();
 const routes = useShopRoutes();
 const error = useError();
 
-// FAQ shows only when site-info reports FAQs; the feed is a later ticket, so it stays hidden
-// (the same state as a failed feed) until then.
-const hasFaqs = false;
+// FAQ shows only when site-info reports FAQs; a failed feed hides it, loading reserves its space.
+const siteInfo = useSiteInfo();
+const hasFaqs = computed(() => siteInfo.visibility.value.faq);
 
 const items = computed<PillNavItem[]>(() => {
   // Error pages (including 404 on an otherwise valid-looking path) activate nothing.
@@ -36,7 +36,7 @@ const items = computed<PillNavItem[]>(() => {
       to: routes.about(),
       active: active === "about",
     },
-    ...(hasFaqs
+    ...(hasFaqs.value
       ? [{ key: "faq", label: t("nav.faq"), to: routes.faq(), active: false }]
       : []),
   ];
@@ -54,10 +54,8 @@ const items = computed<PillNavItem[]>(() => {
       <div class="flex flex-1 items-center">
         <ShopLogo />
       </div>
-      <PillNav :items="items" :label="t('nav.header')" />
+      <PillNav :items="items" :label="t('nav.header')" :pending="siteInfo.isLoading.value" />
       <div class="flex flex-1 items-center justify-end gap-3">
-        <LanguageSwitch variant="header" />
-        <AppearanceSwitch variant="mobile-bar" />
         <CartPopover />
         <AuthSlot />
       </div>

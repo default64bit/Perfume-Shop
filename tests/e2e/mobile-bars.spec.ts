@@ -16,16 +16,19 @@ for (const path of ["/", "/en"]) {
       await expect(page.locator("header")).toHaveCount(1);
     });
 
-    test("top bar switches work from the keyboard", async ({ page }) => {
+    test("the switches are in the footer, not the top bar, and work from the keyboard", async ({ page }) => {
       await page.goto(path);
       const bar = page.locator('[data-slot="mobile-top-bar"]');
-      const theme = bar.locator('[data-slot="appearance-switch"]');
+      await expect(bar.locator('[data-slot="appearance-switch"], [data-slot="language-switch-trigger"]')).toHaveCount(0);
+      const footer = page.locator('[data-slot="site-footer"]');
+      const theme = footer.locator('[data-slot="appearance-switch"]');
+      await theme.scrollIntoViewIfNeeded();
       await theme.focus();
       const before = await page.evaluate(() => document.documentElement.classList.contains("dark"));
       await page.keyboard.press("Space");
       await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains("dark"))).toBe(!before);
       await expect(theme).toHaveAttribute("aria-checked", String(!before));
-      const language = bar.locator('[data-slot="language-switch-trigger"]');
+      const language = footer.locator('[data-slot="language-switch-trigger"]');
       await expect(language).toHaveAttribute("href", /.*/);
     });
 

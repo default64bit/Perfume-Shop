@@ -7,8 +7,8 @@ import {
 } from "@/components/ui/popover";
 
 const props = withDefaults(
-  defineProps<{ variant?: "header" | "mobile-bar" | "admin" }>(),
-  { variant: "header" },
+  defineProps<{ variant?: "footer" | "admin" }>(),
+  { variant: "footer" },
 );
 
 const { t } = useI18n();
@@ -17,7 +17,7 @@ const { options, current, other } = useLocaleSwitch();
 const open = ref(false);
 
 const flags = { fa: "/flags/fa.png", en: "/flags/en.png" } as const;
-const size = computed(() => (props.variant === "header" ? "h-8" : "h-7"));
+const size = computed(() => (props.variant === "footer" ? "h-8" : "h-7"));
 </script>
 
 <template>
@@ -50,6 +50,7 @@ const size = computed(() => (props.variant === "header" ? "h-8" : "h-7"));
       </a>
     </PopoverTrigger>
     <PopoverContent
+      :side="variant === 'footer' ? 'top' : 'bottom'"
       align="end"
       class="w-36 p-1"
       :aria-label="t('language.switch.menuLabel')"
