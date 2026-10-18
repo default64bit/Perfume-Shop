@@ -48,6 +48,18 @@ export default defineNuxtConfig({
     },
   },
 
+  // Token CSRF is off: it cannot work on shared-cached pages. `server/middleware/10.csrf.ts`
+  // guards state-changing `/api/v1` requests by origin instead (ADR-0026).
+  // The CSP is built from content hashes by `server/plugins/csp.ts` (ADR-0025), so the module's
+  // per-request nonce and its own CSP header are off.
+  security: {
+    csrf: false,
+    nonce: false,
+    headers: {
+      contentSecurityPolicy: false,
+    },
+  },
+
   runtimeConfig: {
     // Private runtime values are supplied by NUXT_* variables at container runtime.
     // Explicit environment flag (local | test | staging | production); not derived from NODE_ENV.
