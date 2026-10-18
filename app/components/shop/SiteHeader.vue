@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { IconShoppingBag } from "@tabler/icons-vue";
-import IconButton from "~/components/design-system/IconButton.vue";
 import PillNav, {
   type PillNavItem,
 } from "~/components/design-system/PillNav.vue";
@@ -60,13 +58,7 @@ const items = computed<PillNavItem[]>(() => {
       <div class="flex flex-1 items-center justify-end gap-3">
         <LanguageSwitch variant="header" />
         <AppearanceSwitch variant="mobile-bar" />
-        <IconButton
-          class="border-[3px] hover:border-foreground transition-all"
-          :label="t('nav.cart')"
-          :to="routes.cart()"
-        >
-          <IconShoppingBag aria-hidden="true" :size="20" />
-        </IconButton>
+        <CartPopover />
         <AuthSlot />
       </div>
     </div>

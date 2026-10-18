@@ -3,6 +3,7 @@ import { flushPromises } from "@vue/test-utils";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import AuthSlot from "~/components/shop/AuthSlot.vue";
 import MobileTabBar from "~/components/shop/MobileTabBar.vue";
+import { useHeaderOverlayStore } from "~/stores/header-overlay";
 import { useSignInDialogStore } from "~/stores/sign-in-dialog";
 
 let payload: unknown = { loggedIn: false };
@@ -45,7 +46,10 @@ async function openMenu(wrapper: Awaited<ReturnType<typeof mountSlot>>) {
 const menuItems = () => [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim());
 
 describe("signed-in header (auth slot)", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // Close any open menu and let it unmount before the body is wiped.
+    useHeaderOverlayStore().closeAll();
+    await flushPromises();
     useNuxtApp().$queryClient.clear();
     document.body.innerHTML = "";
     logouts = 0;
@@ -128,7 +132,10 @@ describe("signed-in header (auth slot)", () => {
 });
 
 describe("mobile tab bar", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // Close any open menu and let it unmount before the body is wiped.
+    useHeaderOverlayStore().closeAll();
+    await flushPromises();
     useNuxtApp().$queryClient.clear();
     document.body.innerHTML = "";
     useSignInDialogStore().close();

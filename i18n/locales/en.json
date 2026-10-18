@@ -107,5 +107,10 @@
   },
   "home": {
     "placeholderHeading": "Perfume Shop"
+  },
+  "cart": {
+    "title": "Your cart",
+    "emptyTitle": "The cart is empty",
+    "emptyBody": "Perfumes you add will appear here."
   }
 }

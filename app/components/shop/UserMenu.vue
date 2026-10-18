@@ -17,6 +17,7 @@ const { t } = useI18n();
 const route = useRoute();
 const routes = useShopRoutes();
 const signOut = useSignOut();
+const menuOpen = useHeaderOverlay("avatar");
 
 const initial = computed(() => props.givenName?.trim().charAt(0) || null);
 
@@ -34,7 +35,7 @@ async function onSignOut() {
 </script>
 
 <template>
-  <DropdownMenu>
+  <DropdownMenu v-model:open="menuOpen">
     <DropdownMenuTrigger as-child>
       <button
         type="button"
