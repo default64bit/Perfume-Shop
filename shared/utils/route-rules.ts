@@ -131,3 +131,11 @@ export function isSharedCachedPagePath(path: string): boolean {
     SEO_PAGES.some((page) => matchesPage(pathname, page, prefix)),
   );
 }
+
+/** Whether a request path is a private (uncached, per-visitor) page in either locale. */
+export function isPrivatePagePath(path: string): boolean {
+  const pathname = (path.split(/[?#]/, 1)[0] ?? "").replace(/(.)\/+$/, "$1");
+  return ROUTE_LOCALE_PREFIXES.some((prefix) =>
+    PRIVATE_PAGES.some((page) => matchesPage(pathname, page, prefix)),
+  );
+}
