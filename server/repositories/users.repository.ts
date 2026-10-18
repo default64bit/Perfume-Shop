@@ -10,3 +10,25 @@ export async function findStatusByPhone(db: Executor, phoneE164: string) {
     .limit(1);
   return row?.status ?? null;
 }
+
+export async function findByPhone(db: Executor, phoneE164: string) {
+  const [row] = await db
+    .select({ id: users.id, status: users.status, phoneVerifiedAt: users.phoneVerifiedAt })
+    .from(users)
+    .where(eq(users.phoneE164, phoneE164))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Registers a normal user: never an admin, no names. Roles are only ever granted by an admin workflow. */
+export async function insertVerified(db: Executor, phoneE164: string, verifiedAt: Date) {
+  const [row] = await db
+    .insert(users)
+    .values({ phoneE164, phoneVerifiedAt: verifiedAt })
+    .returning({ id: users.id });
+  return row!;
+}
+
+export async function markPhoneVerified(db: Executor, id: string, verifiedAt: Date) {
+  await db.update(users).set({ phoneVerifiedAt: verifiedAt }).where(eq(users.id, id));
+}

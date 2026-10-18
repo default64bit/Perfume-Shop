@@ -1,11 +1,13 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import type { Db } from "../database/types";
 import type { OtpRequestResponse } from "../../shared/schemas/auth";
 import type { Locale } from "../../shared/constants/database-enums";
 import type { SmsProvider } from "../notifications/providers";
+import * as sessions from "../repositories/auth-sessions.repository";
 import * as challenges from "../repositories/otp-challenges.repository";
 import * as sendEvents from "../repositories/otp-send-events.repository";
 import * as users from "../repositories/users.repository";
-import { serviceUnavailable, tooManyRequests } from "../utils/domain-errors";
+import { DomainError, serviceUnavailable, tooManyRequests } from "../utils/domain-errors";
 import {
   IP_LIMITS,
   LONGEST_WINDOW_SECONDS,
@@ -15,6 +17,7 @@ import {
   resendRetryAfter,
   rollingLimitRetryAfter,
 } from "./otp-limits";
+import { policyFor } from "./session-policy";
 
 /** Semantic SMS event key; the adapter maps it (and the locale) to its provider template. */
 export const OTP_EVENT_KEY = "otp";
@@ -113,4 +116,109 @@ export async function requestOtp(args: OtpRequestArgs, deps: AuthServiceDeps): P
 
   if (smsFailed) throw serviceUnavailable("sms_unavailable");
   return response;
+}
+
+export const MAX_OTP_ATTEMPTS = 10;
+
+export interface VerifyOtpDeps {
+  db: Db;
+  now: () => Date;
+  /** Cryptographically secure random bytes, injected for tests. */
+  randomBytes: (size: number) => Buffer;
+}
+
+export interface VerifyOtpArgs {
+  phone: string;
+  /** Five ASCII digits. */
+  code: string;
+  userAgent: string | null;
+  /** Hash of the session token this browser already holds, if any; it is revoked on success. */
+  currentTokenHash?: string | null;
+}
+
+export interface VerifiedSession {
+  /** Opaque token for the cookie; only its hash is stored. */
+  token: string;
+  tokenHash: string;
+  userId: string;
+  absoluteExpiresAt: Date;
+}
+
+export const hashSessionToken = (token: string): string => createHash("sha256").update(token).digest("hex");
+
+function codesMatch(expected: string, given: string): boolean {
+  const a = Buffer.from(expected);
+  const b = Buffer.from(given);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+type VerifyOutcome =
+  | { kind: "ok"; session: VerifiedSession }
+  | { kind: "error"; code: "otp_incorrect" | "otp_expired" | "otp_attempts_exceeded" };
+
+/**
+ * Stateless verification: phone + code identify the challenge. Failures are committed first (the
+ * attempt count must persist) and thrown afterwards. On success the challenge is consumed, the user
+ * is registered when unknown, and the session row is inserted in one transaction.
+ */
+export async function verifyOtp(args: VerifyOtpArgs, deps: VerifyOtpDeps): Promise<VerifiedSession> {
+  const { db, now, randomBytes } = deps;
+
+  const outcome = await db.transaction(async (tx): Promise<VerifyOutcome> => {
+    await challenges.lockPhone(tx, args.phone);
+    const at = now();
+
+    const challenge = await challenges.findActiveLogin(tx, args.phone);
+    if (!challenge) return { kind: "error", code: "otp_expired" };
+    if (challenge.expiresAt <= at || challenge.code === null) {
+      await challenges.invalidate(tx, challenge.id, at);
+      return { kind: "error", code: "otp_expired" };
+    }
+
+    const attempts = await challenges.incrementAttempts(tx, challenge.id);
+    const user = await users.findByPhone(tx, args.phone);
+    // A disabled account is only ever told "incorrect", and only after the code itself matched.
+    const accepted = codesMatch(challenge.code, args.code) && user?.status !== "disabled";
+
+    if (!accepted) {
+      if (attempts >= MAX_OTP_ATTEMPTS) {
+        await challenges.invalidate(tx, challenge.id, at);
+        return { kind: "error", code: "otp_attempts_exceeded" };
+      }
+      return { kind: "error", code: "otp_incorrect" };
+    }
+
+    await challenges.consume(tx, challenge.id, at);
+    let userId: string;
+    if (user) {
+      userId = user.id;
+      if (!user.phoneVerifiedAt) await users.markPhoneVerified(tx, user.id, at);
+    } else {
+      userId = (await users.insertVerified(tx, args.phone, at)).id;
+    }
+
+    // Signing in while signed in replaces this browser's session; other devices keep theirs.
+    if (args.currentTokenHash) await sessions.revokeByTokenHash(tx, args.currentTokenHash, "replaced", at);
+
+    const { hasRole } = await sessions.permissionKeysForUser(tx, userId);
+    const policy = policyFor(hasRole);
+    const token = randomBytes(32).toString("base64url");
+    const absoluteExpiresAt = new Date(at.getTime() + policy.absoluteSeconds * 1000);
+    const tokenHash = hashSessionToken(token);
+    await sessions.insert(tx, {
+      userId,
+      tokenHash,
+      createdAt: at,
+      lastSeenAt: at,
+      idleExpiresAt: new Date(at.getTime() + policy.idleSeconds * 1000),
+      absoluteExpiresAt,
+      userAgent: args.userAgent ? args.userAgent.slice(0, 255) : null,
+    });
+    return { kind: "ok", session: { token, tokenHash, userId, absoluteExpiresAt } };
+  });
+
+  if (outcome.kind === "error") {
+    throw new DomainError(422, "Unprocessable Entity", outcome.code);
+  }
+  return outcome.session;
 }

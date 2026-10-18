@@ -6,3 +6,12 @@
 export function exposeTestCode(appEnv: string | undefined, smsProvider: string | undefined): boolean {
   return (smsProvider ?? "").trim() === "mock" && (appEnv === "local" || appEnv === "test");
 }
+
+/**
+ * `Secure` on every HTTPS deployment: always in staging and production; only `local`/`test` over
+ * plain http may drop it, because browsers such as Safari discard Secure cookies there.
+ */
+export function sessionCookieSecure(appEnv: string | undefined, siteUrl: string | undefined): boolean {
+  if (appEnv === "local" || appEnv === "test") return (siteUrl ?? "").startsWith("https://");
+  return true;
+}

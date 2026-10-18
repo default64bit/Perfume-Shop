@@ -42,6 +42,8 @@ export default defineNuxtConfig({
     // Put the standard `/api/v1` error body (ADR-0015) in front of Nuxt's own error renderer, which
     // keeps answering every non-API request. Setting `nitro.errorHandler` directly would replace it.
     "nitro:config"(nitroConfig) {
+      // Drop nuxt-auth-utils' own session routes; `server/api/_auth/session.*` answers 404 instead.
+      nitroConfig.handlers = (nitroConfig.handlers ?? []).filter((handler) => handler?.route !== "/api/_auth/session");
       const apiHandler = fileURLToPath(new URL("./server/error-handler.ts", import.meta.url));
       const existing = nitroConfig.errorHandler;
       nitroConfig.errorHandler = [apiHandler, ...(Array.isArray(existing) ? existing : existing ? [existing] : [])];
@@ -58,6 +60,11 @@ export default defineNuxtConfig({
     headers: {
       contentSecurityPolicy: false,
     },
+  },
+
+  // nuxt-auth-utils only seals the cookie; the own session read replaces its client plugins.
+  auth: {
+    loadStrategy: "none",
   },
 
   runtimeConfig: {

@@ -67,3 +67,18 @@ export async function touchLastSent(db: Executor, id: string, at: Date) {
 export async function lockPhone(db: Executor, phoneE164: string) {
   await db.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`otp:${phoneE164}`}, 0))`);
 }
+
+/** Counts one verification attempt atomically and returns the new total. */
+export async function incrementAttempts(db: Executor, id: string): Promise<number> {
+  const [row] = await db
+    .update(otpChallenges)
+    .set({ attemptCount: sql`${otpChallenges.attemptCount} + 1` })
+    .where(eq(otpChallenges.id, id))
+    .returning({ attemptCount: otpChallenges.attemptCount });
+  return row!.attemptCount;
+}
+
+/** Marks the challenge used and clears its plaintext code. */
+export async function consume(db: Executor, id: string, at: Date) {
+  await db.update(otpChallenges).set({ consumedAt: at, code: null }).where(eq(otpChallenges.id, id));
+}
