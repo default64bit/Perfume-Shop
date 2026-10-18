@@ -9,6 +9,16 @@ const dialog = useSignInDialog();
 const flow = useSignInFlow();
 const digitLocale = computed(() => (locale.value === "en" ? "en" : "fa"));
 
+// The host owns the heading slot (the dialog title or the page h1). The code step replaces the
+// generic "Sign in" heading with its own title and sub-text, so they are reported, not repeated here.
+const emit = defineEmits<{ heading: [heading: { title: string; description: string }] }>();
+const heading = computed(() =>
+  flow.step.value === "code"
+    ? { title: t("auth.signIn.code.title"), description: t("auth.signIn.code.sentTo", { phone: flow.phoneForDisplay.value }) }
+    : { title: t("auth.signIn.title"), description: t("auth.signIn.description") },
+);
+watch(heading, (value) => emit("heading", value), { immediate: true });
+
 const phoneInputEl = ref<HTMLInputElement | null>(null);
 const otpField = ref<{ focus: () => void } | null>(null);
 
@@ -94,10 +104,6 @@ watch(
 
     <!-- Code step -->
     <template v-else-if="flow.step.value === 'code'">
-      <div class="flex flex-col gap-1">
-        <h3 class="text-shop-ink text-base font-semibold">{{ t("auth.signIn.code.title") }}</h3>
-        <p class="text-shop-muted text-sm">{{ t("auth.signIn.code.sentTo", { phone: flow.phoneForDisplay.value }) }}</p>
-      </div>
       <OtpField
         ref="otpField"
         v-model="flow.code.value"

@@ -68,12 +68,26 @@ describe("sign-in form", () => {
     expect(input.attributes()).toMatchObject({ inputmode: "tel", autocomplete: "tel-national", dir: "ltr" });
   });
 
+  it("reports the code step's title and sub-text so the host shows them in its heading slot", async () => {
+    const wrapper = await mountForm();
+    const headings = () => (wrapper.emitted("heading") ?? []).map((args) => args[0] as { title: string; description: string });
+    expect(headings().at(-1)).toMatchObject({ title: "ورود" });
+    await typePhone(wrapper, "09120000000");
+    await submit(wrapper);
+    expect(codeInput(wrapper).exists()).toBe(true);
+    const last = headings().at(-1)!;
+    expect(last.title).toBe("کد را وارد کنید");
+    expect(last.description).toContain("۰۹۱۲ ۰۰۰ ۰۰۰۰");
+    // The form body no longer repeats them.
+    expect(wrapper.find("h3").exists()).toBe(false);
+  });
+
   it("normalizes Persian digits on submit and shows the code step with the number", async () => {
     const wrapper = await mountForm();
     await typePhone(wrapper, "۰۹۱۲ ۰۰۰ ۰۰۰۰");
     await submit(wrapper);
     expect(requests).toEqual([{ phone: "+989120000000", locale: "fa" }]);
-    expect(wrapper.text()).toContain("۰۹۱۲ ۰۰۰ ۰۰۰۰");
+    // The number is shown in the host heading slot (see the heading test), not in the form body.
     expect(codeInput(wrapper).exists()).toBe(true);
     // the countdown shows and the saved step carries no code
     expect(wrapper.text()).toMatch(/۳۰|۲۹/);

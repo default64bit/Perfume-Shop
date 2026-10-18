@@ -11,6 +11,7 @@ import {
 // ticket's; the shell owns the open state, the title and focus return to the opener.
 const { t } = useI18n();
 const dialog = useSignInDialog();
+const heading = ref({ title: t("auth.signIn.title"), description: t("auth.signIn.description") });
 
 const open = computed({
   get: () => dialog.isOpen.value,
@@ -41,10 +42,10 @@ function restoreFocus(event: Event) {
       @close-auto-focus="restoreFocus"
     >
       <DialogHeader>
-        <DialogTitle>{{ t("auth.signIn.title") }}</DialogTitle>
-        <DialogDescription>{{ t("auth.signIn.description") }}</DialogDescription>
+        <DialogTitle>{{ heading.title }}</DialogTitle>
+        <DialogDescription>{{ heading.description }}</DialogDescription>
       </DialogHeader>
-      <SignInForm />
+      <SignInForm @heading="heading = $event" />
     </DialogContent>
   </Dialog>
 </template>
