@@ -23,6 +23,9 @@ import { IconChevronRight } from "@tabler/icons-vue";
 
 defineProps<{ label: string; active: boolean }>();
 
+// Reka wraps the list in a `position: relative` div; make it static so the panel anchors to the header.
+const WRAPPER_CLASS = "static max-w-none flex-none [&>div]:static!";
+
 const { t, locale } = useI18n();
 const route = useRoute();
 const routes = useShopRoutes();
