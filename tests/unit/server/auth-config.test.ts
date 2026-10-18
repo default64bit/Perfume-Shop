@@ -6,10 +6,12 @@ describe("exposeTestCode", () => {
   const envs = ["local", "test", "staging", "production", undefined];
   const providers = ["mock", "disabled", "real-vendor", "", undefined];
 
-  it("is true only for the mock adapter in local or test, across every combination", () => {
+  it("is true only for the dev (mock) adapter in local or test, across every combination", () => {
     for (const env of envs) {
       for (const provider of providers) {
-        const expected = provider === "mock" && (env === "local" || env === "test");
+        // An unset or blank provider is the dev adapter in local/test (the default), disabled elsewhere.
+        const isMock = provider === "mock" || ((provider ?? "") === "" && (env === "local" || env === "test"));
+        const expected = isMock && (env === "local" || env === "test");
         expect(exposeTestCode(env, provider), `${env} + ${provider}`).toBe(expected);
       }
     }

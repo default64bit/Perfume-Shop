@@ -227,6 +227,8 @@ _Avoid_: OTP notification
 
 ## SMS provider configuration
 
+The **dev adapter** (`NUXT_SMS_PROVIDER=mock`) is the default in `local` and `test`: it sends nothing and, only there, lets `otp/request` return the **test code** so the sign-in form fills the boxes. An unset or blank `NUXT_SMS_PROVIDER` means the dev adapter in `local`/`test` and `disabled` elsewhere; an explicit value always wins. "In-house adapter" below means the future *production* renderer of localized message text, not the dev adapter.
+
 The SMS contract is provider-agnostic. For an external provider with provider-managed templates, configure locale/event template names or IDs through provider-specific server-only environment settings (the current `.env.example` placeholders are illustrative and may be revised when a vendor is selected); send at most three scalar token values per provider-template request. A future in-house adapter may render approved bilingual message content itself behind the same `SmsProvider` interface, without changing authentication/notification services. Do not add an admin UI for template text. The SMS vendor remains intentionally deferred; production must reject a disabled/mock adapter and validate the selected adapter’s required locale/event configuration.
 
 ## Storefront shell
@@ -261,7 +263,7 @@ _Avoid_: pending action, post-login redirect
 **Session read**: `GET /api/v1/auth/session`, the only way the browser learns who is signed in; always 200, `{ loggedIn: false }` for a guest, otherwise display names, `isAdmin` and UX-only permission keys.
 _Avoid_: whoami, current user endpoint
 
-**Test code**: The active OTP returned as `testCode` by `otp/request` only when the mock SMS provider runs with `APP_ENV` of `local` or `test`.
+**Test code**: The active OTP returned as `testCode` by `otp/request` only when the dev (mock) SMS adapter runs with `APP_ENV` of `local` or `test`.
 _Avoid_: dev OTP, OTP autofill in production
 
 **Shared-cached page**: A public SEO page served from Nitro's `swr` cache whose HTML is identical for every visitor and never contains session data (contrast with **Private page**: uncached SSR, `private, no-store`, noindex).

@@ -9,7 +9,7 @@
 - `DATABASE_URL` is the host/tooling Drizzle URL; `NUXT_DATABASE_URL` is the Nuxt server runtime URL. Both must target the same intended database for a given environment. Compose overrides these to use the internal `postgres` hostname.
 - `NUXT_SESSION_PASSWORD` and `NUXT_REFUND_DESTINATION_ENCRYPTION_KEY` are required high-entropy environment-managed secrets in non-test environments. The latter must decode to a 32-byte key (or use the explicitly documented versioned encoding) for AES-256-GCM field encryption; never check in real values.
 - RustFS root/master credentials are only passed to the RustFS service/bootstrap task; the application uses a separately provisioned, least-privilege S3 service identity.
-- SMS provider-specific secret names are documented by the selected adapter when chosen. A generic `NUXT_SMS_PROVIDER=disabled` is permitted only in local/test environments; production validation fails when messaging features lack a selected provider/configuration.
+- SMS provider-specific secret names are documented by the selected adapter when chosen. An unset or blank `NUXT_SMS_PROVIDER` resolves to the dev adapter (`mock`) in local/test and to `disabled` elsewhere (an explicit value always wins), and `disabled`/`mock` are permitted only in local/test environments; production validation fails when messaging features lack a selected provider/configuration.
 - `.env.example` documents placeholders and is never copied into production as an actual secret file without replacement. Startup validates required environment variables with Zod and fails fast on unsafe/missing production config.
 
 - All configuration goes through `runtimeConfig` in `nuxt.config.ts`. Private keys at the top level (server only), browser-safe values under `public`.

@@ -106,7 +106,8 @@ export default defineNuxtConfig({
       webhookSecret: "",
     },
     sms: {
-      provider: "disabled",
+      // Blank = the dev adapter (mock) in local/test, disabled elsewhere; see effectiveSmsProvider.
+      provider: "",
     },
     public: {
       siteUrl: "",

@@ -33,7 +33,7 @@ const notConfigured = (): DeliveryResult => ({ ok: false, permanent: true, categ
 export const disabledSmsProvider: SmsProvider = { send: async () => notConfigured() };
 export const disabledTelegramSender: TelegramSender = { send: async () => notConfigured() };
 
-/** Local/test adapter: accepts every message and logs only the semantic event key, never recipient or tokens. */
+/** The dev adapter (`mock`): the local/test default. Accepts every message and logs only the semantic event key, never recipient or tokens. */
 export function createMockSmsProvider(log: (line: Record<string, unknown>) => void): SmsProvider {
   return {
     send: async (message) => {
@@ -43,12 +43,31 @@ export function createMockSmsProvider(log: (line: Record<string, unknown>) => vo
   };
 }
 
+/**
+ * The adapter name actually in effect. An unset or blank `NUXT_SMS_PROVIDER` means the dev adapter
+ * (`mock`) in `local` and `test`, and `disabled` everywhere else; an explicit value always wins.
+ * This is the one place the default is decided.
+ */
+export function effectiveSmsProvider(name: string | undefined, appEnv: string | undefined): string {
+  const selected = (name ?? "").trim();
+  if (selected) return selected;
+  return appEnv === "local" || appEnv === "test" ? "mock" : "disabled";
+}
+
+/** A one-line startup hint (no secrets) when local/test would silently fail to send codes. */
+export function smsStartupWarning(effective: string, appEnv: string | undefined): string | null {
+  if (effective === "disabled" && (appEnv === "local" || appEnv === "test")) {
+    return "SMS provider is disabled: sign-in cannot send codes. Set NUXT_SMS_PROVIDER=mock (the dev adapter) in .env.";
+  }
+  return null;
+}
+
 export function resolveSmsProvider(
   name: string | undefined,
   appEnv: string | undefined,
   log: (line: Record<string, unknown>) => void,
 ): SmsProvider {
-  const selected = (name || "disabled").trim();
+  const selected = effectiveSmsProvider(name, appEnv);
   if (appEnv === "production" && (selected === "disabled" || selected === "mock")) {
     throw new Error("A real SMS provider must be configured in production; disabled/mock adapters are not allowed.");
   }

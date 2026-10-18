@@ -1,10 +1,12 @@
+import { effectiveSmsProvider } from "../notifications/providers";
+
 /**
  * The one startup boolean that decides whether `otp/request` may return the code
- * (`testCode`): only the mock SMS adapter in `local` or `test`. Staging with the mock adapter,
+ * (`testCode`): only the dev (mock) SMS adapter, which is the default in `local`/`test`, in `local` or `test`. Staging with the mock adapter,
  * and every other combination, exposes nothing. No other code decides.
  */
 export function exposeTestCode(appEnv: string | undefined, smsProvider: string | undefined): boolean {
-  return (smsProvider ?? "").trim() === "mock" && (appEnv === "local" || appEnv === "test");
+  return effectiveSmsProvider(smsProvider, appEnv) === "mock" && (appEnv === "local" || appEnv === "test");
 }
 
 /**

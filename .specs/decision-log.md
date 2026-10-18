@@ -325,6 +325,12 @@ Confirmed by the product owner while specifying `.specs/admin-shell/spec.md` (Gi
 - **Cart popover:** the Figma empty-state art is not available as an asset; a cart icon stands in until it is supplied.
 - **Header overlays:** `useHeaderOverlayStore` enforces one open overlay (cart, avatar now; the mega menu and language reuse it).
 
+### Dev SMS adapter default (2026-10-18)
+
+- The existing `mock` adapter is the **dev adapter**; no second adapter was written. An unset or blank `NUXT_SMS_PROVIDER` resolves to `mock` in `local`/`test` and to `disabled` in staging and production; an explicit value always wins. `.env.example` and compose no longer default to `disabled`. Production still refuses `mock` and `disabled`.
+- "In-house adapter" stays reserved for the future production renderer of localized message text.
+- Test-code behavior is unchanged: only the dev adapter under `local`/`test` returns `testCode`, the form fills the boxes without auto-submitting. Startup warns (no secrets) when local/test resolves to `disabled`. The notification worker uses the same adapter and logs only the event key.
+
 ### Round 22 — catalog hand-offs from the Shop mega menu (resolved 2026-10-18)
 
 Confirmed by the product owner while amending `.specs/catalog-browsing/spec.md` (GitHub issue #27, from #21).
