@@ -1,4 +1,6 @@
+import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
+import { buildRouteRules } from "./shared/utils/route-rules";
 
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
@@ -22,6 +24,29 @@ export default defineNuxtConfig({
     "nuxt-security",
     "shadcn-nuxt",
   ],
+
+  // Light/dark is owned by @nuxtjs/color-mode alone (ADR-0024): a static pre-paint script reads
+  // localStorage and sets `dark` on <html>. No cookie, so cached HTML never varies per visitor.
+  colorMode: {
+    classSuffix: "",
+    preference: "system",
+    fallback: "light",
+    storage: "localStorage",
+    storageKey: "color-mode",
+  },
+
+  // Rendering and cache policy per page class, mirrored for `/en/` (ADR-0023).
+  routeRules: buildRouteRules(),
+
+  hooks: {
+    // Put the standard `/api/v1` error body (ADR-0015) in front of Nuxt's own error renderer, which
+    // keeps answering every non-API request. Setting `nitro.errorHandler` directly would replace it.
+    "nitro:config"(nitroConfig) {
+      const apiHandler = fileURLToPath(new URL("./server/error-handler.ts", import.meta.url));
+      const existing = nitroConfig.errorHandler;
+      nitroConfig.errorHandler = [apiHandler, ...(Array.isArray(existing) ? existing : existing ? [existing] : [])];
+    },
+  },
 
   runtimeConfig: {
     // Private runtime values are supplied by NUXT_* variables at container runtime.

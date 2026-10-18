@@ -1,1 +1,29 @@
-{}
+{
+  "language": {
+    "switch": {
+      "label": "Language",
+      "triggerLabel": "Language: {name}",
+      "menuLabel": "Choose language"
+    },
+    "options": {
+      "fa": { "name": "فارسی", "short": "Fa" },
+      "en": { "name": "English", "short": "En" }
+    }
+  },
+  "theme": {
+    "switch": {
+      "label": "Dark mode"
+    }
+  },
+  "error": {
+    "notFound": {
+      "title": "Page not found",
+      "description": "The page you are looking for does not exist or has moved."
+    },
+    "generic": {
+      "title": "Something went wrong",
+      "description": "An unexpected error occurred. Please try again."
+    },
+    "backHome": "Back to home"
+  }
+}

@@ -61,9 +61,9 @@ evidenced through explicit frame modes on the Landing canvas. Behavior comes fro
 | Catalog menu `21:2`, `21:76`, `21:150` (+ dark `25:*`) | storefront | Brands, Notes, Popular; loading, empty, error (added) | desktop only; rail at inline-start; chevrons flip | `components/shop/ShopMegaMenu.vue` on Reka `NavigationMenu` | mapped | Hard-coded hex (G4), per-frame widths (G5), no empty/loading/error (G14) |
 | Brand card `35:397`, Note `35:401`, Menu product `35:406` | storefront | with image, name-only (added), skeleton (added), unavailable label (added) | fixed width/height images | `components/shop/MenuBrandCard.vue`, `MenuNoteTile.vue`, `MenuProductCard.vue` | mapped | Price line reads "From ... Toman" (deviation); note label 22 px is large |
 | Landing footer `9:233` | storefront | full, collapsed (data absent), guest/signed-in Account, mobile stacked (undrawn) | mirrors in RTL | `components/shop/SiteFooter.vue`, `FooterContactDialog.vue`, `FooterSocialPopover.vue` | mapped | Contact dialog, Social popover, hide rules and mobile layout undrawn (G18) |
-| Toast `167:518` (6 types) | storefront | Default, Success, Error, Warning, Info, Loading | 356 px; 5 px side bar flips in RTL; desktop top inline-start, mobile top-center | `components/design-system/` Toaster wrapper over `ui/sonner` | mapped | Placement/RTL/dismiss undrawn (G19); radius 8 is component-local |
-| Language switch (existing `LanguageSwitch.vue`) | storefront and admin | trigger, menu with native names + flags; variants `header`, `mobile-bar`, `admin` | `aria-current`; real links | single `components/LanguageSwitch.vue` (shared, from `ui/`) | mapped | One shared component, not copied into design-system or admin |
-| Theme switch (existing `AppearanceSwitch.vue`) | storefront and admin | `role="switch"`, light/dark, reduced motion | CSS-driven thumb from `.dark` | single `components/AppearanceSwitch.vue` (shared, from `ui/`) | mapped | Sidebar-only classes removed; localized accessible name |
+| Toast `167:518` (6 types) | storefront | Default, Success, Error, Warning, Info, Loading | 356 px; 5 px side bar flips in RTL; desktop top inline-start, mobile top-center | `components/design-system/` Toaster wrapper over `ui/sonner` | in-progress | Placement/RTL/dismiss undrawn (G19); radius 8 is component-local |
+| Language switch (existing `LanguageSwitch.vue`) | storefront and admin | trigger, menu with native names + flags; variants `header`, `mobile-bar`, `admin` | `aria-current`; real links | single `components/LanguageSwitch.vue` (shared, from `ui/`) | in-progress | One shared component, not copied into design-system or admin |
+| Theme switch (existing `AppearanceSwitch.vue`) | storefront and admin | `role="switch"`, light/dark, reduced motion | CSS-driven thumb from `.dark` | single `components/AppearanceSwitch.vue` (shared, from `ui/`) | in-progress | Sidebar-only classes removed; localized accessible name |
 | Skip link, 404 page (undrawn) | storefront | skip link; 404 with Empty-state art + Home CTA | RTL/LTR, both modes | `components/shop/` / `app/error.vue` | mapped | G16, G21 |
 
 ### Components inventoried by name only (not shell; implemented with their features)
@@ -99,28 +99,37 @@ names exist only as WEB code syntax and are NOT imported (they would restyle the
 
 | Figma collection / variable | Figma mode | Semantic meaning | CSS custom property | Tailwind v4 utility/alias | Used by | Status / notes |
 |---|---|---|---|---|---|---|
-| Shop / `bg` | Light, Dark | Page background | `--shop-bg` | `bg-shop-bg` | header, page, top bar | mapped |
-| Shop / `surface` | Light, Dark | Card, pill, toast, footer | `--shop-surface` | `bg-shop-surface` | navbar, toast, footer, cart button | mapped |
-| Shop / `ink` | Light, Dark | Primary text | `--shop-ink` | `text-shop-ink` | all text; `--shop-ring` | mapped |
-| Shop / `muted` | Light, Dark | Secondary text | `--shop-muted` | `text-shop-muted` | helper text, inactive nav | mapped |
-| Shop / `line` | Light, Dark | Borders | `--shop-line` | `border-shop-line` | navbar, inputs, dialog, footer | mapped; contrast below 3:1, see open items |
-| Shop / `inverse` | Light, Dark | Primary action fill | `--shop-inverse` | `bg-shop-inverse` | Login, active nav, logo mark, avatar | mapped |
-| Shop / `inverseInk` | Light, Dark | Text on `inverse` | `--shop-inverse-ink` | `text-shop-inverse-ink` | same | mapped |
-| Shop / `soft` | Light, Dark | Recessed fill | `--shop-soft` | `bg-shop-soft` | inputs, OTP, close button, active tab, hover, menu active item | mapped |
-| Shop / `popover` | Light, Dark (alias `surface`) | Overlay surface | `--shop-popover` (`var(--shop-surface)`) | `bg-shop-popover` | dialog, menus, tab bar | mapped; alias |
-| Shop / `popoverForeground`, `cardForeground`, `secondaryForeground` | Light, Dark (alias `ink`) | Foreground pairs | `--shop-popover-foreground`, `--shop-card-foreground`, `--shop-secondary-foreground` (`var(--shop-ink)`) | `text-shop-*-foreground` | overlays, cards | mapped; aliases |
-| Shop / `secondary` | Light (alias `surface`), Dark | Raised tile | `--shop-secondary` | `bg-shop-secondary` | brand/product tiles, note disc | mapped |
-| Shop / `destructive` | Light, Dark | Error | `--shop-destructive` | `text-shop-destructive` | OTP error, error toast | mapped; Dark is a tint: text only |
-| Shop / `success`, `warning`, `info` | Light = Dark | Status accents | `--shop-success`, `--shop-warning`, `--shop-info` | `bg-shop-success` ... | toast side bar | mapped; bars/icons only, never text |
-| Shop / `radius/card` | n/a | 16 px | `--shop-radius-card` | `rounded-shop-card` (`--radius-shop-card`) | inputs, OTP, tiles | mapped |
-| Shop / `radius/panel` | n/a | 28 px | `--shop-radius-panel` | `rounded-shop-panel` | dialog, popovers, menu | mapped |
-| Shop / `radius/pill` | n/a | 999 px | `--shop-radius-pill` | `rounded-shop-pill` | buttons, navbar, tab bar | mapped |
-| Shop / `space/page` | n/a | 64 px gutter | `--spacing-shop-page` | `px-shop-page` | desktop gutter | mapped |
+| Shop / `bg` | Light, Dark | Page background | `--shop-bg` | `bg-shop-bg` | header, page, top bar | verified |
+| Shop / `surface` | Light, Dark | Card, pill, toast, footer | `--shop-surface` | `bg-shop-surface` | navbar, toast, footer, cart button | verified |
+| Shop / `ink` | Light, Dark | Primary text | `--shop-ink` | `text-shop-ink` | all text; `--shop-ring` | verified |
+| Shop / `muted` | Light, Dark | Secondary text | `--shop-muted` | `text-shop-muted` | helper text, inactive nav | verified |
+| Shop / `line` | Light, Dark | Borders | `--shop-line` | `border-shop-line` | navbar, inputs, dialog, footer | verified; contrast below 3:1, see open items  |
+| Shop / `inverse` | Light, Dark | Primary action fill | `--shop-inverse` | `bg-shop-inverse` | Login, active nav, logo mark, avatar | verified |
+| Shop / `inverseInk` | Light, Dark | Text on `inverse` | `--shop-inverse-ink` | `text-shop-inverse-ink` | same | verified |
+| Shop / `soft` | Light, Dark | Recessed fill | `--shop-soft` | `bg-shop-soft` | inputs, OTP, close button, active tab, hover, menu active item | verified |
+| Shop / `popover` | Light, Dark (alias `surface`) | Overlay surface | `--shop-popover` (`var(--shop-surface)`) | `bg-shop-popover` | dialog, menus, tab bar | verified; alias  |
+| Shop / `popoverForeground`, `cardForeground`, `secondaryForeground` | Light, Dark (alias `ink`) | Foreground pairs | `--shop-popover-foreground`, `--shop-card-foreground`, `--shop-secondary-foreground` (`var(--shop-ink)`) | `text-shop-*-foreground` | overlays, cards | verified; aliases  |
+| Shop / `secondary` | Light (alias `surface`), Dark | Raised tile | `--shop-secondary` | `bg-shop-secondary` | brand/product tiles, note disc | verified |
+| Shop / `destructive` | Light, Dark | Error | `--shop-destructive` | `text-shop-destructive` | OTP error, error toast | verified; Dark is a tint: text only  |
+| Shop / `success`, `warning`, `info` | Light = Dark | Status accents | `--shop-success`, `--shop-warning`, `--shop-info` | `bg-shop-success` ... | toast side bar | verified; bars/icons only, never text  |
+| Shop / `radius/card` | n/a | 16 px | `--shop-radius-card` | `rounded-shop-card` (`--radius-shop-card`) | inputs, OTP, tiles | verified |
+| Shop / `radius/panel` | n/a | 28 px | `--shop-radius-panel` | `rounded-shop-panel` | dialog, popovers, menu | verified |
+| Shop / `radius/pill` | n/a | 999 px | `--shop-radius-pill` | `rounded-shop-pill` | buttons, navbar, tab bar | verified |
+| Shop / `space/page` | n/a | 64 px gutter | `--shop-space-page` (alias `--spacing-shop-page`) | `px-shop-page` | desktop gutter | verified |
 | Shop / `space/2`, `space/3`, `space/4` | n/a | 8, 12, 16 px | none | Tailwind default `2`, `3`, `4` | gaps | **intentionally not imported**: equal to Tailwind defaults and barely bound |
-| (hardcoded) shadow recipes | n/a | y/blur/alpha 4/12/.10, 8/24/.14, 16/36/.16, 18/40/.16 | `--shop-shadow-sm/md/lg/xl` | `shadow-shop-sm/md/lg/xl` | toast, tab bar, cart popover, dialog/menu | promoted (4 of the 10+ recipes; others are landing) |
-| (hardcoded) scrim | n/a | black 18 %, blur 24, same in both modes | `--shop-scrim` | `bg-shop-scrim` | dialog stage, cart scrim | promoted |
+| (hardcoded) shadow recipes | n/a | y/blur/alpha 4/12/.10, 8/24/.14, 16/36/.16, 18/40/.16 | `--shop-shadow-sm/md/lg/xl` | `shadow-shop-sm/md/lg/xl` | toast, tab bar, cart popover, dialog/menu | verified; promoted (4 of the 10+ recipes; others are landing) |
+| (hardcoded) scrim | n/a | black 18 %, blur 24, same in both modes | `--shop-scrim` | `bg-shop-scrim` | dialog stage, cart scrim | verified; promoted |
 | Menu kicker `#8a847c`, divider, active rail item `#f3f1ee` / `#2a2a2a` | Light, Dark | hard-coded in Figma | uses `muted`, `line`, `soft` | existing utilities | mega menu | **inferred deviation**: kicker 3.70:1 fails AA; mapped to `muted` |
-| (inferred) focus ring | n/a | 2 px ring, 2 px offset in `bg`, color `ink` | `--shop-ring` | `ring-shop-ring` | all shell controls | **inferred**, not in Figma (G20) |
+| (inferred) focus ring | n/a | 2 px ring, 2 px offset in `bg`, color `ink` | `--shop-ring` | `ring-shop-ring` | all shell controls | verified (defined); **inferred**, not in Figma (G20) |
+
+Implementation note (tickets #28, #29, #30): the `--shop-*` layer, `@theme inline` aliases and
+scoped bridge live in `app/assets/css/tailwind.css`. Light/dark values were checked in the
+browser on `/en` (storefront surface, `--shop-bg` `#f3f1ee` / `#0e0e0e`); the Figma MCP was not
+reachable from this environment, so values come from the 2026-10-17 research inventory, not a
+fresh inspection. `tests/unit/architecture/tokens.test.ts` guards the structure. Fonts are
+self-hosted (Inter and Vazirmatn, 400/500/600). The switches and the base Toaster are built;
+the storefront toast wrapper in `design-system/` is not (the toast is styled by surface-scoped CSS
+only), hence `in-progress`.
 
 ## Typography, fonts and layout facts
 

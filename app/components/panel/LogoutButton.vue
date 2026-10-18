@@ -22,6 +22,8 @@ async function confirmLogout() {
   if (signingOut.value) return;
   signingOut.value = true;
   await clear();
+  // Legacy scaffold, deleted by the admin-shell effort; `/sign-in` has no page yet.
+  // eslint-disable-next-line link-checker/valid-route
   await navigateTo("/sign-in");
 }
 </script>

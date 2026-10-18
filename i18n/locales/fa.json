@@ -1,1 +1,29 @@
-{}
+{
+  "language": {
+    "switch": {
+      "label": "زبان",
+      "triggerLabel": "زبان: {name}",
+      "menuLabel": "انتخاب زبان"
+    },
+    "options": {
+      "fa": { "name": "فارسی", "short": "Fa" },
+      "en": { "name": "English", "short": "En" }
+    }
+  },
+  "theme": {
+    "switch": {
+      "label": "حالت تاریک"
+    }
+  },
+  "error": {
+    "notFound": {
+      "title": "صفحه پیدا نشد",
+      "description": "صفحه‌ای که دنبال آن هستید وجود ندارد یا جابه‌جا شده است."
+    },
+    "generic": {
+      "title": "مشکلی پیش آمد",
+      "description": "خطای غیرمنتظره‌ای رخ داد. لطفاً دوباره تلاش کنید."
+    },
+    "backHome": "بازگشت به صفحه اصلی"
+  }
+}

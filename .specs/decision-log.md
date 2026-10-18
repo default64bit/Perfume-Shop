@@ -364,3 +364,13 @@ Appended here (after the readiness sections) to keep parallel spec branches merg
 - **Rendering:** SEO pages are shared-cached `swr` SSR (no session in HTML); private pages are uncached SSR; `prerender` is dropped for landing/About; auth responses are `private, no-store` (ADR-0023, superseding ADR-0013).
 - **CSP:** content hashes replace nonces on every SSR response, enforced in all environments, reporting only with a GlitchTip DSN (ADR-0025). Surface and theme scoping is recorded as ADR-0024.
 - **Open (not blocking):** Persian sign-in copy awaits owner approval; the per-IP coarse limiter values are set at implementation.
+
+## Implementation assumptions (unconfirmed; tickets #28-#31)
+
+Proposed by the implementer where no spec fixes the value; the owner may change them.
+
+- **Route-rule paths:** `shared/utils/route-rules.ts` assumes `/policies/**` for the four policy pages, `/shop/**`, `/perfume/**`, `/about`, `/` as SEO pages, and `/cart`, `/checkout/**`, `/profile/**`, `/wallet/**`, `/orders/**`, `/sign-in`, `/admin/**` as private pages (each also under `/en/`). The catalog and policy specs must confirm or amend these when they add pages.
+- **Public API allowlist:** `/api/v1/site-info` and `/api/v1/catalog/menu` carry `public, s-maxage=60, stale-while-revalidate=300`; the endpoint paths are placeholders until the shell feed tickets create them.
+- **SEO TTL:** every SEO page uses `swr: 60`; catalog-browsing/SEO specs own the shop and perfume TTL and cache-key bounding.
+- **Request ids:** an inbound `X-Request-Id` is accepted when it matches `^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$`, otherwise replaced by a UUID.
+- **Temporary landing page:** `app/pages/index.vue` is a placeholder (the two switches only) so Nuxt I18n can serve `/` and `/en`; the landing/shell tickets replace it.
