@@ -144,5 +144,19 @@
     "dashboard": {
       "title": "Dashboard"
     }
+  },
+  "megaMenu": {
+    "rail": "Browse the shop",
+    "brands": "Brands",
+    "notes": "Notes",
+    "popular": "Popular",
+    "viewShop": "View the shop",
+    "emptyBrands": "No brands to show yet.",
+    "emptyNotes": "No notes to show yet.",
+    "emptyPopular": "No popular perfumes yet.",
+    "error": "We couldn't load the menu.",
+    "retry": "Retry",
+    "unavailable": "Unavailable",
+    "fromPrice": "From {price} Toman"
   }
 }

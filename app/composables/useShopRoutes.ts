@@ -1,3 +1,4 @@
+import { catalogLinks } from "~~/shared/utils/catalog-routes";
 import { localizedPath } from "~~/shared/utils/locale-path";
 
 /**
@@ -8,7 +9,11 @@ import { localizedPath } from "~~/shared/utils/locale-path";
 export function useShopRoutes() {
   const { locale } = useI18n();
   const localePath = (path: string) => localizedPath(path, locale.value === "en" ? "en" : "fa");
+  const catalog = catalogLinks(locale.value === "en" ? "en" : "fa");
   return {
+    shopBrand: catalog.brand,
+    shopNote: catalog.note,
+    perfume: catalog.perfume,
     home: () => localePath("/"),
     shop: () => localePath("/shop"),
     /** Catalog URLs use the parameter names owned by catalog-browsing (locale-neutral). */

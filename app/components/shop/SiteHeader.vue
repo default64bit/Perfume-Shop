@@ -54,7 +54,11 @@ const items = computed<PillNavItem[]>(() => {
       <div class="flex flex-1 items-center">
         <ShopLogo />
       </div>
-      <PillNav :items="items" :label="t('nav.header')" :pending="siteInfo.isLoading.value" />
+      <PillNav :items="items" :label="t('nav.header')" :pending="siteInfo.isLoading.value">
+        <template #item-shop="{ item }">
+          <MegaMenu :label="item.label" :active="item.active" />
+        </template>
+      </PillNav>
       <div class="flex flex-1 items-center justify-end gap-3">
         <CartPopover />
         <AuthSlot />
