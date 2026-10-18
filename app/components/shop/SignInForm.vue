@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { IconLoader2 } from "@tabler/icons-vue";
 import OtpField from "~/components/design-system/OtpField.vue";
 import ShopButton from "~/components/design-system/ShopButton.vue";
 
@@ -88,8 +87,7 @@ watch(
       </div>
       <p v-if="transportError" class="text-shop-destructive text-sm" role="alert">{{ transportError }}</p>
       <button v-if="flow.error.value === 'generic'" type="button" class="text-shop-ink text-sm underline" data-slot="reload" @click="reload()">{{ t("auth.signIn.errors.reload") }}</button>
-      <ShopButton type="submit" class="h-11.5 w-full" :disabled="flow.busy.value || flow.rateLimitedNow.value">
-        <IconLoader2 v-if="flow.busy.value" aria-hidden="true" class="me-2 size-4 animate-spin" />
+      <ShopButton type="submit" class="h-11.5 w-full" :loading="flow.busy.value" :disabled="flow.rateLimitedNow.value">
         {{ t("auth.signIn.phone.continue") }}
       </ShopButton>
     </template>
@@ -113,8 +111,7 @@ watch(
       <p v-if="flow.error.value === 'incorrect'" class="text-shop-destructive text-center text-sm" role="alert" aria-live="polite">{{ t("auth.signIn.code.wrong") }}</p>
       <p v-if="transportError" class="text-shop-destructive text-center text-sm" role="alert">{{ transportError }}</p>
       <button v-if="flow.error.value === 'generic'" type="button" class="text-shop-ink text-sm underline" data-slot="reload" @click="reload()">{{ t("auth.signIn.errors.reload") }}</button>
-      <ShopButton type="submit" class="h-11.5 w-full" :disabled="flow.busy.value || flow.code.value.length !== 5">
-        <IconLoader2 v-if="flow.busy.value" aria-hidden="true" class="me-2 size-4 animate-spin" />
+      <ShopButton type="submit" class="h-11.5 w-full" :loading="flow.busy.value" :disabled="flow.code.value.length !== 5">
         {{ t("auth.signIn.code.continue") }}
       </ShopButton>
       <div class="flex flex-col items-center gap-1 text-sm">
@@ -143,8 +140,7 @@ watch(
         <p class="text-shop-muted text-sm">{{ t(`auth.signIn.${flow.step.value}.body`) }}</p>
       </div>
       <p v-if="transportError" class="text-shop-destructive text-center text-sm" role="alert">{{ transportError }}</p>
-      <ShopButton type="button" class="h-11.5 w-full" :disabled="flow.busy.value" @click="flow.sendNewCode()">
-        <IconLoader2 v-if="flow.busy.value" aria-hidden="true" class="me-2 size-4 animate-spin" />
+      <ShopButton type="button" class="h-11.5 w-full" :loading="flow.busy.value" @click="flow.sendNewCode()">
         {{ t(`auth.signIn.${flow.step.value}.cta`) }}
       </ShopButton>
       <button type="button" class="text-shop-muted hover:text-shop-ink text-sm" @click="flow.changeNumber()">
