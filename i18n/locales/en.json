@@ -139,5 +139,10 @@
     "contactAddress": "Address",
     "contactMessaging": "Messaging",
     "settings": "Display settings"
+  },
+  "admin": {
+    "dashboard": {
+      "title": "Dashboard"
+    }
   }
 }

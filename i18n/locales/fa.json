@@ -139,5 +139,10 @@
     "contactAddress": "نشانی",
     "contactMessaging": "پیام‌رسان‌ها",
     "settings": "تنظیمات نمایش"
+  },
+  "admin": {
+    "dashboard": {
+      "title": "داشبورد"
+    }
   }
 }
