@@ -60,7 +60,11 @@ const items = computed<PillNavItem[]>(() => {
       <div class="flex flex-1 items-center justify-end gap-3">
         <LanguageSwitch variant="header" />
         <AppearanceSwitch variant="mobile-bar" />
-        <IconButton :label="t('nav.cart')" :to="routes.cart()">
+        <IconButton
+          class="border-[3px] hover:border-foreground transition-all"
+          :label="t('nav.cart')"
+          :to="routes.cart()"
+        >
           <IconShoppingBag aria-hidden="true" :size="20" />
         </IconButton>
         <AuthSlot />
