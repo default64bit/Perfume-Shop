@@ -32,7 +32,7 @@ const size = computed(() => (props.variant === "footer" ? "h-8" : "h-7"));
         :hreflang="other.code"
         data-slot="language-switch-trigger"
         :class="[
-          'border-border/50 bg-background hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring/50 inline-flex items-center gap-1.5 rounded-md border px-1.5 text-xs font-medium whitespace-nowrap outline-none focus-visible:ring-3',
+          'border-border/50 bg-background hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring/50 inline-flex items-center gap-1.5 rounded-full border px-1.5 text-xs font-medium whitespace-nowrap outline-none focus-visible:ring-3',
           size,
         ]"
         @click.prevent
