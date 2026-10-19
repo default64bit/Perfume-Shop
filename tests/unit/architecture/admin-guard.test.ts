@@ -14,18 +14,24 @@ function walk(dir: string): string[] {
   });
 }
 
+const GUARD = /require(Any)?Permission\(/;
+
 // Admin API paths are intentionally not hidden: every handler must answer 401/403 itself.
 describe("admin API guard (admin-shell spec)", () => {
   it("calls requirePermission in every handler under server/api/v1/admin", () => {
     const unguarded = walk(adminApi)
       .filter((file) => /\.(get|post|put|patch|delete)\.ts$/.test(file))
-      .filter((file) => !/requirePermission\(/.test(readFileSync(file, "utf8")))
+      .filter((file) => !GUARD.test(readFileSync(file, "utf8")))
       .map((file) => relative(root, file));
     expect(unguarded).toEqual([]);
   });
 
   it("detects an unguarded handler (negative control)", () => {
-    expect(/requirePermission\(/.test("export default defineEventHandler(() => ({}))")).toBe(false);
-    expect(/requirePermission\(/.test('await requirePermission(event, "view-users")')).toBe(true);
+    expect(GUARD.test("export default defineEventHandler(() => ({}))")).toBe(false);
+    expect(GUARD.test('await requirePermission(event, "view-users")')).toBe(true);
+  });
+
+  it("accepts requireAnyPermission as a guard", () => {
+    expect(GUARD.test('await requireAnyPermission(event, ["view-products", "manage-brands"])')).toBe(true);
   });
 });

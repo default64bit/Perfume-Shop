@@ -32,3 +32,14 @@ export function authorizePermission(session: ResolvedSession | null, key: Permis
     has: (permission) => valid.permissions.includes(permission),
   };
 }
+
+/** Like `authorizePermission`, but any one of several keys is enough (read-only lookups used by more than one page). */
+export function authorizeAnyPermission(session: ResolvedSession | null, keys: readonly PermissionKey[]): AdminActor {
+  const valid = authorizeUser(session);
+  if (!valid.isAdmin || !keys.some((key) => valid.permissions.includes(key))) throw forbidden();
+  return {
+    userId: valid.userId,
+    permissions: valid.permissions,
+    has: (permission) => valid.permissions.includes(permission),
+  };
+}

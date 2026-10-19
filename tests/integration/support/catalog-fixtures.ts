@@ -65,6 +65,10 @@ export function useCatalogFixtures() {
     }
     await pool.query("ALTER TABLE perfumes ENABLE TRIGGER ALL");
     await pool.query("DELETE FROM perfume_slugs");
+    // The audit table is append-only by trigger; the throwaway database is cleared the same way perfumes are.
+    await pool.query("ALTER TABLE admin_audit_events DISABLE TRIGGER ALL");
+    await pool.query("DELETE FROM admin_audit_events");
+    await pool.query("ALTER TABLE admin_audit_events ENABLE TRIGGER ALL");
     await pool.query("DELETE FROM users");
     for (const table of ["brands", "scent_notes", "occasions", "bottle_sizes", "media_objects"]) await pool.query(`DELETE FROM ${table}`);
   });

@@ -10,6 +10,9 @@ export interface ApiErrorBody {
     code: string;
     retryAfter?: number;
     fieldErrors?: Record<string, string[]>;
+    sections?: string[];
+    missing?: string[];
+    current?: Record<string, unknown>;
   };
 }
 
@@ -53,6 +56,10 @@ function readFieldErrors(value: unknown): Record<string, string[]> | undefined {
   return Object.keys(result).length > 0 ? result : undefined;
 }
 
+function readStrings(value: unknown): string[] | undefined {
+  return Array.isArray(value) && value.length > 0 && value.every((entry) => typeof entry === "string") ? (value as string[]) : undefined;
+}
+
 function statusCodeOf(error: unknown): number {
   if (isRecord(error)) {
     const code = error.statusCode ?? error.status;
@@ -81,6 +88,10 @@ export function toApiErrorBody(error: unknown): ApiErrorBody {
     typeof data.retryAfter === "number" && Number.isInteger(data.retryAfter) && data.retryAfter > 0
       ? data.retryAfter
       : undefined;
+  const sections = readStrings(data.sections);
+  const missing = readStrings(data.missing);
+  // Only a client error explains itself with a document; a server error never does.
+  const current = statusCode < 500 && isRecord(data.current) ? data.current : undefined;
   return {
     statusCode,
     statusMessage,
@@ -88,6 +99,9 @@ export function toApiErrorBody(error: unknown): ApiErrorBody {
       code,
       ...(retryAfter ? { retryAfter } : {}),
       ...(fieldErrors ? { fieldErrors } : {}),
+      ...(sections ? { sections } : {}),
+      ...(missing ? { missing } : {}),
+      ...(current ? { current } : {}),
     },
   };
 }
