@@ -374,6 +374,38 @@ html[data-surface="storefront"] [data-sonner-toast][data-type="error"] {
   body {
     @apply bg-background text-foreground;
   }
+
+  /*
+   * Thin, subtle scrollbars on both surfaces and in both color modes. The thumb is the current
+   * `--foreground` at low strength on a transparent track, so it follows the admin shadcn tokens, the
+   * storefront Figma tokens (which remap `--foreground`) and light/dark without a second set of
+   * colors. `scrollbar-width`/`scrollbar-color` are the standard properties; the `::-webkit-`
+   * rules only serve older Safari (browsers that support the standard ones ignore them).
+   */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 24%, transparent) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--foreground) 24%, transparent);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--foreground) 42%, transparent);
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
 }
 
 /* Closed accordion answers stay in the DOM (server-rendered, crawlable) but are not displayed. */
