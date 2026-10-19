@@ -8,7 +8,9 @@ dotenv.config({ quiet: true });
 /**
  * Creates (and later removes) an enabled admin account with the given permissions (or the seeded
  * `super` role) and signs the page's browser context in through the real OTP flow. Needs the dev
- * server with NUXT_SMS_PROVIDER=mock and APP_ENV=local so the code request returns `testCode`.
+ * server with NUXT_SMS_PROVIDER=mock and APP_ENV=local so the code request returns `testCode`. An account
+ * that performed audited actions cannot be deleted (audit events are append-only and reference it), so
+ * cleanup then only strips its roles and the account is reused by the next run.
  */
 export interface AdminAccount {
   phone: string;
@@ -26,11 +28,18 @@ export async function createAdminAccount(phone: string, options: { permissions?:
     await q("DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
     await q("DELETE FROM role_permissions WHERE role_id IN (SELECT id FROM roles WHERE name = $1)", [`e2e-${phone}`]);
     await q("DELETE FROM roles WHERE name = $1", [`e2e-${phone}`]);
-    await q("DELETE FROM users WHERE phone_e164 = $1", [phone]);
+    try {
+      await q("DELETE FROM users WHERE phone_e164 = $1", [phone]);
+    } catch (error) {
+      if (!["23001", "23503"].includes((error as { code?: string }).code ?? "")) throw error; // referenced by audit events: keep, roles are gone
+    }
   };
   await cleanup();
 
-  const [user] = await q("INSERT INTO users (phone_e164, phone_verified_at, status) VALUES ($1, now(), 'active') RETURNING id", [phone]);
+  const [user] = await q(
+    "INSERT INTO users (phone_e164, phone_verified_at, status) VALUES ($1, now(), 'active') ON CONFLICT (phone_e164) DO UPDATE SET status = 'active', phone_verified_at = now() RETURNING id",
+    [phone],
+  );
   let roleId: string;
   if (options.permissions) {
     const [role] = await q("INSERT INTO roles (name) VALUES ($1) RETURNING id", [`e2e-${phone}`]);

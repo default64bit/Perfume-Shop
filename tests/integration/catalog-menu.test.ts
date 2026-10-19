@@ -166,14 +166,15 @@ suite("catalog menu read model", () => {
     expect((await menu(emptyPopularRanking, "fa")).brands.map((b) => b.name.en)).toEqual(["Zed", ...tied]);
   });
 
-  it("is deterministic for identical names and counts", async () => {
-    const a = await brand("Same", null);
-    const b = await brand("Same", null);
-    await perfume({ brandId: a });
+  it("is deterministic for identical counts, ordering equal brands by name", async () => {
+    // English brand names are unique ignoring case (admin-taxonomy spec), so equal counts differ by name.
+    const a = await brand("Same A", null);
+    const b = await brand("Same B", null);
     await perfume({ brandId: b });
+    await perfume({ brandId: a });
     const first = (await menu()).brands.map((x) => x.id);
     expect((await menu()).brands.map((x) => x.id)).toEqual(first);
-    expect(first).toEqual([...first].sort());
+    expect(first).toEqual([a, b]);
   });
 
   it("caps brands at 8 and notes at 10", async () => {

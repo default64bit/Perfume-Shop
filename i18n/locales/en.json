@@ -200,6 +200,63 @@
       "next": "Next",
       "showing": "Showing {from}–{to} of {total}",
       "pagination": "Pagination"
+    },
+    "brands": {
+      "newButton": "New brand",
+      "searchLabel": "Search brands",
+      "searchPlaceholder": "Search brands",
+      "clearSearch": "Clear search",
+      "columns": {
+        "name": "Brand",
+        "perfumes": "Perfumes",
+        "updated": "Updated",
+        "actions": "Actions"
+      },
+      "noAlias": "No Persian alias",
+      "actions": {
+        "open": "Actions for {name}",
+        "edit": "Edit",
+        "delete": "Delete"
+      },
+      "usedBy": "Used by {count} perfume | Used by {count} perfumes",
+      "empty": {
+        "title": "No brands yet",
+        "description": "Brands group your perfumes. Create the first one."
+      },
+      "noResults": {
+        "title": "No brands match",
+        "description": "Try a different search."
+      },
+      "loadError": "Brands could not be loaded.",
+      "dialog": {
+        "createTitle": "New brand",
+        "editTitle": "Edit brand",
+        "nameEn": "English name",
+        "nameFa": "Persian alias (optional)",
+        "cancel": "Cancel",
+        "create": "Create brand",
+        "save": "Save changes"
+      },
+      "errors": {
+        "required": "Enter the English name.",
+        "invalid": "This value is not valid.",
+        "tooLong": "This is too long (200 characters at most).",
+        "duplicateName": "A brand with this name already exists."
+      },
+      "toast": {
+        "created": "Brand created.",
+        "updated": "Brand saved.",
+        "deleted": "Brand deleted.",
+        "saveFailed": "The brand could not be saved. Try again.",
+        "deleteFailed": "The brand could not be deleted. Try again.",
+        "inUse": "This brand is used by perfumes and cannot be deleted."
+      },
+      "deleteDialog": {
+        "title": "Delete this brand?",
+        "description": "“{name}” will be permanently removed. This cannot be undone.",
+        "confirm": "Delete brand",
+        "cancel": "Cancel"
+      }
     }
   },
   "megaMenu": {

@@ -65,6 +65,8 @@ export const brands = pgTable(
       sql`${t.imageMediaObjectId} IS NULL OR (btrim(coalesce(${t.imageAltFa}, '')) <> '' AND btrim(coalesce(${t.imageAltEn}, '')) <> '')`,
     ),
     index("brands_search_trgm_idx").using("gin", t.searchText.op("gin_trgm_ops")),
+    // The English official name is unique ignoring case and surrounding spaces (admin-taxonomy spec).
+    uniqueIndex("brands_name_en_unique").on(sql`lower(btrim(${t.nameEn}))`),
   ],
 );
 
