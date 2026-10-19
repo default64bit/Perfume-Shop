@@ -50,13 +50,13 @@ const items = computed<PillNavItem[]>(() => {
 
 <template>
   <header
-    class="border-shop-line sticky top-0 z-40"
+    class="border-shop-line sticky top-4 z-40 lg:mx-2"
     data-slot="site-header"
   >
     <!-- The header's blur lives on its own layer: a `backdrop-filter` on the header itself would make
          it a backdrop root, so the scrim's blur could not reach the page behind it. -->
     <div
-      class="bg-shop-bg/50 absolute inset-0 -z-10 backdrop-blur-md"
+      class="bg-shop-bg/20 absolute inset-0 -z-10 backdrop-blur-md w-full max-w-[calc(1312px+2*var(--spacing-shop-page))] mx-auto rounded-full"
       aria-hidden="true"
     />
     <HeaderBackdrop v-if="scrimmed" />
