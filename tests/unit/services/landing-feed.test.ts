@@ -7,7 +7,7 @@ const ok = (): LandingSectionBuilders => ({
   hero: async () => ({ slides: [] }),
   popular: async () => ({}),
   notes: async () => ({ fa: [], en: [] }),
-  faq: async () => ({}),
+  faq: async () => ({ entries: [] }),
 });
 
 describe("getLandingFeed", () => {
@@ -17,7 +17,7 @@ describe("getLandingFeed", () => {
       hero: { status: "ok", data: { slides: [] } },
       popular: { status: "ok", data: {} },
       notes: { status: "ok", data: { fa: [], en: [] } },
-      faq: { status: "ok", data: {} },
+      faq: { status: "ok", data: { entries: [] } },
     });
   });
 

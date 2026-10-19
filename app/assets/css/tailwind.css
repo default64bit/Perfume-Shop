@@ -375,3 +375,10 @@ html[data-surface="storefront"] [data-sonner-toast][data-type="error"] {
     @apply bg-background text-foreground;
   }
 }
+
+/* The shared accordion primitive animates height unconditionally; the storefront honors reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-surface="storefront"] [data-slot="accordion-content"] {
+    animation: none;
+  }
+}

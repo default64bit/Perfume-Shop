@@ -248,6 +248,9 @@
     "notes": {
       "title": "Choose a note",
       "subline": "The impressions a perfume brings to mind"
+    },
+    "faq": {
+      "title": "Questions"
     }
   }
 }

@@ -11,7 +11,9 @@ const routes = useShopRoutes();
 const error = useError();
 const overlays = useHeaderOverlayStore();
 // The scrim covers the whole page, header included; the control that opened the overlay sits above it.
-const scrimmed = computed(() => overlays.active === "cart" || overlays.active === "avatar");
+const scrimmed = computed(
+  () => overlays.active === "cart" || overlays.active === "avatar",
+);
 
 // FAQ shows only when site-info reports FAQs; a failed feed hides it, loading reserves its space.
 const siteInfo = useSiteInfo();
@@ -58,7 +60,11 @@ const items = computed<PillNavItem[]>(() => {
       <div class="flex flex-1 items-center">
         <ShopLogo />
       </div>
-      <PillNav :items="items" :label="t('nav.header')" :pending="siteInfo.isLoading.value">
+      <PillNav
+        :items="items"
+        :label="t('nav.header')"
+        :pending="siteInfo.isLoading.value"
+      >
         <template #item-shop="{ item }">
           <MegaMenu :label="item.label" :active="item.active" />
         </template>

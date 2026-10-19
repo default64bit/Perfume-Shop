@@ -5,10 +5,14 @@
 const landing = useLandingFeed();
 const { locale } = useI18n();
 const hero = computed(() => landing.section("hero"));
-// A failed section renders nothing; the Notes section also omits itself when empty.
+// A failed section renders nothing; Notes and FAQ also omit themselves when empty.
 const notes = computed(() => {
   const section = landing.section("notes");
   return section.status === "ok" ? section.data[locale.value === "en" ? "en" : "fa"] : [];
+});
+const faqEntries = computed(() => {
+  const section = landing.section("faq");
+  return section.status === "ok" ? section.data.entries : [];
 });
 </script>
 
@@ -19,5 +23,6 @@ const notes = computed(() => {
     <!-- Below the fold: server-rendered, hydrated when scrolled into view. -->
     <LazyLandingWhyUs hydrate-on-visible />
     <LazyLandingNotes hydrate-on-visible :notes="notes" />
+    <LazyLandingFaq hydrate-on-visible :entries="faqEntries" />
   </div>
 </template>

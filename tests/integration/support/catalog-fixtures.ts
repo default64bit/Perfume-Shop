@@ -56,7 +56,7 @@ export function useCatalogFixtures() {
   }, 30_000);
   beforeEach(async () => {
     await pool.query("ALTER TABLE perfumes DISABLE TRIGGER ALL");
-    for (const table of ["favorites", "perfume_images", "perfume_scent_notes", "perfume_size_prices", "perfumes"]) {
+    for (const table of ["faqs", "favorites", "perfume_images", "perfume_scent_notes", "perfume_size_prices", "perfumes"]) {
       await pool.query(`DELETE FROM ${table}`);
     }
     await pool.query("ALTER TABLE perfumes ENABLE TRIGGER ALL");
@@ -81,6 +81,14 @@ export function useCatalogFixtures() {
       await q(
         "INSERT INTO scent_notes (name_fa, name_en, image_media_object_id, image_alt_fa, image_alt_en) VALUES ($1,$2,$3,$4,$5) RETURNING id",
         [nameFa, nameEn, mediaId, withImage ? "alt-fa" : null, withImage ? "alt-en" : null],
+      )
+    )[0].id as string;
+  }
+  async function faq(position: number, n: string) {
+    return (
+      await q(
+        "INSERT INTO faqs (position, question_fa, question_en, answer_fa, answer_en) VALUES ($1,$2,$3,$4,$5) RETURNING id",
+        [position, `پرسش ${n}`, `Question ${n}`, `پاسخ ${n}`, `Answer ${n}`],
       )
     )[0].id as string;
   }
@@ -122,5 +130,5 @@ export function useCatalogFixtures() {
     return { id, slug };
   }
 
-  return { get db() { return db; }, q, media, brand, note, size, perfume };
+  return { get db() { return db; }, q, media, brand, note, size, perfume, faq };
 }
