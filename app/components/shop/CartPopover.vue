@@ -31,8 +31,8 @@ watch(() => route.fullPath, close);
 </script>
 
 <template>
-  <Popover v-model:open="isOpen">
-    <PopoverTrigger as-child>
+  <DropdownMenu v-model:open="isOpen">
+    <DropdownMenuTrigger as-child>
       <IconButton :label="t('nav.cart')" class="border-[3px] transition-all hover:border-foreground" :class="isOpen && 'z-20'">
         <IconShoppingBag aria-hidden="true" :size="20" />
         <span
@@ -43,8 +43,8 @@ watch(() => route.fullPath, close);
           {{ count }}
         </span>
       </IconButton>
-    </PopoverTrigger>
-    <PopoverContent
+    </DropdownMenuTrigger>
+    <DropdownMenuContent
       align="end"
       :side-offset="12"
       data-slot="cart-popover-panel"
@@ -62,6 +62,6 @@ watch(() => route.fullPath, close);
         <p class="font-medium">{{ t("cart.emptyTitle") }}</p>
         <p class="text-shop-muted text-sm">{{ t("cart.emptyBody") }}</p>
       </div>
-    </PopoverContent>
-  </Popover>
+    </DropdownMenuContent>
+  </DropdownMenu>
 </template>
