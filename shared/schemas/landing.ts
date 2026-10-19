@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MENU_LIMITS, menuEntrySchema } from "./catalog-menu";
 import { perfumeCardSchema } from "./perfume-card";
 
 /**
@@ -12,6 +13,12 @@ export type LandingSectionKey = (typeof LANDING_SECTIONS)[number];
 const placeholderData = z.object({});
 
 export const HERO_LIMIT = 10;
+/** Notes are ordered by localized name, so each locale carries its own ordered list. */
+export const notesDataSchema = z.object({
+  fa: z.array(menuEntrySchema).max(MENU_LIMITS.notes),
+  en: z.array(menuEntrySchema).max(MENU_LIMITS.notes),
+});
+
 export const heroDataSchema = z.object({ slides: z.array(perfumeCardSchema).max(HERO_LIMIT) });
 
 const envelope = <T extends z.ZodType>(data: T) =>
@@ -23,7 +30,7 @@ const envelope = <T extends z.ZodType>(data: T) =>
 export const landingFeedSchema = z.object({
   hero: envelope(heroDataSchema),
   popular: envelope(placeholderData),
-  notes: envelope(placeholderData),
+  notes: envelope(notesDataSchema),
   faq: envelope(placeholderData),
 });
 

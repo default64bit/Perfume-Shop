@@ -244,6 +244,10 @@
       "empty": "No perfumes to show yet.",
       "error": "We couldn't load the perfumes.",
       "retry": "Retry"
+    },
+    "notes": {
+      "title": "Choose a note",
+      "subline": "The impressions a perfume brings to mind"
     }
   }
 }

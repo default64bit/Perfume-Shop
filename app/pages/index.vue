@@ -3,7 +3,13 @@
 // prefetched on the server so every section that comes from it is in the shared-cached HTML.
 // Sections arrive ticket by ticket; the ones not built yet are simply absent, never placeholders.
 const landing = useLandingFeed();
+const { locale } = useI18n();
 const hero = computed(() => landing.section("hero"));
+// A failed section renders nothing; the Notes section also omits itself when empty.
+const notes = computed(() => {
+  const section = landing.section("notes");
+  return section.status === "ok" ? section.data[locale.value === "en" ? "en" : "fa"] : [];
+});
 </script>
 
 <template>
@@ -12,5 +18,6 @@ const hero = computed(() => landing.section("hero"));
     <LandingHero :slides="hero.status === 'ok' ? hero.data.slides : []" :status="hero.status" @retry="landing.retry()" />
     <!-- Below the fold: server-rendered, hydrated when scrolled into view. -->
     <LazyLandingWhyUs hydrate-on-visible />
+    <LazyLandingNotes hydrate-on-visible :notes="notes" />
   </div>
 </template>
