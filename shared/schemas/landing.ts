@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MENU_LIMITS, menuEntrySchema } from "./catalog-menu";
 import { perfumeCardSchema } from "./perfume-card";
+import { popularItemsSchema } from "./popular";
 
 /**
  * The aggregated public landing feed (landing spec, "Landing data loading"). Each section is an
@@ -11,9 +12,6 @@ export const LANDING_SECTIONS = ["hero", "popular", "notes", "faq"] as const;
 export type LandingSectionKey = (typeof LANDING_SECTIONS)[number];
 
 export const HERO_LIMIT = 10;
-/** Popular's own ticket replaces this placeholder with its real data schema. */
-const placeholderData = z.object({});
-
 /** Notes are ordered by localized name, so each locale carries its own ordered list. */
 export const notesDataSchema = z.object({
   fa: z.array(menuEntrySchema).max(MENU_LIMITS.notes),
@@ -35,7 +33,8 @@ const envelope = <T extends z.ZodType>(data: T) =>
 
 export const landingFeedSchema = z.object({
   hero: envelope(heroDataSchema),
-  popular: envelope(placeholderData),
+  /** The Women tab (the default); the other tabs load from the Popular endpoint. */
+  popular: envelope(popularItemsSchema),
   notes: envelope(notesDataSchema),
   faq: envelope(faqDataSchema),
 });

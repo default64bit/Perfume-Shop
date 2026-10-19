@@ -1,3 +1,4 @@
+import type { PopularFilter } from "~~/shared/schemas/popular";
 import { catalogLinks } from "~~/shared/utils/catalog-routes";
 import { localizedPath } from "~~/shared/utils/locale-path";
 
@@ -18,7 +19,8 @@ export function useShopRoutes() {
     shop: () => localePath("/shop"),
     /** Catalog URLs use the parameter names owned by catalog-browsing (locale-neutral). */
     shopGender: (gender: "women" | "men") => `${localePath("/shop")}?gender=${gender}`,
-    shopPopular: () => `${localePath("/shop")}?sort=popular`,
+    /** The Popular sort, optionally narrowed by a landing tab's single filter. */
+    shopPopular: (filter?: PopularFilter) => catalog.popular(filter),
     about: () => localePath("/about"),
     /** The FAQ is a landing-page anchor; there is no `/faq` route. */
     faq: () => {

@@ -5,7 +5,7 @@ import { getLandingFeed, type LandingSectionBuilders } from "../../../server/ser
 
 const ok = (): LandingSectionBuilders => ({
   hero: async () => ({ slides: [] }),
-  popular: async () => ({}),
+  popular: async () => ({ items: [] }),
   notes: async () => ({ fa: [], en: [] }),
   faq: async () => ({ entries: [] }),
 });
@@ -15,7 +15,7 @@ describe("getLandingFeed", () => {
     const feed = await getLandingFeed({ builders: ok(), log: vi.fn() });
     expect(landingFeedSchema.parse(feed)).toEqual({
       hero: { status: "ok", data: { slides: [] } },
-      popular: { status: "ok", data: {} },
+      popular: { status: "ok", data: { items: [] } },
       notes: { status: "ok", data: { fa: [], en: [] } },
       faq: { status: "ok", data: { entries: [] } },
     });

@@ -1,3 +1,4 @@
+import type { PopularFilter } from "../schemas/popular";
 import { localizedPath, type PathLocale } from "./locale-path";
 
 /**
@@ -10,6 +11,11 @@ export function catalogLinks(locale: PathLocale) {
     shop,
     brand: (id: string) => `${shop()}?brand=${encodeURIComponent(id)}`,
     note: (id: string) => `${shop()}?note=${encodeURIComponent(id)}`,
+    /** The Popular sort, optionally narrowed by one landing-tab filter. */
+    popular: (filter?: PopularFilter) => {
+      const extra = filter ? `&${filter.gender ? `gender=${filter.gender}` : `temperature=${filter.temperature}`}` : "";
+      return `${shop()}?sort=popular${extra}`;
+    },
     perfume: (slug: string) => localizedPath(`/perfume/${encodeURIComponent(slug)}`, locale),
   };
 }

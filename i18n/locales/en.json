@@ -251,6 +251,23 @@
     },
     "faq": {
       "title": "Questions"
+    },
+    "popular": {
+      "eyebrow": "Most popular",
+      "title": "Scents people keep opening",
+      "tabsLabel": "Popular perfumes by category",
+      "women": "Women",
+      "men": "Men",
+      "cold": "Cold",
+      "warm": "Warm",
+      "viewAll": "View all popular",
+      "empty": "No popular perfumes here yet.",
+      "error": "We couldn't load these perfumes.",
+      "retry": "Retry",
+      "fromPrice": "From {price} Toman",
+      "unavailable": "Unavailable",
+      "favorite": "Add {name} to favorites",
+      "loading": "Loading perfumes"
     }
   }
 }

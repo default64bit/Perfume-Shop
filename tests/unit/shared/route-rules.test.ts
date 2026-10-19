@@ -97,6 +97,12 @@ describe("apiCacheControlFor", () => {
     expect(rules["/api/v1/public/landing"]?.headers).toEqual({ "cache-control": PUBLIC_API_CACHE_CONTROL });
   });
 
+  it("shares the Popular tab feed publicly and nothing beside it", () => {
+    expect(apiCacheControlFor("/api/v1/catalog/popular?gender=men")).toBe(PUBLIC_API_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/catalog/popular/extra")).toBe(PRIVATE_CACHE_CONTROL);
+    expect(rules["/api/v1/catalog/popular"]?.headers).toEqual({ "cache-control": PUBLIC_API_CACHE_CONTROL });
+  });
+
   it("ignores non-v1 paths", () => {
     expect(apiCacheControlFor("/api/health/live")).toBeNull();
     expect(apiCacheControlFor("/api/v10/x")).toBeNull();

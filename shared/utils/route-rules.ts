@@ -43,6 +43,7 @@ export const PUBLIC_API_ALLOWLIST: readonly string[] = [
   "/api/v1/public/site-info",
   "/api/v1/catalog/menu",
   "/api/v1/public/landing",
+  "/api/v1/catalog/popular",
 ];
 
 /** Always private, even if a handler forgets to say so. */
