@@ -167,11 +167,6 @@ for (const { path, dir, lang } of LOCALES) {
 
     for (const [viewport, label] of [[DESKTOP, "desktop"], [MOBILE, "mobile"]] as const) {
       test(`keeps layout shift within the page budget (${label})`, async ({ page }) => {
-        // Known shell issue, not the landing: the shell server-renders the desktop header (87 px) and
-        // swaps to the 60 px mobile top bar at hydration, which moves <main> up by 27 px (CLS about
-        // 0.25 on a phone). The landing's own sections shift about 0.007. Remove this annotation when
-        // the shell stops swapping chrome after hydration.
-        test.fail(label === "mobile" && lang === "fa", "shell swaps desktop header for the mobile bar at hydration (CLS about 0.25)");
         await page.setViewportSize(viewport);
         await page.addInitScript(() => {
           (window as unknown as { __cls: number }).__cls = 0;

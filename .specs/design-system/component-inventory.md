@@ -169,7 +169,7 @@ Figma defects or omissions the shell resolves by inference; ids refer to the Fig
 | L1 | Landing: Figma lacks Pause/Play, carousel/empty/error/unavailable/reduced-motion states, suggestion panel, Popular "View all" | Completed from the closest shop patterns and tokens; behavior per `.specs/landing/spec.md` |
 | L2 | Landing: Figma "Why pick us" is three plain numbered cards | Replaced by the owner-chosen "Arches" panels |
 | L3 | Landing: Figma shows the hero "From" pill on one arch only | Always visible on every slide |
-| L4 | Reka Tabs generate ids that differ between server and client in this app, leaving aria-labelledby/aria-controls dangling | Landing uses `ShopTabs` with fixed ids; the same Reka id mismatch also shows as dev warnings in the shell's dropdown/popover triggers |
+| L4 | Reka Tabs generated ids differed between server and client, leaving aria-labelledby/aria-controls dangling | Landing uses `ShopTabs` with fixed ids. Root cause (server-only `onServerPrefetch` registration) is fixed in the shell, so Reka Tabs are usable again if wanted |
 | L5 | Unavailable dimming (opacity on the whole row/card) failed WCAG contrast in the search panel | Dim only the picture; text keeps full contrast (hero, Popular, search) |
 
 Open design items for the owner (recorded, not blocking): Figma `line` borders give 1.17:1

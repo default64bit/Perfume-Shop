@@ -39,17 +39,25 @@ The storefront MUST use one Nuxt layout, `default`, composed of: a skip-to-conte
 
 ### Requirement: Breakpoint and gated rendering
 
-The shell has one breakpoint, `lg` (1024 px). At `lg` and above the desktop `SiteHeader` renders; below `lg` the `MobileTopBar` and `MobileTabBar` render. The inactive set MUST NOT be rendered (gated by a viewport-aware condition, not duplicated and hidden with CSS), so only one set of landmarks, navs and focus targets exists at any time. There is no tablet layout. The header and the bars appear on every storefront page, checkout included.
+The shell has one breakpoint, `lg` (1024 px). At `lg` and above the desktop `SiteHeader` is shown; below `lg` the `MobileTopBar` and `MobileTabBar` are shown. There is no tablet layout. The header and the bars appear on every storefront page, checkout included.
+
+Because SEO pages are shared-cached and their HTML is identical for every visitor, the server cannot know the viewport. The server HTML therefore contains **both** chrome sets, and CSS (`max-lg:hidden` on the desktop header, `lg:hidden` on the mobile bars) shows exactly the right one from the first paint; the hidden set is `display: none`, so it is outside the accessibility tree and focus order. The first client render is identical to the server HTML (the hide classes are static), and once the app has hydrated the layout removes the set that does not match the viewport, so from then on the DOM holds one set of landmarks, navs and focus targets. This supersedes the earlier rule that the inactive set must never be rendered: that rule could not be met on a shared-cached page without either showing the wrong chrome to phones until hydration or shifting the page when the client swapped it.
 
 #### Scenario: Crossing the breakpoint
 
-- **WHEN** the viewport width crosses 1024 px
+- **WHEN** the viewport width crosses 1024 px after hydration
 - **THEN** the shell swaps between the desktop header and the mobile bars, and the DOM never contains both sets
 
 #### Scenario: First paint on cached HTML
 
-- **WHEN** a cached SEO page is delivered to a phone-sized viewport
-- **THEN** the shell shows no mixed or duplicated chrome before hydration, and the shell contributes 0 to CLS
+- **WHEN** a cached SEO page is delivered to a phone-sized or a desktop-sized viewport
+- **THEN** only that viewport's chrome is visible before hydration, nothing is repositioned when the other set is removed, and the shell contributes no layout shift
+
+#### Scenario: Hydration agrees with the server
+
+- **WHEN** a storefront page hydrates
+- **THEN** generated ids (for example Reka trigger ids) match between the server HTML and the client, and no hydration mismatch is reported
+- **AND** a composable registers `onServerPrefetch` unconditionally (never behind `import.meta.server`), because Vue's `useId()` adds an id-path segment for every component that has a server-prefetch hook, so a server-only registration makes the component and its descendants generate different ids on the server
 
 ### Requirement: Rendering mode and cache invariants for shell data
 

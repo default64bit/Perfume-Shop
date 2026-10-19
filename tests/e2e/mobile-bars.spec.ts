@@ -13,7 +13,8 @@ for (const path of ["/", "/en"]) {
       await expect(page.locator('[data-slot="mobile-top-bar"]')).toHaveCount(1);
       await expect(page.locator('[data-slot="mobile-tab-bar"]')).toHaveCount(1);
       await expect(page.locator('[data-slot="site-header"]')).toHaveCount(0);
-      await expect(page.locator("header")).toHaveCount(1);
+      // The page banner landmark (section headings inside the landing are not landmarks).
+      await expect(page.getByRole("banner")).toHaveCount(1);
     });
 
     test("the switches are in the footer, not the top bar, and work from the keyboard", async ({ page }) => {

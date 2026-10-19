@@ -18,7 +18,12 @@ export function useLandingFeed() {
     retry: false,
     refetchOnWindowFocus: false,
   });
-  if (import.meta.server) onServerPrefetch(() => query.suspense().then(() => undefined));
+  // Registered on the server AND the client (it never runs on the client): Vue's useId() adds a path
+  // segment to every component with a server-prefetch hook, so a server-only registration makes this
+  // component and its descendants generate different ids than the client (hydration id mismatches).
+  onServerPrefetch(async () => {
+    await query.suspense();
+  });
 
   // `pending` only exists on the client while the first request is in flight (client-side
   // navigation); on a server-rendered visit the data is already there.
