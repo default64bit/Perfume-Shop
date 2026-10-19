@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { toast } from "vue-sonner";
+
 // The fixed landing page (landing spec): hero, search, Popular, Why us, Notes, FAQ. The feed is
 // prefetched on the server so every section that comes from it is in the shared-cached HTML.
 // Sections arrive ticket by ticket; the ones not built yet are simply absent, never placeholders.
@@ -8,7 +10,9 @@ const hero = computed(() => landing.section("hero"));
 // A failed section renders nothing; Notes and FAQ also omit themselves when empty.
 const notes = computed(() => {
   const section = landing.section("notes");
-  return section.status === "ok" ? section.data[locale.value === "en" ? "en" : "fa"] : [];
+  return section.status === "ok"
+    ? section.data[locale.value === "en" ? "en" : "fa"]
+    : [];
 });
 // The Women tab comes with the feed; null (a failed section) makes the section fetch it itself.
 const popularInitial = computed(() => {
@@ -19,12 +23,20 @@ const faqEntries = computed(() => {
   const section = landing.section("faq");
   return section.status === "ok" ? section.data.entries : [];
 });
+
+toast.success("Hello", { duration: 100_000 });
+onMounted(() => {
+});
 </script>
 
 <template>
   <div data-page="landing">
     <!-- Above the fold: rendered and hydrated with the page. Its headline is the page's h1. -->
-    <LandingHero :slides="hero.status === 'ok' ? hero.data.slides : []" :status="hero.status" @retry="landing.retry()" />
+    <LandingHero
+      :slides="hero.status === 'ok' ? hero.data.slides : []"
+      :status="hero.status"
+      @retry="landing.retry()"
+    />
     <!-- Below the fold: server-rendered, hydrated when scrolled into view. -->
     <!-- A real GET form, so it works before hydration; it hydrates as soon as it is visible. -->
     <LazyLandingSearch hydrate-on-visible />
