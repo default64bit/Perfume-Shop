@@ -26,6 +26,7 @@ export async function perfumeCards(db: Executor, ids: string[], mediaBaseUrl: st
     const price = prices.get(id);
     if (!row?.slug || !image?.objectKey || !image.width || !image.height || price === undefined) continue;
     cards.push({
+      id: row.id,
       slug: row.slug,
       name: { fa: row.nameFa ?? row.nameEn ?? "", en: row.nameEn ?? row.nameFa ?? "" },
       image: {

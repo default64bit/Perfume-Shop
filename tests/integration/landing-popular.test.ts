@@ -72,6 +72,6 @@ dbSuite("landing Popular tab", () => {
   it("shows a published unavailable perfume flagged, with its lowest enabled price", async () => {
     const p = await fx.perfume({ brandId, availability: "unavailable", prices: [[sizeId, 310_000]] });
     const [item] = (await tab(ranking([p.id]), { gender: "women" })).items;
-    expect(item).toMatchObject({ slug: p.slug, unavailable: true, fromPriceToman: 310_000 });
+    expect(item).toMatchObject({ id: p.id, slug: p.slug, unavailable: true, fromPriceToman: 310_000 });
   });
 });

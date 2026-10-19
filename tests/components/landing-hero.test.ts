@@ -6,6 +6,7 @@ import type { PerfumeCard } from "~~/shared/schemas/perfume-card";
 
 const cards = (count: number) => Array.from({ length: count }, (_, i) => card(i + 1));
 const card = (n: number, over: Partial<PerfumeCard> = {}): PerfumeCard => ({
+  id: `id-${n}`,
   slug: `scent-${n}`,
   name: { fa: `عطر ${n}`, en: `Scent ${n}` },
   image: { url: `https://media.test/p${n}.webp`, alt: { fa: `تصویر ${n}`, en: `Photo ${n}` }, width: 600, height: 800 },

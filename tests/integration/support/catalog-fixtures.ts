@@ -61,6 +61,7 @@ export function useCatalogFixtures() {
     }
     await pool.query("ALTER TABLE perfumes ENABLE TRIGGER ALL");
     await pool.query("DELETE FROM perfume_slugs");
+    await pool.query("DELETE FROM users");
     for (const table of ["brands", "scent_notes", "bottle_sizes", "media_objects"]) await pool.query(`DELETE FROM ${table}`);
   });
 
@@ -91,6 +92,12 @@ export function useCatalogFixtures() {
         [position, `پرسش ${n}`, `Question ${n}`, `پاسخ ${n}`, `Answer ${n}`],
       )
     )[0].id as string;
+  }
+  let phoneCounter = 0;
+  async function user(status: "active" | "disabled" = "active") {
+    phoneCounter += 1;
+    const phone = `+98912${String(1000000 + phoneCounter).slice(-7)}`;
+    return (await q("INSERT INTO users (phone_e164, phone_verified_at, status) VALUES ($1, now(), $2) RETURNING id", [phone, status]))[0].id as string;
   }
   async function size(ml: number, enabled: boolean) {
     return (await q("INSERT INTO bottle_sizes (size_ml, enabled) VALUES ($1,$2) RETURNING id", [ml, enabled]))[0].id as string;
@@ -130,5 +137,5 @@ export function useCatalogFixtures() {
     return { id, slug };
   }
 
-  return { get db() { return db; }, q, media, brand, note, size, perfume, faq };
+  return { get db() { return db; }, q, media, brand, note, size, perfume, faq, user };
 }

@@ -266,8 +266,9 @@
       "retry": "Retry",
       "fromPrice": "From {price} Toman",
       "unavailable": "Unavailable",
-      "favorite": "Add {name} to favorites",
-      "loading": "Loading perfumes"
+      "favorite": "Favorite {name}",
+      "loading": "Loading perfumes",
+      "favoriteFailed": "We couldn't update your favorites. Please try again."
     }
   }
 }

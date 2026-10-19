@@ -4,8 +4,10 @@ import type { PerfumeCard } from "~~/shared/schemas/perfume-card";
 import { formatToman } from "~~/shared/utils/mega-menu";
 
 // One Popular card: image, name, "From" price (or an Unavailable label) and a favorite heart. The
-// whole card links to the perfume page; the heart sits above that link. Rank 1 is the large card.
-defineProps<{ perfume: PerfumeCard; large?: boolean }>();
+// whole card links to the perfume page; the heart sits above that link and reports its toggle to the
+// section, which owns the favorites state. Rank 1 is the large card.
+defineProps<{ perfume: PerfumeCard; large?: boolean; favorited?: boolean }>();
+defineEmits<{ toggle: [] }>();
 
 const { t, locale } = useI18n();
 const routes = useShopRoutes();
@@ -43,16 +45,15 @@ const altOf = (card: PerfumeCard) => (locale.value === "en" ? card.image.alt.en 
         </span>
       </span>
     </NuxtLink>
-    <!-- Favorites arrive with their own ticket (guest sign-in resume and the favorites lookup); until
-         then the heart is shown but inert. -->
     <button
       data-slot="favorite"
       type="button"
-      aria-disabled="true"
+      :aria-pressed="favorited ? 'true' : 'false'"
       :aria-label="t('landing.popular.favorite', { name: nameOf(perfume.name) })"
       class="bg-shop-surface/90 text-shop-ink rounded-shop-pill focus-visible:ring-shop-ring absolute end-5 top-5 grid size-8 place-items-center outline-none focus-visible:ring-2"
+      @click="$emit('toggle')"
     >
-      <IconHeart aria-hidden="true" class="size-4" />
+      <IconHeart aria-hidden="true" class="size-4" :class="favorited ? 'fill-current' : ''" />
     </button>
   </article>
 </template>

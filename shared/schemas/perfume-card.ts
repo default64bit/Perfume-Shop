@@ -4,6 +4,8 @@ const bilingual = z.object({ fa: z.string(), en: z.string() });
 
 /** A perfume as shown on a storefront card: complete or not shown at all. */
 export const perfumeCardSchema = z.object({
+  /** Stable identifier (slugs can be renamed); favorites and other actions address the perfume by it. */
+  id: z.string(),
   slug: z.string(),
   name: bilingual,
   image: z.object({

@@ -7,6 +7,7 @@ import type { PerfumeCard } from "~~/shared/schemas/perfume-card";
 import type { PopularItems } from "~~/shared/schemas/popular";
 
 const card = (slug: string, over: Partial<PerfumeCard> = {}): PerfumeCard => ({
+  id: `id-${slug}`,
   slug,
   name: { fa: `عطر ${slug}`, en: `Scent ${slug}` },
   image: { url: `https://media.test/${slug}.webp`, alt: { fa: `تصویر ${slug}`, en: `Photo ${slug}` }, width: 600, height: 800 },

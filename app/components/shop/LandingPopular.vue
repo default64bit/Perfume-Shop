@@ -32,6 +32,7 @@ const prefetch = (tab: PopularTab) =>
 
 const perfumes = computed(() => query.data.value?.items ?? []);
 const isLoading = computed(() => query.isPending.value && !query.isError.value);
+const { isFavorite, toggle } = useFavorites(computed(() => perfumes.value.map((perfume) => perfume.id)));
 const viewAllHref = computed(() => routes.shopPopular(tabFilter(active.value)));
 </script>
 
@@ -81,7 +82,14 @@ const viewAllHref = computed(() => routes.shopPopular(tabFilter(active.value)));
           {{ t("landing.popular.empty") }}
         </p>
         <div v-else class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-[1fr_1.5fr_1fr_1fr]">
-          <PopularCard v-for="(perfume, index) in perfumes" :key="perfume.slug" :perfume="perfume" :large="index === 0" />
+          <PopularCard
+            v-for="(perfume, index) in perfumes"
+            :key="perfume.slug"
+            :perfume="perfume"
+            :large="index === 0"
+            :favorited="isFavorite(perfume.id)"
+            @toggle="toggle(perfume.id)"
+          />
         </div>
       </TabsContent>
     </Tabs>
