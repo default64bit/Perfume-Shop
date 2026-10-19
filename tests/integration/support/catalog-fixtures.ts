@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import * as schema from "../../../server/database/schema";
+import { normalizeSearchText } from "../../../shared/utils/search-normalize";
 
 /**
  * Real-PostgreSQL catalog fixtures for read-model contracts. `useCatalogFixtures` registers the
@@ -24,6 +25,9 @@ export interface PerfumeOptions {
   image?: boolean;
   prices?: Array<[string, number]>;
   name?: string;
+  nameFa?: string;
+  nameEn?: string;
+  occasions?: string[];
   publishedAt?: Date;
 }
 
@@ -56,13 +60,13 @@ export function useCatalogFixtures() {
   }, 30_000);
   beforeEach(async () => {
     await pool.query("ALTER TABLE perfumes DISABLE TRIGGER ALL");
-    for (const table of ["faqs", "favorites", "perfume_images", "perfume_scent_notes", "perfume_size_prices", "perfumes"]) {
+    for (const table of ["faqs", "favorites", "perfume_images", "perfume_occasions", "perfume_scent_notes", "perfume_size_prices", "perfumes"]) {
       await pool.query(`DELETE FROM ${table}`);
     }
     await pool.query("ALTER TABLE perfumes ENABLE TRIGGER ALL");
     await pool.query("DELETE FROM perfume_slugs");
     await pool.query("DELETE FROM users");
-    for (const table of ["brands", "scent_notes", "bottle_sizes", "media_objects"]) await pool.query(`DELETE FROM ${table}`);
+    for (const table of ["brands", "scent_notes", "occasions", "bottle_sizes", "media_objects"]) await pool.query(`DELETE FROM ${table}`);
   });
 
   async function media(key: string, w = 400, h = 300) {
@@ -74,14 +78,16 @@ export function useCatalogFixtures() {
     )[0].id as string;
   }
   async function brand(nameEn: string, nameFa: string | null = null) {
-    return (await q("INSERT INTO brands (name_en, name_fa) VALUES ($1,$2) RETURNING id", [nameEn, nameFa]))[0].id as string;
+    return (
+      await q("INSERT INTO brands (name_en, name_fa, search_text) VALUES ($1,$2,$3) RETURNING id", [nameEn, nameFa, normalizeSearchText(`${nameEn} ${nameFa ?? ""}`)])
+    )[0].id as string;
   }
   async function note(nameEn: string, nameFa: string, withImage = false) {
     const mediaId = withImage ? await media(`notes/${nameEn}.webp`, 200, 200) : null;
     return (
       await q(
-        "INSERT INTO scent_notes (name_fa, name_en, image_media_object_id, image_alt_fa, image_alt_en) VALUES ($1,$2,$3,$4,$5) RETURNING id",
-        [nameFa, nameEn, mediaId, withImage ? "alt-fa" : null, withImage ? "alt-en" : null],
+        "INSERT INTO scent_notes (name_fa, name_en, image_media_object_id, image_alt_fa, image_alt_en, search_text) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
+        [nameFa, nameEn, mediaId, withImage ? "alt-fa" : null, withImage ? "alt-en" : null, normalizeSearchText(`${nameEn} ${nameFa}`)],
       )
     )[0].id as string;
   }
@@ -91,6 +97,11 @@ export function useCatalogFixtures() {
         "INSERT INTO faqs (position, question_fa, question_en, answer_fa, answer_en) VALUES ($1,$2,$3,$4,$5) RETURNING id",
         [position, `پرسش ${n}`, `Question ${n}`, `پاسخ ${n}`, `Answer ${n}`],
       )
+    )[0].id as string;
+  }
+  async function occasion(nameEn: string, nameFa: string) {
+    return (
+      await q("INSERT INTO occasions (name_en, name_fa, search_text) VALUES ($1,$2,$3) RETURNING id", [nameEn, nameFa, normalizeSearchText(`${nameEn} ${nameFa}`)])
     )[0].id as string;
   }
   let phoneCounter = 0;
@@ -106,16 +117,19 @@ export function useCatalogFixtures() {
     slugCounter += 1;
     const slug = `perfume-${slugCounter}`;
     const status = options.status ?? "published";
+    const nameFa = options.nameFa ?? `${options.name ?? "P"}-fa`;
+    const nameEn = options.nameEn ?? `${options.name ?? "P"}-en`;
     const id = (
       await q(
-        "INSERT INTO perfumes (brand_id, name_fa, name_en, description_fa, description_en, gender, temperature, availability) VALUES ($1,$2,$3,'d','d',$4,$5,$6) RETURNING id",
+        "INSERT INTO perfumes (brand_id, name_fa, name_en, description_fa, description_en, gender, temperature, availability, search_text) VALUES ($1,$2,$3,'d','d',$4,$5,$6,$7) RETURNING id",
         [
           options.brandId,
-          `${options.name ?? "P"}-fa`,
-          `${options.name ?? "P"}-en`,
+          nameFa,
+          nameEn,
           options.gender ?? "both",
           options.temperature ?? "warm",
           options.availability ?? "available",
+          normalizeSearchText(`${nameFa} ${nameEn}`),
         ],
       )
     )[0].id as string;
@@ -127,6 +141,7 @@ export function useCatalogFixtures() {
       status === "published" ? (options.publishedAt ?? new Date()) : null,
     ]);
     for (const noteId of options.notes ?? []) await q("INSERT INTO perfume_scent_notes (perfume_id, scent_note_id) VALUES ($1,$2)", [id, noteId]);
+    for (const occasionId of options.occasions ?? []) await q("INSERT INTO perfume_occasions (perfume_id, occasion_id) VALUES ($1,$2)", [id, occasionId]);
     if (options.image !== false) {
       const mediaId = await media(`perfumes/${slug}.webp`, 600, 800);
       await q("INSERT INTO perfume_images (perfume_id, media_object_id, alt_fa, alt_en, position, is_primary) VALUES ($1,$2,'a-fa','a-en',0,true)", [id, mediaId]);
@@ -137,5 +152,5 @@ export function useCatalogFixtures() {
     return { id, slug };
   }
 
-  return { get db() { return db; }, q, media, brand, note, size, perfume, faq, user };
+  return { get db() { return db; }, q, media, brand, note, size, perfume, faq, user, occasion };
 }

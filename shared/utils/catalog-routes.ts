@@ -11,6 +11,8 @@ export function catalogLinks(locale: PathLocale) {
     shop,
     brand: (id: string) => `${shop()}?brand=${encodeURIComponent(id)}`,
     note: (id: string) => `${shop()}?note=${encodeURIComponent(id)}`,
+    /** The catalog results for a search text (the raw text, encoded; normalized only server-side). */
+    search: (q: string) => `${shop()}?q=${encodeURIComponent(q)}`,
     /** The Popular sort, optionally narrowed by one landing-tab filter. */
     popular: (filter?: PopularFilter) => {
       const extra = filter ? `&${filter.gender ? `gender=${filter.gender}` : `temperature=${filter.temperature}`}` : "";

@@ -26,6 +26,8 @@ const faqEntries = computed(() => {
     <!-- Above the fold: rendered and hydrated with the page. Its headline is the page's h1. -->
     <LandingHero :slides="hero.status === 'ok' ? hero.data.slides : []" :status="hero.status" @retry="landing.retry()" />
     <!-- Below the fold: server-rendered, hydrated when scrolled into view. -->
+    <!-- A real GET form, so it works before hydration; it hydrates as soon as it is visible. -->
+    <LazyLandingSearch hydrate-on-visible />
     <LazyLandingPopular hydrate-on-visible :initial="popularInitial" />
     <LazyLandingWhyUs hydrate-on-visible />
     <LazyLandingNotes hydrate-on-visible :notes="notes" />

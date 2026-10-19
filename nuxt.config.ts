@@ -51,6 +51,9 @@ export default defineNuxtConfig({
     // so ordinary page loads, assets and the session read are never throttled.
     "/**": { security: { rateLimiter: false } },
     "/api/v1/auth/otp/**": { security: { rateLimiter: { tokensPerInterval: 20, interval: 60_000 } } },
+    // Suggestions are read as the shopper types (one request per debounced pause), so the per-IP
+    // limit is generous but bounded.
+    "/api/v1/catalog/search-suggestions": { security: { rateLimiter: { tokensPerInterval: 120, interval: 60_000 } } },
   },
 
   hooks: {

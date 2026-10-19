@@ -269,6 +269,22 @@
       "favorite": "Favorite {name}",
       "loading": "Loading perfumes",
       "favoriteFailed": "We couldn't update your favorites. Please try again."
+    },
+    "search": {
+      "label": "Search perfumes, brands and notes",
+      "placeholder": "Search perfumes, brands, and notes",
+      "submit": "Search",
+      "perfumes": "Perfumes",
+      "brands": "Brands",
+      "notes": "Notes",
+      "seeAll": "See all results for “{query}”",
+      "noMatches": "No matches for “{query}”",
+      "loading": "Searching…",
+      "error": "We couldn't load suggestions.",
+      "retry": "Retry",
+      "resultCount": "{count} suggestions available",
+      "fromPrice": "From {price} Toman",
+      "unavailable": "Unavailable"
     }
   }
 }
