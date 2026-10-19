@@ -58,8 +58,19 @@ const railIndex = computed(() => MEGA_PANELS.indexOf(activePanel.value));
 
 function onRailKey(event: KeyboardEvent) {
   const action = railKeyAction(event.key, dir.value, railIndex.value);
-  if (!action) return;
+  if (!action) {
+    // The inline-start arrow does nothing in the rail; swallow it so the navigation menu's own handling
+    // (which ignores direction) cannot move focus out of the rail.
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    return;
+  }
   event.preventDefault();
+  // The rail owns these keys: letting them bubble to the navigation menu's content would let its own
+  // arrow-key focus handling move focus as well (it landed on the "View the shop" link).
+  event.stopPropagation();
   if (action.type === "move") {
     activePanel.value = MEGA_PANELS[action.index]!;
     nextTick(() => railEl.value?.querySelectorAll<HTMLElement>("button").item(action.index)?.focus());

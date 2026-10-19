@@ -1,4 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./support/test";
+import { gotoHydrated } from "./support/page";
 import dotenv from "dotenv";
 import pg from "pg";
 
@@ -31,7 +33,7 @@ test.afterAll(cleanup);
 
 async function openDialog(page: Page, path: string, mobile: boolean) {
   await page.setViewportSize(mobile ? { width: 375, height: 800 } : { width: 1280, height: 800 });
-  await page.goto(path);
+  await gotoHydrated(page, path);
   await page.evaluate((cart) => localStorage.setItem("cart", cart), CART);
   const opener = mobile ? page.locator('[data-slot="mobile-tab-bar"] button') : page.locator('[data-slot="auth-slot"] button');
   await expect(opener).toBeVisible();
@@ -159,8 +161,22 @@ test("sign in, open the avatar menu from the keyboard, then sign out without a r
   await expect(menu).toHaveCount(0);
   await expect(avatar).toBeFocused();
 
+  // Sign out asks first: Cancel keeps the session, and focus goes back to the avatar.
   await page.keyboard.press("Enter");
   await page.getByRole("menuitem", { name: "Sign out" }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toBeVisible();
+  await expect(confirm.getByText("Sign out?")).toBeVisible();
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(avatar).toBeVisible();
+  expect(await page.evaluate(() => fetch("/api/v1/auth/session").then((r) => r.json()))).toMatchObject({ loggedIn: true });
+
+  await avatar.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Sign out" }).click();
   await expect(page.locator('[data-slot="auth-slot"] button').filter({ hasText: /Login/ })).toBeVisible();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: /signed out/i })).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true);
@@ -183,6 +199,27 @@ test("the menu mirrors in RTL and still opens", async ({ page }) => {
   await expect(page.getByRole("menu")).toBeVisible();
 });
 
+test("signing out in Persian asks for confirmation, then ends the session and says so", async ({ page }) => {
+  await signIn(page, "/");
+  await page.getByRole("button", { name: /Continue|ادامه/ }).click();
+  const avatar = page.getByRole("button", { name: /منوی حساب/ });
+  await expect(avatar).toBeVisible();
+  await avatar.click();
+  await page.getByRole("menuitem", { name: "خروج" }).click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toBeVisible();
+  await expect(confirm).toHaveCSS("direction", "rtl");
+  await expect(confirm.getByText("از حساب خارج می\u200cشوید؟")).toBeVisible();
+  await confirm.getByRole("button", { name: "انصراف" }).click();
+  await expect(confirm).toHaveCount(0);
+  await avatar.click();
+  await page.getByRole("menuitem", { name: "خروج" }).click();
+  await confirm.getByRole("button", { name: "خروج" }).click();
+  await expect(page.locator('[data-slot="auth-slot"] button').filter({ hasText: /ورود/ })).toBeVisible();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "از حساب خود خارج شدید." })).toBeVisible();
+  expect(await page.evaluate(() => fetch("/api/v1/auth/session").then((r) => r.json()))).toEqual({ loggedIn: false });
+});
+
 async function signInOnPage(page: Page) {
   const form = page.locator("main form");
   await form.locator("input[type=tel]").fill(PHONE_INPUT);
@@ -193,8 +230,9 @@ async function signInOnPage(page: Page) {
 
 test.describe("deep link sign-in", () => {
   test("a guest opening /en/profile is sent to /en/sign-in and lands back after signing in", async ({ page }) => {
-    await page.goto("/en/profile");
-    await expect(page).toHaveURL(/\/en\/sign-in\?redirect=%2Fen%2Fprofile$/);
+    await gotoHydrated(page, "/en/profile");
+    // The server redirects with %2F; after hydration the router shows the slashes unencoded.
+    await expect(page).toHaveURL(/\/en\/sign-in\?redirect=(%2F|\/)en(%2F|\/)profile$/);
     await expect(page.locator("main form")).toBeVisible();
     await page.evaluate((cart) => localStorage.setItem("cart", cart), CART);
     await signInOnPage(page);
@@ -203,7 +241,7 @@ test.describe("deep link sign-in", () => {
   });
 
   test("open-redirect attempts land on the home page", async ({ page }) => {
-    await page.goto("/en/sign-in?redirect=%2F%2Fevil.example");
+    await gotoHydrated(page, "/en/sign-in?redirect=%2F%2Fevil.example");
     await signInOnPage(page);
     await expect(page).toHaveURL(/\/en\/?$/);
   });
@@ -220,19 +258,20 @@ test.describe("sign-in intent", () => {
     page.evaluate(() =>
       sessionStorage.setItem(
         "sign-in-intent",
-        JSON.stringify({ kind: "favorite", payload: { perfumeId: "p1" }, returnPath: "/en/shop", createdAt: Date.now() }),
+        JSON.stringify({ kind: "favorite", payload: { perfumeId: "p1" }, returnPath: "/en", createdAt: Date.now() }),
       ),
     );
 
   test("a favorite intent shows its context, runs once after sign-in and is then gone", async ({ page }) => {
-    await page.goto("/en/sign-in");
+    await gotoHydrated(page, "/en/sign-in");
     await seed(page);
     await page.reload();
     await expect(page.locator('[data-slot="intent-context"]')).toBeVisible();
     await signInOnPage(page);
-    // No favorites feature is registered yet, so the intent is dropped with an explanation, once.
+    // The favorite handler refuses a malformed perfume id, so the intent is dropped with an explanation,
+    // once. (The return path is an existing page: a 404 would replace the app, toaster included.)
     await expect(page.getByText(/couldn't finish that action/i)).toBeVisible();
-    await expect(page).toHaveURL(/\/en\/shop$/);
+    await expect(page).toHaveURL(/\/en\/?$/);
     expect(await page.evaluate(() => sessionStorage.getItem("sign-in-intent"))).toBeNull();
   });
 });

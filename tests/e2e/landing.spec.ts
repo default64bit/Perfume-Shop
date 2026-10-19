@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./support/test";
 import dotenv from "dotenv";
 import pg from "pg";
 import { MEDIA_ORIGIN, seedLandingData, type LandingSeed } from "./support/landing-seed";

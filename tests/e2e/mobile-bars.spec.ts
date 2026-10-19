@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { gotoHydrated } from "./support/page";
 
 const MOBILE = { width: 390, height: 844 };
 
@@ -9,7 +10,7 @@ for (const path of ["/", "/en"]) {
     });
 
     test("only the mobile set is in the DOM", async ({ page }) => {
-      await page.goto(path);
+      await gotoHydrated(page, path);
       await expect(page.locator('[data-slot="mobile-top-bar"]')).toHaveCount(1);
       await expect(page.locator('[data-slot="mobile-tab-bar"]')).toHaveCount(1);
       await expect(page.locator('[data-slot="site-header"]')).toHaveCount(0);
@@ -18,7 +19,7 @@ for (const path of ["/", "/en"]) {
     });
 
     test("the switches are in the footer, not the top bar, and work from the keyboard", async ({ page }) => {
-      await page.goto(path);
+      await gotoHydrated(page, path);
       const bar = page.locator('[data-slot="mobile-top-bar"]');
       await expect(bar.locator('[data-slot="appearance-switch"], [data-slot="language-switch-trigger"]')).toHaveCount(0);
       const footer = page.locator('[data-slot="site-footer"]');
@@ -34,7 +35,7 @@ for (const path of ["/", "/en"]) {
     });
 
     test("tab order mirrors in RTL and Login opens the dialog, focus returning to the tab", async ({ page }) => {
-      await page.goto(path);
+      await gotoHydrated(page, path);
       const tabs = page.locator('[data-slot="mobile-tab-bar"] > *');
       await expect(tabs).toHaveCount(4);
       const xs = await tabs.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().x));
@@ -48,7 +49,7 @@ for (const path of ["/", "/en"]) {
     });
 
     test("tabs link to the reserved routes and unbuilt pages answer the normal 404", async ({ page }) => {
-      await page.goto(path);
+      await gotoHydrated(page, path);
       await expect(page.locator('[data-slot="mobile-tab-bar"]')).toHaveCount(1);
       const hrefs = await page.locator('[data-slot="mobile-tab-bar"] a').evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
       const prefix = path === "/en" ? "/en" : "";
@@ -61,7 +62,7 @@ for (const path of ["/", "/en"]) {
     });
 
     test("the tab bar never covers page content", async ({ page }) => {
-      await page.goto(path);
+      await gotoHydrated(page, path);
       const bar = await page.locator('[data-slot="mobile-tab-bar"]').boundingBox();
       const main = page.locator("main");
       const padding = await main.evaluate((node) => parseFloat(getComputedStyle(node).paddingBottom));

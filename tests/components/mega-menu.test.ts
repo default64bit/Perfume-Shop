@@ -92,6 +92,25 @@ describe("shop mega menu", () => {
     expect(document.activeElement).toBe(rail()[1]);
   });
 
+  it("keeps keys it handles inside the rail, so the navigation menu's own arrow handling cannot move focus too", async () => {
+    const w = await mount();
+    await open(w);
+    const rail = () => Array.from(document.querySelectorAll<HTMLElement>('[data-slot="mega-rail"] button'));
+    const reached: string[] = [];
+    const spy = (event: Event) => reached.push((event as KeyboardEvent).key);
+    document.addEventListener("keydown", spy);
+    try {
+      rail()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      rail()[1]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+      // Both horizontal arrows too: the inline-start one is a no-op for the rail and must stay one.
+      rail()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+      rail()[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+      expect(reached).toEqual([]);
+    } finally {
+      document.removeEventListener("keydown", spy);
+    }
+  });
+
   it("shows a per-panel empty message when there is no data", async () => {
     payload = { brands: [], notes: [], popular: [] };
     const w = await mount();

@@ -5,14 +5,16 @@ import {
   PRIVATE_CACHE_CONTROL,
   PUBLIC_API_CACHE_CONTROL,
   apiCacheControlFor,
+  isPrivatePagePath,
   isSharedCachedPagePath,
 } from "../../../shared/utils/route-rules";
+import { isAdminAddress } from "../../../shared/utils/admin-access";
 import { applyHttpPolicy } from "../../../server/utils/http-policy";
 import { attachRequestId } from "../../../server/utils/request-id";
 
 function appWith(handler: Parameters<typeof eventHandler>[0]) {
   const app = createApp({
-    onBeforeResponse: (event) => applyHttpPolicy(event, { apiCacheControlFor, isSharedCachedPagePath }),
+    onBeforeResponse: (event) => applyHttpPolicy(event, { apiCacheControlFor, isSharedCachedPagePath, isPrivatePagePath: (path) => isPrivatePagePath(path) || isAdminAddress(path) }),
   });
   app.use(eventHandler((event) => {
     attachRequestId(event);
@@ -20,6 +22,41 @@ function appWith(handler: Parameters<typeof eventHandler>[0]) {
   }));
   return toWebHandler(app);
 }
+
+describe("http policy for private pages", () => {
+  it("forces private, no-store on a private page whose renderer set no-cache (the admin 404 case)", async () => {
+    const res = await appWith((event) => {
+      setResponseStatus(event, 404);
+      setResponseHeader(event, "cache-control", "no-cache");
+      return "not found";
+    })(new Request("http://x/en/admin/products"));
+    expect(res.status).toBe(404);
+    expect(res.headers.get("cache-control")).toBe(PRIVATE_CACHE_CONTROL);
+  });
+
+  it("covers every private page class in both locales", async () => {
+    for (const path of ["/cart", "/en/checkout/pay", "/profile", "/en/profile/wallet", "/sign-in", "/admin", "/EN/ADMIN/"]) {
+      const res = await appWith((event) => {
+        setResponseHeader(event, "cache-control", "public, max-age=60");
+        return "";
+      })(new Request(`http://x${path}`));
+      expect(res.headers.get("cache-control"), path).toBe(PRIVATE_CACHE_CONTROL);
+    }
+  });
+
+  it("does not touch a shared-cached page or an ordinary asset", async () => {
+    const page = await appWith((event) => {
+      setResponseHeader(event, "cache-control", "s-maxage=60");
+      return "";
+    })(new Request("http://x/en"));
+    expect(page.headers.get("cache-control")).toBe("s-maxage=60");
+    const asset = await appWith((event) => {
+      setResponseHeader(event, "cache-control", "public, max-age=31536000, immutable");
+      return "";
+    })(new Request("http://x/_nuxt/entry.js"));
+    expect(asset.headers.get("cache-control")).toBe("public, max-age=31536000, immutable");
+  });
+});
 
 describe("http policy", () => {
   it("forces private, no-store on an /api/v1 response that set nothing", async () => {

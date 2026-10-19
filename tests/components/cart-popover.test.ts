@@ -9,7 +9,7 @@ const settle = async () => {
   await new Promise((resolve) => setTimeout(resolve, 20));
   await flushPromises();
 };
-const trigger = (wrapper: Awaited<ReturnType<typeof mount>>) => wrapper.find("button[aria-haspopup=dialog]");
+const trigger = (wrapper: Awaited<ReturnType<typeof mount>>) => wrapper.find("button[aria-haspopup]");
 const panel = () => document.querySelector('[data-slot="cart-popover-panel"]');
 const mounted: { unmount: () => void }[] = [];
 async function mount(props: Record<string, unknown> = {}, slots: Record<string, string> = {}) {

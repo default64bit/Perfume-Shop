@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { fresh, waitForHydration } from "./support/page";
 
 const DESKTOP = { width: 1280, height: 800 };
 const MOBILE = { width: 390, height: 844 };
@@ -28,24 +29,39 @@ for (const path of ["/", "/en"]) {
       await expect(page.locator('[data-slot="mobile-tab-bar"]')).toHaveCount(0);
     });
 
-    test("the auth slot does not shift the header vertically when the session resolves", async ({ page }) => {
+    test("a delayed session read shifts nothing: header, main and the slot's centre stay put, and no layout shift is measured", async ({ page }) => {
       await page.setViewportSize(DESKTOP);
+      await page.addInitScript(() => {
+        (window as unknown as { __cls: number }).__cls = 0;
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries() as unknown as { hadRecentInput: boolean; value: number }[]) {
+            if (!entry.hadRecentInput) (window as unknown as { __cls: number }).__cls += entry.value;
+          }
+        }).observe({ type: "layout-shift", buffered: true });
+      });
       let release!: () => void;
       const gate = new Promise<void>((resolve) => (release = resolve));
       await page.route("**/api/v1/auth/session", async (route) => {
         await gate;
         await route.fulfill({ json: { loggedIn: false } });
       });
-      await page.goto(path);
-      const slot = page.locator('[data-slot="auth-slot"]');
+      await page.goto(fresh(path));
+      await waitForHydration(page);
       await expect(page.locator('[data-slot="auth-skeleton"]')).toBeVisible();
-      const before = await slot.boundingBox();
+      const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+      const [headerBefore, mainBefore, slotBefore] = [await box('[data-slot="site-header"]'), await box("main"), await box('[data-slot="auth-slot"]')];
+      const shiftBefore = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
       release();
       await expect(page.locator('[data-slot="auth-slot"] button')).toBeVisible();
-      const after = await slot.boundingBox();
-      // The Login pill sizes itself to its label, so only the vertical metrics are fixed.
-      expect(after!.y).toBe(before!.y);
-      expect(Math.round(after!.height)).toBe(Math.round(before!.height));
+      await page.waitForTimeout(300);
+      const [headerAfter, mainAfter, slotAfter] = [await box('[data-slot="site-header"]'), await box("main"), await box('[data-slot="auth-slot"]')];
+      expect(headerAfter.height).toBe(headerBefore.height);
+      expect(mainAfter.y).toBe(mainBefore.y);
+      // The Login pill is shorter than the skeleton, so only the slot's vertical centre is fixed.
+      expect(Math.abs(slotAfter.y + slotAfter.height / 2 - (slotBefore.y + slotBefore.height / 2))).toBeLessThan(1);
+      // Only shifts after the session answered count (the page load itself may swap web fonts).
+      const shiftAfter = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
+      expect(shiftAfter - shiftBefore).toBeLessThanOrEqual(0.0001);
     });
 
     test("Login opens the sign-in dialog and Escape returns focus to it", async ({ page }) => {
@@ -106,9 +122,6 @@ test("an unknown route and an admin path render the same storefront-chromed 404"
   };
   expect(await render("/admin")).toBe(await render("/definitely-missing"));
 });
-
-// A unique query makes the server render fresh: pages are shared-cached (swr 60 s) by full URL.
-const fresh = (path: string) => `${path}?cb=${Date.now()}${Math.floor(Math.random() * 1e6)}`;
 
 // First paint and hydration: the HTML is shared-cached, so the server cannot know the viewport. Both
 // chrome sets are in the HTML, CSS shows the right one at once, and hydration keeps only that one.
