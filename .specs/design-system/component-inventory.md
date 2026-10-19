@@ -95,6 +95,20 @@ tab-bar item, skeleton usage, the two switches. Primitives to add under `compone
 Suggested status values: `discovered`, `mapped`, `in-progress`, `verified`, `blocked`,
 `not-applicable`. Record the reason when a row is blocked or not applicable.
 
+### Admin catalog slice (map #71; surface `admin-default`, no Figma frame)
+
+These admin compositions are built from `components/ui/` primitives on stock shadcn tokens (ADR-0012). There is no Figma for the admin; visual decisions come from the prototype (branch `prototype/product-form`) and the specs named below.
+
+| Component | Surface | Intended Vue path | Source / spec | Status |
+|---|---|---|---|---|
+| Server-driven data table (`manualPagination`, `rowCount`) and Previous/Next-only pagination | admin-default | `components/ui/data-table` (patched; reason in a code comment) | `admin-products` | decided |
+| Empty-state illustration for Products (inline SVG on admin tokens; owner may supply an asset) | admin-default | `components/admin/` | `admin-products` | decided; inferred visual, placeholder |
+| `AdminSetupChecklist` | admin-default | `components/admin/` | `admin-setup-checklist` | decided |
+| `AdminPlaceholderPage` (title-only) | admin-default | `components/admin/` | `admin-shell` | decided |
+| `AdminImageField` | admin-default | `components/admin/` | `admin-media` | decided |
+| `BrandFormDialog`, `ScentNoteFormDialog`, `OccasionFormDialog` | admin-default | `components/admin/` | `admin-taxonomy` | decided |
+| Product form (tabs, cards, Classification cards with icons, detail rows, prices input group, image rows) | admin-default | `components/admin/` | `admin-products` | decided (Variant B prototype) |
+
 ## Token mapping inventory
 
 Source: Figma collection `Shop` (id `VariableCollectionId:8:3`), modes `Light` (default) and

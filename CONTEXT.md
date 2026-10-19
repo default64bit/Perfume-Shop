@@ -19,8 +19,12 @@ _Avoid_: staff
 ## Catalog
 
 **Perfume**:
-A fragrance in the catalog. Its bottle size is not part of the perfume.
-_Avoid_: product
+A fragrance in the catalog. Its bottle size is not part of the perfume. The admin navigation item, route and labels say "Products" by explicit owner decision (map #71); everywhere else prefer "perfume".
+_Avoid_: product (except the admin "Products" label)
+
+**Setup checklist**:
+A non-blocking list shown in an admin list page's empty state of the records to create before the first record of another kind. Each item is a **Prerequisite**; the checklist guides the admin but never prevents creating the record, and servers validate independently.
+_Avoid_: onboarding, wizard
 
 **Bottle**:
 One perfume in one bottle size. A cart line represents one unique perfume-size combination and has an integer quantity from 1 through 5. Adding the same combination increments the existing line up to 5; a different size is a separate line. At quantity 1, the decrement control is a trash/remove action. The single cart is browser-local for seven days after its last save and independent of login state. It is not owned by an account, does not merge or synchronize, and is unchanged across sign-in/sign-out; the authenticated account completing checkout owns the resulting order. People sharing the same browser profile see the same cart.

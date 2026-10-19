@@ -4,7 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-Covers the `/admin` and `/en/admin` surface as a *shell*: the route and its guard, the admin API guard, the layout (sidebar, top bar, user menu, breadcrumb, error and loading handling), the typed navigation config and its permission gating, the placeholder Dashboard, the replacement of the `app/components/panel/*` scaffold, and the isolation of the admin surface from the storefront. Feature pages inside the admin (products, orders, users, ...) are owned by their own specs and plug into this shell by creating a page at a declared route name. Admin editing UIs for contact, socials, FAQ, About and policies stay in `shop-content`.
+Covers the `/admin` and `/en/admin` surface as a *shell* (including title-only placeholder pages for every declared destination): the route and its guard, the admin API guard, the layout (sidebar, top bar, user menu, breadcrumb, error and loading handling), the typed navigation config and its permission gating, the placeholder Dashboard, the replacement of the `app/components/panel/*` scaffold, and the isolation of the admin surface from the storefront. Feature pages inside the admin (products, orders, users, ...) are owned by their own specs and plug into this shell by creating a page at a declared route name. Admin editing UIs for contact, socials, FAQ, About and policies stay in `shop-content`.
 
 Source decisions: GitHub issues #15 (rendering), #16 (auth API and session payload), #18 (surface, theme, tokens, fonts), #19 (language and theme switches), #22 (admin shell guard, layout, nav contract), all under map issue #10.
 
@@ -380,13 +380,19 @@ The side menu MUST render only declared items that pass both filters:
 1. **Permission** (UX only; the server stays authoritative per ADR-0010): the session read's `permissions` contains the item's key, or the key is null.
 2. **Availability**: `routeName` resolves to a real page in the router. "Available" is derived from the router, never a hand-flipped flag.
 
-Groups with no visible item MUST NOT render (no empty headings). Consequently the shell ships showing the Dashboard only. A feature registers by creating its page at the declared route name; a genuinely new destination needs one config entry plus a seeded permission key. A test MUST assert that every declared `routeName` follows the page route naming convention (so a typo is caught) and that every non-null `permission` is a member of the `PermissionKey` union. The active item is highlighted with `aria-current="page"`.
+Groups with no visible item MUST NOT render (no empty headings). Every declared destination ships with a page: a **placeholder page** (see the next requirement) until its feature replaces the file, so a `super` admin sees all 17 items and an admin with fewer permissions sees fewer. The router-derived availability filter stays as the mechanism, so a destination added to the config before its page exists is still hidden. A feature registers by creating its page at the declared route name (or by replacing the placeholder file); a genuinely new destination needs one config entry plus a seeded permission key. A test MUST assert that every declared `routeName` follows the page route naming convention (so a typo is caught) and that every non-null `permission` is a member of the `PermissionKey` union. The active item is highlighted with `aria-current="page"`.
 
-#### Scenario: Shell on day one
+#### Scenario: Shell with placeholders
 
-- **GIVEN** no feature page exists yet and the admin holds the `super` role
+- **GIVEN** every declared destination has a placeholder or real page and the admin holds the `super` role
 - **WHEN** they open the panel
-- **THEN** the menu shows the Dashboard only, with no group headings
+- **THEN** the menu shows all 17 items under the groups Dashboard, Catalog, Sales, Merchandising, People and System, each with its icon
+
+#### Scenario: Declared destination without a page
+
+- **GIVEN** a nav entry whose page file does not exist
+- **WHEN** the menu renders
+- **THEN** that item is absent (and the nav-has-a-page test fails in CI)
 
 #### Scenario: Page exists, permission held
 
@@ -415,6 +421,23 @@ Groups with no visible item MUST NOT render (no empty headings). Consequently th
 
 - **WHEN** an admin is on the Roles page
 - **THEN** the "Roles" item has `aria-current="page"` and the breadcrumb shows "People › Roles"
+
+### Requirement: Placeholder pages for every declared destination
+
+*Supersedes the earlier "no premature pages" rule (owner decision, map #71, ticket "Menu activation").* Every destination in the nav config MUST have a page file at its declared path so that the route exists and never answers 404 for an authorized admin. Until the feature is built, the page is a **placeholder**: `AdminPageHeader` with the item's menu icon and translated label as the title, and nothing else (no empty-state card, no counts, no fake data). A placeholder declares `definePageMeta({ permission })` with the nav entry's key, so a direct URL is gated exactly like the menu. A placeholder is disposable: the feature replaces the same file when it is built. Implementation shape (one shared `AdminPlaceholderPage` component plus tiny page files, or any equivalent) is free. The Dashboard text is unchanged.
+
+Icons: Scent notes `IconFlower`, Occasions `IconCalendarEvent`, Bottle sizes `IconRulerMeasure`; every other item keeps its existing icon. Labels stay as declared; the Catalog item is labelled **"Products"** (fa «محصولات»), with key and route `products`, even though the glossary term for the entity is "perfume" (owner decision).
+
+#### Scenario: Direct URL to a placeholder
+
+- **GIVEN** an admin holding `view-orders` and no `view-roles`
+- **WHEN** they open `/admin/orders` and then `/admin/roles`
+- **THEN** Orders renders its title-only placeholder; Roles renders the storefront 404
+
+#### Scenario: Placeholder replaced
+
+- **WHEN** a feature adds the real page at the same path
+- **THEN** no nav, config or test change is needed
 
 ### Requirement: Menu gating uses the session read
 
@@ -492,7 +515,7 @@ Enforcement (both required):
 
 ## Out of scope
 
-- Any feature page beyond the placeholder Dashboard, and any admin editing UI.
+- Any feature page beyond the placeholders and the Dashboard, and any admin editing UI (owned by the feature specs, e.g. `admin-products`, `admin-taxonomy`).
 - Notification inbox bell, global search, metrics, activity feeds.
 - A second admin sign-in surface or an in-panel sign-in form.
 - Admin-specific error pages; polling for session expiry; role-change realtime push.
@@ -504,7 +527,7 @@ The per-ADR-0017 Playwright and axe strategy for the shells (RTL/LTR, light/dark
 
 ## Constitution check
 
-- **I. Minimal first:** one layout, one nav file, one guard pair, Dashboard only; no premature pages or flags.
+- **I. Minimal first:** one layout, one nav file, one guard pair; the Dashboard plus title-only placeholders (a deliberate, owner-approved carve-out from "no premature pages"); no flags.
 - **VI. Accessible, surface-aware UI:** default shadcn primitives (Sidebar, Sheet, DropdownMenu, Breadcrumb, Avatar, Skeleton, AlertDialog); stock admin tokens; teleport coverage; the sidebar shortcut patch is a documented correctness fix.
 - **VII. Security:** server-authoritative authorization on pages (Nitro gate) and API (`requirePermission`, 401/403); the Vue middleware and menu filtering are UX only; CSRF guard applies to admin mutations.
 - **VIII. Performance and SEO:** admin is uncached private SSR, noindex, `private, no-store`; no CLS from an auth placeholder because the session is seeded in SSR.
