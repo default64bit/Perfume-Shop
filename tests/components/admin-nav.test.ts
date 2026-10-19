@@ -5,6 +5,8 @@ import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import AdminSidebar from "~/components/admin/AdminSidebar.vue";
 import AdminTopBar from "~/components/admin/AdminTopBar.vue";
 import { SidebarProvider } from "@/components/ui/sidebar";
+import { ADMIN_NAV } from "~~/shared/constants/admin-nav";
+import { PERMISSION_KEYS } from "~~/shared/constants/permissions";
 
 let permissions: string[] = [];
 registerEndpoint("/api/v1/auth/session", () => ({
@@ -43,13 +45,27 @@ describe("admin navigation", () => {
     document.body.innerHTML = "";
   });
 
-  it("ships showing the Dashboard only, with no group headings", async () => {
+  it("shows the Dashboard plus each item the admin may open, under its group", async () => {
     permissions = ["view-users", "manage-discounts"];
+    const wrapper = await mountInProvider(AdminSidebar);
+    const hrefs = wrapper.findAll('[data-slot="sidebar-content"] a').map((a) => a.attributes("href"));
+    expect(hrefs).toEqual(["/admin", "/admin/discounts", "/admin/users"]);
+    expect(wrapper.findAll('[data-slot="sidebar-group-label"]')).toHaveLength(2);
+  });
+
+  it("shows only the Dashboard, with no group headings, for an admin holding no page permission", async () => {
     const wrapper = await mountInProvider(AdminSidebar);
     const links = wrapper.findAll('[data-slot="sidebar-content"] a');
     expect(links).toHaveLength(1);
     expect(links[0]!.attributes("href")).toBe("/admin");
     expect(wrapper.find('[data-slot="sidebar-group-label"]').exists()).toBe(false);
+  });
+
+  it("shows every declared destination, each with its page, to an admin holding every permission", async () => {
+    permissions = [...PERMISSION_KEYS];
+    const wrapper = await mountInProvider(AdminSidebar);
+    expect(wrapper.findAll('[data-slot="sidebar-content"] a')).toHaveLength(ADMIN_NAV.length);
+    expect(wrapper.findAll('[data-slot="sidebar-group-label"]')).toHaveLength(5);
   });
 
   it("shows an item once its page exists and the admin holds the permission, under its group", async () => {
@@ -61,11 +77,11 @@ describe("admin navigation", () => {
     expect(wrapper.findAll('[data-slot="sidebar-group-label"]')).toHaveLength(1);
   });
 
-  it("hides the item for an admin without the permission, even though the page exists", async () => {
-    addPage("admin-users", "/admin/users");
+  it("hides the item for an admin without the permission, even though its page exists", async () => {
     permissions = ["manage-brands"];
     const wrapper = await mountInProvider(AdminSidebar);
-    expect(wrapper.findAll('[data-slot="sidebar-content"] a')).toHaveLength(1);
+    const hrefs = wrapper.findAll('[data-slot="sidebar-content"] a').map((a) => a.attributes("href"));
+    expect(hrefs).toEqual(["/admin", "/admin/brands"]);
   });
 
   it("marks the active item with aria-current and derives the breadcrumb from the config", async () => {

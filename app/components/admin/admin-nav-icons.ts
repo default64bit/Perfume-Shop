@@ -1,6 +1,6 @@
 import {
-  IconBottle, IconBuildingStore, IconCategory, IconDiscount2, IconFileText, IconHistory, IconLayoutDashboard,
-  IconMessageStar, IconPackage, IconReceiptRefund, IconScale, IconSettings, IconShieldLock, IconSparkles, IconTags, IconUsers, IconWallet,
+  IconBottle, IconBuildingStore, IconCalendarEvent, IconDiscount2, IconFileText, IconFlower, IconHistory, IconLayoutDashboard,
+  IconMessageStar, IconPackage, IconReceiptRefund, IconRulerMeasure, IconScale, IconSettings, IconShieldLock, IconUsers, IconWallet,
 } from "@tabler/icons-vue";
 import type { Component } from "vue";
 
@@ -9,9 +9,9 @@ export const ADMIN_NAV_ICONS: Record<string, Component> = {
   dashboard: IconLayoutDashboard,
   products: IconBottle,
   brands: IconBuildingStore,
-  "scent-notes": IconSparkles,
-  occasions: IconTags,
-  "bottle-sizes": IconCategory,
+  "scent-notes": IconFlower,
+  occasions: IconCalendarEvent,
+  "bottle-sizes": IconRulerMeasure,
   orders: IconPackage,
   "cancellation-requests": IconReceiptRefund,
   "payment-reconciliation": IconScale,
