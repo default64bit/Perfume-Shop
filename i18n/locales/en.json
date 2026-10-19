@@ -209,5 +209,24 @@
     "retry": "Retry",
     "unavailable": "Unavailable",
     "fromPrice": "From {price} Toman"
+  },
+  "landing": {
+    "whyUs": {
+      "sectionLabel": "Why this house",
+      "eyebrow": "Why this house",
+      "title": "Made to be chosen slowly",
+      "sizes": {
+        "title": "Every size",
+        "body": "Ten millilitres through one hundred, and any size the house adds later. A bottle is never hidden for lack of stock."
+      },
+      "notes": {
+        "title": "Start from a note",
+        "body": "Lemon, rose, oud, mint. Pick the note that comes to mind, then open the perfumes that carry it."
+      },
+      "tracking": {
+        "title": "An order you can follow",
+        "body": "Pay in one step. Then watch it move from paid to delivered, and choose gift wrap before it leaves."
+      }
+    }
   }
 }

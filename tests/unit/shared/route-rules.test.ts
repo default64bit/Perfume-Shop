@@ -91,6 +91,12 @@ describe("apiCacheControlFor", () => {
     expect(apiCacheControlFor("/api/v1/catalog/menu")).toBe(PUBLIC_API_CACHE_CONTROL);
   });
 
+  it("shares the landing feed publicly and nothing beside it", () => {
+    expect(apiCacheControlFor("/api/v1/public/landing")).toBe(PUBLIC_API_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/public/landing/extra")).toBe(PRIVATE_CACHE_CONTROL);
+    expect(rules["/api/v1/public/landing"]?.headers).toEqual({ "cache-control": PUBLIC_API_CACHE_CONTROL });
+  });
+
   it("ignores non-v1 paths", () => {
     expect(apiCacheControlFor("/api/health/live")).toBeNull();
     expect(apiCacheControlFor("/api/v10/x")).toBeNull();
