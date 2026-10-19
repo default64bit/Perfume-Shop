@@ -104,6 +104,7 @@ These admin compositions are built from `components/ui/` primitives on stock sha
 | Server-driven data table (`manualPagination`, `rowCount`) and Previous/Next-only pagination | admin-default | `components/ui/data-table` (patched; reason in a code comment) | `admin-products` | decided |
 | Empty-state illustration for Products (inline SVG on admin tokens; owner may supply an asset) | admin-default | `components/admin/` | `admin-products` | decided; inferred visual, placeholder |
 | `AdminSetupChecklist` | admin-default | `components/admin/` | `admin-setup-checklist` | decided |
+| `AdminEmptyState` (Card: section menu icon, title, text, optional requirements, create button; replaces the table when a list has no records) | admin-default | `components/admin/` | `admin-taxonomy`, `admin-products` | built |
 | `AdminPlaceholderPage` (title-only) | admin-default | `components/admin/` | `admin-shell` | decided |
 | `AdminImageField` | admin-default | `components/admin/` | `admin-media` | decided |
 | `BrandFormDialog`, `ScentNoteFormDialog`, `OccasionFormDialog` | admin-default | `components/admin/` | `admin-taxonomy` | decided |

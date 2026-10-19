@@ -207,6 +207,27 @@ describe.each(kinds)("$ns page", ({ kind, label, plural, Page, path, ns }) => {
     expect(dialog()?.textContent).toContain(`New ${label}`);
   });
 
+  it("shows only one empty-state Card when there are no records: no table, search bar or header button", async () => {
+    const wrapper = await mount(Page, `/en/admin/${path}`);
+    const card = wrapper.find('[data-slot="admin-empty-state"]');
+    expect(card.exists()).toBe(true);
+    expect(wrapper.find("h1").text()).toBe(ns);
+    expect(wrapper.find("table").exists()).toBe(false);
+    expect(wrapper.find('input[type="search"]').exists()).toBe(false);
+    expect(wrapper.findAll("button").filter((b) => b.text().includes(`New ${label}`))).toHaveLength(1);
+    expect(card.find("svg.size-8").exists()).toBe(true);
+    const order = card.element.innerHTML;
+    expect(order.indexOf("<svg")).toBeLessThan(order.indexOf(`No ${plural} yet`));
+    expect(order.indexOf(`No ${plural} yet`)).toBeLessThan(order.indexOf("<button"));
+  });
+
+  it("keeps the table and the search bar when a search simply matches nothing", async () => {
+    const wrapper = await mount(Page, `/en/admin/${path}?q=zzz`);
+    expect(wrapper.find('[data-slot="admin-empty-state"]').exists()).toBe(false);
+    expect(wrapper.find("table").exists()).toBe(true);
+    expect(wrapper.find('input[type="search"]').exists()).toBe(true);
+  });
+
   it("sends q and page from the URL and shows 'No ... match' with Clear search", async () => {
     server[kind].rows = [row()];
     await mount(Page, `/en/admin/${path}?q=zzz&page=2`);

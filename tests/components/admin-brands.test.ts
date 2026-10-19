@@ -346,6 +346,38 @@ describe("BrandFormDialog image", () => {
   });
 });
 
+describe("Brands page with no brands at all", () => {
+  it("shows only one empty-state Card: no table, no search bar, no header button, the section icon above the text and the button below", async () => {
+    const wrapper = await mount(BrandsPage, { route: "/en/admin/brands" });
+    const card = wrapper.find('[data-slot="admin-empty-state"]');
+    expect(card.exists()).toBe(true);
+    expect(wrapper.find("h1").text()).toBe("Brands");
+    expect(wrapper.find("table").exists()).toBe(false);
+    expect(wrapper.find('input[type="search"]').exists()).toBe(false);
+    expect(wrapper.findAll("button").filter((b) => b.text().includes("New brand"))).toHaveLength(1);
+    expect(card.find("button").text()).toContain("New brand");
+    expect(card.find("svg.size-8").exists()).toBe(true);
+    const order = card.element.innerHTML;
+    expect(order.indexOf("<svg")).toBeLessThan(order.indexOf("No brands yet"));
+    expect(order.indexOf("No brands yet")).toBeLessThan(order.indexOf("<button"));
+  });
+
+  it("keeps the table and the search bar when a search simply matches nothing", async () => {
+    const wrapper = await mount(BrandsPage, { route: "/en/admin/brands?q=zzz" });
+    expect(wrapper.find('[data-slot="admin-empty-state"]').exists()).toBe(false);
+    expect(wrapper.find("table").exists()).toBe(true);
+    expect(wrapper.find('input[type="search"]').exists()).toBe(true);
+  });
+
+  it("brings the table and header back once the first brand exists", async () => {
+    rows = [brand()];
+    const wrapper = await mount(BrandsPage, { route: "/en/admin/brands" });
+    expect(wrapper.find('[data-slot="admin-empty-state"]').exists()).toBe(false);
+    expect(wrapper.find("table").exists()).toBe(true);
+    expect(wrapper.find('input[type="search"]').exists()).toBe(true);
+  });
+});
+
 describe("Brands page thumbnails", () => {
   it("shows each brand's image with its localized alt text, and a placeholder without one", async () => {
     rows = [

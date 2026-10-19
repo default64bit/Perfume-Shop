@@ -10,6 +10,7 @@ import { DataTable, DataTableEmpty, type DataTableFeatures } from "@/components/
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
+import AdminEmptyState from "~/components/admin/AdminEmptyState.vue";
 import BrandFormDialog from "~/components/admin/BrandFormDialog.vue";
 import BrandRowActions from "~/components/admin/BrandRowActions.vue";
 import { useAdminBrandsList, useBrandMutations } from "~/composables/admin/useAdminBrands";
@@ -51,6 +52,8 @@ watch(searchText, (value) => {
 
 const list = useAdminBrandsList(computed(() => ({ page: page.value, q: q.value })));
 const total = computed(() => list.data.value?.total ?? 0);
+// No brands at all (not merely no search match): the page shows one empty-state Card instead of the table.
+const isEmpty = computed(() => Boolean(list.data.value) && total.value === 0 && !q.value);
 // A page past the end moves to the last page (the server answers 200 with no rows).
 watch(
   () => list.data.value,
@@ -121,10 +124,10 @@ async function confirmDelete() {
 <template>
   <div class="flex flex-col gap-4">
     <AdminPageHeader :title="t('admin.nav.items.brands')" :icon="ADMIN_NAV_ICONS.brands">
-      <template #actions>
+      <template v-if="!isEmpty" #actions>
         <Button type="button" @click="openForm(null)"><IconPlus aria-hidden="true" />{{ t("admin.brands.newButton") }}</Button>
       </template>
-      <template #toolbar>
+      <template v-if="!isEmpty" #toolbar>
         <Input v-model="searchText" type="search" class="max-w-sm" :aria-label="t('admin.brands.searchLabel')" :placeholder="t('admin.brands.searchPlaceholder')" />
       </template>
     </AdminPageHeader>
@@ -136,6 +139,11 @@ async function confirmDelete() {
     <div v-else-if="list.isPending.value" class="grid gap-2" data-slot="brands-loading" aria-busy="true">
       <Skeleton v-for="n in 5" :key="n" class="h-12 w-full" />
     </div>
+    <AdminEmptyState v-else-if="isEmpty" :icon="ADMIN_NAV_ICONS.brands" :title="t('admin.brands.empty.title')" :description="t('admin.brands.empty.description')">
+      <template #actions>
+        <Button type="button" @click="openForm(null)"><IconPlus aria-hidden="true" />{{ t("admin.brands.newButton") }}</Button>
+      </template>
+    </AdminEmptyState>
     <div v-else :class="list.isPlaceholderData.value ? 'opacity-60' : undefined">
       <DataTable
         :columns="columns"
@@ -146,12 +154,8 @@ async function confirmDelete() {
         @update:page="(next: number) => setQuery({ page: next })"
       >
         <template #empty>
-          <DataTableEmpty
-            :title="q ? t('admin.brands.noResults.title') : t('admin.brands.empty.title')"
-            :description="q ? t('admin.brands.noResults.description') : t('admin.brands.empty.description')"
-          >
-            <Button v-if="q" type="button" variant="outline" @click="setQuery({ q: '', page: 1 })">{{ t("admin.brands.clearSearch") }}</Button>
-            <Button v-else type="button" @click="openForm(null)"><IconPlus aria-hidden="true" />{{ t("admin.brands.newButton") }}</Button>
+          <DataTableEmpty :title="t('admin.brands.noResults.title')" :description="t('admin.brands.noResults.description')">
+            <Button type="button" variant="outline" @click="setQuery({ q: '', page: 1 })">{{ t("admin.brands.clearSearch") }}</Button>
           </DataTableEmpty>
         </template>
       </DataTable>

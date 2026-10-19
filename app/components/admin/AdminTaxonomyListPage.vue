@@ -10,6 +10,7 @@ import { DataTable, DataTableEmpty, type DataTableFeatures } from "@/components/
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
+import AdminEmptyState from "~/components/admin/AdminEmptyState.vue";
 import TaxonomyFormDialog from "~/components/admin/TaxonomyFormDialog.vue";
 import TaxonomyRowActions from "~/components/admin/TaxonomyRowActions.vue";
 import { useAdminTaxonomyList, useTaxonomyMutations } from "~/composables/admin/useAdminTaxonomy";
@@ -57,6 +58,8 @@ watch(searchText, (value) => {
 
 const list = useAdminTaxonomyList(props.kind, computed(() => ({ page: page.value, q: q.value })));
 const total = computed(() => list.data.value?.total ?? 0);
+// No records at all (not merely no search match): the page shows one empty-state Card instead of the table.
+const isEmpty = computed(() => Boolean(list.data.value) && total.value === 0 && !q.value);
 // A page past the end moves to the last page (the server answers 200 with no rows).
 watch(
   () => list.data.value,
@@ -119,10 +122,10 @@ async function confirmDelete() {
 <template>
   <div class="flex flex-col gap-4">
     <AdminPageHeader :title="title" :icon="ADMIN_NAV_ICONS[ui.navKey]">
-      <template #actions>
+      <template v-if="!isEmpty" #actions>
         <Button type="button" @click="openForm(null)"><IconPlus aria-hidden="true" />{{ t(`${ns}.newButton`) }}</Button>
       </template>
-      <template #toolbar>
+      <template v-if="!isEmpty" #toolbar>
         <Input v-model="searchText" type="search" class="max-w-sm" :aria-label="t(`${ns}.searchLabel`)" :placeholder="t(`${ns}.searchPlaceholder`)" />
       </template>
     </AdminPageHeader>
@@ -134,6 +137,11 @@ async function confirmDelete() {
     <div v-else-if="list.isPending.value" class="grid gap-2" data-slot="list-loading" aria-busy="true">
       <Skeleton v-for="n in 5" :key="n" class="h-12 w-full" />
     </div>
+    <AdminEmptyState v-else-if="isEmpty" :icon="ADMIN_NAV_ICONS[ui.navKey]" :title="t(`${ns}.empty.title`)" :description="t(`${ns}.empty.description`)">
+      <template #actions>
+        <Button type="button" @click="openForm(null)"><IconPlus aria-hidden="true" />{{ t(`${ns}.newButton`) }}</Button>
+      </template>
+    </AdminEmptyState>
     <div v-else :class="list.isPlaceholderData.value ? 'opacity-60' : undefined">
       <DataTable
         :columns="columns"
@@ -144,9 +152,8 @@ async function confirmDelete() {
         @update:page="(next: number) => setQuery({ page: next })"
       >
         <template #empty>
-          <DataTableEmpty :title="q ? t(`${ns}.noResults.title`) : t(`${ns}.empty.title`)" :description="q ? t(`${ns}.noResults.description`) : t(`${ns}.empty.description`)">
-            <Button v-if="q" type="button" variant="outline" @click="setQuery({ q: '', page: 1 })">{{ t(`${ns}.clearSearch`) }}</Button>
-            <Button v-else type="button" @click="openForm(null)"><IconPlus aria-hidden="true" />{{ t(`${ns}.newButton`) }}</Button>
+          <DataTableEmpty :title="t(`${ns}.noResults.title`)" :description="t(`${ns}.noResults.description`)">
+            <Button type="button" variant="outline" @click="setQuery({ q: '', page: 1 })">{{ t(`${ns}.clearSearch`) }}</Button>
           </DataTableEmpty>
         </template>
       </DataTable>
