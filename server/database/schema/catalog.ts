@@ -90,6 +90,7 @@ export const scentNotes = pgTable(
       sql`${t.imageMediaObjectId} IS NULL OR (btrim(coalesce(${t.imageAltFa}, '')) <> '' AND btrim(coalesce(${t.imageAltEn}, '')) <> '')`,
     ),
     index("scent_notes_search_trgm_idx").using("gin", t.searchText.op("gin_trgm_ops")),
+    uniqueIndex("scent_notes_name_en_unique").on(sql`lower(btrim(${t.nameEn}))`),
   ],
 );
 
@@ -106,6 +107,7 @@ export const occasions = pgTable(
   (t) => [
     check("occasions_names_not_blank", sql`btrim(${t.nameFa}) <> '' AND btrim(${t.nameEn}) <> ''`),
     index("occasions_search_trgm_idx").using("gin", t.searchText.op("gin_trgm_ops")),
+    uniqueIndex("occasions_name_en_unique").on(sql`lower(btrim(${t.nameEn}))`),
   ],
 );
 

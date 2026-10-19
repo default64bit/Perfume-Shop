@@ -257,6 +257,118 @@
         "confirm": "Delete brand",
         "cancel": "Cancel"
       }
+    },
+    "scentNotes": {
+      "newButton": "New scent note",
+      "searchLabel": "Search scent notes",
+      "searchPlaceholder": "Search scent notes",
+      "clearSearch": "Clear search",
+      "columns": {
+        "name": "Scent note",
+        "perfumes": "Perfumes",
+        "updated": "Updated",
+        "actions": "Actions"
+      },
+      "actions": {
+        "open": "Actions for {name}",
+        "edit": "Edit",
+        "delete": "Delete"
+      },
+      "usedBy": "Used by {count} perfume | Used by {count} perfumes",
+      "empty": {
+        "title": "No scent notes yet",
+        "description": "Scent notes describe a perfume's fragrance. Create the first one."
+      },
+      "noResults": {
+        "title": "No scent notes match",
+        "description": "Try a different search."
+      },
+      "loadError": "Scent notes could not be loaded.",
+      "dialog": {
+        "createTitle": "New scent note",
+        "editTitle": "Edit scent note",
+        "nameFa": "Persian name",
+        "nameEn": "English name",
+        "cancel": "Cancel",
+        "create": "Create scent note",
+        "save": "Save changes"
+      },
+      "errors": {
+        "required": "Enter this name.",
+        "tooLong": "This is too long (200 characters at most).",
+        "duplicateName": "A scent note with this English name already exists.",
+        "invalid": "This value is not valid."
+      },
+      "toast": {
+        "created": "Scent note created.",
+        "updated": "Scent note saved.",
+        "deleted": "Scent note deleted.",
+        "saveFailed": "The scent note could not be saved. Try again.",
+        "deleteFailed": "The scent note could not be deleted. Try again.",
+        "inUse": "This scent note is used by perfumes and cannot be deleted."
+      },
+      "deleteDialog": {
+        "title": "Delete this scent note?",
+        "description": "“{name}” will be permanently removed. This cannot be undone.",
+        "confirm": "Delete scent note",
+        "cancel": "Cancel"
+      }
+    },
+    "occasions": {
+      "newButton": "New occasion",
+      "searchLabel": "Search occasions",
+      "searchPlaceholder": "Search occasions",
+      "clearSearch": "Clear search",
+      "columns": {
+        "name": "Occasion",
+        "perfumes": "Perfumes",
+        "updated": "Updated",
+        "actions": "Actions"
+      },
+      "actions": {
+        "open": "Actions for {name}",
+        "edit": "Edit",
+        "delete": "Delete"
+      },
+      "usedBy": "Used by {count} perfume | Used by {count} perfumes",
+      "empty": {
+        "title": "No occasions yet",
+        "description": "Occasions tell shoppers when a perfume suits. Create the first one."
+      },
+      "noResults": {
+        "title": "No occasions match",
+        "description": "Try a different search."
+      },
+      "loadError": "Occasions could not be loaded.",
+      "dialog": {
+        "createTitle": "New occasion",
+        "editTitle": "Edit occasion",
+        "nameFa": "Persian name",
+        "nameEn": "English name",
+        "cancel": "Cancel",
+        "create": "Create occasion",
+        "save": "Save changes"
+      },
+      "errors": {
+        "required": "Enter this name.",
+        "tooLong": "This is too long (200 characters at most).",
+        "duplicateName": "A occasion with this English name already exists.",
+        "invalid": "This value is not valid."
+      },
+      "toast": {
+        "created": "Occasion created.",
+        "updated": "Occasion saved.",
+        "deleted": "Occasion deleted.",
+        "saveFailed": "The occasion could not be saved. Try again.",
+        "deleteFailed": "The occasion could not be deleted. Try again.",
+        "inUse": "This occasion is used by perfumes and cannot be deleted."
+      },
+      "deleteDialog": {
+        "title": "Delete this occasion?",
+        "description": "“{name}” will be permanently removed. This cannot be undone.",
+        "confirm": "Delete occasion",
+        "cancel": "Cancel"
+      }
     }
   },
   "megaMenu": {

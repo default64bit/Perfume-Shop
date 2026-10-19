@@ -24,3 +24,10 @@ export interface BrandOption {
   nameEn: string;
   nameFa: string | null;
 }
+
+/** Scent notes and occasions share one option shape. */
+export interface TaxonomyOption {
+  id: string;
+  nameEn: string;
+  nameFa: string;
+}
