@@ -22,7 +22,7 @@ const crumbs = computed(() =>
 <template>
   <header data-slot="admin-top-bar" class="bg-background flex h-14 shrink-0 items-center gap-2 border-b px-4">
     <SidebarTrigger :aria-label="t('admin.shell.toggleSidebar')" />
-    <Separator orientation="vertical" class="mx-1 h-5" />
+    <Separator orientation="vertical" class="mx-1 my-auto h-5" />
     <Breadcrumb class="min-w-0 flex-1">
       <BreadcrumbList>
         <template v-for="(crumb, index) in crumbs" :key="`${crumb.label}-${index}`">
