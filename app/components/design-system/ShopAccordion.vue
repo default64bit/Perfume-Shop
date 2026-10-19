@@ -23,7 +23,7 @@ defineProps<{ items: { id: string; title: string; body: string }[]; defaultOpen?
           <IconMinus aria-hidden="true" data-slot="accordion-trigger-icon" class="text-shop-muted hidden size-4 shrink-0 group-aria-expanded/accordion-trigger:inline" />
         </template>
       </AccordionTrigger>
-      <AccordionContent>
+      <AccordionContent force-mount>
         <p data-slot="faq-answer" class="text-shop-muted pb-4 text-sm leading-relaxed whitespace-pre-line">{{ item.body }}</p>
       </AccordionContent>
     </AccordionItem>

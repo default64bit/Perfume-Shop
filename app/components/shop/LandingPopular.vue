@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { POPULAR_LIMIT, POPULAR_TABS, tabFilter, type PopularItems, type PopularTab } from "~~/shared/schemas/popular";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 
 // Landing Popular section (landing spec): four single-select tabs over the Popular ranking, a bento
 // grid with rank 1 as the large card, and a "View all popular" link carrying the active tab's filter.
@@ -43,56 +42,49 @@ const viewAllHref = computed(() => routes.shopPopular(tabFilter(active.value)));
       <h2 id="landing-popular-title" class="mt-2 text-3xl font-semibold text-balance md:text-4xl">{{ t("landing.popular.title") }}</h2>
     </header>
 
-    <Tabs v-model="active" :dir="dir" class="mt-8 gap-6">
-      <TabsList :aria-label="t('landing.popular.tabsLabel')" class="mx-auto h-auto bg-transparent p-0 gap-2">
-        <TabsTrigger
-          v-for="tab in POPULAR_TABS"
-          :key="tab"
-          :value="tab"
-          class="rounded-shop-pill text-shop-ink data-[state=active]:bg-shop-inverse data-[state=active]:text-shop-inverse-ink h-9 flex-none px-4 data-[state=active]:shadow-none"
-          @pointerenter="prefetch(tab)"
-          @focus="prefetch(tab)"
+    <ShopTabs
+      v-model="active"
+      class="mt-8"
+      id-prefix="landing-popular"
+      :tabs="POPULAR_TABS.map((tab) => ({ value: tab, label: t(`landing.popular.${tab}`) }))"
+      :label="t('landing.popular.tabsLabel')"
+      :dir="dir"
+      @intent="(tab) => prefetch(tab as PopularTab)"
+    >
+      <div v-if="isLoading" role="status" :aria-label="t('landing.popular.loading')" class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-[1fr_1.5fr_1fr_1fr]">
+        <div
+          v-for="n in POPULAR_LIMIT"
+          :key="n"
+          data-slot="popular-skeleton"
+          class="bg-shop-surface rounded-shop-card min-h-52 animate-pulse motion-reduce:animate-none"
+          :class="n === 1 ? 'col-span-2 min-h-72 md:row-span-2 lg:col-span-1 lg:col-start-2' : ''"
+        />
+      </div>
+      <div v-else-if="query.isError.value" class="flex min-h-52 flex-col items-center justify-center gap-4 text-sm">
+        <p data-slot="popular-error" role="status">{{ t("landing.popular.error") }}</p>
+        <button
+          data-slot="popular-retry"
+          type="button"
+          class="bg-shop-inverse text-shop-inverse-ink rounded-shop-pill h-10.25 px-5 font-medium"
+          @click="query.refetch()"
         >
-          {{ t(`landing.popular.${tab}`) }}
-        </TabsTrigger>
-      </TabsList>
-
-      <TabsContent v-for="tab in POPULAR_TABS" :key="tab" :value="tab">
-        <div v-if="isLoading" role="status" :aria-label="t('landing.popular.loading')" class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-[1fr_1.5fr_1fr_1fr]">
-          <div
-            v-for="n in POPULAR_LIMIT"
-            :key="n"
-            data-slot="popular-skeleton"
-            class="bg-shop-surface rounded-shop-card min-h-52 animate-pulse motion-reduce:animate-none"
-            :class="n === 1 ? 'col-span-2 min-h-72 md:row-span-2 lg:col-span-1 lg:col-start-2' : ''"
-          />
-        </div>
-        <div v-else-if="query.isError.value" class="flex min-h-52 flex-col items-center justify-center gap-4 text-sm">
-          <p data-slot="popular-error" role="status">{{ t("landing.popular.error") }}</p>
-          <button
-            data-slot="popular-retry"
-            type="button"
-            class="bg-shop-inverse text-shop-inverse-ink rounded-shop-pill h-10.25 px-5 font-medium"
-            @click="query.refetch()"
-          >
-            {{ t("landing.popular.retry") }}
-          </button>
-        </div>
-        <p v-else-if="perfumes.length === 0" data-slot="popular-empty" class="text-shop-muted flex min-h-52 items-center justify-center text-sm">
-          {{ t("landing.popular.empty") }}
-        </p>
-        <div v-else class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-[1fr_1.5fr_1fr_1fr]">
-          <PopularCard
-            v-for="(perfume, index) in perfumes"
-            :key="perfume.slug"
-            :perfume="perfume"
-            :large="index === 0"
-            :favorited="isFavorite(perfume.id)"
-            @toggle="toggle(perfume.id)"
-          />
-        </div>
-      </TabsContent>
-    </Tabs>
+          {{ t("landing.popular.retry") }}
+        </button>
+      </div>
+      <p v-else-if="perfumes.length === 0" data-slot="popular-empty" class="text-shop-muted flex min-h-52 items-center justify-center text-sm">
+        {{ t("landing.popular.empty") }}
+      </p>
+      <div v-else class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-[1fr_1.5fr_1fr_1fr]">
+        <PopularCard
+          v-for="(perfume, index) in perfumes"
+          :key="perfume.slug"
+          :perfume="perfume"
+          :large="index === 0"
+          :favorited="isFavorite(perfume.id)"
+          @toggle="toggle(perfume.id)"
+        />
+      </div>
+    </ShopTabs>
 
     <div class="mt-8 text-center">
       <NuxtLink

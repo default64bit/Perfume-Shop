@@ -75,7 +75,7 @@ describe("landing Popular section", () => {
     expect(a!.text()).toContain("From 180,000 Toman");
     expect(b!.text()).toContain("Unavailable");
     expect(b!.text()).not.toContain("Toman");
-    expect(b!.find("a").classes().join(" ")).toMatch(/opacity-/);
+    expect(b!.find("img").classes().join(" ")).toMatch(/opacity-/); // the picture is dimmed, the text keeps its contrast
     expect(a!.find('[data-slot="favorite"]').exists()).toBe(true);
   });
 
@@ -190,6 +190,41 @@ describe("landing Popular section", () => {
     await tabs(en)[0]!.trigger("keydown", { key: "ArrowRight" });
     await settle();
     expect(tabs(en).map((t) => t.attributes("aria-selected"))).toEqual(["false", "true", "false", "false"]);
+  });
+
+  it("gives tabs and panels fixed ids that reference each other (generated ids differ between server and client)", async () => {
+    const wrapper = await mount(items("a"));
+    const women = wrapper.find('[role="tab"][aria-selected="true"]');
+    expect(women.attributes("id")).toBe("landing-popular-tab-women");
+    expect(women.attributes("aria-controls")).toBe("landing-popular-panel-women");
+    const panel = wrapper.find('[role="tabpanel"]');
+    expect(panel.attributes("id")).toBe("landing-popular-panel-women");
+    expect(panel.attributes("aria-labelledby")).toBe("landing-popular-tab-women");
+    await tabs(wrapper)[1]!.trigger("mousedown");
+    await tabs(wrapper)[1]!.trigger("click");
+    await settle();
+    const men = wrapper.find('[role="tabpanel"]');
+    expect(men.attributes("id")).toBe("landing-popular-panel-men");
+    expect(men.attributes("aria-labelledby")).toBe("landing-popular-tab-men");
+    expect(wrapper.find("#landing-popular-tab-men").exists()).toBe(true);
+  });
+
+  it("uses a roving tabindex and supports Home and End", async () => {
+    const wrapper = await mount(items("a"));
+    expect(tabs(wrapper).map((t) => t.attributes("tabindex"))).toEqual(["0", "-1", "-1", "-1"]);
+    (tabs(wrapper)[0]!.element as HTMLElement).focus();
+    await tabs(wrapper)[0]!.trigger("keydown", { key: "End" });
+    await settle();
+    expect(tabs(wrapper).map((t) => t.attributes("aria-selected"))).toEqual(["false", "false", "false", "true"]);
+    expect(tabs(wrapper).map((t) => t.attributes("tabindex"))).toEqual(["-1", "-1", "-1", "0"]);
+    await tabs(wrapper)[3]!.trigger("keydown", { key: "Home" });
+    await settle();
+    expect(tabs(wrapper).map((t) => t.attributes("aria-selected"))).toEqual(["true", "false", "false", "false"]);
+  });
+
+  it("labels the tab list", async () => {
+    const wrapper = await mount(items("a"), "/en");
+    expect(wrapper.find('[role="tablist"]').attributes("aria-label")).toBe("Popular perfumes by category");
   });
 
   it("uses the tablist/tabpanel pattern", async () => {

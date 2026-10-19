@@ -76,7 +76,8 @@ evidenced through explicit frame modes on the Landing canvas. Behavior comes fro
 | Hero arch carousel (Hero `9:26`) | arch slide, From pill, Pause/Play, Prev/Next; unavailable | storefront | `components/shop/` (built on `ui/carousel`) | decided (landing spec); not drawn: Pause/Play, unavailable, empty, reduced motion |
 | Landing search combobox (Search `9:77`) | suggestion panel: perfume row, brand/note entry, See-all row; loading/empty/error | storefront | `design-system/SearchField.vue` + `components/shop/` | decided (landing spec); panel not drawn in Figma |
 | Why us arch panel (replaces Why card `41:120` on the landing) | single; numbered badge | storefront | `components/shop/` | decided: variant "Arches"; prototype on branch `prototype/why-us` |
-| FAQ item `41:136` | Open yes/no | storefront | `components/shop/` (Accordion) | discovered |
+| FAQ item `41:136` | Open yes/no | storefront | `components/design-system/ShopAccordion.vue` over `ui/accordion` | implemented (landing FAQ); closed answers stay in the DOM |
+| Landing tabs (Popular category tabs) | pill tab, selected/unselected | storefront | `components/design-system/ShopTabs.vue` | implemented (landing Popular); own SSR-safe tablist, see gap L4 |
 | Shop product `61:87`, Search field `61:2` | Desktop/Compact x Available/Unavailable; single | storefront | `components/shop/`, `design-system/SearchField.vue` | discovered |
 | Ranking `74:68`, Review `75:132`, Reviews `76:428`, Review form `150:361`, Buyer mark `150:369` | as drawn | storefront | `components/shop/` | discovered |
 | Checkout checkbox `105:209`, Address option `110:209` | as drawn | storefront | `components/design-system/` / `components/shop/` | discovered |
@@ -168,6 +169,8 @@ Figma defects or omissions the shell resolves by inference; ids refer to the Fig
 | L1 | Landing: Figma lacks Pause/Play, carousel/empty/error/unavailable/reduced-motion states, suggestion panel, Popular "View all" | Completed from the closest shop patterns and tokens; behavior per `.specs/landing/spec.md` |
 | L2 | Landing: Figma "Why pick us" is three plain numbered cards | Replaced by the owner-chosen "Arches" panels |
 | L3 | Landing: Figma shows the hero "From" pill on one arch only | Always visible on every slide |
+| L4 | Reka Tabs generate ids that differ between server and client in this app, leaving aria-labelledby/aria-controls dangling | Landing uses `ShopTabs` with fixed ids; the same Reka id mismatch also shows as dev warnings in the shell's dropdown/popover triggers |
+| L5 | Unavailable dimming (opacity on the whole row/card) failed WCAG contrast in the search panel | Dim only the picture; text keeps full contrast (hero, Popular, search) |
 
 Open design items for the owner (recorded, not blocking): Figma `line` borders give 1.17:1
 (light) and 1.38:1 (dark) against `bg`, below WCAG 1.4.11 for input boundaries; kept as drawn.

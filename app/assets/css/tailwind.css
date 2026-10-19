@@ -376,6 +376,11 @@ html[data-surface="storefront"] [data-sonner-toast][data-type="error"] {
   }
 }
 
+/* Closed accordion answers stay in the DOM (server-rendered, crawlable) but are not displayed. */
+html[data-surface="storefront"] [data-slot="accordion-content"][data-state="closed"] {
+  display: none;
+}
+
 /* The shared accordion primitive animates height unconditionally; the storefront honors reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   html[data-surface="storefront"] [data-slot="accordion-content"] {

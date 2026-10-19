@@ -41,7 +41,7 @@ function onKeydownCapture(event: KeyboardEvent) {
 </script>
 
 <template>
-  <section class="px-4 pt-6 md:px-6" aria-labelledby="landing-hero-title">
+  <section class="px-4 md:px-6" aria-labelledby="landing-hero-title">
     <div class="bg-shop-inverse text-shop-inverse-ink rounded-shop-panel relative overflow-hidden px-4 py-12 text-center md:px-16 md:py-16">
       <p class="rounded-shop-pill mx-auto inline-block border border-current/25 px-3 py-1 text-xs">{{ t("landing.hero.badge") }}</p>
       <h1 id="landing-hero-title" class="mx-auto mt-6 max-w-2xl text-4xl leading-tight font-semibold text-balance md:text-5xl">
@@ -83,7 +83,6 @@ function onKeydownCapture(event: KeyboardEvent) {
                   data-slot="hero-slide"
                   :to="routes.perfume(slide.slug)"
                   class="focus-visible:ring-shop-inverse-ink group block outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-shop-inverse"
-                  :class="slide.unavailable ? 'opacity-60 hover:opacity-80' : ''"
                 >
                   <span class="relative block aspect-3/4 overflow-hidden rounded-t-full rounded-b-2xl bg-white/10">
                     <NuxtImg
@@ -95,6 +94,7 @@ function onKeydownCapture(event: KeyboardEvent) {
                       :fetchpriority="index === 0 ? 'high' : undefined"
                       :preload="index === 0"
                       class="size-full object-cover"
+                      :class="slide.unavailable ? 'opacity-50' : ''"
                     />
                     <span class="bg-shop-surface text-shop-ink rounded-shop-pill absolute inset-x-0 bottom-3 mx-auto w-fit px-3 py-1 text-xs font-medium">
                       <template v-if="slide.unavailable">{{ t("landing.hero.unavailable") }}</template>

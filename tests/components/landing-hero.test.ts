@@ -62,7 +62,7 @@ describe("landing hero", () => {
     const [first, second] = wrapper.findAll('a[data-slot="hero-slide"]');
     expect(first!.text()).toContain("ناموجود");
     expect(first!.text()).not.toContain("تومان");
-    expect(first!.classes().join(" ")).toMatch(/opacity-/);
+    expect(first!.find("img").classes().join(" ")).toMatch(/opacity-/); // the picture is dimmed, the text keeps its contrast
     expect(first!.attributes("href")).toBe("/perfume/scent-1");
     expect(second!.text()).toContain("تومان");
   });

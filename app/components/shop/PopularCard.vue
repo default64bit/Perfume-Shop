@@ -26,7 +26,6 @@ const altOf = (card: PerfumeCard) => (locale.value === "en" ? card.image.alt.en 
     <NuxtLink
       :to="routes.perfume(perfume.slug)"
       class="focus-visible:ring-shop-ring flex flex-1 flex-col gap-3 rounded-lg outline-none focus-visible:ring-2"
-      :class="perfume.unavailable ? 'opacity-60 hover:opacity-80' : ''"
     >
       <NuxtImg
         :src="perfume.image.url"
@@ -35,7 +34,7 @@ const altOf = (card: PerfumeCard) => (locale.value === "en" ? card.image.alt.en 
         :height="perfume.image.height"
         loading="lazy"
         class="rounded-shop-card w-full flex-1 object-cover"
-        :class="large ? 'aspect-4/5 lg:aspect-auto lg:min-h-80' : 'aspect-4/3'"
+        :class="[large ? 'aspect-4/5 lg:aspect-auto lg:min-h-80' : 'aspect-4/3', perfume.unavailable ? 'opacity-50' : '']"
       />
       <span class="flex flex-col gap-0.5 px-1">
         <span class="text-sm font-medium">{{ nameOf(perfume.name) }}</span>

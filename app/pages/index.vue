@@ -28,7 +28,9 @@ const faqEntries = computed(() => {
     <!-- Below the fold: server-rendered, hydrated when scrolled into view. -->
     <!-- A real GET form, so it works before hydration; it hydrates as soon as it is visible. -->
     <LazyLandingSearch hydrate-on-visible />
-    <LazyLandingPopular hydrate-on-visible :initial="popularInitial" />
+    <!-- Hydrated with the page, not lazily: Reka's generated tab ids differ between server and a lazily
+         hydrated client, which breaks aria-labelledby between tabs and panels. -->
+    <LandingPopular :initial="popularInitial" />
     <LazyLandingWhyUs hydrate-on-visible />
     <LazyLandingNotes hydrate-on-visible :notes="notes" />
     <LazyLandingFaq hydrate-on-visible :entries="faqEntries" />

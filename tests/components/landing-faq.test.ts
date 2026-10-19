@@ -62,6 +62,14 @@ describe("landing FAQ section", () => {
     expect(state()).toEqual(["false", "false", "false"]);
   });
 
+  it("keeps every answer in the document (crawlable and server-rendered) while only the open one is visible", async () => {
+    const wrapper = await mount([entry(1), entry(2), entry(3)]);
+    const answers = wrapper.findAll('[data-slot="faq-answer"]');
+    expect(answers).toHaveLength(3);
+    const states = answers.map((a) => a.element.closest('[data-slot="accordion-content"]')!.getAttribute("data-state"));
+    expect(states).toEqual(["open", "closed", "closed"]);
+  });
+
   it("renders answers as plain text with line breaks preserved and never as markup", async () => {
     const wrapper = await mount([entry(1, "<b>bold</b> <script>alert(1)</script>\nsecond line")], "/en");
     const answer = wrapper.find('[data-slot="faq-answer"]');

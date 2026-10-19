@@ -418,3 +418,13 @@ Source tickets: hero carousel, landing search, Popular section, Why us (prototyp
 - **FAQ:** single-open accordion, first item open, plain text, omitted when empty or failed, focus moves to the heading from FAQ links.
 - **Data loading:** one cached `GET /api/v1/public/landing` (both locales, SSR-prefetched) with per-section failure isolation; added to the ADR-0023 public-cache allowlist together with `GET /api/v1/catalog/popular`; below-the-fold sections hydrate lazily.
 - **Open (not blocking):** (1) the About excerpt (`shop-content`) no longer has a landing consumer; it stays a required field in v1 until the owner decides to drop or reuse it. (2) Persian copy for hero, Why us, Notes and FAQ headings needs owner/native review. (3) The `both` (products) versus `unisex` (catalog filter) gender naming should be unified at implementation. (4) `shared/utils/route-rules.ts` must add the two new public endpoints to the allowlist and its test.
+
+### Landing implementation findings (tickets 62-69, verified in a real browser)
+
+- **Reka ids:** Reka's generated ids differ between server and client in this app (visible as dev hydration warnings on the shell's dropdown/popover triggers). The landing therefore uses fixed ids: own `ShopTabs`, fixed combobox ids, and Popular hydrates eagerly. A shell-wide fix is open.
+- **Shell layout shift (open, not part of the landing):** the shell server-renders the 87 px desktop header and swaps to the 60 px mobile bar at hydration, moving `<main>` up 27 px. Measured page CLS: fa desktop 0.086, fa mobile 0.279 (over the 0.1 budget), en desktop 0.004, en mobile 0.096. The landing's own sections shift about 0.007. The e2e marks fa mobile as an expected failure until the shell stops swapping chrome after hydration.
+- **Popular scoring:** `PopularRanking` is still the empty stand-in, so Popular tabs show their empty state and the hero shows only the newest-fill perfumes until the scoring service lands.
+- **Search text:** `search_text` columns have no writer yet. The catalog write path MUST fill them with `normalizeSearchText` (shared) or suggestions find nothing.
+- **Perfume cards** carry the perfume `id` (favorites address perfumes by id; slugs can change). Favorites lookup is `GET /api/v1/me/favorites?ids=` (comma-separated, at most 24) rather than a request body.
+- **Accessibility fixes found by axe:** unavailable dimming moved from the whole row to the picture; search options are the links themselves (no nested interactive).
+- **Not run:** Lighthouse (not installed here), the per-IP rate limit on search suggestions (configured, not exercised), and e2e for empty Notes/FAQ (covered by component tests; the page is shared-cached for 60 s).

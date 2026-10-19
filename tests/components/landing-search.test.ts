@@ -122,10 +122,10 @@ describe("landing search combobox", () => {
     expect(rows[0]!.text()).toContain("From 250,000 Toman");
     expect(rows[1]!.text()).toContain("Unavailable");
     expect(rows[1]!.text()).not.toContain("Toman");
-    expect(rows[0]!.find("a").attributes("href")).toBe("/en/perfume/scent-1");
-    expect(rows[2]!.find("a").attributes("href")).toBe("/en/shop?brand=b-1");
-    expect(rows[3]!.find("a").attributes("href")).toBe("/en/shop?note=n-1");
-    expect(rows[4]!.find("a").attributes("href")).toBe("/en/shop?q=rose");
+    expect(rows[0]!.attributes("href")).toBe("/en/perfume/scent-1");
+    expect(rows[2]!.attributes("href")).toBe("/en/shop?brand=b-1");
+    expect(rows[3]!.attributes("href")).toBe("/en/shop?note=n-1");
+    expect(rows[4]!.attributes("href")).toBe("/en/shop?q=rose");
     expect(rows[4]!.text()).toContain("rose");
   });
 
@@ -188,7 +188,7 @@ describe("landing search combobox", () => {
     await type(wrapper, "zzzz");
     expect(wrapper.find('[data-slot="search-empty"]').text()).toContain("No matches for “zzzz”");
     expect(options(wrapper)).toHaveLength(1);
-    expect(options(wrapper)[0]!.find("a").attributes("href")).toBe("/en/shop?q=zzzz");
+    expect(options(wrapper)[0]!.attributes("href")).toBe("/en/shop?q=zzzz");
   });
 
   it("shows an error with Retry while See all keeps working, and recovers on retry", async () => {
@@ -196,7 +196,7 @@ describe("landing search combobox", () => {
     const wrapper = await mount("/en");
     await type(wrapper, "rose");
     expect(wrapper.find('[data-slot="search-error"]').exists()).toBe(true);
-    expect(options(wrapper).at(-1)!.find("a").attributes("href")).toBe("/en/shop?q=rose");
+    expect(options(wrapper).at(-1)!.attributes("href")).toBe("/en/shop?q=rose");
     respond = () => results;
     await wrapper.find('[data-slot="search-retry"]').trigger("click");
     await settle();
