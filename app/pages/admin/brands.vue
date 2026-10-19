@@ -61,6 +61,14 @@ watch(
 
 const columns = computed<ColumnDef<DataTableFeatures, AdminBrandRow>[]>(() => [
   {
+    id: "image",
+    header: t("admin.brands.columns.image"),
+    cell: ({ row }) =>
+      row.original.image
+        ? h("img", { src: row.original.image.url, alt: locale.value === "en" ? row.original.image.altEn : row.original.image.altFa, class: "bg-muted size-10 rounded-md object-contain", loading: "lazy" })
+        : h("div", { class: "bg-muted size-10 rounded-md", "aria-hidden": "true" }),
+  },
+  {
     id: "name",
     header: t("admin.brands.columns.name"),
     cell: ({ row }) =>

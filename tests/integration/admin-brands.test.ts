@@ -8,7 +8,10 @@ import {
   listAdminBrands,
   updateBrand,
 } from "../../server/services/admin-brands.service";
+import sharp from "sharp";
+import { uploadStagedImage } from "../../server/services/admin-media.service";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
+import { MemoryStorage } from "./support/memory-storage";
 
 dbSuite("admin brands", () => {
   const fx = useCatalogFixtures();
@@ -147,6 +150,92 @@ dbSuite("admin brands", () => {
       const byIds = await brandOptions({ db: fx.db }, { ids: [ids[0]!], limit: 50 });
       expect(byIds.items.map((b) => b.id)).toEqual([ids[0]]);
       expect(Object.keys(byIds.items[0]!).sort()).toEqual(["id", "nameEn", "nameFa"]);
+    });
+  });
+
+  describe("images", () => {
+    const BASE = "https://media.test/perfume-public";
+    let storage: MemoryStorage;
+    const deps = () => ({ db: fx.db, storage, mediaBaseUrl: BASE });
+    const png = () => sharp({ create: { width: 90, height: 60, channels: 3, background: "navy" } }).png().toBuffer();
+    const upload = async (by = actorUserId, purpose: "brand" | "scent-note" = "brand") =>
+      (await uploadStagedImage({ db: fx.db, storage }, { userId: by }, { purpose, body: await png() })).id;
+    const withImage = (mediaObjectId: string, nameEn = "Dior") => ({ nameEn, nameFa: null, imageMediaObjectId: mediaObjectId, imageAltFa: "لوگو", imageAltEn: "Logo" });
+    const media = async (id: string) => (await fx.q("SELECT * FROM media_objects WHERE id = $1", [id]))[0]!;
+
+    beforeEach(() => {
+      storage = new MemoryStorage();
+    });
+
+    it("attaches a staged upload on create: promoted to the public bucket, private copy removed, shown on the row", async () => {
+      const id = await upload();
+      const stagingKey = (await media(id)).object_key as string;
+      const brand = await createBrand(deps(), ctx(), withImage(id));
+
+      const row = await media(id);
+      expect(row.bucket).toBe("public");
+      expect(row.object_key).toMatch(/^images\/[0-9a-f-]{36}\.png$/);
+      expect(storage.has("public", row.object_key as string)).toBe(true);
+      expect(storage.has("private", stagingKey)).toBe(false);
+      expect(brand.image).toEqual({ mediaObjectId: id, url: `${BASE}/${row.object_key}`, width: 90, height: 60, altFa: "لوگو", altEn: "Logo" });
+      const [stored] = await fx.q("SELECT image_media_object_id, image_alt_fa, image_alt_en FROM brands WHERE id = $1", [brand.id]);
+      expect(stored).toMatchObject({ image_media_object_id: id, image_alt_fa: "لوگو", image_alt_en: "Logo" });
+    });
+
+    it("shows the image in the list, and a brand without one has image null", async () => {
+      await createBrand(deps(), ctx(), withImage(await upload(), "Dior"));
+      await createBrand(deps(), ctx(), { nameEn: "Chanel", nameFa: null });
+      const items = (await listAdminBrands(deps(), { page: 1 })).items;
+      expect(items.map((b) => [b.nameEn, b.image === null])).toEqual([["Chanel", true], ["Dior", false]]);
+    });
+
+    it("refuses another admin's upload, a wrong purpose and an unknown id with media_invalid, creating nothing", async () => {
+      const other = await fx.user();
+      for (const id of [await upload(other), await upload(actorUserId, "scent-note"), "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"]) {
+        const error = await rejection(createBrand(deps(), ctx(), withImage(id)));
+        expect([error.statusCode, error.data.code]).toEqual([422, "media_invalid"]);
+      }
+      expect(await fx.q("SELECT 1 FROM brands")).toHaveLength(0);
+    });
+
+    it("refuses an upload that is already another brand's image", async () => {
+      const id = await upload();
+      await createBrand(deps(), ctx(), withImage(id, "First"));
+      const error = await rejection(createBrand(deps(), ctx(), withImage(id, "Second")));
+      expect(error.data.code).toBe("media_invalid");
+    });
+
+    it("keeps the image on a re-save, updating only the alt text, and promotes nothing again", async () => {
+      const id = await upload();
+      const brand = await createBrand(deps(), ctx(), withImage(id));
+      const keyBefore = (await media(id)).object_key;
+      const updated = await updateBrand(deps(), ctx(), brand.id, { ...withImage(id), imageAltEn: "New logo" });
+      expect(updated.image).toMatchObject({ mediaObjectId: id, altEn: "New logo" });
+      expect((await media(id)).object_key).toBe(keyBefore);
+    });
+
+    it("leaves the image alone when an update omits it, replaces it with a new upload, and removes it with null", async () => {
+      const first = await upload();
+      const brand = await createBrand(deps(), ctx(), withImage(first));
+      expect((await updateBrand(deps(), ctx(), brand.id, { nameEn: "Dior 2", nameFa: null })).image?.mediaObjectId).toBe(first);
+
+      const second = await upload();
+      expect((await updateBrand(deps(), ctx(), brand.id, withImage(second, "Dior 2"))).image?.mediaObjectId).toBe(second);
+      expect((await media(second)).bucket).toBe("public");
+      expect((await media(first)).bucket).toBe("public"); // detached only; media-gc removes it later
+
+      expect((await updateBrand(deps(), ctx(), brand.id, { nameEn: "Dior 2", nameFa: null, imageMediaObjectId: null })).image).toBeNull();
+      const [stored] = await fx.q("SELECT image_media_object_id, image_alt_fa FROM brands WHERE id = $1", [brand.id]);
+      expect(stored).toMatchObject({ image_media_object_id: null, image_alt_fa: null });
+    });
+
+    it("rolls everything back when the audit event cannot be written after promotion", async () => {
+      const id = await upload();
+      const before = await media(id);
+      await expect(createBrand(deps(), { actorUserId: "00000000-0000-0000-0000-000000000000" }, withImage(id))).rejects.toThrow();
+      expect(await fx.q("SELECT 1 FROM brands")).toHaveLength(0);
+      expect((await media(id)).bucket).toBe(before.bucket);
+      expect(storage.has("private", before.object_key as string)).toBe(true);
     });
   });
 });

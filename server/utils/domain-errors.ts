@@ -49,3 +49,9 @@ export const staleVersion = (current: Record<string, unknown>) => new DomainErro
 export const publicationInvalid = (missing: string[], fieldErrors: Record<string, string[]> = {}) =>
   new DomainError(422, "Unprocessable Entity", "publication_invalid", { missing, fieldErrors });
 export const mediaInvalid = () => new DomainError(422, "Unprocessable Entity", "media_invalid");
+
+// Upload errors (admin-media spec). `rate_limited` is `tooManyRequests`.
+export const unsupportedType = () => new DomainError(415, "Unsupported Media Type", "unsupported_type");
+export const tooLarge = () => new DomainError(413, "Payload Too Large", "too_large");
+export const notDecodable = () => new DomainError(422, "Unprocessable Entity", "not_decodable");
+export const tooManyPixels = () => new DomainError(422, "Unprocessable Entity", "too_many_pixels");

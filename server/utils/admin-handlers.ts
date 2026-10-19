@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { AdminActor } from "../services/authorization";
 import type { AuditContext } from "../services/admin-audit.service";
 import { DomainError } from "./domain-errors";
+import { useObjectStorage } from "./object-storage";
 
 /** The audit context of an admin request: who acted, and the request id for log correlation. */
 export function auditContext(event: H3Event, actor: AdminActor): AuditContext {
@@ -15,4 +16,9 @@ export function uuidParam(event: H3Event, name = "id"): string {
   const parsed = z.string().uuid().safeParse(getRouterParam(event, name));
   if (!parsed.success) throw new DomainError(404, "Not Found", "not_found");
   return parsed.data;
+}
+
+/** What the brand service needs in the app: the database, the object store, and the public media origin. */
+export function brandDeps() {
+  return { db: useDb(), storage: useObjectStorage(), mediaBaseUrl: useRuntimeConfig().public.mediaBaseUrl };
 }

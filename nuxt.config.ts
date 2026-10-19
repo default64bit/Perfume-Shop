@@ -50,6 +50,10 @@ export default defineNuxtConfig({
     // per-phone and per-IP rolling send limits live in the auth service. It is off everywhere else
     // so ordinary page loads, assets and the session read are never throttled.
     "/**": { security: { rateLimiter: false } },
+    // The admin image upload sends one raw body of up to 10 MiB. The module's default 2 MB body cap
+    // would answer first, so it is raised here; the handler's own streaming cap (10 MiB, refused
+    // before reading when declared) stays the effective limit and answers with `too_large`.
+    "/api/v1/admin/media": { security: { requestSizeLimiter: { maxRequestSizeInBytes: 64 * 1024 * 1024, maxUploadFileRequestInBytes: 64 * 1024 * 1024 } } },
     "/api/v1/auth/otp/**": { security: { rateLimiter: { tokensPerInterval: 20, interval: 60_000 } } },
     // Suggestions are read as the shopper types (one request per debounced pause), so the per-IP
     // limit is generous but bounded.

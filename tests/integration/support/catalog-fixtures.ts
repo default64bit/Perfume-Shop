@@ -69,8 +69,8 @@ export function useCatalogFixtures() {
     await pool.query("ALTER TABLE admin_audit_events DISABLE TRIGGER ALL");
     await pool.query("DELETE FROM admin_audit_events");
     await pool.query("ALTER TABLE admin_audit_events ENABLE TRIGGER ALL");
-    await pool.query("DELETE FROM users");
     for (const table of ["brands", "scent_notes", "occasions", "bottle_sizes", "media_objects"]) await pool.query(`DELETE FROM ${table}`);
+    await pool.query("DELETE FROM users"); // after media_objects: uploads reference their uploader
   });
 
   async function media(key: string, w = 400, h = 300) {

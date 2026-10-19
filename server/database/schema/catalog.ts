@@ -13,8 +13,10 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt, timestamptz, toman, updatedAt, uuidPk } from "./_helpers";
+import { users } from "./identity";
 import {
   mediaBucketEnum,
+  mediaPurposeEnum,
   perfumeAvailabilityEnum,
   perfumeGenderEnum,
   perfumeStatusEnum,
@@ -33,9 +35,15 @@ export const mediaObjects = pgTable(
     byteSize: integer().notNull(),
     width: integer().notNull(),
     height: integer().notNull(),
+    // What the upload is for and who made it: both set by the admin upload pipeline, so the owner
+    // save can check a staged object belongs to the same admin and the right kind of record. Null
+    // only for objects that predate the pipeline (seeds, fixtures).
+    purpose: mediaPurposeEnum(),
+    uploadedByUserId: uuid().references(() => users.id, { onDelete: "restrict" }),
     createdAt: createdAt(),
   },
   (t) => [
+    index("media_objects_uploader_idx").on(t.uploadedByUserId, t.createdAt),
     uniqueIndex("media_objects_bucket_key_unique").on(t.bucket, t.objectKey),
     check("media_objects_mime_allowed", sql`${t.mimeType} IN ('image/jpeg', 'image/png', 'image/webp')`),
     check("media_objects_size_limit", sql`${t.byteSize} > 0 AND ${t.byteSize} <= 10485760`),

@@ -11,6 +11,7 @@ export const perfumeAvailabilityEnum = pgEnum("perfume_availability", v.PERFUME_
 export const perfumeGenderEnum = pgEnum("perfume_gender", v.PERFUME_GENDERS);
 export const perfumeTemperatureEnum = pgEnum("perfume_temperature", v.PERFUME_TEMPERATURES);
 export const mediaBucketEnum = pgEnum("media_bucket", v.MEDIA_BUCKETS);
+export const mediaPurposeEnum = pgEnum("media_purpose", v.MEDIA_PURPOSES);
 
 export const reviewStatusEnum = pgEnum("review_status", v.REVIEW_STATUSES);
 export const catalogEventKindEnum = pgEnum("catalog_event_kind", v.CATALOG_EVENT_KINDS);

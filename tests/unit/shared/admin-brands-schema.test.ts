@@ -23,6 +23,35 @@ describe("brand input", () => {
   });
 });
 
+describe("brand image fields", () => {
+  const mediaObjectId = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+
+  it("accepts an image id with both alt texts, trimmed", () => {
+    expect(brandInputSchema.parse({ nameEn: "Dior", imageMediaObjectId: mediaObjectId, imageAltFa: " لوگو ", imageAltEn: " Logo " })).toEqual({
+      nameEn: "Dior",
+      nameFa: null,
+      imageMediaObjectId: mediaObjectId,
+      imageAltFa: "لوگو",
+      imageAltEn: "Logo",
+    });
+  });
+
+  it("requires both alt texts once an image is set, as field errors on those fields", () => {
+    const result = brandInputSchema.safeParse({ nameEn: "Dior", imageMediaObjectId: mediaObjectId, imageAltFa: "  " });
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues.map((issue) => [issue.path[0], issue.message])).toEqual([["imageAltFa", "required"], ["imageAltEn", "required"]]);
+  });
+
+  it("treats a missing image as unchanged and null as removal", () => {
+    expect(brandInputSchema.parse({ nameEn: "Dior" })).not.toHaveProperty("imageMediaObjectId");
+    expect(brandInputSchema.parse({ nameEn: "Dior", imageMediaObjectId: null }).imageMediaObjectId).toBeNull();
+  });
+
+  it("rejects an id that is not a uuid", () => {
+    expect(brandInputSchema.safeParse({ nameEn: "Dior", imageMediaObjectId: "nope", imageAltFa: "a", imageAltEn: "a" }).success).toBe(false);
+  });
+});
+
 describe("options query", () => {
   const id = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
   it("defaults the limit to 50 and caps it at 50", () => {
