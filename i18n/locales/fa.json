@@ -194,6 +194,12 @@
       "endedAction": "رفتن به فروشگاه",
       "forbiddenTitle": "دیگر به این بخش دسترسی ندارید.",
       "forbiddenBody": "دسترسی‌های شما تغییر کرده است. منو به‌روز شد."
+    },
+    "table": {
+      "previous": "قبلی",
+      "next": "بعدی",
+      "showing": "نمایش {from}–{to} از {total}",
+      "pagination": "صفحه‌بندی"
     }
   },
   "megaMenu": {

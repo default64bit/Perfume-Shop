@@ -5,6 +5,7 @@ import {
   createFilteredRowModel,
   createSortedRowModel,
   filterFn_includesString,
+  rowPaginationFeature,
   rowSortingFeature,
   sortFn_alphanumeric,
   sortFn_text,
@@ -24,6 +25,7 @@ declare module '@tanstack/table-core' {
 export const features = tableFeatures({
   columnFilteringFeature,
   columnVisibilityFeature,
+  rowPaginationFeature,
   rowSortingFeature,
   filteredRowModel: createFilteredRowModel(),
   sortedRowModel: createSortedRowModel(),

@@ -9,13 +9,24 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import DataTablePagination from './DataTablePagination.vue'
 import { features, type DataTableFeatures } from './features'
 
-const props = defineProps<{
+// Correctness patch to a base primitive (ADR-0012), recorded here on purpose: admin lists are
+// paginated by the server. With `rowCount` the table runs in TanStack's manual-pagination mode:
+// `data` is already the current page, `rowCount` is the server's total, `v-model:page` is the
+// 1-based page, and a Previous/Next footer is shown. Without `rowCount` nothing changes
+// (client-side use, no footer). Filtering and sorting stay client-side features nobody drives.
+const props = withDefaults(defineProps<{
   columns: ColumnDef<DataTableFeatures, TData>[]
   data: TData[]
   clickableRows?: boolean
-}>()
+  rowCount?: number
+  pageSize?: number
+}>(), { rowCount: undefined, pageSize: 20 })
+
+const page = defineModel<number>('page', { default: 1 })
+const serverDriven = computed(() => props.rowCount !== undefined)
 
 const emit = defineEmits<{
   rowClick: [row: TData]
@@ -25,6 +36,19 @@ const table = useTable({
   features,
   get data() { return props.data },
   get columns() { return props.columns },
+  get manualPagination() { return serverDriven.value },
+  get rowCount() { return props.rowCount },
+  get state() { return { pagination: { pageIndex: page.value - 1, pageSize: props.pageSize } } },
+  onPaginationChange: (updater) => {
+    const next = typeof updater === 'function' ? updater({ pageIndex: page.value - 1, pageSize: props.pageSize }) : updater
+    if (next.pageIndex + 1 !== page.value) page.value = next.pageIndex + 1
+  },
+})
+
+const range = computed(() => {
+  const total = table.getRowCount()
+  const from = (page.value - 1) * props.pageSize + 1
+  return { from, to: Math.min(page.value * props.pageSize, total), total }
 })
 </script>
 
@@ -55,5 +79,15 @@ const table = useTable({
       </TableBody>
     </Table>
     <slot v-if="!table.getRowModel().rows.length" name="empty" />
+    <DataTablePagination
+      v-if="serverDriven && range.total > 0"
+      :from="range.from"
+      :to="range.to"
+      :total="range.total"
+      :can-previous="table.getCanPreviousPage()"
+      :can-next="table.getCanNextPage()"
+      @previous="table.previousPage()"
+      @next="table.nextPage()"
+    />
   </div>
 </template>

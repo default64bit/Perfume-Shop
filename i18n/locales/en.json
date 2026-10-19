@@ -194,6 +194,12 @@
       "endedAction": "Go to the shop",
       "forbiddenTitle": "You no longer have access to this.",
       "forbiddenBody": "Your permissions changed. The menu has been refreshed."
+    },
+    "table": {
+      "previous": "Previous",
+      "next": "Next",
+      "showing": "Showing {from}–{to} of {total}",
+      "pagination": "Pagination"
     }
   },
   "megaMenu": {
