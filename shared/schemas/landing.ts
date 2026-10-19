@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { perfumeCardSchema } from "./perfume-card";
 
 /**
  * The aggregated public landing feed (landing spec, "Landing data loading"). Each section is an
@@ -10,6 +11,9 @@ export type LandingSectionKey = (typeof LANDING_SECTIONS)[number];
 
 const placeholderData = z.object({});
 
+export const HERO_LIMIT = 10;
+export const heroDataSchema = z.object({ slides: z.array(perfumeCardSchema).max(HERO_LIMIT) });
+
 const envelope = <T extends z.ZodType>(data: T) =>
   z.discriminatedUnion("status", [
     z.object({ status: z.literal("ok"), data }),
@@ -17,7 +21,7 @@ const envelope = <T extends z.ZodType>(data: T) =>
   ]);
 
 export const landingFeedSchema = z.object({
-  hero: envelope(placeholderData),
+  hero: envelope(heroDataSchema),
   popular: envelope(placeholderData),
   notes: envelope(placeholderData),
   faq: envelope(placeholderData),

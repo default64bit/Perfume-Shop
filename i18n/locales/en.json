@@ -227,6 +227,23 @@
         "title": "An order you can follow",
         "body": "Pay in one step. Then watch it move from paid to delivered, and choose gift wrap before it leaves."
       }
+    },
+    "hero": {
+      "badge": "The house edit",
+      "headline": "A quieter way to wear a memory",
+      "subline": "Browse by note, mood, and bottle size. Every scent is ready, in every size we pour.",
+      "cta": "Shop the edit",
+      "carouselLabel": "Popular perfumes",
+      "slideLabel": "{index} of {total}",
+      "prev": "Previous perfumes",
+      "next": "Next perfumes",
+      "pause": "Pause autoplay",
+      "play": "Start autoplay",
+      "fromPrice": "From {price} Toman",
+      "unavailable": "Unavailable",
+      "empty": "No perfumes to show yet.",
+      "error": "We couldn't load the perfumes.",
+      "retry": "Retry"
     }
   }
 }

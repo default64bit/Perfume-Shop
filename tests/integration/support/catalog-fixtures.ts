@@ -1,0 +1,126 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, describe } from "vitest";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import pg from "pg";
+import * as schema from "../../../server/database/schema";
+
+/**
+ * Real-PostgreSQL catalog fixtures for read-model contracts. `useCatalogFixtures` registers the
+ * hooks (create a throwaway database, migrate, clear catalog tables per test, drop it) and returns
+ * row builders. Skipped when `TEST_DATABASE_ADMIN_URL` is unset.
+ */
+const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
+export const dbSuite = adminUrl ? describe : describe.skip;
+export const MEDIA_BASE = "https://media.test/perfume-public";
+
+export interface PerfumeOptions {
+  brandId: string;
+  status?: "draft" | "published" | "archived";
+  availability?: "available" | "unavailable";
+  gender?: "women" | "men" | "both";
+  temperature?: "cold" | "warm";
+  notes?: string[];
+  image?: boolean;
+  prices?: Array<[string, number]>;
+  name?: string;
+  publishedAt?: Date;
+}
+
+export function useCatalogFixtures() {
+  const dbName = `perfume_fixture_${randomUUID().replaceAll("-", "").slice(0, 12)}`;
+  let admin: pg.Client;
+  let pool: pg.Pool;
+  let db: ReturnType<typeof drizzle<typeof schema>>;
+  let slugCounter = 0;
+
+  const urlFor = (database: string) => {
+    const url = new URL(adminUrl!);
+    url.pathname = `/${database}`;
+    return url.toString();
+  };
+  const q = async (sql: string, params: unknown[] = []) => (await pool.query(sql, params)).rows;
+
+  beforeAll(async () => {
+    admin = new pg.Client({ connectionString: adminUrl });
+    await admin.connect();
+    await admin.query(`CREATE DATABASE "${dbName}"`);
+    pool = new pg.Pool({ connectionString: urlFor(dbName) });
+    db = drizzle(pool, { schema, casing: "snake_case" });
+    await migrate(db, { migrationsFolder: "server/database/migrations" });
+  }, 60_000);
+  afterAll(async () => {
+    await pool?.end();
+    await admin?.query(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
+    await admin?.end();
+  }, 30_000);
+  beforeEach(async () => {
+    await pool.query("ALTER TABLE perfumes DISABLE TRIGGER ALL");
+    for (const table of ["favorites", "perfume_images", "perfume_scent_notes", "perfume_size_prices", "perfumes"]) {
+      await pool.query(`DELETE FROM ${table}`);
+    }
+    await pool.query("ALTER TABLE perfumes ENABLE TRIGGER ALL");
+    await pool.query("DELETE FROM perfume_slugs");
+    for (const table of ["brands", "scent_notes", "bottle_sizes", "media_objects"]) await pool.query(`DELETE FROM ${table}`);
+  });
+
+  async function media(key: string, w = 400, h = 300) {
+    return (
+      await q(
+        "INSERT INTO media_objects (bucket, object_key, mime_type, byte_size, width, height) VALUES ('public',$1,'image/webp',1000,$2,$3) RETURNING id",
+        [key, w, h],
+      )
+    )[0].id as string;
+  }
+  async function brand(nameEn: string, nameFa: string | null = null) {
+    return (await q("INSERT INTO brands (name_en, name_fa) VALUES ($1,$2) RETURNING id", [nameEn, nameFa]))[0].id as string;
+  }
+  async function note(nameEn: string, nameFa: string, withImage = false) {
+    const mediaId = withImage ? await media(`notes/${nameEn}.webp`, 200, 200) : null;
+    return (
+      await q(
+        "INSERT INTO scent_notes (name_fa, name_en, image_media_object_id, image_alt_fa, image_alt_en) VALUES ($1,$2,$3,$4,$5) RETURNING id",
+        [nameFa, nameEn, mediaId, withImage ? "alt-fa" : null, withImage ? "alt-en" : null],
+      )
+    )[0].id as string;
+  }
+  async function size(ml: number, enabled: boolean) {
+    return (await q("INSERT INTO bottle_sizes (size_ml, enabled) VALUES ($1,$2) RETURNING id", [ml, enabled]))[0].id as string;
+  }
+  async function perfume(options: PerfumeOptions) {
+    slugCounter += 1;
+    const slug = `perfume-${slugCounter}`;
+    const status = options.status ?? "published";
+    const id = (
+      await q(
+        "INSERT INTO perfumes (brand_id, name_fa, name_en, description_fa, description_en, gender, temperature, availability) VALUES ($1,$2,$3,'d','d',$4,$5,$6) RETURNING id",
+        [
+          options.brandId,
+          `${options.name ?? "P"}-fa`,
+          `${options.name ?? "P"}-en`,
+          options.gender ?? "both",
+          options.temperature ?? "warm",
+          options.availability ?? "available",
+        ],
+      )
+    )[0].id as string;
+    await q("INSERT INTO perfume_slugs (perfume_id, slug) VALUES ($1,$2)", [id, slug]);
+    await q("UPDATE perfumes SET slug = $2, status = $3, published_at = $4 WHERE id = $1", [
+      id,
+      slug,
+      status,
+      status === "published" ? (options.publishedAt ?? new Date()) : null,
+    ]);
+    for (const noteId of options.notes ?? []) await q("INSERT INTO perfume_scent_notes (perfume_id, scent_note_id) VALUES ($1,$2)", [id, noteId]);
+    if (options.image !== false) {
+      const mediaId = await media(`perfumes/${slug}.webp`, 600, 800);
+      await q("INSERT INTO perfume_images (perfume_id, media_object_id, alt_fa, alt_en, position, is_primary) VALUES ($1,$2,'a-fa','a-en',0,true)", [id, mediaId]);
+    }
+    for (const [sizeId, price] of options.prices ?? []) {
+      await q("INSERT INTO perfume_size_prices (perfume_id, bottle_size_id, price_toman) VALUES ($1,$2,$3)", [id, sizeId, price]);
+    }
+    return { id, slug };
+  }
+
+  return { get db() { return db; }, q, media, brand, note, size, perfume };
+}

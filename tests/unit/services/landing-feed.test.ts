@@ -4,7 +4,7 @@ import { landingFeedSchema } from "../../../shared/schemas/landing";
 import { getLandingFeed, type LandingSectionBuilders } from "../../../server/services/landing-feed.service";
 
 const ok = (): LandingSectionBuilders => ({
-  hero: async () => ({}),
+  hero: async () => ({ slides: [] }),
   popular: async () => ({}),
   notes: async () => ({}),
   faq: async () => ({}),
@@ -14,7 +14,7 @@ describe("getLandingFeed", () => {
   it("returns every section as ok and matches the published schema", async () => {
     const feed = await getLandingFeed({ builders: ok(), log: vi.fn() });
     expect(landingFeedSchema.parse(feed)).toEqual({
-      hero: { status: "ok", data: {} },
+      hero: { status: "ok", data: { slides: [] } },
       popular: { status: "ok", data: {} },
       notes: { status: "ok", data: {} },
       faq: { status: "ok", data: {} },

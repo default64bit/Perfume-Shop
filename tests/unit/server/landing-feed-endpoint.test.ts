@@ -4,12 +4,12 @@ import { describe, expect, it, vi } from "vitest";
 import { landingFeedSchema } from "../../../shared/schemas/landing";
 import { createLandingFeedHandler } from "../../../server/services/landing-feed.handler";
 
-function appWith(builders: Parameters<typeof createLandingFeedHandler>[0]) {
+function appWith(builders: ReturnType<Parameters<typeof createLandingFeedHandler>[0]>) {
   const app = createApp();
-  app.use("/api/v1/public/landing", createLandingFeedHandler(builders));
+  app.use("/api/v1/public/landing", createLandingFeedHandler(() => builders));
   return toWebHandler(app);
 }
-const ok = { hero: async () => ({}), popular: async () => ({}), notes: async () => ({}), faq: async () => ({}) };
+const ok = { hero: async () => ({ slides: [] }), popular: async () => ({}), notes: async () => ({}), faq: async () => ({}) };
 
 describe("GET /api/v1/public/landing", () => {
   it("answers 200 with a schema-valid feed, no cookie and no user data", async () => {
