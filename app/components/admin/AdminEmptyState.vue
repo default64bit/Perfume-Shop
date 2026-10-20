@@ -9,14 +9,22 @@ defineProps<{ icon?: Component; title: string; description: string }>();
 </script>
 
 <template>
-  <Card data-slot="admin-empty-state">
-    <CardContent class="flex flex-col items-center gap-3 px-6 py-16 text-center">
-      <div class="bg-muted text-muted-foreground mb-2 flex size-16 items-center justify-center rounded-2xl">
+  <Card class="w-full sm:max-w-xl mx-auto mt-10" data-slot="admin-empty-state">
+    <CardContent
+      class="flex flex-col items-center gap-3 px-6 py-16 text-center"
+    >
+      <div
+        class="bg-muted text-muted-foreground mb-2 flex size-16 items-center justify-center rounded-2xl"
+      >
         <component :is="icon" v-if="icon" class="size-8" aria-hidden="true" />
       </div>
       <h2 class="text-base font-semibold">{{ title }}</h2>
-      <p class="text-muted-foreground max-w-sm text-sm text-balance">{{ description }}</p>
-      <div v-if="$slots.default" class="mt-2 w-full max-w-sm text-start"><slot /></div>
+      <p class="text-muted-foreground max-w-sm text-sm text-balance">
+        {{ description }}
+      </p>
+      <div v-if="$slots.default" class="mt-2 w-full max-w-sm text-start">
+        <slot />
+      </div>
       <div v-if="$slots.actions" class="mt-3"><slot name="actions" /></div>
     </CardContent>
   </Card>
