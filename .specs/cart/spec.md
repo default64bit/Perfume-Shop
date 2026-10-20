@@ -119,6 +119,10 @@ When the server successfully creates an order and persists its immutable item/pr
 - **THEN** the cart remains unchanged
 
 
+### Requirement: Cart size limits and header dropdown (shop-page effort)
+
+A browser-local cart holds at most 20 lines (a perfume-size pair is one line; the maximum bottle count is therefore 100). Until the cart page exists the cart is shown and edited in the header dropdown (and a phone drawer) specified in `.specs/shop-page/spec.md`: lines show their unit price, an estimated subtotal covers purchasable lines only, and no discount, delivery, total or checkout control is shown there in that phase. The dropdown learns availability, archive and disabled-size status and current prices through a no-store availability check; a changed price is displayed but the stored last-observed price is only replaced on add and at checkout acknowledgement.
+
 ### Requirement: Cart handles disabled global bottle sizes
 
 If an admin disables a bottle size that is already in the browser-local cart, the existing line MUST remain visible with a localized unavailable-size warning and explicit remove action. The disabled size MUST NOT be offered for new selections or additions, and checkout MUST be blocked until the line is removed. Removing the line is the only v1 cart action needed; the system does not silently remove it or rewrite its historical last-observed price. Historical orders are unaffected.

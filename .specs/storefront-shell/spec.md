@@ -161,7 +161,7 @@ Choosing Sign out first opens a confirmation dialog (Cancel and a destructive Si
 
 ### Requirement: Mobile top bar and tab bar
 
-Below `lg`, `MobileTopBar` MUST show the logo only, as drawn in Figma; it has no cart control and no language or theme switches (those are in the footer). `MobileTabBar` MUST be a floating 358 × 67 px pill as drawn, respecting the bottom safe-area inset, with four tabs in order: Home (`/`), Shop (`/shop`), Cart (`/cart`), and Login (button, opens the dialog with no intent) for guests or Profile (`/profile`) for signed-in users. While the session is unknown (cached pages) the fourth tab shows a fixed icon and a reserved-width label skeleton. Page content gets bottom padding that clears the bar (95 px as drawn plus the safe-area inset). On mobile there is no mega menu and no cart popover; the Shop tab goes straight to `/shop` and the Cart tab to the `/cart` page.
+Below `lg`, `MobileTopBar` MUST show the logo only, as drawn in Figma; it has no cart control and no language or theme switches (those are in the footer). `MobileTabBar` MUST be a floating 358 × 67 px pill as drawn, respecting the bottom safe-area inset, with four tabs in order: Home (`/`), Shop (`/shop`), Cart (`/cart`), and Login (button, opens the dialog with no intent) for guests or Profile (`/profile`) for signed-in users. While the session is unknown (cached pages) the fourth tab shows a fixed icon and a reserved-width label skeleton. Page content gets bottom padding that clears the bar (95 px as drawn plus the safe-area inset). On mobile there is no mega menu and no cart popover; the Shop tab goes straight to `/shop`. The Cart tab goes to the `/cart` page once it exists; until then (shop-page effort) it opens a bottom cart drawer with the same content as the desktop dropdown, see `.specs/shop-page/spec.md`.
 
 Tab bar items are links except Login, which is a `<button>`. The tab bar is a `nav` with its own `aria-label`.
 
@@ -495,7 +495,7 @@ Per ADR-0017 (Playwright + axe for critical flows, component and unit tests else
 6. `/shop`, `/about`, `/cart`, `/profile` are reserved routes; pages that do not exist yet answer the normal 404.
 7. Notes/brands/Popular footer targets and the perfume route are defined by `.specs/catalog-browsing/spec.md` (catalog hand-off task); until then the typed helpers may point to `/shop` unfiltered.
 8. Figma's `line` border contrast (1.17:1 light, 1.38:1 dark against `bg`) is kept as drawn and listed as an open design item for the owner in the component inventory.
-9. A cap such as "99+" for the cart badge belongs to the cart effort.
+9. The cart badge shows the total bottle count capped at "99+" (decided in `.specs/shop-page/spec.md`).
 10. The "Unavailable" label on a menu Popular card reuses the catalog's existing localized unavailable label.
 
 No product question remains open for this spec.

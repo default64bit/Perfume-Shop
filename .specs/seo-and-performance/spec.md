@@ -47,6 +47,57 @@ Product pages MUST emit Product/Offer structured data (schema.org) and per-page 
 - **WHEN** a product page is rendered for a crawler
 - **THEN** it includes schema.org Product/Offer data and `useSeoMeta` metadata, and the site exposes a sitemap and `robots.txt`
 
+### Requirement: Shop catalog indexing, canonical and hreflang
+
+Only the plain catalog pages `/shop` and `/en/shop` (no query string) are indexable. Any `/shop` or `/en/shop` URL that carries a query string (search `q`, any filter, `sort`, `size`, `available`, or an unknown parameter) MUST render `noindex,follow` and a canonical URL pointing at the plain catalog page in the same locale. Only the plain pair carries the reciprocal `fa`/`en` `hreflang` annotations. `robots.txt` MUST NOT disallow `/shop` query URLs, so crawlers can see their `noindex`. The sitemap MUST list `/shop`, `/en/shop` and the current-slug URL of every published perfume in both locales, and MUST NOT list filtered catalog URLs, drafts, archived perfumes or historical slugs. Perfumes beyond the first catalog batch are discovered through the sitemap and the perfume pages themselves.
+
+#### Scenario: Filtered catalog URL is crawled
+
+- **WHEN** a crawler requests `/shop?brand=B&sort=cheapest`
+- **THEN** the page returns its results with `noindex,follow` and a canonical of `/shop`
+
+#### Scenario: Plain catalog URL is crawled
+
+- **WHEN** a crawler requests `/en/shop`
+- **THEN** the page is indexable, self-canonical, and declares `/shop` as its Persian `hreflang` pair
+
+### Requirement: Shop server rendering and shared-cache key
+
+The first batch of up to 24 results MUST be server-rendered for every valid `/shop` URL state, so a copied URL paints its results on first load. Nitro's default shared-cache key hashes the full URL including its query string, which makes cache cardinality unbounded; the `/shop` cache key MUST therefore be rebuilt. A `/shop` page is shared-cached (`swr`, 60 seconds) only when its query uses only the facet parameters `brand`, `note`, `occasion`, `gender`, `temperature`, `available` and `sort`; its cache key is the normalized form of those parameters (invalid or unknown values dropped, repeated values deduplicated and sorted, parameter order ignored, `sort` omitted when it equals the default), so equivalent URLs share one entry. A URL carrying `q`, `priceMin`, `priceMax` or `size`, or more than 10 facet values in total, MUST still be server-rendered but MUST NOT be shared-cached and MUST answer `Cache-Control: no-store`. Cached `/shop` HTML MUST NOT contain session, favorite or cart state (ADR-0023).
+
+#### Scenario: Equivalent facet URLs share one cache entry
+
+- **WHEN** `/shop?gender=women&brand=B&utm_source=x` and `/shop?brand=B&gender=women` are requested
+- **THEN** both resolve to the same shared-cache entry
+
+#### Scenario: Search and price URLs are not cached
+
+- **WHEN** `/shop?q=oud` or `/shop?priceMin=100000` is requested
+- **THEN** the page is server-rendered with its first batch and `Cache-Control: no-store`
+
+### Requirement: Perfume structured data details
+
+The perfume page's `Product` structured data MUST use an `AggregateOffer` whose `lowPrice` and `highPrice` are the lowest and highest current prices over the globally enabled sizes. schema.org requires an ISO 4217 currency, so the markup MUST use `priceCurrency` `IRR` with each price converted from integer Toman to rial (Toman × 10); the conversion exists only in the structured-data builder and visible prices stay in Toman (`تومان`/`Toman`). `availability` is `InStock` for an available perfume and `OutOfStock` for an unavailable one; this is markup only and does not introduce stock tracking. `aggregateRating` MUST be emitted only when the perfume has at least one verified review, using the full-precision verified average and the verified count. Name, brand, description and primary image follow the active locale. The markup is emitted by the server-rendered page (and therefore by the dedicated page, never by the dialog).
+
+#### Scenario: Unavailable perfume markup
+
+- **WHEN** a published unavailable perfume's page is rendered
+- **THEN** its `Product` data has `availability` `OutOfStock` and still lists its `AggregateOffer`
+
+#### Scenario: No verified reviews
+
+- **WHEN** a perfume has no verified review
+- **THEN** its `Product` data has no `aggregateRating`
+
+### Requirement: The product dialog emits no SEO tags
+
+The product dialog (opened from the shop grid; see the shop-page spec) shares the canonical perfume URL and MUST NOT emit its own canonical, `hreflang`, structured data or meta tags. While open it MUST set the document title to the perfume's localized name and MUST restore the shop's title when it closes.
+
+#### Scenario: Dialog opens and closes
+
+- **WHEN** a shopper opens a perfume from the shop grid and later closes the dialog
+- **THEN** the tab title shows the perfume name while it is open and the shop title again after closing
+
 ### Requirement: Core Web Vitals are acceptance criteria
 
 Core Web Vitals (LCP, CLS, INP) MUST be acceptance criteria on relevant specs, not optional polish.

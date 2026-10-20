@@ -112,6 +112,10 @@ Opening a perfume MUST list only its verified reviews. Each listed review MUST s
 - **WHEN** a perfume has a pending review
 - **THEN** that review is absent from the list and from the average ranking
 
+### Requirement: Review display, viewer states and submission limits on the storefront
+
+The public list shows only the author's initial (from the profile name, or a neutral avatar), never a name, date or phone number. When a perfume has no verified review, the card shows five empty stars with `No ratings yet`, the empty-state art and `No reviews yet`. A signed-in author with a verified review is shown a muted `You have reviewed this perfume.` and no write control; rejection and hiding are not announced to the author in v1. Review submissions are limited to 5 per user per hour. The storefront presentation, endpoints and form behavior are specified in `.specs/shop-page/spec.md`.
+
 ### Requirement: Disabling an account does not change its existing reviews
 
 Disabling a user's or admin's account affects sign-in and new actions only. It MUST NOT automatically hide, remove, or otherwise change that account's already-`verified` reviews, their contribution to the public average, or any Buyer badge those reviews display. A `moderate-reviews` admin may still separately hide one of those reviews with a reason under the normal moderation rules; disabling the account is not itself a moderation action.

@@ -463,3 +463,97 @@ Spec: `.specs/admin-bottle-sizes/spec.md`. Resolves the open item "how prices fo
 - **Open (not blocking):** Persian copy for `admin.bottleSizes.*`; whether deleting a never-enabled size should also clear its price rows; whether bulk size pricing should stop floating perfumes to the top of the Products list (ordered by `updated_at`).
 - **Observed during implementation (open, not blocking):** with no enabled size, `evaluatePublicationReadiness` reports the prices requirement as unmet ("nothing to sell"), so after the last size is disabled, saving a published perfume in the product form fails with `publication_invalid` until a size is enabled again. Confirmed-as-specified behavior is that the last size may be disabled; the owner should decide whether the Disable dialog should mention this or the readiness rule should change.
 
+
+### Shop page: SEO, caching and indexing (wayfinder map "Shop page, product dialog and add-to-cart"; confirmed by the owner 2026-10-20)
+
+Specs: `.specs/seo-and-performance/spec.md` (amended), `.specs/catalog-browsing/spec.md` (assumption replaced).
+
+- **Indexing (confirmed):** only plain `/shop` and `/en/shop` are indexable. Any catalog URL with a query string is `noindex,follow` with a canonical to the plain page in the same locale; only the plain pair carries `hreflang`. `robots.txt` does not disallow query URLs. The sitemap lists `/shop`, `/en/shop` and current-slug perfume URLs of published perfumes in both locales; never filtered URLs.
+- **Rendering and cache (confirmed):** the first 24 results are server-rendered for every URL state. Nitro's default cache key hashes the full URL with its query (verified in nitropack 2.13.4), so the `/shop` key is rebuilt from the normalized, allow-listed facet parameters (`brand`, `note`, `occasion`, `gender`, `temperature`, `available`, `sort`). URLs with `q`, `priceMin`, `priceMax` or `size` are rendered per request with `Cache-Control: no-store`.
+- **Structured data (confirmed):** perfume pages emit `AggregateOffer` in `IRR` (Toman × 10, markup only; visible prices stay in Toman), `InStock`/`OutOfStock` from purchase availability (no stock tracking), and `aggregateRating` only with at least one verified review.
+- **Dialog (confirmed):** the product dialog emits no SEO tags; it only sets the tab title to the perfume name while open and restores the shop title on close.
+- **Inferred, not yet confirmed:** the cap of 10 facet values in total for a cacheable `/shop` URL is a default chosen to bound cache cardinality; adjust if the owner wants a different bound.
+
+### Shop page: filter panel (wayfinder map "Shop page, product dialog and add-to-cart"; confirmed by the owner 2026-10-20)
+
+Specs: `.specs/shop-page/spec.md` (new; filter sections), `.specs/catalog-browsing/spec.md` (amended).
+
+- **`available` parameter (confirmed):** the "Available only" switch from Figma is kept as a purchase-availability filter, `available=1` (absent when off), not a quantity filter. The earlier "no in-stock/out-of-stock parameter" sentence and the "No inventory-based filter" requirement were amended to allow it; there is still no stock tracking.
+- **Behavior (confirmed):** filters and sort apply immediately (no Apply button) and use history `replace`; a new search uses `push`. Groups are multi-select (OR inside, AND across). Unisex and Occasion groups added from the closest Figma patterns; no size control (`size` stays API/URL-only); Notes and Brands are horizontally scrolling rows with a text-only brand fallback.
+- **Price (confirmed):** slider bounds come from data (min/max "From" price of published perfumes), step 10,000 Toman, keyboard-accessible, RTL-mirrored, 300 ms debounce, bound-resting knobs omit the parameter.
+- **Mobile (confirmed):** bottom drawer with title, close, sticky "Clear all" + "Show results" (closes only); Filters badge with the active-group count; sort in a bottom sheet; active-chip row with "Clear all"; no result count in v1 (live-region announcement instead). Desktop has no chips row, only "Clear all" at the top of the rail.
+- **Search and empty state (confirmed):** searching on `/shop` keeps filters and replaces `q`; empty state offers "Clear filters" / "Clear search"; stale ids are ignored and the URL is silently normalized.
+- **Open (not blocking):** Persian copy for all new strings; the filter-options endpoint shape (uncapped brands/notes, occasions, price bounds) belongs to the list-API ticket.
+
+### Shop page: list API, card payload, sorts, filter options (wayfinder map "Shop page, product dialog and add-to-cart"; confirmed by the owner 2026-10-20)
+
+Specs: `.specs/shop-page/spec.md` (list API sections), `.specs/catalog-browsing/spec.md` (size price on cards, results search rules, endpoint pointer).
+
+- **List endpoint (confirmed):** `GET /api/v1/catalog/perfumes`, lenient parsing (no 400 for bad values), fixed 24 per batch, opaque keyset cursor (`400 invalid_cursor` when malformed or for another sort), completeness enforced in SQL so batches are exactly 24, public allowlist with `no-store` for `q`/price/`size`, Vue Query infinite pages keyed by the normalized URL state, first batch SSR-prefetched.
+- **Card (confirmed):** adds `brand` and up to 2 `notes`, ordered by the note's published-perfume count, then name (no schema change, no admin ordering UI); with a valid `size` the card shows that size's price with its ml instead of "From".
+- **Sorts (confirmed):** all seven are served. Popular and Best seller are real spec-accurate queries tested with fixtures; with no events or orders they degrade to newest-first by the specified tie-breaks. Event recording and checkout stay out of scope.
+- **Filter options (confirmed):** separate public-cached `GET /api/v1/catalog/filter-options` (uncapped brands/notes/occasions of published perfumes, price bounds; no counts, no sizes), server-prefetched.
+- **Favorites (confirmed):** one lookup per loaded batch (batch ids only, cap 24), merged client-side; guests make none.
+- **Search (confirmed):** `q` trimmed, normalized, 100 chars max, no minimum length on the results page; category names (women/men/cold/warm) come from one shared module also used by suggestions.
+- **Inferred, not yet confirmed:** the cap of 50 multi-value parameter values per request.
+- **Open (not blocking):** the exact cursor encoding and key columns per sort are an implementation detail; Persian copy for "Unavailable", notes separators and list errors.
+
+### Shop page: product dialog and dedicated page (wayfinder map "Shop page, product dialog and add-to-cart"; confirmed by the owner 2026-10-20 after trying the prototype)
+
+Spec: `.specs/shop-page/spec.md` (product dialog requirement). Prototype (throwaway, not merged): branch `prototype/dialog-routing`, `.specs/shop-page/prototypes/dialog-routing.PROTOTYPE.html`. Mechanism research: branch `research/dialog-over-page-routing`.
+
+- **Mechanism (confirmed):** modal route. One `/perfume/[slug]` route; an in-app card click pushes it with history state `{ tok, bg, depth }`; the dialog shows only when `tok` equals the current page load's token, so refresh, pasted links and new tabs render the dedicated page. The shop stays mounted behind (batches, scroll); the server is untouched.
+- **C1 (confirmed):** perfume to perfume inside the dialog replaces the history entry. **C2 (confirmed):** a renamed slug is corrected in place with the dialog staying open; a removed perfume triggers a full page load so the server's real 404 shows. **C3 (confirmed):** after refresh, Back goes to a fresh first batch; no batch persistence. **C4 (confirmed):** below `lg` no dialog, a card tap goes to the dedicated page and Back restores the shop from cache. **C5-C8 (confirmed):** dialog `h2` / page `h1`; the dedicated page refetches on mount; detail-view events are out of scope (single hook later); Pinia `perfume-dialog` store with a generic opener.
+- **Also confirmed:** language switch keeps the dialog open (entry replaced, localized `bg`); the page's "< Shop" link goes Back when the previous entry is the shop, otherwise opens a fresh `/shop`; Esc closes only the topmost layer and the sign-in dialog stays out of history.
+- **Verify during implementation (from the research):** Nuxt scroll-to-top disabled for dialog navigations; `useRouter().currentRoute` in the host; `page:loading:end` for a second in-dialog navigation; head tags/canonical while the dialog is open; `/en` resolution of the stored `bg`; focus return in Chromium, Firefox and WebKit; overflow rules on `html` versus the dialog scroll lock.
+
+### Shop page: perfume detail contents and API (wayfinder map "Shop page, product dialog and add-to-cart"; confirmed by the owner 2026-10-20)
+
+Specs: `.specs/shop-page/spec.md` (detail content, image slider, size selection, unavailable detail, detail API, states), `.specs/products/spec.md` (presentation requirement).
+
+- **Content (confirmed):** brand, name, all notes (ordered by published-perfume count, then name), plain-text description, attribute line "Gender · Temperature · Occasions" (`both` reads Unisex; occasions ordered by name), optional detail rows as a label/value list under it, sizes, Add to cart + heart, Reviews. No admin ordering for notes or occasions is added.
+- **Gallery (owner instruction):** the shadcn carousel slider with bullets centered at the bottom of the image, on desktop and mobile; primary image first; no thumbnail strip, no counter, no autoplay; bullets only with two or more images, each an accessible button.
+- **Sizes (confirmed):** enabled sizes ascending; smallest selected on open; selection local (not in the URL); "Bottle size, in Toman" label on both layouts; query refetches on open/focus/30 s and drops a disabled size; Add to cart does not refetch (checkout re-validates).
+- **Unavailable (confirmed):** normal photo, red "Unavailable" label, dimmed non-selectable sizes, disabled "Unavailable" button; heart and reviews still work.
+- **API (confirmed):** `GET /api/v1/catalog/perfumes/{slug}`: public, locale-neutral, accepts current or historical slugs and answers 200 with the canonical slug (the page route does the 301), identical 404 for draft/archived/unknown, rating summary only, public-cache allowlist, shared Vue Query key `['perfume', slug]` for SSR and the dialog.
+- **States and page (confirmed):** skeleton, inline Retry on failure, 404 only as a full-page load, `soft` image placeholder; the desktop page stacks the Product and Reviews cards (820 px) with a "< Shop" link; no "More like this" or share control.
+- **Open (not blocking):** the bullet styling (not drawn in Figma; follow the storefront token set and the carousel API); Persian copy for new labels.
+
+### Shop page: reviews (wayfinder map "Shop page, product dialog and add-to-cart"; confirmed by the owner 2026-10-20)
+
+Specs: `.specs/shop-page/spec.md` (reading, viewer states, form, guest intent, test data), `.specs/reviews/spec.md` (display and limits amendment).
+
+- **Reading (confirmed):** Figma Reviews card; average and count from the detail `rating` summary; 10 per page, newest-verified first, "Show more reviews" button (no infinite scroll); author shown as an initial only (no name, date or phone); empty state is five empty stars with "No ratings yet" plus Figma's "No reviews yet" art; `GET /api/v1/catalog/perfumes/{slug}/reviews` public-cached, Buyer computed server-side.
+- **Viewer states (confirmed):** guest bar, "Write a review" pill, Waiting line for pending, muted "You have reviewed this perfume." for verified, rejected/hidden treated as none; private `GET /api/v1/me/reviews/{perfumeId}` after hydration; no rejection notice in v1.
+- **Form (confirmed):** separate dialog (desktop) / bottom drawer (mobile); no pre-chosen stars; radio-group stars; 1000-char counter; inline validation; spinner; success toast "Review sent" (add-to-cart's no-toast rule does not apply); 409 shows the Waiting state; in-memory draft per perfume.
+- **Guest intent (confirmed):** `review` sign-in intent resumes into an empty focused composer, never auto-submits, skipped when an active review already exists.
+- **Test data (confirmed):** reviews only via a test factory and direct DB status flips; no seed.
+- **Inferred, not yet confirmed:** the 5-submissions-per-user-per-hour limit.
+- **Open (not blocking):** Persian copy for review strings; the Buyer-badge query depends on the orders/payments implementation, so it returns no badge until checkout exists.
+
+### Shop page: cart store and header cart dropdown (wayfinder map "Shop page, product dialog and add-to-cart"; confirmed by the owner 2026-10-20)
+
+Specs: `.specs/shop-page/spec.md` (cart store, add rules, counter, dropdown content, availability check, phones), `.specs/cart/spec.md` (size limits and dropdown amendment), `.specs/storefront-shell/spec.md` (Cart tab interim, badge cap).
+
+- **Store (confirmed):** client-only Pinia store; one localStorage key `perfume-shop:cart:v1` with `{ v, savedAt, lines }`; sliding 7-day expiry; corrupt data discarded; quantities clamped; `storage`-event tab sync; never in server HTML; storage failure keeps an in-memory cart and shows an error toast. **20 lines maximum is inferred (not confirmed).**
+- **Counter (confirmed):** total bottles across all lines (unavailable ones included), hidden at 0, capped "99+", locale digits, polite live region, pluralized subtitle.
+- **Dropdown (confirmed):** Figma lines, trash at 1, plus disabled at 5 with a hint, "Estimated subtotal" of purchasable lines only, unavailable/archived/disabled-size lines dimmed with a reason; no Discount code, Delivery, Total, Checkout or sign-in note in this phase (a `footer` slot is reserved for the cart/checkout efforts); inner scroll, loading, error with Retry, empty.
+- **Availability check (confirmed):** `GET /api/v1/catalog/cart-check?lines=` on dropdown open, `no-store`, 30 s client cache, "Price changed" note with the stored price untouched, quiet failure note.
+- **Phones (confirmed):** the Cart tab opens a bottom drawer with the same content until the cart page exists, then navigates to `/cart`; the drawer is removed at that point.
+- **Add rules (confirmed):** error toasts for unavailable perfume, maximum 5, full cart; no toast on success (see the add-to-cart motion ticket for the visible feedback). Persian copy flagged `unapproved`.
+
+### Shop page: add-to-cart motion (wayfinder map "Shop page, product dialog and add-to-cart"; confirmed by the owner 2026-10-20 after trying the prototype)
+
+Spec: `.specs/shop-page/spec.md` (add-to-cart motion). Prototype (throwaway, not merged): branch `prototype/add-to-cart-motion`, `.specs/shop-page/prototypes/add-to-cart-motion.PROTOTYPE.html`, variant D.
+
+- **Motion (confirmed, owner's mix):** the arc flight of variant A (about 720 ms, thumbnail shrinking and fading), the cart reaction of variant C (bell swing of about 14 degrees plus a sparkle burst on landing), and the rolling counter of variant B. No ripple, squash or floating "+1".
+- **Behavior (confirmed):** no success toast and the cart does not open after an add; rapid clicks each fly and the counter follows landings; timing accepted as prototyped; errors (unavailable, maximum, full cart) toast with no flight.
+- **Reduced motion, direction and phone (confirmed):** no flight or bell under reduced motion, instant counter change with a colour ring and a live-region announcement; the path is computed from live positions so it mirrors in RTL; on phones the target is the Cart tab and the flight draws above the open dialog or page.
+- **Open (not blocking):** exact easing curves, sparkle colour token and the bell pivot are implementation details to tune against the prototype in the real header; none is drawn in Figma.
+
+### Shop page: spec review, test matrix and slicing (final wayfinder ticket; confirmed by the owner 2026-10-20)
+
+- **Inferred defaults confirmed:** at most 10 facet values in total for a shared-cacheable `/shop` URL; at most 50 multi-value parameter values per list request; at most 20 cart lines; at most 5 review submissions per user per hour.
+- **Gaps filled:** accessibility of the mobile filter drawer and sort sheet; grid loading, error, end-of-results and "Load more" states; the shop-page status line.
+- **Test matrix confirmed:** unit, component, real-PostgreSQL integration and Playwright with axe at 1440 and 390 px, `fa` and `en`, light and dark for the shop, dialog and cart dropdown; a tagged `@cross-browser` subset in Firefox and WebKit (requires adding those Playwright projects and browser installs in CI).
+- **Slicing confirmed:** 18 slices in `.specs/shop-page/plan.md`, created as GitHub issues labelled `ready-for-agent`.
