@@ -269,7 +269,8 @@
         "name": "Scent note",
         "perfumes": "Perfumes",
         "updated": "Updated",
-        "actions": "Actions"
+        "actions": "Actions",
+        "image": "Image"
       },
       "actions": {
         "open": "Actions for {name}",

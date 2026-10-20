@@ -269,7 +269,8 @@
         "name": "نت رایحه",
         "perfumes": "عطرها",
         "updated": "به‌روزرسانی",
-        "actions": "عملیات"
+        "actions": "عملیات",
+        "image": "تصویر"
       },
       "actions": {
         "open": "عملیات {name}",

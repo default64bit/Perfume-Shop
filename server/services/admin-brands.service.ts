@@ -10,7 +10,8 @@ import { DomainError, duplicateName, inUse } from "../utils/domain-errors";
 import { publicMediaUrl } from "../utils/media-url";
 import type { ObjectStorage } from "../utils/object-storage";
 import { auditedTransaction, type AuditContext } from "./admin-audit.service";
-import { discardStagingCopy, promoteStagedMedia, resolveStagedMedia, type Promotion } from "./admin-media.service";
+import { discardStagingCopy, type Promotion } from "./admin-media.service";
+import { applyOwnerImage } from "./owner-image";
 
 export interface BrandDeps {
   db: Db;
@@ -50,37 +51,11 @@ export async function listAdminBrands({ db, mediaBaseUrl }: BrandDeps, query: Ad
   return { items: rows.map((row) => toRow(row, mediaBaseUrl)), total, page: parsed.page, pageSize: ADMIN_PAGE_SIZE };
 }
 
-/**
- * Resolves the image part of a save inside its transaction: nothing to do when the input leaves the
- * image alone, `null` removes it, and an id must be a staged upload of this admin for brands (or the
- * brand's own current image), which is promoted to the public bucket when it was still staged.
- */
-async function applyImage(
-  tx: Parameters<Parameters<typeof auditedTransaction>[2]>[0],
-  deps: BrandDeps,
-  context: AuditContext,
-  input: BrandInput,
-  brandId: string | undefined,
-): Promise<{ image: repository.BrandImageValues | undefined; promotion?: Promotion }> {
-  if (input.imageMediaObjectId === undefined) return { image: undefined };
-  if (input.imageMediaObjectId === null) return { image: null };
-  const media = await resolveStagedMedia(tx, {
-    mediaObjectId: input.imageMediaObjectId,
-    purpose: "brand",
-    actorUserId: context.actorUserId,
-    owner: brandId ? { kind: "brand", id: brandId } : undefined,
-  });
-  const image = { mediaObjectId: media.id, altFa: input.imageAltFa!, altEn: input.imageAltEn! };
-  if (media.attached) return { image };
-  if (!deps.storage) throw new Error("an object store is required to attach an image");
-  return { image, promotion: await promoteStagedMedia(tx, deps.storage, media) };
-}
-
 export async function createBrand(deps: BrandDeps, context: AuditContext, input: BrandInput): Promise<AdminBrandRow> {
   let promotion: Promotion | undefined;
   try {
     const id = await auditedTransaction(deps.db, context, async (tx) => {
-      const applied = await applyImage(tx, deps, context, input, undefined);
+      const applied = await applyOwnerImage(tx, deps.storage, context.actorUserId, { purpose: "brand" }, input);
       promotion = applied.promotion;
       const brandId = await repository.insertBrand(tx, { nameEn: input.nameEn, nameFa: input.nameFa, searchText: searchTextOf(input), image: applied.image });
       return {
@@ -102,7 +77,7 @@ export async function updateBrand(deps: BrandDeps, context: AuditContext, id: st
     await auditedTransaction(deps.db, context, async (tx) => {
       const before = await repository.findBrand(tx, id);
       if (!before) throw notFound();
-      const applied = await applyImage(tx, deps, context, input, id);
+      const applied = await applyOwnerImage(tx, deps.storage, context.actorUserId, { purpose: "brand", owner: { kind: "brand", id } }, input);
       promotion = applied.promotion;
       await repository.updateBrand(tx, id, { nameEn: input.nameEn, nameFa: input.nameFa, searchText: searchTextOf(input), image: applied.image });
       // Perfumes' search text includes the brand's names, so a rename rebuilds it in the same transaction.

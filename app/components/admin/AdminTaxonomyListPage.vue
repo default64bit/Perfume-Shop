@@ -68,7 +68,23 @@ watch(
   },
 );
 
+// Record types that carry an image (scent notes) get a thumbnail column first.
+const imageColumn = computed<ColumnDef<DataTableFeatures, AdminTaxonomyRow>[]>(() =>
+  ui.imagePurpose
+    ? [
+        {
+          id: "image",
+          header: t(`${ns}.columns.image`),
+          cell: ({ row }) =>
+            row.original.image
+              ? h("img", { src: row.original.image.url, alt: locale.value === "en" ? row.original.image.altEn : row.original.image.altFa, class: "bg-muted size-10 rounded-md object-cover", loading: "lazy" })
+              : h("div", { class: "bg-muted size-10 rounded-md", "aria-hidden": "true" }),
+        },
+      ]
+    : [],
+);
 const columns = computed<ColumnDef<DataTableFeatures, AdminTaxonomyRow>[]>(() => [
+  ...imageColumn.value,
   {
     id: "name",
     header: t(`${ns}.columns.name`),

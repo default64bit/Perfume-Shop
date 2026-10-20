@@ -10,8 +10,9 @@ import ScentNotesPage from "~/pages/admin/scent-notes.vue";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { AdminTaxonomyRow, TaxonomyKind } from "~~/shared/schemas/admin-taxonomy";
 
-const { toastSuccess, toastError } = vi.hoisted(() => ({ toastSuccess: vi.fn(), toastError: vi.fn() }));
+const { toastSuccess, toastError, uploadMock } = vi.hoisted(() => ({ toastSuccess: vi.fn(), toastError: vi.fn(), uploadMock: vi.fn() }));
 vi.mock("vue-sonner", () => ({ toast: { success: toastSuccess, error: toastError } }));
+vi.mock("~/utils/admin-upload", async (importOriginal) => ({ ...(await importOriginal<typeof import("~/utils/admin-upload")>()), adminUploader: { upload: uploadMock } }));
 
 const ID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a51";
 const row = (over: Partial<AdminTaxonomyRow> = {}): AdminTaxonomyRow => ({ id: ID, nameEn: "Rose", nameFa: "گل رز", perfumeCount: 0, updatedAt: "2026-10-19T21:00:00.000Z", ...over });
@@ -96,6 +97,7 @@ beforeEach(() => {
   requests.length = 0;
   toastSuccess.mockReset();
   toastError.mockReset();
+  uploadMock.mockReset();
 });
 afterEach(() => {
   mounted.splice(0).forEach((wrapper) => wrapper.unmount());
@@ -284,5 +286,111 @@ describe.each(kinds)("$ns page", ({ kind, label, plural, Page, path, ns }) => {
     expect(wrapper.find("tbody tr").text()).toContain("۱۲");
     expect(wrapper.text()).toContain("۲۸ مهر ۱۴۰۵");
     expect(wrapper.text()).toContain("نمایش ۱–۱ از ۱");
+  });
+});
+
+describe("scent note dialog image", () => {
+  const withImage = row({ image: { mediaObjectId: "media-1", url: "https://media.test/images/a.webp", width: 80, height: 80, altFa: "گل", altEn: "Petals" } });
+  const Host = (props: Record<string, unknown> = {}) =>
+    defineComponent({
+      setup() {
+        const open = ref(true);
+        return () => h(ScentNoteFormDialog, { open: open.value, "onUpdate:open": (value: boolean) => (open.value = value), ...props });
+      },
+    });
+  const pickFile = async () => {
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, "files", { value: [new File([new Uint8Array(2048)], "rose.png", { type: "image/png" })], configurable: true });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+  };
+  const body = (method: string) => requests.find((r) => r.kind === "scent-note" && r.method === method)?.body;
+
+  it("shows the current image and its alt texts, and keeps the image on save", async () => {
+    await mount(Host({ record: withImage }), "/en/admin");
+    expect(document.querySelector("img")?.getAttribute("src")).toBe("https://media.test/images/a.webp");
+    expect((document.querySelector("#scent-note-image-alt-fa") as HTMLInputElement).value).toBe("گل");
+    byText("button", "Save changes")!.click();
+    await settle();
+    expect(body("PATCH")).toEqual({ nameFa: "گل رز", nameEn: "Rose", imageMediaObjectId: "media-1", imageAltFa: "گل", imageAltEn: "Petals" });
+  });
+
+  it("removes the image with an explicit null", async () => {
+    await mount(Host({ record: withImage }), "/en/admin");
+    (document.querySelector('button[aria-label="Remove image"]') as HTMLElement).click();
+    await settle();
+    byText("button", "Save changes")!.click();
+    await settle();
+    expect(body("PATCH")).toEqual({ nameFa: "گل رز", nameEn: "Rose", imageMediaObjectId: null });
+  });
+
+  it("uploads for the scent-note purpose, requires both alt texts, then sends the image with the note", async () => {
+    uploadMock.mockResolvedValue({ id: "media-9", mimeType: "image/png", byteSize: 2048, width: 80, height: 80, previewUrl: "/api/v1/admin/media/media-9/file" });
+    await mount(Host(), "/en/admin");
+    await type("#scent-note-name-fa", "گل");
+    await type("#scent-note-name-en", "Rose");
+    await pickFile();
+    expect(uploadMock).toHaveBeenCalledWith(expect.any(File), "scent-note", expect.anything());
+    byText("button", "Create scent note")!.click();
+    await settle();
+    expect(requests.filter((r) => r.method === "POST")).toHaveLength(0);
+    expect(document.querySelector("#scent-note-image-alt-fa-error")?.textContent).toContain("Enter the alt text.");
+    await type("#scent-note-image-alt-fa", "گل");
+    await type("#scent-note-image-alt-en", "Petals");
+    byText("button", "Create scent note")!.click();
+    await settle();
+    expect(body("POST")).toEqual({ nameFa: "گل", nameEn: "Rose", imageMediaObjectId: "media-9", imageAltFa: "گل", imageAltEn: "Petals" });
+  });
+
+  it("cannot be submitted while a file is still uploading", async () => {
+    uploadMock.mockReturnValue(new Promise(() => {}));
+    await mount(Host(), "/en/admin");
+    await type("#scent-note-name-fa", "گل");
+    await type("#scent-note-name-en", "Rose");
+    await pickFile();
+    expect((byText("button", "Create scent note") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("drops the image and tells the admin when the server no longer accepts the upload", async () => {
+    uploadMock.mockResolvedValue({ id: "media-9", mimeType: "image/png", byteSize: 2048, width: 80, height: 80, previewUrl: "/p" });
+    server["scent-note"].writeError = { status: 422, data: { code: "media_invalid" } };
+    await mount(Host(), "/en/admin");
+    await type("#scent-note-name-fa", "گل");
+    await type("#scent-note-name-en", "Rose");
+    await pickFile();
+    await type("#scent-note-image-alt-fa", "گل");
+    await type("#scent-note-image-alt-en", "Petals");
+    byText("button", "Create scent note")!.click();
+    await settle();
+    expect(toastError).toHaveBeenCalledWith("The image is no longer available. Select the file again.");
+    expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("has no image field in the occasion dialog", async () => {
+    const OccasionHost = defineComponent({ setup: () => () => h(OccasionFormDialog, { open: true }) });
+    await mount(OccasionHost, "/en/admin");
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+    expect(document.querySelector("[data-slot='admin-image-field']")).toBeNull();
+  });
+});
+
+describe("list thumbnails", () => {
+  it("shows each scent note's image with its localized alt text, and a placeholder without one", async () => {
+    server["scent-note"].rows = [
+      row({ image: { mediaObjectId: "m", url: "https://media.test/images/a.webp", width: 80, height: 80, altFa: "گل", altEn: "Petals" } }),
+      row({ id: "other", nameEn: "Oud", image: null }),
+    ];
+    const wrapper = await mount(ScentNotesPage, "/en/admin/scent-notes");
+    const images = wrapper.findAll("tbody img");
+    expect(images).toHaveLength(1);
+    expect(images[0]!.attributes("alt")).toBe("Petals");
+    expect(images[0]!.attributes("src")).toBe("https://media.test/images/a.webp");
+  });
+
+  it("has no image column for occasions", async () => {
+    server.occasion.rows = [row()];
+    const wrapper = await mount(OccasionsPage, "/en/admin/occasions");
+    expect(wrapper.findAll("thead th").map((th) => th.text())).not.toContain("Image");
+    expect(wrapper.findAll("tbody img")).toHaveLength(0);
   });
 });

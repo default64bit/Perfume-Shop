@@ -8,13 +8,16 @@ test.describe.configure({ mode: "serial" });
 
 let superAdmin: AdminAccount;
 let ordersOnly: AdminAccount;
+let brandsOnly: AdminAccount;
 test.beforeAll(async () => {
+  brandsOnly = await createAdminAccount("+989125550195", { permissions: ["manage-brands"] });
   superAdmin = await createAdminAccount("+989125550192");
   ordersOnly = await createAdminAccount("+989125550193", { permissions: ["view-orders"] });
 });
 test.afterAll(async () => {
   await superAdmin?.cleanup();
   await ordersOnly?.cleanup();
+  await brandsOnly?.cleanup();
 });
 
 /** A same-origin browser request, so Sec-Fetch-Site and the cookies are the real ones. */
@@ -36,6 +39,15 @@ test("a guest gets 401 and an admin without manage-brands gets 403", async ({ pa
   expect((await upload(page, "brand", text("x"))).status).toBe(401);
   await ordersOnly.signIn(page);
   expect((await upload(page, "brand", text("x"))).status).toBe(403);
+});
+
+test("each purpose needs the permission of its own record", async ({ page }) => {
+  await brandsOnly.signIn(page);
+  expect((await upload(page, "scent-note", text("x"))).status).toBe(403);
+  expect((await upload(page, "product", text("x"))).status).toBe(403);
+  // Allowed for brands: the request gets past the permission check and is refused only as not an image.
+  const brand = await upload(page, "brand", text("not an image"));
+  expect([brand.status, brand.body?.data?.code]).toEqual([415, "unsupported_type"]);
 });
 
 test("an admin's invalid uploads are refused with the documented codes", async ({ page }) => {

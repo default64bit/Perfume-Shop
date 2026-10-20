@@ -1,19 +1,12 @@
 import { z } from "zod";
-
-const optionalAlt = z
-  .string({ invalid_type_error: "invalid" })
-  .trim()
-  .max(300, "too_long")
-  .nullish()
-  .transform((value) => (value === undefined ? undefined : value ? value : null));
+import { ownerImageShape, withOwnerImageRule, type OwnerImage } from "./owner-image";
 
 /**
  * Brand create/update body (admin-taxonomy spec): English name required, Persian alias optional, all
- * trimmed. The image is a staged upload's id with Persian and English alt text (both required once
- * an image is set); an omitted `imageMediaObjectId` leaves the image unchanged and `null` removes it.
+ * trimmed, plus the optional image (see `owner-image`).
  */
-export const brandInputSchema = z
-  .object({
+export const brandInputSchema = withOwnerImageRule(
+  z.object({
     nameEn: z.string({ required_error: "required", invalid_type_error: "invalid" }).trim().min(1, "required").max(200, "too_long"),
     nameFa: z
       .string({ invalid_type_error: "invalid" })
@@ -21,25 +14,12 @@ export const brandInputSchema = z
       .max(200, "too_long")
       .nullish()
       .transform((value) => (value ? value : null)),
-    imageMediaObjectId: z.string().uuid("invalid").nullish(),
-    imageAltFa: optionalAlt,
-    imageAltEn: optionalAlt,
-  })
-  .superRefine((input, ctx) => {
-    if (!input.imageMediaObjectId) return;
-    if (!input.imageAltFa) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["imageAltFa"], message: "required" });
-    if (!input.imageAltEn) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["imageAltEn"], message: "required" });
-  });
+    ...ownerImageShape,
+  }),
+);
 export type BrandInput = z.output<typeof brandInputSchema>;
 
-export interface BrandImage {
-  mediaObjectId: string;
-  url: string;
-  width: number;
-  height: number;
-  altFa: string;
-  altEn: string;
-}
+export type BrandImage = OwnerImage;
 
 export interface AdminBrandRow {
   id: string;

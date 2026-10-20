@@ -18,7 +18,9 @@ export function uuidParam(event: H3Event, name = "id"): string {
   return parsed.data;
 }
 
-/** What the brand service needs in the app: the database, the object store, and the public media origin. */
-export function brandDeps() {
+/** What the services of records that carry an image need in the app: the database, the object store, and the public media origin. */
+export function imageOwnerDeps() {
   return { db: useDb(), storage: useObjectStorage(), mediaBaseUrl: useRuntimeConfig().public.mediaBaseUrl };
 }
+export const brandDeps = imageOwnerDeps;
+export const taxonomyDeps = imageOwnerDeps;

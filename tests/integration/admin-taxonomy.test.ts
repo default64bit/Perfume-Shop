@@ -2,7 +2,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { DomainError } from "../../server/utils/domain-errors";
 import { occasionService, scentNoteService } from "../../server/services/admin-taxonomy.service";
+import sharp from "sharp";
+import { uploadStagedImage } from "../../server/services/admin-media.service";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
+import { MemoryStorage } from "./support/memory-storage";
 
 const ABSENT = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
 
@@ -121,6 +124,100 @@ dbSuite("admin scent notes and occasions", () => {
       const byIds = await service.options({ db: fx.db }, { ids: [ids[0]!], limit: 50 });
       expect(byIds.items.map((r) => r.id)).toEqual([ids[0]]);
       expect(Object.keys(byIds.items[0]!).sort()).toEqual(["id", "nameEn", "nameFa"]);
+    });
+  });
+
+  describe("scent note images", () => {
+    const BASE = "https://media.test/perfume-public";
+    let storage: MemoryStorage;
+    const deps = () => ({ db: fx.db, storage, mediaBaseUrl: BASE });
+    const png = () => sharp({ create: { width: 80, height: 80, channels: 3, background: "teal" } }).png().toBuffer();
+    const upload = async (by = actorUserId, purpose: "brand" | "scent-note" = "scent-note") =>
+      (await uploadStagedImage({ db: fx.db, storage }, { userId: by }, { purpose, body: await png() })).id;
+    const input = (mediaObjectId: string, nameEn = "Rose") => ({ nameFa: "گل رز", nameEn, imageMediaObjectId: mediaObjectId, imageAltFa: "گل", imageAltEn: "Rose petals" });
+    const media = async (id: string) => (await fx.q("SELECT * FROM media_objects WHERE id = $1", [id]))[0]!;
+
+    beforeEach(() => {
+      storage = new MemoryStorage();
+    });
+
+    it("attaches a staged upload on create: promoted to the public bucket, private copy removed, shown on the row", async () => {
+      const id = await upload();
+      const stagingKey = (await media(id)).object_key as string;
+      const note = await scentNoteService.create(deps(), ctx(), input(id));
+      const row = await media(id);
+      expect(row.bucket).toBe("public");
+      expect(row.object_key).toMatch(/^images\/[0-9a-f-]{36}\.png$/);
+      expect(storage.has("public", row.object_key as string)).toBe(true);
+      expect(storage.has("private", stagingKey)).toBe(false);
+      expect(note.image).toEqual({ mediaObjectId: id, url: `${BASE}/${row.object_key}`, width: 80, height: 80, altFa: "گل", altEn: "Rose petals" });
+      const [stored] = await fx.q("SELECT image_media_object_id, image_alt_fa, image_alt_en FROM scent_notes WHERE id = $1", [note.id]);
+      expect(stored).toMatchObject({ image_media_object_id: id, image_alt_fa: "گل", image_alt_en: "Rose petals" });
+    });
+
+    it("lists the image on the row and null for a note without one", async () => {
+      await scentNoteService.create(deps(), ctx(), input(await upload(), "Rose"));
+      await scentNoteService.create(deps(), ctx(), { nameFa: "عود", nameEn: "Oud" });
+      const items = (await scentNoteService.list(deps(), { page: 1 })).items;
+      expect(items.map((n) => [n.nameEn, n.image === null])).toEqual([["Oud", true], ["Rose", false]]);
+    });
+
+    it("refuses another admin's upload, a brand upload and an unknown id with media_invalid, creating nothing", async () => {
+      const other = await fx.user();
+      for (const id of [await upload(other), await upload(actorUserId, "brand"), "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"]) {
+        const error = await rejection(scentNoteService.create(deps(), ctx(), input(id)));
+        expect([error.statusCode, error.data.code]).toEqual([422, "media_invalid"]);
+      }
+      expect(await fx.q("SELECT 1 FROM scent_notes")).toHaveLength(0);
+    });
+
+    it("refuses an upload that already belongs to another record", async () => {
+      const id = await upload();
+      await scentNoteService.create(deps(), ctx(), input(id, "First"));
+      expect((await rejection(scentNoteService.create(deps(), ctx(), input(id, "Second")))).data.code).toBe("media_invalid");
+    });
+
+    it("keeps the image on a re-save, replaces it with a new upload, and removes it with null", async () => {
+      const first = await upload();
+      const note = await scentNoteService.create(deps(), ctx(), input(first));
+      const keyBefore = (await media(first)).object_key;
+      const resaved = await scentNoteService.update(deps(), ctx(), note.id, { ...input(first), imageAltEn: "New alt" });
+      expect(resaved.image).toMatchObject({ mediaObjectId: first, altEn: "New alt" });
+      expect((await media(first)).object_key).toBe(keyBefore);
+
+      expect((await scentNoteService.update(deps(), ctx(), note.id, { nameFa: "گل رز", nameEn: "Rose" })).image?.mediaObjectId).toBe(first);
+
+      const second = await upload();
+      expect((await scentNoteService.update(deps(), ctx(), note.id, input(second))).image?.mediaObjectId).toBe(second);
+      expect((await media(first)).bucket).toBe("public"); // detached only; media-gc removes it later
+
+      const removed = await scentNoteService.update(deps(), ctx(), note.id, { nameFa: "گل رز", nameEn: "Rose", imageMediaObjectId: null });
+      expect(removed.image).toBeNull();
+      const [stored] = await fx.q("SELECT image_media_object_id, image_alt_fa FROM scent_notes WHERE id = $1", [note.id]);
+      expect(stored).toMatchObject({ image_media_object_id: null, image_alt_fa: null });
+    });
+
+    it("rolls everything back when the audit event cannot be written after promotion", async () => {
+      const id = await upload();
+      const before = await media(id);
+      await expect(scentNoteService.create(deps(), { actorUserId: "00000000-0000-0000-0000-000000000000" }, input(id))).rejects.toThrow();
+      expect(await fx.q("SELECT 1 FROM scent_notes")).toHaveLength(0);
+      expect((await media(id)).bucket).toBe(before.bucket);
+      expect(storage.has("private", before.object_key as string)).toBe(true);
+    });
+
+    it("records the image change in the audit summary", async () => {
+      const note = await scentNoteService.create(deps(), ctx(), input(await upload()));
+      await scentNoteService.update(deps(), ctx(), note.id, { nameFa: "گل رز", nameEn: "Rose", imageMediaObjectId: null });
+      const [created] = await fx.q("SELECT change_summary FROM admin_audit_events WHERE action = 'scent-note.create'");
+      const [updated] = await fx.q("SELECT change_summary FROM admin_audit_events WHERE action = 'scent-note.update'");
+      expect(created!.change_summary).toMatchObject({ image: "set" });
+      expect(updated!.change_summary).toEqual({ image: "removed" });
+    });
+
+    it("never shows an image on an occasion: the occasion service ignores image fields", async () => {
+      const occasion = await occasionService.create(deps(), ctx(), { nameFa: "مهمانی", nameEn: "Party" });
+      expect(occasion).not.toHaveProperty("image");
     });
   });
 });

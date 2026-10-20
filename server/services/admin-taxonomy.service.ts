@@ -1,4 +1,5 @@
 import type { Db } from "../database/types";
+import type { ObjectStorage } from "../utils/object-storage";
 import { ADMIN_PAGE_SIZE, adminListQuerySchema, pageOffset, type AdminListQuery } from "../../shared/schemas/admin-list";
 import type { AdminOptionsQuery, TaxonomyOption } from "../../shared/schemas/admin-options";
 import type { AdminTaxonomyList, AdminTaxonomyRow, TaxonomyInput } from "../../shared/schemas/admin-taxonomy";
@@ -8,15 +9,38 @@ import { OCCASION, SCENT_NOTE, type TaxonomyDescriptor, type TaxonomyRecord } fr
 import { rebuildPerfumeSearchText } from "../repositories/perfume-search.repository";
 import { containsPattern } from "../repositories/search.repository";
 import { DomainError, duplicateName, inUse } from "../utils/domain-errors";
+import { publicMediaUrl } from "../utils/media-url";
 import { auditedTransaction, type AuditContext } from "./admin-audit.service";
+import { discardStagingCopy, type Promotion } from "./admin-media.service";
+import { applyOwnerImage, type OwnerImageInput } from "./owner-image";
 
 export interface TaxonomyDeps {
   db: Db;
+  /** Needed only to attach an image (promotion to the public bucket). */
+  storage?: ObjectStorage;
+  /** The public media origin, to turn an object key into the image URL on rows. */
+  mediaBaseUrl?: string;
 }
 
+/** Create/update body: the names, plus the image fields for record types that carry an image (ignored for the others). */
+export type TaxonomySaveInput = TaxonomyInput & OwnerImageInput;
+
 const notFound = () => new DomainError(404, "Not Found", "not_found");
-const searchTextOf = (input: TaxonomyInput) => normalizeSearchText(`${input.nameEn} ${input.nameFa}`);
-const toRow = (record: TaxonomyRecord): AdminTaxonomyRow => ({ ...record, updatedAt: record.updatedAt.toISOString() });
+const searchTextOf = (input: Pick<TaxonomyInput, "nameFa" | "nameEn">) => normalizeSearchText(`${input.nameEn} ${input.nameFa}`);
+const toRow = (record: TaxonomyRecord, mediaBaseUrl = ""): AdminTaxonomyRow => ({
+  id: record.id,
+  nameFa: record.nameFa,
+  nameEn: record.nameEn,
+  perfumeCount: record.perfumeCount,
+  updatedAt: record.updatedAt.toISOString(),
+  ...(record.image === undefined
+    ? {}
+    : {
+        image: record.image
+          ? { mediaObjectId: record.image.mediaObjectId, url: publicMediaUrl(mediaBaseUrl, record.image.objectKey), width: record.image.width, height: record.image.height, altFa: record.image.altFa, altEn: record.image.altEn }
+          : null,
+      }),
+});
 
 /** The pg error code of a driver error, whether it arrives bare or wrapped by Drizzle. */
 function pgCode(error: unknown): string | undefined {
@@ -31,9 +55,11 @@ function pgCode(error: unknown): string | undefined {
  */
 export function createTaxonomyService(d: TaxonomyDescriptor) {
   const action = (verb: string) => `${d.kind}.${verb}`;
+  // Record types without an image column ignore image fields in the input.
+  const imagePart = (input: TaxonomySaveInput): OwnerImageInput => (d.image ? input : {});
 
   return {
-    async list({ db }: TaxonomyDeps, query: AdminListQuery): Promise<AdminTaxonomyList> {
+    async list({ db, mediaBaseUrl }: TaxonomyDeps, query: AdminListQuery): Promise<AdminTaxonomyList> {
       const parsed = adminListQuerySchema.parse(query);
       const normalized = parsed.q ? normalizeSearchText(parsed.q) : "";
       const { rows, total } = await repository.listRecords(db, d, {
@@ -41,43 +67,57 @@ export function createTaxonomyService(d: TaxonomyDescriptor) {
         offset: pageOffset(parsed.page),
         limit: ADMIN_PAGE_SIZE,
       });
-      return { items: rows.map(toRow), total, page: parsed.page, pageSize: ADMIN_PAGE_SIZE };
+      return { items: rows.map((row) => toRow(row, mediaBaseUrl)), total, page: parsed.page, pageSize: ADMIN_PAGE_SIZE };
     },
 
-    async create({ db }: TaxonomyDeps, context: AuditContext, input: TaxonomyInput): Promise<AdminTaxonomyRow> {
+    async create(deps: TaxonomyDeps, context: AuditContext, input: TaxonomySaveInput): Promise<AdminTaxonomyRow> {
+      let promotion: Promotion | undefined;
       try {
-        const id = await auditedTransaction(db, context, async (tx) => {
-          const recordId = await repository.insertRecord(tx, d, { ...input, searchText: searchTextOf(input) });
+        const id = await auditedTransaction(deps.db, context, async (tx) => {
+          const applied = await applyOwnerImage(tx, deps.storage, context.actorUserId, { purpose: "scent-note" }, imagePart(input));
+          promotion = applied.promotion;
+          const recordId = await repository.insertRecord(tx, d, { nameFa: input.nameFa, nameEn: input.nameEn, searchText: searchTextOf(input), image: applied.image });
           return {
             result: recordId,
-            audit: { action: action("create"), entityType: d.kind, entityId: recordId, changeSummary: { nameEn: input.nameEn, nameFa: input.nameFa } },
+            audit: { action: action("create"), entityType: d.kind, entityId: recordId, changeSummary: { nameEn: input.nameEn, nameFa: input.nameFa, ...(applied.image ? { image: "set" } : {}) } },
           };
         });
-        return toRow((await repository.findRecord(db, d, id))!);
+        if (promotion && deps.storage) await discardStagingCopy(deps.storage, promotion);
+        return toRow((await repository.findRecord(deps.db, d, id))!, deps.mediaBaseUrl);
       } catch (error) {
         if (pgCode(error) === "23505") throw duplicateName("nameEn");
         throw error;
       }
     },
 
-    async update({ db }: TaxonomyDeps, context: AuditContext, id: string, input: TaxonomyInput): Promise<AdminTaxonomyRow> {
+    async update(deps: TaxonomyDeps, context: AuditContext, id: string, input: TaxonomySaveInput): Promise<AdminTaxonomyRow> {
+      let promotion: Promotion | undefined;
       try {
-        await auditedTransaction(db, context, async (tx) => {
+        await auditedTransaction(deps.db, context, async (tx) => {
           const before = await repository.findRecord(tx, d, id);
           if (!before) throw notFound();
-          await repository.updateRecord(tx, d, id, { ...input, searchText: searchTextOf(input) });
-          const changed: Record<string, { from: string; to: string }> = {};
+          const applied = await applyOwnerImage(tx, deps.storage, context.actorUserId, { purpose: "scent-note", owner: { kind: "scent-note", id } }, imagePart(input));
+          promotion = applied.promotion;
+          await repository.updateRecord(tx, d, id, { nameFa: input.nameFa, nameEn: input.nameEn, searchText: searchTextOf(input), image: applied.image });
+          const changed: Record<string, unknown> = {};
           if (before.nameEn !== input.nameEn) changed.nameEn = { from: before.nameEn, to: input.nameEn };
           if (before.nameFa !== input.nameFa) changed.nameFa = { from: before.nameFa, to: input.nameFa };
           // A perfume's search text includes these names, so a rename rebuilds it in the same transaction.
-          if (Object.keys(changed).length > 0) await rebuildPerfumeSearchText(tx, await repository.perfumeIdsOf(tx, d, id));
+          if (changed.nameEn || changed.nameFa) await rebuildPerfumeSearchText(tx, await repository.perfumeIdsOf(tx, d, id));
+          if (applied.image !== undefined) {
+            const next = applied.image?.mediaObjectId ?? null;
+            const current = before.image?.mediaObjectId ?? null;
+            if (next !== current) changed.image = next ? "set" : "removed";
+            else if (applied.image && (applied.image.altFa !== before.image?.altFa || applied.image.altEn !== before.image?.altEn)) changed.imageAlt = "changed";
+          }
           return { result: undefined, audit: { action: action("update"), entityType: d.kind, entityId: id, changeSummary: changed } };
         });
+        if (promotion && deps.storage) await discardStagingCopy(deps.storage, promotion);
       } catch (error) {
         if (pgCode(error) === "23505") throw duplicateName("nameEn");
         throw error;
       }
-      return toRow((await repository.findRecord(db, d, id))!);
+      return toRow((await repository.findRecord(deps.db, d, id))!, deps.mediaBaseUrl);
     },
 
     async remove({ db }: TaxonomyDeps, context: AuditContext, id: string): Promise<void> {
