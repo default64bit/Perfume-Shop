@@ -14,6 +14,8 @@ export interface ListPerfumesDeps {
   query: Record<string, unknown>;
   /** The opaque cursor of the batch to continue from; absent for the first batch. */
   cursor?: string | null;
+  /** The request time (the Popular window is evaluated against it); defaults to now. */
+  now?: Date;
 }
 
 /** A malformed cursor, or one issued for another sort: the client restarts from the first batch. */
@@ -29,10 +31,10 @@ export async function listPerfumes(deps: ListPerfumesDeps): Promise<CatalogListP
   const cursor = deps.cursor ? decodeCatalogCursor(deps.cursor, state.sort) : null;
   if (deps.cursor && !cursor) throw invalidCursor();
 
-  const rows = await repository.listCatalogPage(db, { state, cursor, limit: CATALOG_PAGE_SIZE + 1 });
+  const rows = await repository.listCatalogPage(db, { state, cursor, limit: CATALOG_PAGE_SIZE + 1, now: deps.now ?? new Date() });
   const page = rows.slice(0, CATALOG_PAGE_SIZE);
   const last = page[page.length - 1];
-  const nextCursor = rows.length > CATALOG_PAGE_SIZE && last ? encodeCatalogCursor({ sort: state.sort, key: last.key, slug: last.slug }) : null;
+  const nextCursor = rows.length > CATALOG_PAGE_SIZE && last ? encodeCatalogCursor({ sort: state.sort, keys: last.keys, slug: last.slug }) : null;
 
   const ids = page.map((row) => row.id);
   const [images, noteRows] = await Promise.all([menuRepository.cardImages(db, ids), repository.notesOfPerfumes(db, ids)]);

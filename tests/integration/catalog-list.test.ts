@@ -92,8 +92,49 @@ async function perfume(o: PerfumeOptions) {
   return { id, slug };
 }
 
+
+let phoneCounter = 0;
+async function user(status: "active" | "disabled" = "active") {
+  phoneCounter += 1;
+  return (await q("INSERT INTO users (phone_e164, phone_verified_at, status) VALUES ($1, now(), $2) RETURNING id", [`+98912${String(phoneCounter).padStart(7, "0")}`, status]))[0].id as string;
+}
+async function favorite(userId: string, perfumeId: string, createdAt: Date) {
+  await q("INSERT INTO favorites (user_id, perfume_id, created_at) VALUES ($1,$2,$3)", [userId, perfumeId, createdAt]);
+}
+/** One qualifying event: a fresh visitor each time, so the per-day uniqueness never interferes. */
+async function event(perfumeId: string, kind: "detail_view" | "search_appearance", occurredAt: Date) {
+  await q("INSERT INTO catalog_events (kind, perfume_id, visitor_id, normalized_query, event_day, occurred_at) VALUES ($1,$2,$3,$4,$5,$6)", [
+    kind,
+    perfumeId,
+    randomUUID(),
+    kind === "search_appearance" ? "oud" : null,
+    occurredAt.toISOString().slice(0, 10),
+    occurredAt,
+  ]);
+}
+type OrderState = "pending_payment" | "paid" | "processing" | "shipped" | "delivered" | "expired" | "cancelled" | "refunded";
+async function order(state: OrderState, paidAt: Date | null, lines: Array<{ perfumeId: string; sizeId: string; quantity: number }>) {
+  const userId = await user();
+  const mediaId = await media(`order-${randomUUID()}.webp`);
+  const subtotal = lines.reduce((sum, line) => sum + 100 * line.quantity, 0);
+  const [row] = await q(
+    `INSERT INTO orders (user_id, state, checkout_locale, purchaser_given_name, purchaser_family_name, purchaser_phone_snapshot, delivery_province, delivery_city,
+       delivery_postal_code, delivery_address_text, recipient_phone, merchandise_subtotal_toman, discount_toman, delivery_base_fee_toman, free_delivery_threshold_toman,
+       qualifying_subtotal_toman, free_delivery_applied, delivery_charge_toman, gift_wrap_selected, gift_wrap_fee_toman, payable_total_toman, paid_at)
+     VALUES ($1,$2,'fa','A','B','+989120000000','Tehran','Tehran','1234567890','street','+989120000001',$3,0,50,999999,$3,false,50,false,0,$4,$5) RETURNING id`,
+    [userId, state, subtotal, subtotal + 50, paidAt],
+  );
+  for (const line of lines) {
+    await q(
+      `INSERT INTO order_items (order_id, perfume_id, bottle_size_id, perfume_slug, perfume_name_fa, perfume_name_en, size_ml, unit_price_toman, quantity, line_subtotal_toman, image_media_object_id, image_object_key)
+       VALUES ($1,$2,$3,'slug','ن','N',10,100,$4,$5,$6,'order.webp')`,
+      [row.id, line.perfumeId, line.sizeId, line.quantity, 100 * line.quantity, mediaId],
+    );
+  }
+}
+
 type Query = Record<string, unknown>;
-const list = (query: Query = {}, cursor?: string | null) => listPerfumes({ db, mediaBaseUrl: BASE, query, cursor });
+const list = (query: Query = {}, cursor?: string | null, now?: Date) => listPerfumes({ db, mediaBaseUrl: BASE, query, cursor, now });
 const slugs = (page: { items: { slug: string }[] }) => page.items.map((item) => item.slug);
 
 suite("public catalog list", () => {
@@ -114,6 +155,10 @@ suite("public catalog list", () => {
     await admin?.end();
   }, 30_000);
   beforeEach(async () => {
+    for (const table of ["order_items", "orders"]) await pool.query(`ALTER TABLE ${table} DISABLE TRIGGER ALL`);
+    for (const table of ["order_items", "orders", "favorites", "catalog_events"]) await pool.query(`DELETE FROM ${table}`);
+    for (const table of ["order_items", "orders"]) await pool.query(`ALTER TABLE ${table} ENABLE TRIGGER ALL`);
+    await pool.query("DELETE FROM users");
     await pool.query("ALTER TABLE perfumes DISABLE TRIGGER ALL");
     for (const table of ["perfume_images", "perfume_scent_notes", "perfume_occasions", "perfume_size_prices", "perfumes"]) {
       await pool.query(`DELETE FROM ${table}`);
@@ -400,14 +445,6 @@ suite("public catalog list", () => {
       expect(slugs(await list({ sort: "expensive", size: "30" }))).toEqual(["a", "b"]);
     });
 
-    it("pages the ranking sorts newest-first until their own queries exist", async () => {
-      const rows = await seed(30);
-      for (const sort of ["popular", "bestseller", "suggested"] as const) {
-        const batches = await allBatches({ sort });
-        expect(batches.flat()).toEqual(expected.newest(rows).map((row) => row.slug));
-      }
-    });
-
     it("rejects a malformed cursor and a cursor issued for another sort", async () => {
       await seed(30);
       const cheap = (await list({ sort: "cheapest" })).nextCursor!;
@@ -421,6 +458,191 @@ suite("public catalog list", () => {
       const continued = await list({ gender: "unisex" }, firstPage.nextCursor);
       expect(new Set([...slugs(firstPage), ...slugs(continued)]).size).toBe(slugs(firstPage).length + slugs(continued).length);
       expect(slugs(firstPage).length + slugs(continued).length).toBe(rows.length);
+    });
+  });
+
+  describe("ranking sorts", () => {
+    const HOUR = 3_600_000;
+    const DAY = 24 * HOUR;
+    const ago = (ms: number) => new Date(Date.now() - ms);
+    const order_ = async (query: Query, now?: Date) => slugs(await list(query, null, now));
+
+    describe("suggested", () => {
+      it("counts active favorites from enabled accounts, excluding a disabled account until it is enabled again", async () => {
+        const b = await brand("B");
+        const a = await perfume({ brandId: b, slug: "a", prices: [[s10, 1000]] });
+        const bb = await perfume({ brandId: b, slug: "b", prices: [[s10, 1000]] });
+        await perfume({ brandId: b, slug: "c", prices: [[s10, 1000]] });
+        const active1 = await user();
+        const active2 = await user();
+        const disabled = await user("disabled");
+        const disabled2 = await user("disabled");
+        await favorite(active1, a.id, ago(5 * HOUR));
+        await favorite(active2, a.id, ago(4 * HOUR));
+        await favorite(active1, bb.id, ago(3 * HOUR));
+        await favorite(disabled, bb.id, ago(2 * HOUR));
+        await favorite(disabled2, bb.id, ago(1 * HOUR));
+        expect(await order_({ sort: "suggested" })).toEqual(["a", "b", "c"]);
+        await q("UPDATE users SET status = 'active' WHERE id IN ($1,$2)", [disabled, disabled2]);
+        expect(await order_({ sort: "suggested" })).toEqual(["b", "a", "c"]);
+        await q("UPDATE users SET status = 'disabled' WHERE id = $1", [disabled]);
+        // b now has 2 counted favorites like a; its latest one (1 hour ago) is newer than a's (4 hours ago)
+        expect(await order_({ sort: "suggested" })).toEqual(["b", "a", "c"]);
+      });
+
+      it("breaks ties by the latest favorite, then publication, then slug; zero-favorite perfumes follow newest first", async () => {
+        const b = await brand("B");
+        const older = await perfume({ brandId: b, slug: "older-fav", prices: [[s10, 1000]], publishedAt: new Date("2026-01-01T00:00:00Z") });
+        const newer = await perfume({ brandId: b, slug: "newer-fav", prices: [[s10, 1000]], publishedAt: new Date("2026-01-02T00:00:00Z") });
+        const u = await user();
+        const u2 = await user();
+        await favorite(u, older.id, ago(3 * HOUR));
+        await favorite(u, newer.id, ago(1 * HOUR)); // the most recent favorite wins the tie
+        // two perfumes with one favorite each at the very same instant: publication, then slug
+        const same = ago(10 * HOUR);
+        const p1 = await perfume({ brandId: b, slug: "zz-old", prices: [[s10, 1000]], publishedAt: new Date("2026-01-05T00:00:00Z") });
+        const p2 = await perfume({ brandId: b, slug: "bb-new", prices: [[s10, 1000]], publishedAt: new Date("2026-01-06T00:00:00Z") });
+        const p3 = await perfume({ brandId: b, slug: "aa-new", prices: [[s10, 1000]], publishedAt: new Date("2026-01-06T00:00:00Z") });
+        await favorite(u2, p1.id, same);
+        await favorite(u2, p2.id, same);
+        await favorite(u, p3.id, same);
+        await perfume({ brandId: b, slug: "zero-old", prices: [[s10, 1000]], publishedAt: new Date("2025-01-01T00:00:00Z") });
+        await perfume({ brandId: b, slug: "zero-new", prices: [[s10, 1000]], publishedAt: new Date("2025-06-01T00:00:00Z") });
+        expect(await order_({ sort: "suggested" })).toEqual(["newer-fav", "older-fav", "aa-new", "bb-new", "zz-old", "zero-new", "zero-old"]);
+      });
+
+      it("does not list an archived perfume even when its favorites remain", async () => {
+        const b = await brand("B");
+        const gone = await perfume({ brandId: b, slug: "gone", status: "archived", prices: [[s10, 1000]] });
+        await perfume({ brandId: b, slug: "kept", prices: [[s10, 1000]] });
+        await favorite(await user(), gone.id, ago(HOUR));
+        expect(await order_({ sort: "suggested" })).toEqual(["kept"]);
+      });
+    });
+
+    describe("popular", () => {
+      it("weights a detail view 1.0 and a search appearance 0.2, and breaks score ties by the latest event", async () => {
+        const b = await brand("B");
+        const view = await perfume({ brandId: b, slug: "one-view", prices: [[s10, 1000]] }); // 1.0
+        const searches = await perfume({ brandId: b, slug: "four-searches", prices: [[s10, 1000]] }); // 0.8
+        const tie = await perfume({ brandId: b, slug: "five-searches", prices: [[s10, 1000]] }); // 1.0, newest event wins the tie
+        await perfume({ brandId: b, slug: "none", prices: [[s10, 1000]] });
+        await event(view.id, "detail_view", ago(5 * HOUR));
+        for (let i = 0; i < 4; i += 1) await event(searches.id, "search_appearance", ago(i * HOUR));
+        for (let i = 0; i < 5; i += 1) await event(tie.id, "search_appearance", ago((i + 1) * 30 * 60_000)); // latest 30 minutes ago
+        expect(await order_({ sort: "popular" })).toEqual(["five-searches", "one-view", "four-searches", "none"]);
+      });
+
+      it("counts only events inside the rolling 30 days, evaluated against the request time", async () => {
+        const b = await brand("B");
+        const recent = await perfume({ brandId: b, slug: "recent", prices: [[s10, 1000]], publishedAt: new Date("2026-01-01T00:00:00Z") });
+        const stale = await perfume({ brandId: b, slug: "stale", prices: [[s10, 1000]], publishedAt: new Date("2026-02-01T00:00:00Z") });
+        await event(recent.id, "detail_view", ago(29 * DAY));
+        await event(stale.id, "detail_view", ago(31 * DAY));
+        expect(await order_({ sort: "popular" })).toEqual(["recent", "stale"]);
+        // the same data, asked 3 days later: the recent event has aged out too, so newest-first
+        expect(await order_({ sort: "popular" }, new Date(Date.now() + 3 * DAY))).toEqual(["stale", "recent"]);
+      });
+
+      it("lists zero-score perfumes after the scored ones, newest first then slug", async () => {
+        const b = await brand("B");
+        const scored = await perfume({ brandId: b, slug: "scored", prices: [[s10, 1000]], publishedAt: new Date("2025-01-01T00:00:00Z") });
+        await perfume({ brandId: b, slug: "z-same", prices: [[s10, 1000]], publishedAt: new Date("2026-01-01T00:00:00Z") });
+        await perfume({ brandId: b, slug: "a-same", prices: [[s10, 1000]], publishedAt: new Date("2026-01-01T00:00:00Z") });
+        await perfume({ brandId: b, slug: "newest", prices: [[s10, 1000]], publishedAt: new Date("2026-03-01T00:00:00Z") });
+        await event(scored.id, "detail_view", ago(HOUR));
+        expect(await order_({ sort: "popular" })).toEqual(["scored", "newest", "a-same", "z-same"]);
+      });
+    });
+
+    describe("bestseller", () => {
+      it("sums purchased quantities, not orders, and breaks ties by the latest paid order", async () => {
+        const b = await brand("B");
+        const big = await perfume({ brandId: b, slug: "five-once", prices: [[s10, 1000]] });
+        const many = await perfume({ brandId: b, slug: "two-twice", prices: [[s10, 1000]] });
+        const tied = await perfume({ brandId: b, slug: "five-later", prices: [[s10, 1000]] });
+        await perfume({ brandId: b, slug: "never", prices: [[s10, 1000]] });
+        await order("paid", ago(10 * HOUR), [{ perfumeId: big.id, sizeId: s10, quantity: 5 }]);
+        await order("delivered", ago(9 * HOUR), [{ perfumeId: many.id, sizeId: s10, quantity: 2 }]);
+        await order("shipped", ago(8 * HOUR), [{ perfumeId: many.id, sizeId: s10, quantity: 2 }]);
+        await order("processing", ago(1 * HOUR), [{ perfumeId: tied.id, sizeId: s10, quantity: 5 }]); // same total as `big`, paid later
+        expect(await order_({ sort: "bestseller" })).toEqual(["five-later", "five-once", "two-twice", "never"]);
+      });
+
+      it("counts only orders with verified payment that are not fully refunded", async () => {
+        const b = await brand("B");
+        const refunded = await perfume({ brandId: b, slug: "refunded", prices: [[s10, 1000]], publishedAt: new Date("2026-01-01T00:00:00Z") });
+        const unpaid = await perfume({ brandId: b, slug: "unpaid", prices: [[s10, 1000]], publishedAt: new Date("2026-01-02T00:00:00Z") });
+        const expired = await perfume({ brandId: b, slug: "expired", prices: [[s10, 1000]], publishedAt: new Date("2026-01-03T00:00:00Z") });
+        const cancelledBefore = await perfume({ brandId: b, slug: "cancelled-before", prices: [[s10, 1000]], publishedAt: new Date("2026-01-04T00:00:00Z") });
+        const cancelledAfter = await perfume({ brandId: b, slug: "cancelled-after-paying", prices: [[s10, 1000]], publishedAt: new Date("2025-01-01T00:00:00Z") });
+        await order("refunded", ago(5 * HOUR), [{ perfumeId: refunded.id, sizeId: s10, quantity: 5 }]);
+        await order("pending_payment", null, [{ perfumeId: unpaid.id, sizeId: s10, quantity: 5 }]);
+        await order("expired", null, [{ perfumeId: expired.id, sizeId: s10, quantity: 5 }]);
+        await order("cancelled", null, [{ perfumeId: cancelledBefore.id, sizeId: s10, quantity: 5 }]);
+        await order("cancelled", ago(4 * HOUR), [{ perfumeId: cancelledAfter.id, sizeId: s10, quantity: 1 }]); // paid, cancelled, not yet refunded: still counts
+        expect(await order_({ sort: "bestseller" })).toEqual(["cancelled-after-paying", "cancelled-before", "expired", "unpaid", "refunded"]);
+      });
+    });
+
+    describe("with no events, orders or favorites", () => {
+      it("lists every published perfume newest first for all three sorts", async () => {
+        const rows = await (async () => {
+          const b = await brand("B");
+          const out: string[] = [];
+          for (let i = 0; i < 6; i += 1) out.push((await perfume({ brandId: b, slug: `p-${i}`, prices: [[s10, 1000]], publishedAt: new Date(Date.UTC(2026, 0, 1 + i)) })).slug);
+          return out.reverse();
+        })();
+        for (const sort of ["popular", "bestseller", "suggested"]) expect(await order_({ sort }), sort).toEqual(rows);
+      });
+    });
+
+    describe("cursor stability", () => {
+      interface Row { slug: string; publishedAt: number; score: number; last: number }
+      const bySlug = (a: Row, b: Row) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0);
+      const comparator = (a: Row, b: Row) => b.score - a.score || b.last - a.last || b.publishedAt - a.publishedAt || bySlug(a, b);
+
+      async function allBatches(sort: string) {
+        const batches: string[][] = [];
+        let cursor: string | null = null;
+        do {
+          const page = await list({ sort }, cursor);
+          batches.push(slugs(page));
+          cursor = page.nextCursor;
+        } while (cursor);
+        return batches;
+      }
+
+      it("pages suggested, popular and best seller through 3 batches with ties, no duplicates or gaps", async () => {
+        const b = await brand("B");
+        const users = [await user(), await user(), await user()];
+        const base = Date.parse("2026-03-01T00:00:00Z");
+        const now = Date.now();
+        const fav: Row[] = [];
+        const pop: Row[] = [];
+        const best: Row[] = [];
+        for (let i = 0; i < 55; i += 1) {
+          const publishedAt = base + Math.floor(i / 5) * HOUR;
+          const { id, slug } = await perfume({ brandId: b, slug: `rk-${String(i).padStart(3, "0")}`, prices: [[s10, 1000]], publishedAt: new Date(publishedAt) });
+          const favs = i % 4; // 0..3 favorites; the latest favorite time repeats in groups
+          const favTime = now - (i % 7) * HOUR - HOUR;
+          for (let f = 0; f < favs; f += 1) await favorite(users[f]!, id, new Date(favTime - f * 1000));
+          fav.push({ slug, publishedAt, score: favs, last: favs ? favTime : 0 });
+          const views = i % 6; // 0..5 detail views, each worth 5 fifths
+          const eventTime = now - (i % 5) * HOUR - HOUR;
+          for (let v = 0; v < views; v += 1) await event(id, "detail_view", new Date(eventTime - v * 1000));
+          pop.push({ slug, publishedAt, score: views * 5, last: views ? eventTime : 0 });
+          const quantity = i % 5; // 0..4 bottles in one paid order
+          const paidAt = now - (i % 3) * HOUR - HOUR;
+          if (quantity) await order("paid", new Date(paidAt), [{ perfumeId: id, sizeId: s10, quantity }]);
+          best.push({ slug, publishedAt, score: quantity, last: quantity ? paidAt : 0 });
+        }
+        for (const [sort, rows] of [["suggested", fav], ["popular", pop], ["bestseller", best]] as const) {
+          const batches = await allBatches(sort);
+          expect(batches.map((batch) => batch.length), sort).toEqual([24, 24, 7]);
+          expect(batches.flat(), sort).toEqual([...rows].sort(comparator).map((row) => row.slug));
+        }
+      }, 60_000);
     });
   });
 });

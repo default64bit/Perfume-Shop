@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, exists, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import type { Executor } from "../database/types";
 import {
   bottleSizes,
@@ -14,7 +14,8 @@ import {
 import { categoryMatchFor } from "../../shared/utils/catalog-categories";
 import { normalizeSearchText } from "../../shared/utils/search-normalize";
 import type { ShopGender, ShopState } from "../../shared/schemas/shop-query";
-import { sortKeyKind, type CatalogCursorPosition } from "../utils/catalog-cursor";
+import type { CatalogCursorPosition } from "../utils/catalog-cursor";
+import { rankingSubquery, type RankingSort } from "./catalog-ranking.repository";
 import { containsPattern, perfumeSearchCondition } from "./search.repository";
 
 /** The stored gender values a gender filter value stands for: Women and Men include `both`, Unisex is `both` only. */
@@ -34,15 +35,29 @@ export interface CatalogListRow {
   brandNameEn: string;
   /** The lowest enabled-size price, or the selected size's price: integer Toman. */
   price: number;
-  /** The sort key the next cursor continues from: an ISO timestamp (microseconds) or integer Toman. */
-  key: string | number;
+  /** The sort key components the next cursor continues from (see `sortKeyShape`). */
+  keys: (string | number)[];
 }
 
 export interface CatalogListParams {
   state: ShopState;
   cursor: CatalogCursorPosition | null;
   limit: number;
+  /** The request time: the Popular window is evaluated against it. */
+  now: Date;
 }
+
+/** One component of a sort's ordering key, with how to compare it with a cursor value and how to report it. */
+interface SortKey {
+  expr: SQL;
+  desc: boolean;
+  cast: "bigint" | "timestamptz";
+  /** The value reported for the cursor: an ISO timestamp text (microseconds) or an integer. */
+  out: SQL;
+}
+
+const timestampText = (value: SQL | typeof perfumes.publishedAt) => sql<string>`to_char(${value} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+const RANKING_SORTS: readonly string[] = ["popular", "bestseller", "suggested"];
 
 /**
  * One keyset page of the public catalog (shop-page spec "Public catalog list endpoint"). A perfume
@@ -50,7 +65,7 @@ export interface CatalogListParams {
  * price), so every page except the last is full. Filters AND across groups and OR within one.
  */
 export async function listCatalogPage(db: Executor, params: CatalogListParams): Promise<CatalogListRow[]> {
-  const { state, cursor, limit } = params;
+  const { state, cursor, limit, now } = params;
 
   // The prices a perfume is listed and sorted by: its enabled sizes, narrowed to the selected size.
   const prices = db
@@ -109,18 +124,35 @@ export async function listCatalogPage(db: Executor, params: CatalogListParams): 
   const normalizedQuery = state.q ? normalizeSearchText(state.q) : "";
   if (normalizedQuery) conditions.push(perfumeSearchCondition(db, containsPattern(normalizedQuery), categoryMatchFor(normalizedQuery)));
 
-  // The sort: a primary key plus the slug as the final, unique tie-break.
-  const timestamp = sql<string>`to_char(${perfumes.publishedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
-  const keyKind = sortKeyKind(state.sort);
-  const ascending = state.sort === "oldest" || state.sort === "cheapest";
-  const primary = keyKind === "price" ? (state.sort === "cheapest" ? prices.lo : prices.hi) : perfumes.publishedAt;
-  if (cursor) {
-    const key = keyKind === "price" ? sql`${cursor.key}::bigint` : sql`${cursor.key}::timestamptz`;
-    const beyond = ascending ? sql`${primary} > ${key}` : sql`${primary} < ${key}`;
-    conditions.push(sql`(${beyond} OR (${primary} = ${key} AND ${perfumes.slug} > ${cursor.slug}))`);
+  // The sort: ordering key components, then the slug as the final, unique tie-break.
+  const isRanking = RANKING_SORTS.includes(state.sort);
+  const ranking = isRanking ? rankingSubquery(db, state.sort as RankingSort, now) : undefined;
+  const keys: SortKey[] = [];
+  if (ranking) {
+    // Score, then the latest qualifying event (the epoch when there is none), then publication time.
+    const score = sql<number>`coalesce(${ranking.score}, 0)`;
+    const lastAt = sql`coalesce(${ranking.lastAt}, 'epoch'::timestamptz)`;
+    keys.push(
+      { expr: score, desc: true, cast: "bigint", out: sql<number>`${score}`.mapWith(Number) },
+      { expr: lastAt, desc: true, cast: "timestamptz", out: timestampText(lastAt) },
+      { expr: sql`${perfumes.publishedAt}`, desc: true, cast: "timestamptz", out: timestampText(perfumes.publishedAt) },
+    );
+  } else if (state.sort === "cheapest" || state.sort === "expensive") {
+    const price = state.sort === "cheapest" ? sql<number>`${prices.lo}` : sql<number>`${prices.hi}`;
+    keys.push({ expr: price, desc: state.sort === "expensive", cast: "bigint", out: sql<number>`${price}`.mapWith(Number) });
+  } else {
+    keys.push({ expr: sql`${perfumes.publishedAt}`, desc: state.sort === "newest", cast: "timestamptz", out: timestampText(perfumes.publishedAt) });
   }
+  if (cursor) {
+    const at = (index: number) => (keys[index]!.cast === "bigint" ? sql`${cursor.keys[index]}::bigint` : sql`${cursor.keys[index]}::timestamptz`);
+    const equalsBefore = (count: number) => keys.slice(0, count).map((key, index) => sql`${key.expr} = ${at(index)}`);
+    const after = keys.map((key, index) => and(...equalsBefore(index), key.desc ? sql`${key.expr} < ${at(index)}` : sql`${key.expr} > ${at(index)}`));
+    after.push(and(...equalsBefore(keys.length), sql`${perfumes.slug} > ${cursor.slug}`));
+    conditions.push(or(...after));
+  }
+  const keyColumns = Object.fromEntries(keys.map((key, index) => [`key${index}`, key.out]));
 
-  const rows = await db
+  const query = db
     .select({
       id: perfumes.id,
       slug: sql<string>`${perfumes.slug}`,
@@ -130,15 +162,20 @@ export async function listCatalogPage(db: Executor, params: CatalogListParams): 
       brandNameFa: brands.nameFa,
       brandNameEn: brands.nameEn,
       price: sql<number>`${prices.lo}`.mapWith(Number),
-      key: keyKind === "price" ? sql<number>`${primary}`.mapWith(Number) : timestamp,
+      ...keyColumns,
     })
     .from(perfumes)
     .innerJoin(prices, eq(prices.perfumeId, perfumes.id))
-    .innerJoin(brands, eq(brands.id, perfumes.brandId))
+    .innerJoin(brands, eq(brands.id, perfumes.brandId));
+  const joined = ranking ? query.leftJoin(ranking, eq(ranking.perfumeId, perfumes.id)) : query;
+  const rows = await joined
     .where(and(...conditions))
-    .orderBy(ascending ? asc(primary) : desc(primary), asc(perfumes.slug))
+    .orderBy(...keys.map((key) => (key.desc ? desc(key.expr) : asc(key.expr))), asc(perfumes.slug))
     .limit(limit);
-  return rows;
+  return rows.map((row) => {
+    const { id, slug, nameFa, nameEn, availability, brandNameFa, brandNameEn, price } = row;
+    return { id, slug, nameFa, nameEn, availability, brandNameFa, brandNameEn, price, keys: keys.map((_, index) => (row as Record<string, unknown>)[`key${index}`] as string | number) };
+  });
 }
 
 export interface NoteOfPerfume {
