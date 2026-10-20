@@ -82,3 +82,24 @@ export const productListQuerySchema = adminListQuerySchema.extend({
 export type ProductDocument = z.output<typeof productDocumentSchema>;
 export type ProductSaveBody = z.output<typeof productSaveSchema>;
 export type ProductListQuery = z.output<typeof productListQuerySchema>;
+
+/** One row of the admin Products list. */
+export interface AdminProductRow {
+  id: string;
+  slug: string | null;
+  name: { fa: string | null; en: string | null };
+  brand: { id: string; nameEn: string; nameFa: string | null } | null;
+  /** The primary image (or the first one): a public URL, or the admin preview URL while the object is still private. */
+  primaryImage: { url: string; width: number; height: number; altFa: string | null; altEn: string | null } | null;
+  status: (typeof PERFUME_STATUSES)[number];
+  availability: (typeof PERFUME_AVAILABILITIES)[number];
+  gender: (typeof PERFUME_GENDERS)[number] | null;
+  updatedAt: string;
+}
+
+export interface AdminProductList {
+  items: AdminProductRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}

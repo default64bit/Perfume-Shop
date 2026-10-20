@@ -43,6 +43,13 @@
       "when": 1792420174826,
       "tag": "0005_media-purpose-uploader",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792480025914,
+      "tag": "0006_products-updated-index",
+      "breakpoints": true
     }
   ]
 }

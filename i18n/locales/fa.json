@@ -407,6 +407,72 @@
         "kib": "{value} کیلوبایت",
         "mib": "{value} مگابایت"
       }
+    },
+    "products": {
+      "newButton": "محصول جدید",
+      "searchLabel": "جستجوی محصولات",
+      "searchPlaceholder": "جستجو با نام، برند، نت یا نشانی",
+      "clearFilters": "پاک کردن فیلترها",
+      "filters": {
+        "label": "فیلترها",
+        "status": "وضعیت",
+        "availability": "موجودی",
+        "brand": "برند",
+        "gender": "جنسیت",
+        "temperature": "دما",
+        "all": "همه",
+        "allBrands": "همه برندها",
+        "noBrand": "بدون برند",
+        "searchBrands": "جستجوی برندها",
+        "noBrandsFound": "برندی پیدا نشد"
+      },
+      "status": {
+        "draft": "پیش‌نویس",
+        "published": "منتشرشده",
+        "archived": "بایگانی‌شده"
+      },
+      "availability": {
+        "available": "موجود",
+        "unavailable": "ناموجود"
+      },
+      "gender": {
+        "women": "زنانه",
+        "men": "مردانه",
+        "both": "هر دو"
+      },
+      "temperature": {
+        "cold": "سرد",
+        "warm": "گرم"
+      },
+      "columns": {
+        "image": "تصویر",
+        "name": "نام",
+        "brand": "برند",
+        "status": "وضعیت",
+        "availability": "موجودی",
+        "gender": "جنسیت",
+        "updated": "به‌روزرسانی",
+        "actions": "عملیات"
+      },
+      "name": {
+        "untitled": "پیش‌نویس بدون نام",
+        "noFa": "(بدون نام فارسی)",
+        "noEn": "(بدون نام انگلیسی)"
+      },
+      "noImage": "بدون تصویر",
+      "actions": {
+        "open": "عملیات {name}",
+        "edit": "ویرایش"
+      },
+      "empty": {
+        "title": "هنوز محصولی وجود ندارد",
+        "description": "محصولات همان عطرهایی هستند که می‌فروشید. اولین محصول را بسازید."
+      },
+      "noResults": {
+        "title": "محصولی پیدا نشد",
+        "description": "فیلترها یا جستجوی دیگری را امتحان کنید."
+      },
+      "loadError": "بارگذاری محصولات ممکن نشد."
     }
   },
   "megaMenu": {

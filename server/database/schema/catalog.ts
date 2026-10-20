@@ -161,6 +161,8 @@ export const perfumes = pgTable(
   (t) => [
     uniqueIndex("perfumes_slug_unique").on(t.slug),
     index("perfumes_listing_idx").on(t.status, t.publishedAt.desc(), t.slug),
+    // The admin Products list: newest-updated first, id as the stable tie-break.
+    index("perfumes_updated_idx").on(t.updatedAt.desc(), t.id.desc()),
     index("perfumes_brand_idx").on(t.brandId),
     index("perfumes_gender_idx").on(t.gender),
     index("perfumes_temperature_idx").on(t.temperature),

@@ -1,0 +1,1 @@
+CREATE INDEX "perfumes_updated_idx" ON "perfumes" USING btree ("updated_at" DESC NULLS LAST,"id" DESC NULLS LAST);

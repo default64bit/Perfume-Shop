@@ -23,7 +23,9 @@ const props = withDefaults(defineProps<{
   clickableRows?: boolean
   rowCount?: number
   pageSize?: number
-}>(), { rowCount: undefined, pageSize: 20 })
+  /** Extra classes for a row, e.g. to dim archived rows. */
+  rowClass?: (row: TData) => string | undefined
+}>(), { rowCount: undefined, pageSize: 20, rowClass: undefined })
 
 const page = defineModel<number>('page', { default: 1 })
 const serverDriven = computed(() => props.rowCount !== undefined)
@@ -69,7 +71,7 @@ const range = computed(() => {
         <TableRow
           v-for="row in table.getRowModel().rows"
           :key="row.id"
-          :class="clickableRows ? 'cursor-pointer' : undefined"
+          :class="[clickableRows ? 'cursor-pointer' : undefined, rowClass?.(row.original)]"
           @click="clickableRows ? emit('rowClick', row.original) : undefined"
         >
           <TableCell v-for="cell in row.getVisibleCells()" :key="cell.id">

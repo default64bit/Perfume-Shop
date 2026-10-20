@@ -407,6 +407,72 @@
         "kib": "{value} KiB",
         "mib": "{value} MiB"
       }
+    },
+    "products": {
+      "newButton": "New product",
+      "searchLabel": "Search products",
+      "searchPlaceholder": "Search by name, brand, note or slug",
+      "clearFilters": "Clear filters",
+      "filters": {
+        "label": "Filters",
+        "status": "Status",
+        "availability": "Availability",
+        "brand": "Brand",
+        "gender": "Gender",
+        "temperature": "Temperature",
+        "all": "All",
+        "allBrands": "All brands",
+        "noBrand": "No brand",
+        "searchBrands": "Search brands",
+        "noBrandsFound": "No brands found"
+      },
+      "status": {
+        "draft": "Draft",
+        "published": "Published",
+        "archived": "Archived"
+      },
+      "availability": {
+        "available": "Available",
+        "unavailable": "Unavailable"
+      },
+      "gender": {
+        "women": "Women",
+        "men": "Men",
+        "both": "Both"
+      },
+      "temperature": {
+        "cold": "Cold",
+        "warm": "Warm"
+      },
+      "columns": {
+        "image": "Image",
+        "name": "Name",
+        "brand": "Brand",
+        "status": "Status",
+        "availability": "Availability",
+        "gender": "Gender",
+        "updated": "Updated",
+        "actions": "Actions"
+      },
+      "name": {
+        "untitled": "Untitled draft",
+        "noFa": "(no Persian name)",
+        "noEn": "(no English name)"
+      },
+      "noImage": "No image",
+      "actions": {
+        "open": "Actions for {name}",
+        "edit": "Edit"
+      },
+      "empty": {
+        "title": "No products yet",
+        "description": "Products are the perfumes you sell. Create the first one."
+      },
+      "noResults": {
+        "title": "No products match",
+        "description": "Try different filters or a different search."
+      },
+      "loadError": "Products could not be loaded."
     }
   },
   "megaMenu": {
