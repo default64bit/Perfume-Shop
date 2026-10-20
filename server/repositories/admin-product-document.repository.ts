@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
 import {
   bottleSizes,
@@ -200,4 +200,27 @@ export async function setPerfumeSlug(db: Executor, perfumeId: string, slug: stri
 
 export async function deleteSlug(db: Executor, perfumeId: string, slug: string): Promise<void> {
   await db.delete(perfumeSlugs).where(and(eq(perfumeSlugs.perfumeId, perfumeId), eq(perfumeSlugs.slug, slug)));
+}
+
+// ---- prices ----
+
+/** Which of the given bottle-size ids exist (enabled or staged): a price may be set for either. */
+export async function existingSizeIds(db: Executor, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await db.select({ id: bottleSizes.id }).from(bottleSizes).where(inArray(bottleSizes.id, ids));
+  return new Set(rows.map((row) => row.id));
+}
+
+/** Makes the perfume's price rows exactly `prices`: sizes left out lose their price, the rest are upserted. */
+export async function replacePrices(db: Executor, perfumeId: string, prices: Record<string, number>): Promise<void> {
+  const sizeIds = Object.keys(prices);
+  if (sizeIds.length === 0) {
+    await db.delete(perfumeSizePrices).where(eq(perfumeSizePrices.perfumeId, perfumeId));
+    return;
+  }
+  await db.delete(perfumeSizePrices).where(and(eq(perfumeSizePrices.perfumeId, perfumeId), notInArray(perfumeSizePrices.bottleSizeId, sizeIds)));
+  await db
+    .insert(perfumeSizePrices)
+    .values(sizeIds.map((bottleSizeId) => ({ perfumeId, bottleSizeId, priceToman: prices[bottleSizeId]! })))
+    .onConflictDoUpdate({ target: [perfumeSizePrices.perfumeId, perfumeSizePrices.bottleSizeId], set: { priceToman: sql`excluded.price_toman`, updatedAt: new Date() } });
 }

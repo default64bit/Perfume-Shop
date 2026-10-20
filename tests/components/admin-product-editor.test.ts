@@ -79,6 +79,8 @@ registerEndpoint("/api/v1/admin/options/scent-notes", (event) => {
   return { items: ids.length ? noteOptions.filter((b) => ids.includes(b.id)) : noteOptions };
 });
 registerEndpoint("/api/v1/admin/options/occasions", () => ({ items: [] }));
+let sizeOptions: { id: string; sizeMl: number }[] = [];
+registerEndpoint("/api/v1/admin/options/bottle-sizes", () => ({ items: sizeOptions }));
 registerEndpoint("/api/v1/admin/brands", {
   method: "POST",
   handler: async (event) => {
@@ -126,6 +128,7 @@ beforeEach(() => {
   writeError = null;
   brandOptions = [{ id: ID(2), nameEn: "Tom Ford", nameFa: "تام فورد" }];
   noteOptions = [{ id: ID(3), nameEn: "Saffron", nameFa: "زعفران" }];
+  sizeOptions = [];
   requests.length = 0;
   navigateToMock.mockReset();
   toastSuccess.mockReset();
@@ -139,10 +142,10 @@ afterEach(() => {
 describe("new product", () => {
   it("shows the three tabs, the readiness line, and a dot on the tabs that still need work", async () => {
     const wrapper = await mount();
-    expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(["Basics", "Classification", "Detail rows"]);
+    expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(["Basics", "Classification", "Detail rows", "Prices"]);
     expect(wrapper.text()).toContain("1 of 10 publication requirements met"); // only the optional detail rows are met
     const dots = wrapper.findAll('[role="tab"]').map((t) => t.find('[data-slot="tab-dot"]').exists());
-    expect(dots).toEqual([true, true, false]);
+    expect(dots).toEqual([true, true, false, true]);
     expect(wrapper.find("h1").text()).toBe("New product");
   });
 
@@ -354,12 +357,119 @@ describe("edit product", () => {
   });
 });
 
+describe("prices tab", () => {
+  const SIZE_30 = ID(5);
+  const SIZE_50 = ID(7);
+  const priced = (over: Partial<AdminProductDocument> = {}) =>
+    document({ prices: { [SIZE_30]: 1500 }, enabledSizes: [{ id: SIZE_30, sizeMl: 30 }, { id: SIZE_50, sizeMl: 50 }], editableSections: ["basics", "classification", "details", "prices"], ...over });
+  const edit = () => mount({ productId: PRODUCT }, `/en/admin/products/${PRODUCT}`);
+
+  it("shows one stacked field per enabled size, labelled with the size and ending in a Toman addon", async () => {
+    stored = priced();
+    const wrapper = await edit();
+    await tab("Prices");
+    const fields = wrapper.findAll('[role="tabpanel"][data-state="active"] input');
+    expect(fields.map((f) => f.attributes("id"))).toEqual([`price-${SIZE_30}`, `price-${SIZE_50}`]);
+    expect((fields[0]!.element as HTMLInputElement).value).toBe("1500");
+    expect((fields[1]!.element as HTMLInputElement).value).toBe("");
+    const panel = globalThis.document.querySelector('[role="tabpanel"][data-state="active"]')!;
+    expect(panel.textContent).toContain("30 ml");
+    expect(panel.textContent).toContain("50 ml");
+    expect(panel.querySelectorAll('[data-slot="input-group-addon"]')).toHaveLength(2);
+    expect([...panel.querySelectorAll('[data-slot="input-group-addon"]')].every((a) => a.textContent?.includes("Toman"))).toBe(true);
+    expect(fields[0]!.attributes("inputmode")).toBe("numeric");
+  });
+
+  it("keeps only digits as the admin types, including Persian digits", async () => {
+    stored = priced();
+    await edit();
+    await tab("Prices");
+    await type(`#price-${SIZE_50}`, "۲٬۴۰۰ abc");
+    expect((globalThis.document.querySelector(`#price-${SIZE_50}`) as HTMLInputElement).value).toBe("2400");
+  });
+
+  it("sends the prices as whole numbers with the save, leaving an emptied field out", async () => {
+    stored = priced();
+    await edit();
+    await tab("Prices");
+    await type(`#price-${SIZE_30}`, "");
+    await type(`#price-${SIZE_50}`, "2400000");
+    byText("button", "Save draft")!.click();
+    await settle();
+    expect(body("PUT")).toMatchObject({ prices: { [SIZE_50]: 2400000 } });
+    expect((body("PUT")!.prices as Record<string, number>)[SIZE_30]).toBeUndefined();
+  });
+
+  it("refuses a zero price before sending, on the Prices tab", async () => {
+    stored = priced();
+    await edit();
+    await tab("Prices");
+    await type(`#price-${SIZE_50}`, "0");
+    byText("button", "Save draft")!.click();
+    await settle();
+    expect(requests).toHaveLength(0);
+    expect(globalThis.document.body.textContent).toContain("Enter a whole number greater than zero.");
+    expect(toastError).toHaveBeenCalledWith("Fix the highlighted fields and save again.");
+  });
+
+  it("says so when no bottle size is enabled", async () => {
+    stored = priced({ enabledSizes: [], prices: {} });
+    await edit();
+    await tab("Prices");
+    expect(globalThis.document.querySelector('[data-slot="no-sizes"]')?.textContent).toContain("No bottle size is enabled yet.");
+  });
+
+  it("is read-only without manage-product-prices", async () => {
+    stored = priced({ editableSections: ["basics", "classification", "details"] });
+    await edit();
+    await tab("Prices");
+    expect(globalThis.document.querySelector('[role="tabpanel"][data-state="active"] fieldset')!.hasAttribute("disabled")).toBe(true);
+  });
+
+  it("counts the price requirement live: it is met once every enabled size has a price, and the tab's dot goes", async () => {
+    stored = priced({ prices: {}, readiness: { requirements: [], missing: [], ready: false, fieldErrors: {} } });
+    const wrapper = await edit();
+    const dot = () => byText('[role="tab"]', "Prices")!.querySelector('[data-slot="tab-dot"]');
+    expect(dot()).not.toBeNull();
+    await tab("Prices");
+    await type(`#price-${SIZE_30}`, "1000");
+    expect(dot()).not.toBeNull();
+    await type(`#price-${SIZE_50}`, "2000");
+    expect(dot()).toBeNull();
+    expect(wrapper.text()).toMatch(/\d of 10 publication requirements met/);
+  });
+
+  it("on a new product, offers the enabled sizes to an admin who may manage prices, read-only otherwise", async () => {
+    sizeOptions = [{ id: SIZE_30, sizeMl: 30 }];
+    permissions = ["view-products", "create-products", "manage-product-prices"];
+    await mount();
+    await tab("Prices");
+    expect(globalThis.document.querySelector(`#price-${SIZE_30}`)).not.toBeNull();
+    expect(globalThis.document.querySelector('[role="tabpanel"][data-state="active"] fieldset')!.hasAttribute("disabled")).toBe(false);
+    mounted.pop()!.unmount();
+    globalThis.document.body.innerHTML = "";
+
+    permissions = ["view-products", "create-products"];
+    useNuxtApp().$queryClient.clear();
+    await mount();
+    await tab("Prices");
+    expect(globalThis.document.querySelector('[role="tabpanel"][data-state="active"] fieldset')!.hasAttribute("disabled")).toBe(true);
+  });
+
+  it("shows the size with Persian digits in fa", async () => {
+    stored = priced();
+    await mount({ productId: PRODUCT }, `/admin/products/${PRODUCT}`);
+    await tab("قیمت‌ها");
+    expect(globalThis.document.querySelector('[role="tabpanel"][data-state="active"]')!.textContent).toContain("۳۰ میلی‌لیتر");
+  });
+});
+
 describe("product page (fa)", () => {
   it("uses Persian labels, Persian digits and the Persian name as the title", async () => {
     const wrapper = await mount({ productId: PRODUCT }, `/admin/products/${PRODUCT}`);
     expect(wrapper.find("h1").text()).toBe("عود سلطانی");
     expect(wrapper.text()).toContain("ذخیره پیش‌نویس");
     expect(wrapper.text()).toMatch(/[۰-۹]+ از ۱۰ الزام انتشار برقرار است/);
-    expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(["اطلاعات پایه", "دسته‌بندی", "ردیف‌های جزئیات"]);
+    expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(["اطلاعات پایه", "دسته‌بندی", "ردیف‌های جزئیات", "قیمت‌ها"]);
   });
 });

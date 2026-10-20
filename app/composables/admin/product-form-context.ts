@@ -1,4 +1,4 @@
-import type { InjectionKey } from "vue";
+import type { ComputedRef, InjectionKey } from "vue";
 import type { ProductSection } from "~~/shared/utils/publication-readiness";
 import type { ProductForm } from "~/utils/product-form";
 
@@ -9,6 +9,8 @@ export interface ProductFormContext {
   errors: Record<string, string>;
   canEdit: (section: ProductSection) => boolean;
   clearError: (field: string) => void;
+  /** The enabled bottle sizes: each gets a price field on the Prices tab. */
+  enabledSizes: ComputedRef<{ id: string; sizeMl: number }[]>;
 }
 
 export const productFormKey: InjectionKey<ProductFormContext> = Symbol("product-form");

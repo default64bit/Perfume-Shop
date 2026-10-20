@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { PermissionKey } from "../../shared/constants/permissions";
 import type { ProductDocument } from "../../shared/schemas/admin-products";
-import { createProduct, getProductDocument, updateProduct } from "../../server/services/admin-products.service";
+import { createProduct, enabledSizeOptions, getProductDocument, updateProduct } from "../../server/services/admin-products.service";
 import type { AdminActor } from "../../server/services/authorization";
 import type { DomainError } from "../../server/utils/domain-errors";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
@@ -114,11 +114,100 @@ dbSuite("admin product document", () => {
       await expect(createProduct(deps(), actor(["create-products"]), ctx(), doc())).resolves.toBeDefined();
     });
 
-    it("does not persist prices or images yet: the permitted admin gets section_unavailable and nothing is saved", async () => {
+    it("does not persist images yet: the permitted admin gets section_unavailable and nothing is saved", async () => {
       const full = actor([...EDITOR, "manage-product-prices", "manage-product-images"]);
-      const error = await rejection(createProduct(deps(), full, ctx(), doc({ nameEn: "X", prices: { [ABSENT]: 100 } })));
-      expect([error.statusCode, error.data.code, error.data.sections]).toEqual([501, "section_unavailable", ["prices"]]);
+      const error = await rejection(createProduct(deps(), full, ctx(), doc({ nameEn: "X", images: [{ mediaObjectId: ABSENT, altFa: null, altEn: null }] })));
+      expect([error.statusCode, error.data.code, error.data.sections]).toEqual([501, "section_unavailable", ["images"]]);
       expect(await fx.q("SELECT 1 FROM perfumes")).toHaveLength(0);
+    });
+
+    it("saves prices on create for an admin who may manage them", async () => {
+      const size30 = await fx.size(30, true);
+      const full = actor([...EDITOR, "manage-product-prices"]);
+      const created = await createProduct(deps(), full, ctx(), doc({ nameEn: "Priced", prices: { [size30]: 1_500_000 } }));
+      expect(created.prices).toEqual({ [size30]: 1_500_000 });
+      expect((await audit("product.create"))[0]!.change_summary).toMatchObject({ sections: ["basics", "prices"] });
+    });
+  });
+
+  describe("prices", () => {
+    const pricesActor = () => actor([...EDITOR, "manage-product-prices"]);
+    const priceRows = async (id: string) => await fx.q("SELECT bottle_size_id, price_toman FROM perfume_size_prices WHERE perfume_id = $1", [id]);
+
+    it("saves a price per size, keeps a partial set for a draft, and bumps the version", async () => {
+      const [a, b] = [await fx.size(30, true), await fx.size(50, true)];
+      const created = await createProduct(deps(), actor(), ctx(), doc({ nameEn: "P" }));
+      const loaded = await getProductDocument(deps(), pricesActor(), created.id);
+      const updated = await updateProduct(deps(), pricesActor(), ctx(), created.id, { ...doc({ nameEn: "P", slug: loaded.slug, prices: { [a]: 1_000_000 } }), expectedUpdatedAt: loaded.updatedAt });
+      expect(updated.prices).toEqual({ [a]: 1_000_000 });
+      expect(updated.readiness.missing).toContain("prices");
+      expect(updated.updatedAt).not.toBe(loaded.updatedAt);
+      const second = await updateProduct(deps(), pricesActor(), ctx(), created.id, { ...doc({ nameEn: "P", slug: updated.slug, prices: { [a]: 1_200_000, [b]: 2_000_000 } }), expectedUpdatedAt: updated.updatedAt });
+      expect(second.prices).toEqual({ [a]: 1_200_000, [b]: 2_000_000 });
+      expect(await priceRows(created.id)).toHaveLength(2);
+      expect((await audit("product.update")).at(-1)!.change_summary).toEqual({ sections: ["prices"], prices: { [a]: { from: 1_000_000, to: 1_200_000 }, [b]: { from: null, to: 2_000_000 } } });
+    });
+
+    it("removes the price of a size that is left out", async () => {
+      const [a, b] = [await fx.size(30, true), await fx.size(50, true)];
+      const created = await createProduct(deps(), pricesActor(), ctx(), doc({ nameEn: "P", prices: { [a]: 1000, [b]: 2000 } }));
+      const updated = await updateProduct(deps(), pricesActor(), ctx(), created.id, { ...doc({ nameEn: "P", slug: created.slug, prices: { [b]: 2000 } }), expectedUpdatedAt: created.updatedAt });
+      expect(updated.prices).toEqual({ [b]: 2000 });
+      expect(await priceRows(created.id)).toHaveLength(1);
+    });
+
+    it("accepts a price for a staged (not yet enabled) size", async () => {
+      const staged = await fx.size(70, false);
+      const created = await createProduct(deps(), pricesActor(), ctx(), doc({ nameEn: "P", prices: { [staged]: 5000 } }));
+      expect(created.prices).toEqual({ [staged]: 5000 });
+    });
+
+    it("rejects a price for a size that does not exist as validation_failed, saving nothing", async () => {
+      const real = await fx.size(30, true);
+      const error = await rejection(createProduct(deps(), pricesActor(), ctx(), doc({ nameEn: "P", prices: { [real]: 100, [ABSENT]: 100 } })));
+      expect([error.statusCode, error.data.code, error.data.fieldErrors]).toEqual([400, "validation_failed", { [`prices.${ABSENT}`]: ["not_found"] }]);
+      expect(await fx.q("SELECT 1 FROM perfumes")).toHaveLength(0);
+    });
+
+    it("needs manage-product-prices: edit-products alone cannot change a price (403 forbidden_section), and nothing is saved", async () => {
+      const size = await fx.size(30, true);
+      const created = await createProduct(deps(), pricesActor(), ctx(), doc({ nameEn: "P", prices: { [size]: 1000 } }));
+      const error = await rejection(updateProduct(deps(), actor(), ctx(), created.id, { ...doc({ nameEn: "P", slug: created.slug, prices: { [size]: 9999 } }), expectedUpdatedAt: created.updatedAt }));
+      expect([error.statusCode, error.data.code, error.data.sections]).toEqual([403, "forbidden_section", ["prices"]]);
+      expect((await getProductDocument(deps(), actor(), created.id)).prices).toEqual({ [size]: 1000 });
+    });
+
+    it("lets an admin who may only manage prices save a price while leaving every other section as loaded", async () => {
+      const size = await fx.size(30, true);
+      const created = await createProduct(deps(), actor(), ctx(), doc({ nameEn: "P" }));
+      const only = actor(["view-products", "manage-product-prices"]);
+      const loaded = await getProductDocument(deps(), only, created.id);
+      const updated = await updateProduct(deps(), only, ctx(), created.id, { ...doc({ nameEn: loaded.nameEn, slug: loaded.slug, prices: { [size]: 4000 } }), expectedUpdatedAt: loaded.updatedAt });
+      expect(updated.prices).toEqual({ [size]: 4000 });
+    });
+
+    it("keeps a published perfume complete: a save that leaves an enabled size unpriced is publication_invalid", async () => {
+      const brandId = await fx.brand("House");
+      const size = await fx.size(30, true);
+      const published = await fx.perfume({ brandId, nameEn: "Live", nameFa: "زنده", status: "published", notes: [await fx.note("N", "ن")], occasions: [await fx.occasion("O", "م")], prices: [[size, 1000]] });
+      await fx.q("UPDATE perfume_images SET alt_fa = 'ا', alt_en = 'a' WHERE perfume_id = $1", [published.id]);
+      const loaded = await getProductDocument(deps(), pricesActor(), published.id);
+      expect(loaded.readiness.missing).toEqual([]);
+      const body = { ...doc({ nameEn: loaded.nameEn, nameFa: loaded.nameFa, descriptionFa: loaded.descriptionFa, descriptionEn: loaded.descriptionEn, slug: loaded.slug, brandId, noteIds: loaded.noteIds, occasionIds: loaded.occasionIds, gender: loaded.gender, temperature: loaded.temperature, images: loaded.images.map((i) => ({ mediaObjectId: i.mediaObjectId, altFa: i.altFa, altEn: i.altEn })), primaryMediaObjectId: loaded.primaryMediaObjectId }), expectedUpdatedAt: loaded.updatedAt };
+      const error = await rejection(updateProduct(deps(), pricesActor(), ctx(), published.id, { ...body, prices: {} }));
+      expect([error.statusCode, error.data.code, error.data.missing]).toEqual([422, "publication_invalid", ["prices"]]);
+      expect((await getProductDocument(deps(), pricesActor(), published.id)).prices).toEqual({ [size]: 1000 });
+    });
+  });
+
+  describe("bottle size options", () => {
+    it("lists only the enabled sizes, smallest first", async () => {
+      await fx.size(100, true);
+      await fx.size(30, true);
+      await fx.size(50, false);
+      const sizes = (await enabledSizeOptions({ db: fx.db })).items;
+      expect(sizes.map((s) => s.sizeMl)).toEqual([30, 100]);
+      expect(Object.keys(sizes[0]!).sort()).toEqual(["id", "sizeMl"]);
     });
   });
 

@@ -2,12 +2,14 @@
 import { describe, expect, it } from "vitest";
 import type { AdminProductDocument } from "~~/shared/schemas/admin-products";
 import {
+  cleanPriceInput,
   detailRowErrors,
   emptyProductForm,
   formFromDocument,
   formToBody,
   isProductFormDirty,
   mapServerFieldErrors,
+  priceErrors,
   slugForName,
   toPublicationDraft,
 } from "~/utils/product-form";
@@ -50,7 +52,7 @@ describe("slugForName", () => {
 
 describe("the form and the document", () => {
   it("starts empty for a new product", () => {
-    expect(emptyProductForm()).toMatchObject({ nameFa: "", nameEn: "", slug: "", slugTouched: false, brandId: null, noteIds: [], occasionIds: [], gender: "", temperature: "", detailRows: [] });
+    expect(emptyProductForm()).toMatchObject({ nameFa: "", nameEn: "", slug: "", slugTouched: false, brandId: null, noteIds: [], occasionIds: [], gender: "", temperature: "", detailRows: [], prices: {} });
   });
 
   it("loads a document into the form, treating an existing slug as edited (never regenerated from the name)", () => {
@@ -93,6 +95,36 @@ describe("the form and the document", () => {
     expect(isProductFormDirty({ ...form, detailRows: [] }, doc)).toBe(true);
     expect(isProductFormDirty(emptyProductForm(), undefined)).toBe(false);
     expect(isProductFormDirty({ ...emptyProductForm(), nameFa: "x" }, undefined)).toBe(true);
+  });
+});
+
+describe("prices in the form", () => {
+  it("keeps only the digits that were typed, turning Persian and Arabic-Indic digits into ASCII", () => {
+    expect(cleanPriceInput("1,500,000")).toBe("1500000");
+    expect(cleanPriceInput("۱۵۰۰")).toBe("1500");
+    expect(cleanPriceInput("١٢٣")).toBe("123");
+    expect(cleanPriceInput("12abc3.5")).toBe("1235");
+    expect(cleanPriceInput("")).toBe("");
+  });
+
+  it("loads document prices as typed text and sends positive whole numbers, leaving out empty fields", () => {
+    const doc = document({ prices: { [ID(5)]: 1500, [ID(7)]: 2000 } });
+    const form = formFromDocument(doc);
+    expect(form.prices).toEqual({ [ID(5)]: "1500", [ID(7)]: "2000" });
+    const body = formToBody({ ...form, prices: { ...form.prices, [ID(7)]: "  ", [ID(8)]: " 3000 " } }, doc);
+    expect(body.prices).toEqual({ [ID(5)]: 1500, [ID(8)]: 3000 });
+  });
+
+  it("flags a typed price that is not a positive whole number, and not an empty one", () => {
+    const form = { ...emptyProductForm(), prices: { [ID(5)]: "0", [ID(6)]: "", [ID(7)]: "100", [ID(8)]: "00" } };
+    expect(priceErrors(form)).toEqual({ [`prices.${ID(5)}`]: "invalid", [`prices.${ID(8)}`]: "invalid" });
+  });
+
+  it("counts an edited price as a change", () => {
+    const doc = document();
+    const form = formFromDocument(doc);
+    expect(isProductFormDirty({ ...form, prices: { [ID(5)]: "1501" } }, doc)).toBe(true);
+    expect(isProductFormDirty({ ...form, prices: { ...form.prices, [ID(9)]: "  " } }, doc)).toBe(false);
   });
 });
 

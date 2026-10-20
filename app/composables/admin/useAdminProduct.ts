@@ -40,3 +40,14 @@ export function useProductMutations() {
     }),
   };
 }
+
+/** The enabled bottle sizes, for the Prices tab of a new product (an existing one carries them in its document). */
+export function useEnabledSizes(enabled: Ref<boolean>) {
+  return useQuery({
+    queryKey: [...ADMIN_PRODUCTS_KEY, "enabled-sizes"] as const,
+    queryFn: () => request("/api/v1/admin/options/bottle-sizes", { headers: { accept: "application/json" } }) as Promise<{ items: { id: string; sizeMl: number }[] }>,
+    enabled: computed(() => import.meta.client && enabled.value),
+    staleTime: 30_000,
+    retry: false,
+  });
+}

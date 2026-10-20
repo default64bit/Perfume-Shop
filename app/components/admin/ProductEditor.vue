@@ -9,15 +9,17 @@ import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import ProductBasicsFields from "~/components/admin/ProductBasicsFields.vue";
 import ProductClassification from "~/components/admin/ProductClassification.vue";
 import ProductDetailRows from "~/components/admin/ProductDetailRows.vue";
+import ProductPrices from "~/components/admin/ProductPrices.vue";
 import { productFormKey } from "~/composables/admin/product-form-context";
 import { useAdminBreadcrumbs } from "~/composables/admin/useAdminBreadcrumbs";
-import { useAdminProductDocument, useProductMutations } from "~/composables/admin/useAdminProduct";
+import { useAdminProductDocument, useEnabledSizes, useProductMutations } from "~/composables/admin/useAdminProduct";
 import {
   detailRowErrors,
   emptyProductForm,
   formFromDocument,
   formToBody,
   mapServerFieldErrors,
+  priceErrors,
   slugForName,
   toPublicationDraft,
   type ProductForm,
@@ -66,19 +68,23 @@ watch(() => form.nameEn, (name) => {
 
 const canEdit = (section: ProductSection) => {
   if (editing.value) return (loaded.value?.editableSections ?? []).includes(section);
+  if (section === "prices") return permissions.value.includes("create-products") && permissions.value.includes("manage-product-prices");
   return ["basics", "classification", "details"].includes(section) && permissions.value.includes("create-products");
 };
-const canSave = computed(() => (["basics", "classification", "details"] as const).some(canEdit));
+const canSave = computed(() => (["basics", "classification", "details", "prices"] as const).some(canEdit));
 const clearError = (field: string) => { Reflect.deleteProperty(errors, field); };
-provide(productFormKey, { form, errors, canEdit, clearError });
+// An existing product carries the enabled sizes in its document; a new one asks for them.
+const sizeOptions = useEnabledSizes(computed(() => !editing.value));
+const enabledSizes = computed(() => (editing.value ? (loaded.value?.enabledSizes ?? []) : (sizeOptions.data.value?.items ?? [])));
+provide(productFormKey, { form, errors, canEdit, clearError, enabledSizes });
 
 // ---- readiness ----
 const readiness = computed(() =>
-  evaluatePublicationReadiness(toPublicationDraft(form, loaded.value), { enabledSizeIds: (loaded.value?.enabledSizes ?? []).map((size) => size.id) }),
+  evaluatePublicationReadiness(toPublicationDraft(form, loaded.value), { enabledSizeIds: enabledSizes.value.map((size) => size.id) }),
 );
 const metCount = computed(() => readiness.value.requirements.filter((requirement) => requirement.met).length);
 const missingIn = (section: ProductSection) => readiness.value.missing.filter((key) => PUBLICATION_SECTION[key] === section).length;
-const tabs = ["basics", "classification", "details"] as const;
+const tabs = ["basics", "classification", "details", "prices"] as const;
 
 // ---- header ----
 const title = computed(() => {
@@ -102,13 +108,14 @@ const saving = computed(() => create.isPending.value || save.isPending.value);
 const firstTabWithError = () => {
   const keys = Object.keys(errors);
   if (keys.some((key) => key.startsWith("detailRows"))) return "details";
+  if (keys.some((key) => key.startsWith("prices"))) return "prices";
   if (keys.some((key) => ["brandId", "noteIds", "occasionIds", "gender", "temperature"].includes(key))) return "classification";
   return "basics";
 };
 
 async function submit() {
   resetErrors();
-  Object.assign(errors, detailRowErrors(form));
+  Object.assign(errors, detailRowErrors(form), priceErrors(form));
   if (Object.keys(errors).length > 0) {
     tab.value = firstTabWithError();
     toast.error(t("admin.products.form.toast.fixErrors"));
@@ -189,7 +196,7 @@ const statusVariant = { draft: "secondary", published: "default", archived: "out
       </p>
 
       <Tabs v-model="tab" class="w-full">
-        <TabsList class="grid h-auto w-full grid-cols-3">
+        <TabsList class="grid h-auto w-full grid-cols-4">
           <TabsTrigger v-for="name in tabs" :key="name" :value="name" class="gap-1.5">
             {{ t(`admin.products.form.tabs.${name}`) }}
             <span v-if="missingIn(name)" class="bg-destructive size-1.5 rounded-full" :title="t('admin.products.form.readinessHint')" data-slot="tab-dot" />
@@ -198,6 +205,7 @@ const statusVariant = { draft: "secondary", published: "default", archived: "out
         <TabsContent value="basics" class="mt-4"><Card><CardContent><ProductBasicsFields /></CardContent></Card></TabsContent>
         <TabsContent value="classification" class="mt-4"><ProductClassification /></TabsContent>
         <TabsContent value="details" class="mt-4"><Card><CardContent><ProductDetailRows /></CardContent></Card></TabsContent>
+        <TabsContent value="prices" class="mt-4"><Card><CardContent><ProductPrices /></CardContent></Card></TabsContent>
       </Tabs>
     </template>
   </div>

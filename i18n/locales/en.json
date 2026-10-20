@@ -482,7 +482,8 @@
         "tabs": {
           "basics": "Basics",
           "classification": "Classification",
-          "details": "Detail rows"
+          "details": "Detail rows",
+          "prices": "Prices"
         },
         "save": "Save draft",
         "saving": "Saving…",
@@ -562,7 +563,14 @@
           "title": "Product not found",
           "description": "It may have been removed, or the link is wrong."
         },
-        "back": "Back to products"
+        "back": "Back to products",
+        "prices": {
+          "hint": "One price per enabled bottle size, in whole Toman. A draft may have some or none; every enabled size needs a price to publish.",
+          "size": "{ml} ml",
+          "toman": "Toman",
+          "none": "No bottle size is enabled yet. Enable one first, then set its price here.",
+          "invalid": "Enter a whole number greater than zero."
+        }
       }
     },
     "setup": {

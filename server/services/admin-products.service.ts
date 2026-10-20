@@ -60,8 +60,8 @@ export async function listAdminProducts({ db, mediaBaseUrl = "" }: ProductDeps, 
 
 // ---------------------------------------------------------------------------------------------
 // The product document: read, create and save (admin-products spec). Prices and images are part of
-// the document and of the section permissions, but their persistence arrives with their own
-// tickets: until then a change to either is `section_unavailable`.
+// the document and of the section permissions; prices are persisted here, images arrive with their
+// own ticket and until then a change to them is `section_unavailable`.
 // ---------------------------------------------------------------------------------------------
 
 const notFound = () => new DomainError(404, "Not Found", "not_found");
@@ -120,7 +120,7 @@ function permissionFor(section: ProductSection, mode: "create" | "update") {
 function assertMaySave(actor: AdminActor, sections: ProductSection[], mode: "create" | "update") {
   const denied = sections.filter((section) => !actor.has(permissionFor(section, mode)));
   if (denied.length > 0) throw forbiddenSection(denied);
-  const unavailable = sections.filter((section) => section === "prices" || section === "images");
+  const unavailable = sections.filter((section) => section === "images");
   if (unavailable.length > 0) throw sectionUnavailable(unavailable);
 }
 
@@ -192,6 +192,14 @@ async function assertReferencesExist(tx: Tx, incoming: ProductDocument): Promise
   if (Object.keys(errors).length > 0) throw validationFailed(errors);
 }
 
+/** Every priced size must exist (enabled or staged); the form only offers the enabled ones, but the server decides. */
+async function assertSizesExist(tx: Tx, prices: Record<string, number>): Promise<void> {
+  const ids = Object.keys(prices);
+  const known = await documents.existingSizeIds(tx, ids);
+  const errors = Object.fromEntries(ids.filter((id) => !known.has(id)).map((id) => [`prices.${id}`, ["not_found"]]));
+  if (Object.keys(errors).length > 0) throw validationFailed(errors);
+}
+
 /** A slug free for this perfume: the base, then `-2`, `-3`, ... (a generated slug never fails on a collision). */
 async function uniqueGeneratedSlug(tx: Tx, base: string, perfumeId: string | undefined): Promise<string | null> {
   if (!base) return null;
@@ -247,6 +255,10 @@ async function writeChildren(tx: Tx, id: string, input: ProductDocument, changed
     await documents.replaceOccasions(tx, id, input.occasionIds);
   }
   if (changed.includes("details")) await documents.replaceDetailRows(tx, id, input.detailRows);
+  if (changed.includes("prices")) {
+    await assertSizesExist(tx, input.prices);
+    await documents.replacePrices(tx, id, input.prices);
+  }
   await rebuildPerfumeSearchText(tx, [id]);
 }
 
@@ -304,6 +316,15 @@ export async function updateProduct(deps: ProductDeps, actor: AdminActor, contex
 
       const summary: Record<string, unknown> = { sections: changed };
       if (slug !== record.slug) summary.slug = { from: record.slug, to: slug };
+      if (changed.includes("prices")) {
+        const priceChanges: Record<string, { from: number | null; to: number | null }> = {};
+        for (const sizeId of new Set([...Object.keys(stored.prices), ...Object.keys(input.prices)])) {
+          const from = stored.prices[sizeId] ?? null;
+          const to = input.prices[sizeId] ?? null;
+          if (from !== to) priceChanges[sizeId] = { from, to };
+        }
+        summary.prices = priceChanges;
+      }
       if (blank(input.brandId) !== record.brandId) summary.brandId = { from: record.brandId, to: blank(input.brandId) };
       if ((input.gender ?? null) !== record.gender) summary.gender = { from: record.gender, to: input.gender ?? null };
       if ((input.temperature ?? null) !== record.temperature) summary.temperature = { from: record.temperature, to: input.temperature ?? null };
@@ -314,4 +335,9 @@ export async function updateProduct(deps: ProductDeps, actor: AdminActor, contex
     throw error;
   }
   return getProductDocument(deps, actor, id);
+}
+
+/** The enabled bottle sizes, for the product form's Prices tab on a new product (which has no document yet). */
+export async function enabledSizeOptions({ db }: { db: Db }): Promise<{ items: { id: string; sizeMl: number }[] }> {
+  return { items: await documents.loadEnabledSizes(db) };
 }
