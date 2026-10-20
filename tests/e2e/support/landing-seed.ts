@@ -55,10 +55,11 @@ async function createSeed(connectionString: string): Promise<LandingSeed> {
     if (ids.length) {
       await q("DELETE FROM favorites WHERE perfume_id = ANY($1)", [ids]);
       for (const table of ["perfume_images", "perfume_size_prices", "perfume_scent_notes", "perfume_occasions"]) await q(`DELETE FROM ${table} WHERE perfume_id = ANY($1)`, [ids]);
-      await q("ALTER TABLE perfumes DISABLE TRIGGER ALL");
-      await q("DELETE FROM perfumes WHERE id = ANY($1)", [ids]);
-      await q("ALTER TABLE perfumes ENABLE TRIGGER ALL");
+      // A perfume and its slug row reference each other (RESTRICT). Disabling the foreign-key triggers needs a
+      // superuser, so back to a slugless draft first (a published perfume must keep its slug), then both can go.
+      await q("UPDATE perfumes SET status = 'draft', published_at = NULL, slug = NULL WHERE id = ANY($1)", [ids]);
       await q("DELETE FROM perfume_slugs WHERE perfume_id = ANY($1)", [ids]);
+      await q("DELETE FROM perfumes WHERE id = ANY($1)", [ids]);
     }
     if (created.media.length) await q("DELETE FROM media_objects WHERE id = ANY($1)", [created.media]);
     if (created.faqs.length) await q("DELETE FROM faqs WHERE id = ANY($1)", [created.faqs]);
