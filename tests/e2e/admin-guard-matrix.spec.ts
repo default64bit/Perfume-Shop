@@ -1,0 +1,124 @@
+import { readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import dotenv from "dotenv";
+import { createAdminAccount, type AdminAccount } from "./support/admin-session";
+import { gotoHydrated } from "./support/page";
+import { expect, test } from "./support/test";
+
+// The permission matrix of the admin catalog API through the real server: every endpoint is refused
+// to a visitor (401) and to an admin without a qualifying permission (403), and is not refused to an
+// admin holding exactly one qualifying permission. "Not refused" means the request got past the guard
+// (it then fails validation or is not found: every body is deliberately invalid, so nothing is created). A file-system
+// check keeps the table complete: a new handler without a row fails this spec.
+dotenv.config({ quiet: true });
+test.describe.configure({ mode: "serial" });
+
+const ID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+interface Endpoint {
+  /** The handler file under server/api/v1/admin, to keep this table complete. */
+  file: string;
+  method: Method;
+  url: string;
+  /** Permissions of which any one lets the request past the guard. */
+  allowed: string[];
+}
+
+const BRANDS = "manage-brands";
+const NOTES = "manage-scent-notes";
+const OCCASIONS = "manage-occasions";
+const ENDPOINTS: Endpoint[] = [
+  { file: "brands/index.get.ts", method: "GET", url: "/brands", allowed: [BRANDS] },
+  { file: "brands/index.post.ts", method: "POST", url: "/brands", allowed: [BRANDS] },
+  { file: "brands/[id].patch.ts", method: "PATCH", url: `/brands/${ID}`, allowed: [BRANDS] },
+  { file: "brands/[id].delete.ts", method: "DELETE", url: `/brands/${ID}`, allowed: [BRANDS] },
+  { file: "scent-notes/index.get.ts", method: "GET", url: "/scent-notes", allowed: [NOTES] },
+  { file: "scent-notes/index.post.ts", method: "POST", url: "/scent-notes", allowed: [NOTES] },
+  { file: "scent-notes/[id].patch.ts", method: "PATCH", url: `/scent-notes/${ID}`, allowed: [NOTES] },
+  { file: "scent-notes/[id].delete.ts", method: "DELETE", url: `/scent-notes/${ID}`, allowed: [NOTES] },
+  { file: "occasions/index.get.ts", method: "GET", url: "/occasions", allowed: [OCCASIONS] },
+  { file: "occasions/index.post.ts", method: "POST", url: "/occasions", allowed: [OCCASIONS] },
+  { file: "occasions/[id].patch.ts", method: "PATCH", url: `/occasions/${ID}`, allowed: [OCCASIONS] },
+  { file: "occasions/[id].delete.ts", method: "DELETE", url: `/occasions/${ID}`, allowed: [OCCASIONS] },
+  { file: "options/brands.get.ts", method: "GET", url: "/options/brands", allowed: ["view-products", "create-products", "edit-products", BRANDS] },
+  { file: "options/scent-notes.get.ts", method: "GET", url: "/options/scent-notes", allowed: ["view-products", "create-products", "edit-products", NOTES] },
+  { file: "options/occasions.get.ts", method: "GET", url: "/options/occasions", allowed: ["view-products", "create-products", "edit-products", OCCASIONS] },
+  { file: "options/bottle-sizes.get.ts", method: "GET", url: "/options/bottle-sizes", allowed: ["view-products", "create-products", "edit-products", "manage-product-prices", "manage-bottle-sizes"] },
+  { file: "prerequisites.get.ts", method: "GET", url: "/prerequisites?record=products", allowed: ["view-products"] },
+  { file: "products/index.get.ts", method: "GET", url: "/products", allowed: ["view-products"] },
+  { file: "products/index.post.ts", method: "POST", url: "/products", allowed: ["create-products"] },
+  { file: "products/[id].get.ts", method: "GET", url: `/products/${ID}`, allowed: ["view-products"] },
+  { file: "products/[id].put.ts", method: "PUT", url: `/products/${ID}`, allowed: ["edit-products", "manage-product-prices", "manage-product-images"] },
+  { file: "products/[id]/publish.post.ts", method: "POST", url: `/products/${ID}/publish`, allowed: ["publish-products"] },
+  { file: "products/[id]/archive.post.ts", method: "POST", url: `/products/${ID}/archive`, allowed: ["archive-products"] },
+  { file: "products/[id]/restore.post.ts", method: "POST", url: `/products/${ID}/restore`, allowed: ["archive-products"] },
+  { file: "products/[id]/availability.post.ts", method: "POST", url: `/products/${ID}/availability`, allowed: ["manage-product-availability"] },
+  { file: "media/[id]/file.get.ts", method: "GET", url: `/media/${ID}/file`, allowed: ["view-products", BRANDS, NOTES, "manage-product-images"] },
+  // The upload is gated by the permission of the record it is for.
+  { file: "media.post.ts", method: "POST", url: "/media?purpose=brand", allowed: [BRANDS] },
+  { file: "media.post.ts", method: "POST", url: "/media?purpose=scent-note", allowed: [NOTES] },
+  { file: "media.post.ts", method: "POST", url: "/media?purpose=product", allowed: ["manage-product-images"] },
+];
+
+const walk = (dir: string): string[] => readdirSync(dir).flatMap((entry) => (statSync(join(dir, entry)).isDirectory() ? walk(join(dir, entry)).map((file) => `${entry}/${file}`) : [entry]));
+
+const HOLDERS = [...new Set(ENDPOINTS.flatMap((endpoint) => endpoint.allowed))];
+const accounts = new Map<string, AdminAccount>();
+let outsider: AdminAccount;
+
+test.beforeAll(async () => {
+  outsider = await createAdminAccount("+989125550212", { permissions: ["view-orders"] });
+  for (const [index, permission] of HOLDERS.entries()) accounts.set(permission, await createAdminAccount(`+98912555${String(3000 + index)}`, { permissions: [permission] }));
+});
+test.afterAll(async () => {
+  await outsider?.cleanup();
+  for (const account of accounts.values()) await account.cleanup();
+});
+
+test("the matrix lists every admin handler", () => {
+  const listed = new Set(ENDPOINTS.map((endpoint) => endpoint.file));
+  const files = walk(join(process.cwd(), "server/api/v1/admin"));
+  expect(files.filter((file) => !listed.has(file))).toEqual([]);
+  expect([...listed].filter((file) => !files.includes(file))).toEqual([]);
+});
+
+/** Calls every endpoint as the signed-in admin and returns the status of each, keyed by the endpoint. */
+async function statuses(page: import("@playwright/test").Page) {
+  return page.evaluate(async (endpoints) => {
+    const result: Record<string, number> = {};
+    for (const endpoint of endpoints) {
+      const response = await fetch(`/api/v1/admin${endpoint.url}`, {
+        method: endpoint.method,
+        headers: { "content-type": "application/json" },
+        body: endpoint.method === "GET" || endpoint.method === "DELETE" ? undefined : JSON.stringify({ noteIds: "not-a-list" }),
+      });
+      result[`${endpoint.method} ${endpoint.url}`] = response.status;
+    }
+    return result;
+  }, ENDPOINTS.map(({ method, url }) => ({ method, url })));
+}
+
+test("a visitor with no session is refused everywhere (401)", async ({ page }) => {
+  await gotoHydrated(page, "/en");
+  const result = await statuses(page);
+  expect(Object.entries(result).filter(([, status]) => status !== 401)).toEqual([]);
+});
+
+test("an admin without any qualifying permission is refused everywhere (403)", async ({ page }) => {
+  await outsider.signIn(page);
+  await gotoHydrated(page, "/en");
+  const result = await statuses(page);
+  expect(Object.entries(result).filter(([, status]) => status !== 403)).toEqual([]);
+});
+
+for (const permission of HOLDERS) {
+  test(`holding only ${permission}: allowed exactly where it qualifies`, async ({ page }) => {
+    await accounts.get(permission)!.signIn(page);
+    await gotoHydrated(page, "/en");
+    const result = await statuses(page);
+    const wrong = ENDPOINTS.filter((endpoint) => (result[`${endpoint.method} ${endpoint.url}`] !== 403) !== endpoint.allowed.includes(permission)).map(
+      (endpoint) => `${endpoint.method} ${endpoint.url} → ${result[`${endpoint.method} ${endpoint.url}`]}`,
+    );
+    expect(wrong).toEqual([]);
+  });
+}

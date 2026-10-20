@@ -43,7 +43,7 @@ const choose = (value: string | undefined) => {
 <template>
   <Popover v-model:open="open">
     <PopoverTrigger as-child>
-      <Button type="button" variant="outline" class="w-44 justify-between font-normal" :aria-label="t('admin.products.filters.brand')">
+      <Button type="button" variant="outline" class="w-44 justify-between font-normal" :aria-label="`${t('admin.products.filters.brand')}: ${label}`">
         <span class="truncate">{{ label }}</span>
         <IconChevronDown class="text-muted-foreground" aria-hidden="true" />
       </Button>

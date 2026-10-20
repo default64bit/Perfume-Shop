@@ -25,45 +25,47 @@ const dashboardHref = computed(() => localePath("/admin"));
 
 <template>
   <Sidebar side="start" collapsible="icon">
-    <SidebarHeader>
-      <!-- Placeholder shop name: the one shared translation key, rendered as plain text. -->
-      <NuxtLink
-        :to="dashboardHref"
-        class="truncate px-2 py-1.5 text-base font-semibold group-data-[collapsible=icon]:hidden"
-      >
-        {{ t("shop.name") }}
-      </NuxtLink>
-    </SidebarHeader>
-    <SidebarContent>
-      <SidebarGroup v-for="group in groups" :key="group.group">
-        <SidebarGroupLabel v-if="group.group !== 'dashboard'">{{
-          t(`admin.nav.groups.${group.group}`)
-        }}</SidebarGroupLabel>
-        <SidebarGroupContent>
-          <SidebarMenu>
-            <SidebarMenuItem v-for="item in group.items" :key="item.key">
-              <SidebarMenuButton
-                as-child
-                :is-active="current?.key === item.key"
-                :tooltip="t(item.labelKey)"
-              >
-                <NuxtLink
-                  :to="hrefFor(item)"
-                  :aria-current="current?.key === item.key ? 'page' : undefined"
+    <nav :aria-label="t('admin.shell.menu')" class="flex min-h-0 flex-1 flex-col">
+      <SidebarHeader>
+        <!-- Placeholder shop name: the one shared translation key, rendered as plain text. -->
+        <NuxtLink
+          :to="dashboardHref"
+          class="truncate px-2 py-1.5 text-base font-semibold group-data-[collapsible=icon]:hidden"
+        >
+          {{ t("shop.name") }}
+        </NuxtLink>
+      </SidebarHeader>
+      <SidebarContent>
+        <SidebarGroup v-for="group in groups" :key="group.group">
+          <SidebarGroupLabel v-if="group.group !== 'dashboard'">{{
+            t(`admin.nav.groups.${group.group}`)
+          }}</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem v-for="item in group.items" :key="item.key">
+                <SidebarMenuButton
+                  as-child
+                  :is-active="current?.key === item.key"
+                  :tooltip="t(item.labelKey)"
                 >
-                  <component
-                    class="ms-0.5"
-                    :is="ADMIN_NAV_ICONS[item.key]"
-                    aria-hidden="true"
-                  />
-                  <span>{{ t(item.labelKey) }}</span>
-                </NuxtLink>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarGroupContent>
-      </SidebarGroup>
-    </SidebarContent>
-    <SidebarFooter />
+                  <NuxtLink
+                    :to="hrefFor(item)"
+                    :aria-current="current?.key === item.key ? 'page' : undefined"
+                  >
+                    <component
+                      class="ms-0.5"
+                      :is="ADMIN_NAV_ICONS[item.key]"
+                      aria-hidden="true"
+                    />
+                    <span>{{ t(item.labelKey) }}</span>
+                  </NuxtLink>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarFooter />
+    </nav>
   </Sidebar>
 </template>

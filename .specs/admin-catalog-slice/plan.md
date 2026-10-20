@@ -56,3 +56,16 @@ Tasks 1, 2, 3, 7 and 10 can run in parallel; tasks 4 to 6 share the pattern set 
 ## Open items (not blocking the build)
 
 Persian copy approval for all new `admin.*` strings; the empty-state illustration asset; prices for newly staged bottle sizes (Bottle sizes spec); a possible second checklist entry (shop-settings setup warning); scheduling of `media-gc`.
+
+## Verification status (final slice ticket)
+
+Verified by running it:
+
+- **Fresh-database walkthrough:** `tests/integration/admin-catalog-walkthrough.test.ts` runs on a throwaway migrated database with no rows: the checklist starts with every item unmet; a brand, a scent note, an occasion and an enabled size are created; a draft is created, completed (classification, price, staged image) and published; it appears in the Products list; the storefront search finds it only after publication; the audit trail holds the whole sequence. `tests/e2e/admin-catalog-walkthrough.spec.ts` drives the same story through the browser against the shared development database (unique names, because that database is not empty), including a refused publish, publish, list, storefront and archive.
+- **Playwright and axe matrix:** `tests/e2e/admin-catalog-matrix.spec.ts` loads the four lists, their four empty states, the new-product page and the edit page in fa (RTL) and en (LTR), light and dark, desktop and mobile (8 runs): no axe violations (colour contrast is excluded, as in the suite's other axe checks), the right `dir`, `lang` and scheme, and no horizontal page scroll. It found and fixed three shell problems: a nested `<main>`, sidebar content outside any landmark, and the brand filter's accessible name not containing its visible text.
+- **Guard matrix:** `tests/e2e/admin-guard-matrix.spec.ts` calls every admin endpoint as a visitor (401), as an admin with no qualifying permission (403), and as an admin holding exactly one qualifying permission (allowed only where it qualifies), including the options endpoints, the three upload purposes and the product state actions. A file check fails when a handler is missing from the table. Section permissions on a save and `forbidden_section` are covered in `admin-product-document.test.ts` and `admin-product-images.spec.ts`.
+
+Not verified, and not claimed:
+
+- **RustFS promotion on the pinned build.** No test has uploaded to, copied within, or deleted from a real RustFS: this environment's S3 identity is not provisioned (it answers 403) and it was deliberately not provisioned here. Staging, promotion and discard are exercised against the in-memory `ObjectStorage` double only, and the browser walkthrough attaches its image with a database row.
+- **`sharp` in the runtime image.** `sharp` loads and encodes in the running development container (same `node:24-bookworm-slim` base) and imports from a locally built `.output/server` on the host's Node 22. The `runtime` stage of the production `Dockerfile` was not built, so its copy of the traced native binaries is untested.

@@ -157,7 +157,8 @@
       "toggleSidebar": "Toggle sidebar",
       "pageError": "This page failed to load.",
       "retry": "Retry",
-      "forbiddenToast": "You no longer have permission to do that."
+      "forbiddenToast": "You no longer have permission to do that.",
+      "menu": "Admin menu"
     },
     "nav": {
       "groups": {
