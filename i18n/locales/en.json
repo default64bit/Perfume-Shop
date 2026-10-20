@@ -564,6 +564,35 @@
         },
         "back": "Back to products"
       }
+    },
+    "setup": {
+      "title": "Before your first product",
+      "description": "Create these first. They are suggestions, not requirements: you can start a draft any time.",
+      "done": "Done",
+      "items": {
+        "brand": {
+          "label": "Create a brand",
+          "action": "Create brand",
+          "askAdmin": "Ask an admin who can manage brands to create one."
+        },
+        "scentNote": {
+          "label": "Create a scent note",
+          "action": "Create scent note",
+          "askAdmin": "Ask an admin who can manage scent notes to create one."
+        },
+        "occasion": {
+          "label": "Create an occasion",
+          "action": "Create occasion",
+          "askAdmin": "Ask an admin who can manage occasions to create one."
+        },
+        "bottleSize": {
+          "label": "Enable a bottle size",
+          "action": "Open bottle sizes",
+          "askAdmin": "Ask an admin who can manage bottle sizes to enable one."
+        }
+      },
+      "loadError": "The setup status could not be loaded.",
+      "retry": "Retry"
     }
   },
   "megaMenu": {

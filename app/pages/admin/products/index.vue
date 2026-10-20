@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import AdminEmptyState from "~/components/admin/AdminEmptyState.vue";
+import AdminSetupChecklist from "~/components/admin/AdminSetupChecklist.vue";
 import ProductBrandFilter from "~/components/admin/ProductBrandFilter.vue";
 import ProductRowActions from "~/components/admin/ProductRowActions.vue";
 import { useAdminProductsList } from "~/composables/admin/useAdminProducts";
@@ -166,6 +167,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminProductRow>[]>(() => 
       <Skeleton v-for="n in 5" :key="n" class="h-14 w-full" />
     </div>
     <AdminEmptyState v-else-if="isEmpty" :icon="ADMIN_NAV_ICONS.products" :title="t('admin.products.empty.title')" :description="t('admin.products.empty.description')">
+      <AdminSetupChecklist record="products" />
       <template v-if="canCreate" #actions>
         <Button as-child><NuxtLink :to="localePath('/admin/products/new')"><IconPlus aria-hidden="true" />{{ t("admin.products.newButton") }}</NuxtLink></Button>
       </template>

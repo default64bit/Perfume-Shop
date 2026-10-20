@@ -36,6 +36,7 @@ registerEndpoint("/api/v1/admin/products", {
     return { items, total: total ?? items.length, page: Number(query.page ?? 1), pageSize: 20 };
   },
 });
+registerEndpoint("/api/v1/admin/prerequisites", () => ({ record: "products", items: [{ key: "brand", met: false }, { key: "scent-note", met: false }, { key: "occasion", met: false }, { key: "bottle-size", met: true }] }));
 registerEndpoint("/api/v1/admin/options/brands", () => ({ items: [{ id: BRAND, nameEn: "Tom Ford", nameFa: "تام فورد" }] }));
 
 const settle = async () => {
@@ -161,6 +162,7 @@ describe("Products list (en)", () => {
     expect(wrapper.text()).toContain("No products match");
     expect(wrapper.find('input[type="search"]').exists()).toBe(true);
     expect(wrapper.find('[data-slot="admin-empty-state"]').exists()).toBe(false);
+    expect(wrapper.find('[data-slot="setup-checklist"]').exists()).toBe(false); // filters active: never the checklist
     const before = requests.length;
     const clear = wrapper.findAll("button").find((b) => b.text().includes("Clear filters"))!;
     await clear.trigger("click");
@@ -176,6 +178,11 @@ describe("Products list (en)", () => {
     expect(card.text()).toContain("No products yet");
     expect(card.find("svg.size-8").exists()).toBe(true);
     expect(card.find("a").text()).toContain("New product");
+    // the checklist sits between the text and the New product button
+    const html = card.element.innerHTML;
+    expect(card.find('[data-slot="setup-checklist"]').exists()).toBe(true);
+    expect(html.indexOf("No products yet")).toBeLessThan(html.indexOf('data-slot="setup-checklist"'));
+    expect(html.indexOf('data-slot="setup-checklist"')).toBeLessThan(html.lastIndexOf("New product"));
     expect(wrapper.find("table").exists()).toBe(false);
     expect(wrapper.find('input[type="search"]').exists()).toBe(false);
     expect(wrapper.findAll("a").filter((a) => a.text().includes("New product"))).toHaveLength(1);
