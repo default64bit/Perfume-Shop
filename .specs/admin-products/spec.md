@@ -223,7 +223,7 @@ All handlers live under `/api/v1/admin/products`, are `private, no-store`, cover
 ## Out of scope
 
 - Hard delete of perfumes; bulk actions; sortable column headers; a page-size selector.
-- Bottle size management and size/price activation across perfumes (placeholder page only).
+- Bottle size management and size/price activation across perfumes (see `admin-bottle-sizes`).
 - Brand, note and occasion management (see `admin-taxonomy`); the upload pipeline (see `admin-media`).
 - Per-image focal points, variants and responsive crops (storefront concern).
 - Review, order and ranking behavior of perfumes.
@@ -255,5 +255,5 @@ All handlers live under `/api/v1/admin/products`, are `private, no-store`, cover
 ## Open items and hand-offs
 
 - Owner copy approval for the new `admin.*` strings (join the existing copy-approval item).
-- The bottle-size management spec must say how an admin enters prices for a newly staged size across existing perfumes.
+- Resolved in `admin-bottle-sizes`: prices for a newly staged size are entered in bulk on the Bottle sizes price panel; this form keeps showing enabled sizes only and its saves keep the stored prices of disabled sizes.
 - A review/rating of `product.*` audit actions belongs to the audit-log feature when its UI is built.

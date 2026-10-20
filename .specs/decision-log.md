@@ -451,3 +451,14 @@ Specs: `.specs/admin-shell` (amended), `.specs/admin-products`, `.specs/admin-ta
 - **Media pipeline:** raw-binary `POST /api/v1/admin/media` with a one-route CSRF allowlist (Origin check kept), real-type sniffing and `sharp` re-encode (declare the dependency), private staging then public promotion (product images at publish; draft preview through an admin file endpoint), `purpose` and `uploaded_by_user_id` columns with an attach check, 24 h `media-gc` job, shared `AdminImageField`.
 - **Open (not blocking):** Persian copy for all new `admin.*` strings; the Products empty-state illustration asset; how prices for a newly staged bottle size are entered across perfumes (Bottle sizes spec); candidate second checklist entry (shop-settings setup warning).
 
+### Admin bottle sizes (confirmed by the owner, with inferred details marked)
+
+Spec: `.specs/admin-bottle-sizes/spec.md`. Resolves the open item "how prices for a newly staged bottle size are entered across perfumes".
+
+- **Price entry (confirmed):** a **bulk price panel** on the Bottle sizes page (`/admin/bottle-sizes/:id/prices`) lists the perfumes that lack a price for a disabled size (published first, then drafts and archived) with an inline Toman field each. It is the only bulk entry point; the product form's Prices tab keeps showing enabled sizes only. Enabling stays blocked until every published perfume (including published-but-unavailable) is priced; drafts and archived never block. The panel needs both `manage-bottle-sizes` and `manage-product-prices`.
+- **Delete (confirmed):** a size can be deleted only while **never used** (no perfume price row, no order line); otherwise `409 in_use`. Inferred: it must also be disabled first, and `size_ml` is immutable (no edit dialog) so a typo is fixed by delete and re-create.
+- **Disabling the last enabled size (confirmed):** allowed, behind a warning dialog saying shoppers cannot buy anything until a size is enabled. No server-side minimum.
+- **Concurrency (inferred, needed for the existing invariant):** enable locks the size row and counts blocking perfumes; publishing (and saving a published perfume) reads enabled sizes under a shared lock, so a published perfume can never lack a price for an enabled size. A bulk price save bumps the affected perfumes' `updated_at` so an open product form fails with `409 stale_version` instead of silently deleting the price it did not know about.
+- **Inferred, not yet confirmed:** size range 1 to 1000 ml; no search box on the list; no confirm dialog for Enable; prices entered for a staged size count as "use" for deletion.
+- **Open (not blocking):** Persian copy for `admin.bottleSizes.*`; whether deleting a never-enabled size should also clear its price rows; whether bulk size pricing should stop floating perfumes to the top of the Products list (ordered by `updated_at`).
+

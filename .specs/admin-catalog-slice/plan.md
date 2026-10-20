@@ -55,7 +55,7 @@ Tasks 1, 2, 3, 7 and 10 can run in parallel; tasks 4 to 6 share the pattern set 
 
 ## Open items (not blocking the build)
 
-Persian copy approval for all new `admin.*` strings; the empty-state illustration asset; prices for newly staged bottle sizes (Bottle sizes spec); a possible second checklist entry (shop-settings setup warning); scheduling of `media-gc`.
+Persian copy approval for all new `admin.*` strings; the empty-state illustration asset; prices for newly staged bottle sizes (resolved in `admin-bottle-sizes`); a possible second checklist entry (shop-settings setup warning); scheduling of `media-gc`.
 
 ## Verification status (final slice ticket)
 

@@ -29,7 +29,7 @@ One typed file in `shared/` (next to `admin-nav.ts`) maps each creatable record 
 | Products | Brand | dialog: brand create (`manage-brands`) |
 | | Scent note | dialog: scent-note create (`manage-scent-notes`) |
 | | Occasion | dialog: occasion create (`manage-occasions`) |
-| | Enabled bottle size | route: Bottle sizes page (a placeholder in this slice) |
+| | Enabled bottle size | route: Bottle sizes page (`admin-bottle-sizes`) |
 
 A doc comment in the file explains how to add the next entry (for example the shop-settings checkout warning); other records are added only when their own spec states a prerequisite. The audit found none for brands, scent notes, occasions or discounts.
 

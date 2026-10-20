@@ -4,7 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-Covers the admin management of **brands, scent notes and occasions**: three list pages (`/admin/brands`, `/admin/scent-notes`, `/admin/occasions`), one create/edit dialog per record type, delete-only-while-unreferenced, the REST API, the read-only options endpoints used by pickers and filters, and the audit and search side effects. The record rules (fields, images, no archive state, delete only while zero perfumes reference it) are owned by `.specs/products/spec.md`; this spec defines the admin surface. Bottle sizes remain a placeholder page. Image upload is `admin-media`; the checklist that links to these dialogs is `admin-setup-checklist`.
+Covers the admin management of **brands, scent notes and occasions**: three list pages (`/admin/brands`, `/admin/scent-notes`, `/admin/occasions`), one create/edit dialog per record type, delete-only-while-unreferenced, the REST API, the read-only options endpoints used by pickers and filters, and the audit and search side effects. The record rules (fields, images, no archive state, delete only while zero perfumes reference it) are owned by `.specs/products/spec.md`; this spec defines the admin surface. Bottle sizes are `admin-bottle-sizes`. Image upload is `admin-media`; the checklist that links to these dialogs is `admin-setup-checklist`.
 
 Source decisions: GitHub map #71, ticket "Brands, scent notes, occasions: admin lists, dialogs and API" (#77), with #75, #76, #81.
 
@@ -107,7 +107,7 @@ Options endpoints take `q`, `limit` (maximum 50) and `ids` (to resolve selected 
 
 - Archiving or soft-deleting taxonomy records (forbidden by spec); reordering; merging duplicates.
 - Occasion icons; occasion images.
-- Bottle size management.
+- Bottle size management (see `admin-bottle-sizes`).
 - Public pages for brands/notes (storefront catalog specs).
 
 ## Verification and acceptance
