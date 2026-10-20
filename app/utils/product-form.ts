@@ -1,3 +1,4 @@
+import type { ImageFieldValue } from "~/components/admin/AdminImageField.vue";
 import type { AdminProductDocument, ProductDocument } from "~~/shared/schemas/admin-products";
 import type { PublicationDraft } from "~~/shared/utils/publication-readiness";
 import { normalizeDigits } from "~~/shared/utils/phone";
@@ -34,10 +35,20 @@ export interface ProductForm {
   detailRows: DetailRowForm[];
   /** Whole Toman by bottle-size id, as typed (digits only); an empty field means no price for that size. */
   prices: Record<string, string>;
+  images: ImageSlot[];
+  /** The chosen primary image; empty means the first one. */
+  primaryMediaObjectId: string | null;
 }
 
-/** The parts of a loaded document the form does not edit here; they go back unchanged on a save. */
-export type Passthrough = Pick<AdminProductDocument, "images" | "primaryMediaObjectId">;
+/** One place in the image list: a picked or loaded image, or an empty slot waiting for a file. */
+export interface ImageSlot {
+  /** Client-only key, so slots can be reordered and removed without relying on their position. */
+  key: string;
+  value: ImageFieldValue | null;
+}
+
+let slotKey = 0;
+export const newSlotKey = () => `slot-${(slotKey += 1)}`;
 
 let rowKey = 0;
 export const newRowKey = () => `row-${(rowKey += 1)}`;
@@ -45,7 +56,7 @@ export const newRowKey = () => `row-${(rowKey += 1)}`;
 export const slugForName = (nameEn: string) => slugFromName(nameEn);
 
 export function emptyProductForm(): ProductForm {
-  return { nameFa: "", nameEn: "", descriptionFa: "", descriptionEn: "", slug: "", slugTouched: false, brandId: null, noteIds: [], occasionIds: [], gender: "", temperature: "", detailRows: [], prices: {} };
+  return { nameFa: "", nameEn: "", descriptionFa: "", descriptionEn: "", slug: "", slugTouched: false, brandId: null, noteIds: [], occasionIds: [], gender: "", temperature: "", detailRows: [], prices: {}, images: [], primaryMediaObjectId: null };
 }
 
 export function formFromDocument(document: AdminProductDocument): ProductForm {
@@ -63,6 +74,11 @@ export function formFromDocument(document: AdminProductDocument): ProductForm {
     temperature: document.temperature ?? "",
     detailRows: document.detailRows.map((row) => ({ id: newRowKey(), ...row })),
     prices: Object.fromEntries(Object.entries(document.prices).map(([sizeId, price]) => [sizeId, String(price)])),
+    images: document.images.map((image) => ({
+      key: newSlotKey(),
+      value: { mediaObjectId: image.mediaObjectId, altFa: image.altFa ?? "", altEn: image.altEn ?? "", previewUrl: image.previewUrl, width: image.width, height: image.height },
+    })),
+    primaryMediaObjectId: document.primaryMediaObjectId,
   };
 }
 
@@ -74,8 +90,11 @@ const isPrice = (value: string) => /^[0-9]+$/.test(value) && Number(value) > 0;
 const priceBody = (prices: Record<string, string>) =>
   Object.fromEntries(Object.entries(prices).flatMap(([sizeId, value]) => (isPrice(value.trim()) ? [[sizeId, Number(value.trim())]] : [])));
 
-/** The create/save body: blank text becomes null, and prices and images travel back as loaded. */
-export function formToBody(form: ProductForm, loaded: Passthrough | undefined) {
+const filledImages = (form: ProductForm) => form.images.flatMap((slot) => (slot.value ? [slot.value] : []));
+
+/** The create/save body: blank text becomes null; empty image slots and empty prices are left out. */
+export function formToBody(form: ProductForm) {
+  const images = filledImages(form);
   return {
     nameFa: orNull(form.nameFa),
     nameEn: orNull(form.nameEn),
@@ -89,15 +108,14 @@ export function formToBody(form: ProductForm, loaded: Passthrough | undefined) {
     temperature: form.temperature || null,
     detailRows: form.detailRows.map(({ labelFa, valueFa, labelEn, valueEn }) => ({ labelFa, valueFa, labelEn, valueEn })),
     prices: priceBody(form.prices),
-    images: (loaded?.images ?? []).map((image) => ({ mediaObjectId: image.mediaObjectId, altFa: image.altFa, altEn: image.altEn })),
-    primaryMediaObjectId: loaded?.primaryMediaObjectId ?? null,
+    images: images.map((image) => ({ mediaObjectId: image.mediaObjectId, altFa: orNull(image.altFa), altEn: orNull(image.altEn) })),
+    primaryMediaObjectId: images.some((image) => image.mediaObjectId === form.primaryMediaObjectId) ? form.primaryMediaObjectId : null,
   } satisfies ProductDocument;
 }
 
 /** What the publication-readiness function reads, from the form plus the loaded prices and images. */
-export function toPublicationDraft(form: ProductForm, loaded: Passthrough | undefined): PublicationDraft {
-  const body = formToBody(form, loaded);
-  return { ...body, images: body.images };
+export function toPublicationDraft(form: ProductForm): PublicationDraft {
+  return formToBody(form);
 }
 
 /** A typed price must be a positive whole number of Toman; an empty field is fine (no price for that size). */
@@ -107,7 +125,7 @@ export function priceErrors(form: ProductForm): Record<string, string> {
 
 export function isProductFormDirty(form: ProductForm, loaded: AdminProductDocument | undefined): boolean {
   const baseline = loaded ? formFromDocument(loaded) : emptyProductForm();
-  const comparable = (value: ProductForm) => JSON.stringify({ ...value, slugTouched: undefined, detailRows: value.detailRows.map(({ id: _id, ...row }) => row), prices: Object.fromEntries(Object.entries(value.prices).filter(([, price]) => price.trim()).map(([id, price]) => [id, price.trim()])), noteIds: [...value.noteIds].sort(), occasionIds: [...value.occasionIds].sort() });
+  const comparable = (value: ProductForm) => JSON.stringify({ ...value, slugTouched: undefined, detailRows: value.detailRows.map(({ id: _id, ...row }) => row), prices: Object.fromEntries(Object.entries(value.prices).filter(([, price]) => price.trim()).map(([id, price]) => [id, price.trim()])), images: filledImages(value).map((image) => [image.mediaObjectId, image.altFa.trim(), image.altEn.trim()]), primaryMediaObjectId: formToBody(value).primaryMediaObjectId ?? filledImages(value)[0]?.mediaObjectId ?? null, noteIds: [...value.noteIds].sort(), occasionIds: [...value.occasionIds].sort() });
   return comparable(form) !== comparable(baseline);
 }
 

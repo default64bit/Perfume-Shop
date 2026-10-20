@@ -7,9 +7,10 @@ import ProductEditor from "~/components/admin/ProductEditor.vue";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { AdminProductDocument } from "~~/shared/schemas/admin-products";
 
-const { navigateToMock, toastSuccess, toastError } = vi.hoisted(() => ({ navigateToMock: vi.fn(), toastSuccess: vi.fn(), toastError: vi.fn() }));
+const { navigateToMock, toastSuccess, toastError, uploadMock } = vi.hoisted(() => ({ navigateToMock: vi.fn(), toastSuccess: vi.fn(), toastError: vi.fn(), uploadMock: vi.fn() }));
 mockNuxtImport("navigateTo", () => navigateToMock);
 vi.mock("vue-sonner", () => ({ toast: { success: toastSuccess, error: toastError } }));
+vi.mock("~/utils/admin-upload", async (importOriginal) => ({ ...(await importOriginal<typeof import("~/utils/admin-upload")>()), adminUploader: { upload: uploadMock } }));
 
 const ID = (n: number) => `0190a1b2-0000-7000-8000-${String(n).padStart(12, "0")}`;
 const PRODUCT = ID(1);
@@ -133,6 +134,7 @@ beforeEach(() => {
   navigateToMock.mockReset();
   toastSuccess.mockReset();
   toastError.mockReset();
+  uploadMock.mockReset();
 });
 afterEach(() => {
   mounted.splice(0).forEach((wrapper) => wrapper.unmount());
@@ -142,10 +144,10 @@ afterEach(() => {
 describe("new product", () => {
   it("shows the three tabs, the readiness line, and a dot on the tabs that still need work", async () => {
     const wrapper = await mount();
-    expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(["Basics", "Classification", "Detail rows", "Prices"]);
+    expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(["Basics", "Classification", "Detail rows", "Prices", "Images"]);
     expect(wrapper.text()).toContain("1 of 10 publication requirements met"); // only the optional detail rows are met
     const dots = wrapper.findAll('[role="tab"]').map((t) => t.find('[data-slot="tab-dot"]').exists());
-    expect(dots).toEqual([true, true, false, true]);
+    expect(dots).toEqual([true, true, false, true, true]);
     expect(wrapper.find("h1").text()).toBe("New product");
   });
 
@@ -464,12 +466,175 @@ describe("prices tab", () => {
   });
 });
 
+describe("images tab", () => {
+  const M1 = ID(31);
+  const M2 = ID(32);
+  const withImages = (over: Partial<AdminProductDocument> = {}) =>
+    document({
+      images: [
+        { mediaObjectId: M1, altFa: "الف", altEn: "First", previewUrl: "https://media.test/images/1.webp", width: 600, height: 800 },
+        { mediaObjectId: M2, altFa: "ب", altEn: "Second", previewUrl: "/api/v1/admin/media/32/file", width: 300, height: 300 },
+      ],
+      primaryMediaObjectId: M1,
+      editableSections: ["basics", "classification", "details", "prices", "images"],
+      ...over,
+    });
+  const edit = () => mount({ productId: PRODUCT }, `/en/admin/products/${PRODUCT}`);
+  const rows = () => [...globalThis.document.querySelectorAll<HTMLElement>('[data-slot="image-row"]')];
+  const media = (id: string) => ({ id, mimeType: "image/png", byteSize: 2048, width: 60, height: 40, previewUrl: `/api/v1/admin/media/${id}/file` });
+  const pickFile = async (row: HTMLElement, name = "new.png") => {
+    const input = row.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, "files", { value: [new File([new Uint8Array(2048)], name, { type: "image/png" })], configurable: true });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+  };
+
+  it("lists the images in order with their previews, alt text side by side, the primary star and the counter", async () => {
+    stored = withImages();
+    await edit();
+    await tab("Images");
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0]!.querySelector("img")?.getAttribute("src")).toBe("https://media.test/images/1.webp");
+    expect(rows()[1]!.querySelector("img")?.getAttribute("src")).toBe("/api/v1/admin/media/32/file");
+    expect((rows()[0]!.querySelector('input[id$="-alt-fa"]') as HTMLInputElement).value).toBe("الف");
+    expect((rows()[0]!.querySelector('input[id$="-alt-en"]') as HTMLInputElement).value).toBe("First");
+    expect(rows()[0]!.querySelector('button[aria-pressed="true"]')?.getAttribute("aria-label")).toBe("Primary image");
+    expect(rows()[1]!.querySelector('button[aria-label="Make primary"]')).not.toBeNull();
+    expect(globalThis.document.querySelector('[data-slot="image-counter"]')?.textContent).toBe("2 / 10");
+  });
+
+  it("saves the images in the order and with the primary the admin chose", async () => {
+    stored = withImages();
+    await edit();
+    await tab("Images");
+    (rows()[1]!.querySelector('button[aria-label="Make primary"]') as HTMLElement).click();
+    await settle();
+    (rows()[1]!.querySelector('button[aria-label="Move earlier"]') as HTMLElement).click();
+    await settle();
+    byText("button", "Save draft")!.click();
+    await settle();
+    expect(body("PUT")).toMatchObject({
+      images: [{ mediaObjectId: M2, altFa: "ب", altEn: "Second" }, { mediaObjectId: M1, altFa: "الف", altEn: "First" }],
+      primaryMediaObjectId: M2,
+    });
+  });
+
+  it("adds an image: pick a file, it uploads, alt text may stay empty for a draft, and it is sent with the save", async () => {
+    stored = withImages({ images: [], primaryMediaObjectId: null });
+    await edit();
+    await tab("Images");
+    expect(globalThis.document.querySelector('[data-slot="no-images"]')).not.toBeNull();
+    byText("button", "Add image")!.click();
+    await settle();
+    uploadMock.mockResolvedValue(media(ID(40)));
+    await pickFile(rows()[0]!);
+    expect(uploadMock).toHaveBeenCalledWith(expect.any(File), "product", expect.anything());
+    expect(rows()[0]!.querySelector("img")?.getAttribute("src")).toBe(`/api/v1/admin/media/${ID(40)}/file`);
+    expect(rows()[0]!.textContent).toContain("new.png"); // the file name beside the preview
+    expect(globalThis.document.querySelector('[data-slot="image-counter"]')?.textContent).toBe("1 / 10");
+    byText("button", "Save draft")!.click();
+    await settle();
+    expect(body("PUT")).toMatchObject({ images: [{ mediaObjectId: ID(40), altFa: null, altEn: null }], primaryMediaObjectId: null });
+  });
+
+  it("drops an image from the list when its Remove is pressed, and moves the primary on", async () => {
+    stored = withImages();
+    await edit();
+    await tab("Images");
+    (rows()[0]!.querySelector('button[aria-label="Remove image"]') as HTMLElement).click();
+    await settle();
+    expect(rows()).toHaveLength(1);
+    byText("button", "Save draft")!.click();
+    await settle();
+    expect(body("PUT")).toMatchObject({ images: [{ mediaObjectId: M2 }], primaryMediaObjectId: null });
+  });
+
+  it("removes an empty slot with its own button", async () => {
+    stored = withImages({ images: [], primaryMediaObjectId: null });
+    await edit();
+    await tab("Images");
+    byText("button", "Add image")!.click();
+    await settle();
+    expect(rows()).toHaveLength(1);
+    (rows()[0]!.querySelector('button[aria-label="Remove row"]') as HTMLElement).click();
+    await settle();
+    expect(rows()).toHaveLength(0);
+  });
+
+  it("stops adding at ten images", async () => {
+    const ten = Array.from({ length: 10 }, (_, i) => ({ mediaObjectId: ID(50 + i), altFa: "ا", altEn: "a", previewUrl: `/p${i}`, width: 1, height: 1 }));
+    stored = withImages({ images: ten, primaryMediaObjectId: null });
+    await edit();
+    await tab("Images");
+    expect((byText("button", "Add image") as HTMLButtonElement).disabled).toBe(true);
+    expect(globalThis.document.querySelector('[data-slot="image-counter"]')?.textContent).toBe("10 / 10");
+  });
+
+  it("holds the save while an upload is still running", async () => {
+    stored = withImages({ images: [], primaryMediaObjectId: null });
+    await edit();
+    await tab("Images");
+    byText("button", "Add image")!.click();
+    await settle();
+    uploadMock.mockReturnValue(new Promise(() => {}));
+    await pickFile(rows()[0]!);
+    expect((byText("button", "Save draft") as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("is read-only without manage-product-images: no Add button, every control disabled", async () => {
+    stored = withImages({ editableSections: ["basics", "classification", "details", "prices"] });
+    await edit();
+    await tab("Images");
+    expect(globalThis.document.querySelector('[role="tabpanel"][data-state="active"] fieldset')!.hasAttribute("disabled")).toBe(true);
+    expect(byText("button", "Add image")).toBeUndefined();
+  });
+
+  it("tells the admin when the server no longer accepts an upload, and shows the Images tab", async () => {
+    stored = withImages({ images: [], primaryMediaObjectId: null });
+    await edit();
+    await tab("Images");
+    byText("button", "Add image")!.click();
+    await settle();
+    uploadMock.mockResolvedValue(media(ID(41)));
+    await pickFile(rows()[0]!);
+    await tab("Basics");
+    writeError = { status: 422, data: { code: "media_invalid" } };
+    byText("button", "Save draft")!.click();
+    await settle();
+    expect(toastError).toHaveBeenCalledWith("The image is no longer available. Select the file again.");
+    expect(globalThis.document.querySelector('[role="tab"][data-state="active"]')?.textContent).toContain("Images");
+  });
+
+  it("counts the image requirement live: a dot until an image has alt text in both languages", async () => {
+    stored = withImages({ images: [], primaryMediaObjectId: null });
+    await edit();
+    const dot = () => byText('[role="tab"]', "Images")!.querySelector('[data-slot="tab-dot"]');
+    expect(dot()).not.toBeNull();
+    await tab("Images");
+    byText("button", "Add image")!.click();
+    await settle();
+    uploadMock.mockResolvedValue(media(ID(42)));
+    await pickFile(rows()[0]!);
+    expect(dot()).not.toBeNull(); // picked, but no alt text yet
+    await type('input[id$="-alt-fa"]', "ا");
+    await type('input[id$="-alt-en"]', "a");
+    expect(dot()).toBeNull();
+  });
+
+  it("shows the counter with Persian digits in fa", async () => {
+    stored = withImages();
+    await mount({ productId: PRODUCT }, `/admin/products/${PRODUCT}`);
+    await tab("تصاویر");
+    expect(globalThis.document.querySelector('[data-slot="image-counter"]')?.textContent).toBe("۲ از ۱۰");
+  });
+});
+
 describe("product page (fa)", () => {
   it("uses Persian labels, Persian digits and the Persian name as the title", async () => {
     const wrapper = await mount({ productId: PRODUCT }, `/admin/products/${PRODUCT}`);
     expect(wrapper.find("h1").text()).toBe("عود سلطانی");
     expect(wrapper.text()).toContain("ذخیره پیش‌نویس");
     expect(wrapper.text()).toMatch(/[۰-۹]+ از ۱۰ الزام انتشار برقرار است/);
-    expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(["اطلاعات پایه", "دسته‌بندی", "ردیف‌های جزئیات", "قیمت‌ها"]);
+    expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(["اطلاعات پایه", "دسته‌بندی", "ردیف‌های جزئیات", "قیمت‌ها", "تصاویر"]);
   });
 });

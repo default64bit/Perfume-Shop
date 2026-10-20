@@ -84,14 +84,19 @@ export async function resolveStagedMedia(
   input: { mediaObjectId: string; purpose: MediaPurpose; actorUserId: string; owner?: MediaOwner },
 ): Promise<ResolvedMedia> {
   const media = await repository.findMedia(db, input.mediaObjectId);
-  if (!media || media.purpose !== input.purpose || media.uploadedByUserId !== input.actorUserId) throw mediaInvalid();
+  if (!media) throw mediaInvalid();
   const owners = await repository.findMediaOwners(db, media.id);
   if (owners.length > 0) {
-    const ownedByThis = input.owner && owners.every((owner) => owner.kind === input.owner!.kind && owner.id === input.owner!.id);
+    // Already attached: fine only for the owner itself (a re-save), whoever uploaded it originally.
+    const target = input.owner;
+    const ownedByThis =
+      target &&
+      owners.every((owner) => (target.kind === "perfume" ? owner.kind === "perfume-image" && owner.perfumeId === target.id : owner.kind === target.kind && owner.id === target.id));
     if (!ownedByThis) throw mediaInvalid();
     return { ...media, attached: true };
   }
-  if (media.bucket !== "private") throw mediaInvalid();
+  // Still staged: it must be this admin's upload for this kind of record, and still private.
+  if (media.purpose !== input.purpose || media.uploadedByUserId !== input.actorUserId || media.bucket !== "private") throw mediaInvalid();
   return { ...media, attached: false };
 }
 

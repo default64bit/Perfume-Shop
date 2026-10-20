@@ -224,3 +224,32 @@ export async function replacePrices(db: Executor, perfumeId: string, prices: Rec
     .values(sizeIds.map((bottleSizeId) => ({ perfumeId, bottleSizeId, priceToman: prices[bottleSizeId]! })))
     .onConflictDoUpdate({ target: [perfumeSizePrices.perfumeId, perfumeSizePrices.bottleSizeId], set: { priceToman: sql`excluded.price_toman`, updatedAt: new Date() } });
 }
+
+// ---- images ----
+
+export interface ImageRow {
+  mediaObjectId: string;
+  altFa: string | null;
+  altEn: string | null;
+  position: number;
+  isPrimary: boolean;
+}
+
+/**
+ * Makes the perfume's image rows exactly `rows`: images left out are detached (the media stays
+ * registered for media-gc), the others are updated or added, positions follow the given order, and
+ * the one-primary index is respected by clearing the flag before setting it.
+ */
+export async function replaceImages(db: Executor, perfumeId: string, rows: ImageRow[]): Promise<void> {
+  const keep = rows.map((row) => row.mediaObjectId);
+  await db.delete(perfumeImages).where(keep.length ? and(eq(perfumeImages.perfumeId, perfumeId), notInArray(perfumeImages.mediaObjectId, keep)) : eq(perfumeImages.perfumeId, perfumeId));
+  if (rows.length === 0) return;
+  await db.update(perfumeImages).set({ isPrimary: false }).where(eq(perfumeImages.perfumeId, perfumeId));
+  await db
+    .insert(perfumeImages)
+    .values(rows.map((row) => ({ perfumeId, ...row })))
+    .onConflictDoUpdate({
+      target: [perfumeImages.perfumeId, perfumeImages.mediaObjectId],
+      set: { altFa: sql`excluded.alt_fa`, altEn: sql`excluded.alt_en`, position: sql`excluded.position`, isPrimary: sql`excluded.is_primary` },
+    });
+}

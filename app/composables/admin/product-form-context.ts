@@ -11,6 +11,8 @@ export interface ProductFormContext {
   clearError: (field: string) => void;
   /** The enabled bottle sizes: each gets a price field on the Prices tab. */
   enabledSizes: ComputedRef<{ id: string; sizeMl: number }[]>;
+  /** An image field reports that it is uploading (or done), so the page can hold the save until uploads finish. */
+  setUploading: (key: string, uploading: boolean) => void;
 }
 
 export const productFormKey: InjectionKey<ProductFormContext> = Symbol("product-form");

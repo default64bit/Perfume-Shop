@@ -8,16 +8,19 @@ import * as documents from "../repositories/admin-product-document.repository";
 import * as repository from "../repositories/admin-products.repository";
 import { rebuildPerfumeSearchText } from "../repositories/perfume-search.repository";
 import { containsPattern } from "../repositories/search.repository";
-import { DomainError, forbiddenSection, publicationInvalid, sectionUnavailable, slugTaken, staleVersion, validationFailed } from "../utils/domain-errors";
+import { DomainError, forbiddenSection, publicationInvalid, slugTaken, staleVersion, validationFailed } from "../utils/domain-errors";
+import type { ObjectStorage } from "../utils/object-storage";
 import { publicMediaUrl } from "../utils/media-url";
 import { auditedTransaction, type AuditContext } from "./admin-audit.service";
-import { previewUrlOf } from "./admin-media.service";
+import { discardStagingCopy, previewUrlOf, promoteStagedMedia, resolveStagedMedia, type Promotion } from "./admin-media.service";
 import type { AdminActor } from "./authorization";
 
 export interface ProductDeps {
   db: Db;
   /** The public media origin, to turn an object key into the image URL. */
   mediaBaseUrl?: string;
+  /** Needed only to promote an image attached to an already published perfume. */
+  storage?: ObjectStorage;
 }
 
 /** A public object has a public URL; a private one (a draft's image) is previewed through the admin file endpoint. */
@@ -60,8 +63,7 @@ export async function listAdminProducts({ db, mediaBaseUrl = "" }: ProductDeps, 
 
 // ---------------------------------------------------------------------------------------------
 // The product document: read, create and save (admin-products spec). Prices and images are part of
-// the document and of the section permissions; prices are persisted here, images arrive with their
-// own ticket and until then a change to them is `section_unavailable`.
+// the document, with a section and a permission each.
 // ---------------------------------------------------------------------------------------------
 
 const notFound = () => new DomainError(404, "Not Found", "not_found");
@@ -105,7 +107,9 @@ function changedSections(stored: Comparable, incoming: ProductDocument): Product
   if (!same(stored.detailRows, incoming.detailRows)) changed.add("details");
   if (!same(Object.entries(stored.prices).sort(), Object.entries(incoming.prices).sort())) changed.add("prices");
   const images = (doc: Comparable | ProductDocument) => doc.images.map((image) => [image.mediaObjectId, blank(image.altFa), blank(image.altEn)]);
-  if (!same(images(stored), images(incoming)) || blank(stored.primaryMediaObjectId) !== blank(incoming.primaryMediaObjectId)) changed.add("images");
+  // No chosen primary means the first image is primary, so both spell the same state.
+  const primary = (doc: Comparable | ProductDocument) => doc.primaryMediaObjectId ?? doc.images[0]?.mediaObjectId ?? null;
+  if (!same(images(stored), images(incoming)) || primary(stored) !== primary(incoming)) changed.add("images");
   return PRODUCT_SECTIONS.filter((section) => changed.has(section));
 }
 
@@ -120,8 +124,6 @@ function permissionFor(section: ProductSection, mode: "create" | "update") {
 function assertMaySave(actor: AdminActor, sections: ProductSection[], mode: "create" | "update") {
   const denied = sections.filter((section) => !actor.has(permissionFor(section, mode)));
   if (denied.length > 0) throw forbiddenSection(denied);
-  const unavailable = sections.filter((section) => section === "images");
-  if (unavailable.length > 0) throw sectionUnavailable(unavailable);
 }
 
 /** The sections this admin may change on an existing perfume. */
@@ -248,6 +250,36 @@ const fieldsOf = (input: ProductDocument): documents.PerfumeFields => ({
   temperature: input.temperature ?? null,
 });
 
+/**
+ * Replaces the perfume's images with the given list (admin-media and admin-products specs): each must
+ * be this admin's staged product upload, or already this perfume's image. A draft's images stay in the
+ * private bucket (previewed by the admin file endpoint); on a published perfume a newly attached upload
+ * is promoted to the public bucket (the caller deletes the staging copy after the commit). Positions
+ * follow the given order and exactly one image is primary: the chosen one, else the first.
+ */
+async function applyImages(
+  tx: Tx,
+  deps: ProductDeps,
+  actorUserId: string,
+  record: { id: string; status: "draft" | "published" | "archived" },
+  input: ProductDocument,
+): Promise<Promotion[]> {
+  const promotions: Promotion[] = [];
+  const rows: documents.ImageRow[] = [];
+  for (const [position, image] of input.images.entries()) {
+    const media = await resolveStagedMedia(tx, { mediaObjectId: image.mediaObjectId, purpose: "product", actorUserId, owner: { kind: "perfume", id: record.id } });
+    if (!media.attached && record.status === "published") {
+      if (!deps.storage) throw new Error("an object store is required to attach an image to a published product");
+      promotions.push(await promoteStagedMedia(tx, deps.storage, media));
+    }
+    rows.push({ mediaObjectId: media.id, altFa: blank(image.altFa), altEn: blank(image.altEn), position, isPrimary: false });
+  }
+  const primary = input.primaryMediaObjectId ?? rows[0]?.mediaObjectId;
+  for (const row of rows) row.isPrimary = row.mediaObjectId === primary;
+  await documents.replaceImages(tx, record.id, rows);
+  return promotions;
+}
+
 /** Writes the child rows and the search text for the sections that changed. */
 async function writeChildren(tx: Tx, id: string, input: ProductDocument, changed: ProductSection[]): Promise<void> {
   if (changed.includes("classification")) {
@@ -265,6 +297,7 @@ async function writeChildren(tx: Tx, id: string, input: ProductDocument, changed
 export async function createProduct(deps: ProductDeps, actor: AdminActor, context: AuditContext, input: ProductDocument): Promise<AdminProductDocument> {
   const changed = changedSections(EMPTY_DOCUMENT, input);
   assertMaySave(actor, changed, "create");
+  let promotions: Promotion[] = [];
   try {
     const id = await auditedTransaction(deps.db, context, async (tx) => {
       await assertReferencesExist(tx, input);
@@ -272,6 +305,7 @@ export async function createProduct(deps: ProductDeps, actor: AdminActor, contex
       const perfumeId = await documents.insertPerfume(tx, fieldsOf(input));
       await applySlug(tx, { id: perfumeId, slug: null, publishedAt: null }, slug);
       await writeChildren(tx, perfumeId, input, changed.length ? changed : ["basics"]);
+      if (changed.includes("images")) promotions = await applyImages(tx, deps, context.actorUserId, { id: perfumeId, status: "draft" }, input);
       return {
         result: perfumeId,
         audit: {
@@ -282,6 +316,7 @@ export async function createProduct(deps: ProductDeps, actor: AdminActor, contex
         },
       };
     });
+    await Promise.all(promotions.map((promotion) => (deps.storage ? discardStagingCopy(deps.storage, promotion) : undefined)));
     return getProductDocument(deps, actor, id);
   } catch (error) {
     if (pgCode(error) === "23505") throw slugTaken();
@@ -290,6 +325,7 @@ export async function createProduct(deps: ProductDeps, actor: AdminActor, contex
 }
 
 export async function updateProduct(deps: ProductDeps, actor: AdminActor, context: AuditContext, id: string, input: ProductSaveBody): Promise<AdminProductDocument> {
+  let promotions: Promotion[] = [];
   try {
     await auditedTransaction(deps.db, context, async (tx) => {
       const record = await documents.findPerfumeLocked(tx, id);
@@ -307,6 +343,7 @@ export async function updateProduct(deps: ProductDeps, actor: AdminActor, contex
       await documents.updatePerfume(tx, id, fieldsOf(input), new Date());
       await applySlug(tx, record, slug);
       await writeChildren(tx, id, input, changed);
+      if (changed.includes("images")) promotions = await applyImages(tx, deps, context.actorUserId, record, input);
 
       // A published perfume must stay complete: the full publication rules run on the result.
       if (record.status === "published") {
@@ -330,6 +367,7 @@ export async function updateProduct(deps: ProductDeps, actor: AdminActor, contex
       if ((input.temperature ?? null) !== record.temperature) summary.temperature = { from: record.temperature, to: input.temperature ?? null };
       return { result: undefined, audit: { action: "product.update", entityType: "perfume", entityId: id, changeSummary: summary } };
     });
+    await Promise.all(promotions.map((promotion) => (deps.storage ? discardStagingCopy(deps.storage, promotion) : undefined)));
   } catch (error) {
     if (pgCode(error) === "23505") throw slugTaken();
     throw error;

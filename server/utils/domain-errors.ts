@@ -56,6 +56,4 @@ export const tooLarge = () => new DomainError(413, "Payload Too Large", "too_lar
 export const notDecodable = () => new DomainError(422, "Unprocessable Entity", "not_decodable");
 export const tooManyPixels = () => new DomainError(422, "Unprocessable Entity", "too_many_pixels");
 
-/** A section the API does not persist yet (prices and images arrive with their own tickets); removed once they do. */
-export const sectionUnavailable = (sections: string[]) => new DomainError(501, "Not Implemented", "section_unavailable", { sections });
 export const validationFailed = (fieldErrors: Record<string, string[]>) => new DomainError(400, "Bad Request", "validation_failed", { fieldErrors });

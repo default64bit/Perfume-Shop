@@ -9,6 +9,7 @@ import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import ProductBasicsFields from "~/components/admin/ProductBasicsFields.vue";
 import ProductClassification from "~/components/admin/ProductClassification.vue";
 import ProductDetailRows from "~/components/admin/ProductDetailRows.vue";
+import ProductImages from "~/components/admin/ProductImages.vue";
 import ProductPrices from "~/components/admin/ProductPrices.vue";
 import { productFormKey } from "~/composables/admin/product-form-context";
 import { useAdminBreadcrumbs } from "~/composables/admin/useAdminBreadcrumbs";
@@ -69,22 +70,27 @@ watch(() => form.nameEn, (name) => {
 const canEdit = (section: ProductSection) => {
   if (editing.value) return (loaded.value?.editableSections ?? []).includes(section);
   if (section === "prices") return permissions.value.includes("create-products") && permissions.value.includes("manage-product-prices");
+  if (section === "images") return permissions.value.includes("create-products") && permissions.value.includes("manage-product-images");
   return ["basics", "classification", "details"].includes(section) && permissions.value.includes("create-products");
 };
-const canSave = computed(() => (["basics", "classification", "details", "prices"] as const).some(canEdit));
+const canSave = computed(() => (["basics", "classification", "details", "prices", "images"] as const).some(canEdit));
 const clearError = (field: string) => { Reflect.deleteProperty(errors, field); };
 // An existing product carries the enabled sizes in its document; a new one asks for them.
 const sizeOptions = useEnabledSizes(computed(() => !editing.value));
 const enabledSizes = computed(() => (editing.value ? (loaded.value?.enabledSizes ?? []) : (sizeOptions.data.value?.items ?? [])));
-provide(productFormKey, { form, errors, canEdit, clearError, enabledSizes });
+// Uploads in flight: the save waits for them, so an image is never half-attached.
+const uploads = reactive(new Set<string>());
+const setUploading = (key: string, busy: boolean) => (busy ? uploads.add(key) : uploads.delete(key));
+const uploading = computed(() => uploads.size > 0);
+provide(productFormKey, { form, errors, canEdit, clearError, enabledSizes, setUploading });
 
 // ---- readiness ----
 const readiness = computed(() =>
-  evaluatePublicationReadiness(toPublicationDraft(form, loaded.value), { enabledSizeIds: enabledSizes.value.map((size) => size.id) }),
+  evaluatePublicationReadiness(toPublicationDraft(form), { enabledSizeIds: enabledSizes.value.map((size) => size.id) }),
 );
 const metCount = computed(() => readiness.value.requirements.filter((requirement) => requirement.met).length);
 const missingIn = (section: ProductSection) => readiness.value.missing.filter((key) => PUBLICATION_SECTION[key] === section).length;
-const tabs = ["basics", "classification", "details", "prices"] as const;
+const tabs = ["basics", "classification", "details", "prices", "images"] as const;
 
 // ---- header ----
 const title = computed(() => {
@@ -109,6 +115,7 @@ const firstTabWithError = () => {
   const keys = Object.keys(errors);
   if (keys.some((key) => key.startsWith("detailRows"))) return "details";
   if (keys.some((key) => key.startsWith("prices"))) return "prices";
+  if (keys.some((key) => key.startsWith("images") || key === "primaryMediaObjectId")) return "images";
   if (keys.some((key) => ["brandId", "noteIds", "occasionIds", "gender", "temperature"].includes(key))) return "classification";
   return "basics";
 };
@@ -121,7 +128,7 @@ async function submit() {
     toast.error(t("admin.products.form.toast.fixErrors"));
     return;
   }
-  const body = formToBody(form, loaded.value);
+  const body = formToBody(form);
   try {
     if (!editing.value) {
       const created = await create.mutateAsync(body);
@@ -136,6 +143,10 @@ async function submit() {
     const fieldErrors = parseFieldErrors(error);
     if (parsed.code === "stale_version") {
       stale.value = ((error as { data?: { data?: { current?: AdminProductDocument } } }).data?.data?.current as AdminProductDocument | undefined) ?? null;
+    } else if (parsed.code === "media_invalid") {
+      // A staged upload is gone or not this admin's: say so and let them pick the file again.
+      tab.value = "images";
+      toast.error(t("admin.media.errors.mediaInvalid"));
     } else if (Object.keys(fieldErrors).length > 0) {
       Object.assign(errors, mapServerFieldErrors(fieldErrors));
       tab.value = firstTabWithError();
@@ -177,7 +188,7 @@ const statusVariant = { draft: "secondary", published: "default", archived: "out
       <AdminPageHeader :title="title" :icon="ADMIN_NAV_ICONS.products">
         <template v-if="canSave" #actions>
           <Badge v-if="loaded" :variant="statusVariant[loaded.status]">{{ t(`admin.products.status.${loaded.status}`) }}</Badge>
-          <Button type="button" :disabled="saving" @click="submit">{{ saving ? t("admin.products.form.saving") : t("admin.products.form.save") }}</Button>
+          <Button type="button" :disabled="saving || uploading" :title="uploading ? t('admin.products.form.images.uploading') : undefined" @click="submit">{{ saving ? t("admin.products.form.saving") : t("admin.products.form.save") }}</Button>
         </template>
         <template v-else #actions>
           <Badge v-if="loaded" :variant="statusVariant[loaded.status]">{{ t(`admin.products.status.${loaded.status}`) }}</Badge>
@@ -196,7 +207,7 @@ const statusVariant = { draft: "secondary", published: "default", archived: "out
       </p>
 
       <Tabs v-model="tab" class="w-full">
-        <TabsList class="grid h-auto w-full grid-cols-4">
+        <TabsList class="grid h-auto w-full grid-cols-5">
           <TabsTrigger v-for="name in tabs" :key="name" :value="name" class="gap-1.5">
             {{ t(`admin.products.form.tabs.${name}`) }}
             <span v-if="missingIn(name)" class="bg-destructive size-1.5 rounded-full" :title="t('admin.products.form.readinessHint')" data-slot="tab-dot" />
@@ -206,6 +217,7 @@ const statusVariant = { draft: "secondary", published: "default", archived: "out
         <TabsContent value="classification" class="mt-4"><ProductClassification /></TabsContent>
         <TabsContent value="details" class="mt-4"><Card><CardContent><ProductDetailRows /></CardContent></Card></TabsContent>
         <TabsContent value="prices" class="mt-4"><Card><CardContent><ProductPrices /></CardContent></Card></TabsContent>
+        <TabsContent value="images" class="mt-4"><Card><CardContent><ProductImages /></CardContent></Card></TabsContent>
       </Tabs>
     </template>
   </div>

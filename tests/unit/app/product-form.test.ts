@@ -63,9 +63,9 @@ describe("the form and the document", () => {
     expect(formFromDocument(document({ slug: null })).slugTouched).toBe(false);
   });
 
-  it("turns the form into the save body: blanks as null, prices and images passed through unchanged", () => {
+  it("turns the form into the save body: blanks as null, prices and images from the form", () => {
     const doc = document();
-    const body = formToBody({ ...formFromDocument(doc), descriptionEn: "  ", gender: "" }, doc);
+    const body = formToBody({ ...formFromDocument(doc), descriptionEn: "  ", gender: "" });
     expect(body).toMatchObject({ nameFa: "عود", nameEn: "Oud", descriptionFa: null, descriptionEn: null, slug: "oud", brandId: ID(2), gender: null, temperature: "warm" });
     expect(body.noteIds).toEqual([ID(3)]);
     expect(body.detailRows).toEqual([{ labelFa: "ماندگاری", valueFa: "زیاد", labelEn: "Longevity", valueEn: "High" }]);
@@ -75,13 +75,13 @@ describe("the form and the document", () => {
   });
 
   it("sends nothing for prices and images of a new product", () => {
-    const body = formToBody(emptyProductForm(), undefined);
+    const body = formToBody(emptyProductForm());
     expect(body).toMatchObject({ prices: {}, images: [], primaryMediaObjectId: null, noteIds: [], detailRows: [] });
   });
 
   it("builds the draft the readiness function looks at", () => {
     const doc = document();
-    const draft = toPublicationDraft(formFromDocument(doc), doc);
+    const draft = toPublicationDraft(formFromDocument(doc));
     expect(draft).toMatchObject({ nameEn: "Oud", slug: "oud", brandId: ID(2), gender: "both", prices: { [ID(5)]: 1000 } });
     expect(draft.images).toEqual([{ mediaObjectId: ID(6), altFa: "الف", altEn: "A" }]);
   });
@@ -111,7 +111,7 @@ describe("prices in the form", () => {
     const doc = document({ prices: { [ID(5)]: 1500, [ID(7)]: 2000 } });
     const form = formFromDocument(doc);
     expect(form.prices).toEqual({ [ID(5)]: "1500", [ID(7)]: "2000" });
-    const body = formToBody({ ...form, prices: { ...form.prices, [ID(7)]: "  ", [ID(8)]: " 3000 " } }, doc);
+    const body = formToBody({ ...form, prices: { ...form.prices, [ID(7)]: "  ", [ID(8)]: " 3000 " } });
     expect(body.prices).toEqual({ [ID(5)]: 1500, [ID(8)]: 3000 });
   });
 
@@ -125,6 +125,55 @@ describe("prices in the form", () => {
     const form = formFromDocument(doc);
     expect(isProductFormDirty({ ...form, prices: { [ID(5)]: "1501" } }, doc)).toBe(true);
     expect(isProductFormDirty({ ...form, prices: { ...form.prices, [ID(9)]: "  " } }, doc)).toBe(false);
+  });
+});
+
+describe("images in the form", () => {
+  const withImages = () => document({ images: [
+    { mediaObjectId: ID(6), altFa: "الف", altEn: "A", previewUrl: "/p1", width: 10, height: 20 },
+    { mediaObjectId: ID(7), altFa: null, altEn: null, previewUrl: "/p2", width: 30, height: 40 },
+  ], primaryMediaObjectId: ID(7) });
+
+  it("loads the images as slots with their preview, in order, and the primary", () => {
+    const form = formFromDocument(withImages());
+    expect(form.images.map((slot) => slot.value)).toEqual([
+      { mediaObjectId: ID(6), altFa: "الف", altEn: "A", previewUrl: "/p1", width: 10, height: 20 },
+      { mediaObjectId: ID(7), altFa: "", altEn: "", previewUrl: "/p2", width: 30, height: 40 },
+    ]);
+    expect(new Set(form.images.map((slot) => slot.key)).size).toBe(2);
+    expect(form.primaryMediaObjectId).toBe(ID(7));
+  });
+
+  it("sends the filled slots in order with blank alt text as null, leaving empty slots out", () => {
+    const form = formFromDocument(withImages());
+    form.images.splice(1, 0, { key: "empty", value: null });
+    const body = formToBody(form);
+    expect(body.images).toEqual([{ mediaObjectId: ID(6), altFa: "الف", altEn: "A" }, { mediaObjectId: ID(7), altFa: null, altEn: null }]);
+    expect(body.primaryMediaObjectId).toBe(ID(7));
+  });
+
+  it("sends no primary when the chosen one is no longer in the list, so the server uses the first", () => {
+    const form = formFromDocument(withImages());
+    form.images.pop();
+    expect(formToBody(form).primaryMediaObjectId).toBeNull();
+  });
+
+  it("counts reordering, an alt change, a different primary and an added image as changes", () => {
+    const doc = withImages();
+    const base = formFromDocument(doc);
+    expect(isProductFormDirty(base, doc)).toBe(false);
+    expect(isProductFormDirty({ ...base, images: [...base.images].reverse() }, doc)).toBe(true);
+    const edited = formFromDocument(doc);
+    edited.images[0]!.value!.altEn = "Changed";
+    expect(isProductFormDirty(edited, doc)).toBe(true);
+    expect(isProductFormDirty({ ...base, primaryMediaObjectId: ID(6) }, doc)).toBe(true);
+    expect(isProductFormDirty({ ...base, images: [...base.images, { key: "x", value: { mediaObjectId: ID(9), altFa: "", altEn: "", previewUrl: "/p" } }] }, doc)).toBe(true);
+    // an empty slot is not a change
+    expect(isProductFormDirty({ ...base, images: [...base.images, { key: "x", value: null }] }, doc)).toBe(false);
+  });
+
+  it("feeds the readiness draft with the filled images and their alt text", () => {
+    expect(toPublicationDraft(formFromDocument(withImages())).images).toEqual([{ mediaObjectId: ID(6), altFa: "الف", altEn: "A" }, { mediaObjectId: ID(7), altFa: null, altEn: null }]);
   });
 });
 

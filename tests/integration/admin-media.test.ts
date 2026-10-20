@@ -94,6 +94,14 @@ dbSuite("admin media uploads", () => {
       await expect(resolve(mine)).resolves.toBeDefined();
     });
 
+    it("lets the owner keep an image that another admin uploaded when it re-saves it (the uploader only matters while staged)", async () => {
+      const other = await fx.user();
+      const id = await upload("brand", other);
+      await fx.q("INSERT INTO brands (name_en, image_media_object_id, image_alt_fa, image_alt_en, search_text) VALUES ('Theirs', $1, 'a', 'a', 'theirs')", [id]);
+      const [brand] = await fx.q("SELECT id FROM brands WHERE name_en = 'Theirs'");
+      await expect(resolve(id, { owner: { kind: "brand", id: brand!.id as string } })).resolves.toMatchObject({ attached: true });
+    });
+
     it("refuses an object that is already attached to another record", async () => {
       const id = await upload();
       await fx.q("INSERT INTO brands (name_en, image_media_object_id, image_alt_fa, image_alt_en, search_text) VALUES ('Taken', $1, 'a', 'a', 'taken')", [id]);

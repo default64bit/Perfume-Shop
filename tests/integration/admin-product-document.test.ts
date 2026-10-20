@@ -1,11 +1,14 @@
 // @vitest-environment node
+import sharp from "sharp";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { PermissionKey } from "../../shared/constants/permissions";
 import type { ProductDocument } from "../../shared/schemas/admin-products";
 import { createProduct, enabledSizeOptions, getProductDocument, updateProduct } from "../../server/services/admin-products.service";
 import type { AdminActor } from "../../server/services/authorization";
+import { uploadStagedImage } from "../../server/services/admin-media.service";
 import type { DomainError } from "../../server/utils/domain-errors";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
+import { MemoryStorage } from "./support/memory-storage";
 
 const BASE = "https://media.test/perfume-public";
 const ABSENT = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
@@ -114,13 +117,6 @@ dbSuite("admin product document", () => {
       await expect(createProduct(deps(), actor(["create-products"]), ctx(), doc())).resolves.toBeDefined();
     });
 
-    it("does not persist images yet: the permitted admin gets section_unavailable and nothing is saved", async () => {
-      const full = actor([...EDITOR, "manage-product-prices", "manage-product-images"]);
-      const error = await rejection(createProduct(deps(), full, ctx(), doc({ nameEn: "X", images: [{ mediaObjectId: ABSENT, altFa: null, altEn: null }] })));
-      expect([error.statusCode, error.data.code, error.data.sections]).toEqual([501, "section_unavailable", ["images"]]);
-      expect(await fx.q("SELECT 1 FROM perfumes")).toHaveLength(0);
-    });
-
     it("saves prices on create for an admin who may manage them", async () => {
       const size30 = await fx.size(30, true);
       const full = actor([...EDITOR, "manage-product-prices"]);
@@ -197,6 +193,136 @@ dbSuite("admin product document", () => {
       const error = await rejection(updateProduct(deps(), pricesActor(), ctx(), published.id, { ...body, prices: {} }));
       expect([error.statusCode, error.data.code, error.data.missing]).toEqual([422, "publication_invalid", ["prices"]]);
       expect((await getProductDocument(deps(), pricesActor(), published.id)).prices).toEqual({ [size]: 1000 });
+    });
+  });
+
+  describe("images", () => {
+    let storage: MemoryStorage;
+    const imagesActor = () => actor([...EDITOR, "manage-product-images"]);
+    const imgDeps = () => ({ db: fx.db, mediaBaseUrl: BASE, storage });
+    const png = () => sharp({ create: { width: 60, height: 40, channels: 3, background: "purple" } }).png().toBuffer();
+    const upload = async (purpose: "brand" | "scent-note" | "product" = "product", by = userId) => (await uploadStagedImage({ db: fx.db, storage }, { userId: by }, { purpose, body: await png() })).id;
+    const media = async (id: string) => (await fx.q("SELECT * FROM media_objects WHERE id = $1", [id]))[0]!;
+    const imageRows = async (id: string) => await fx.q("SELECT media_object_id, alt_fa, alt_en, position, is_primary FROM perfume_images WHERE perfume_id = $1 ORDER BY position", [id]);
+    const image = (mediaObjectId: string, altFa: string | null = "ا", altEn: string | null = "a") => ({ mediaObjectId, altFa, altEn });
+    const save = (loaded: Awaited<ReturnType<typeof getProductDocument>>, over: Partial<ProductDocument>) =>
+      updateProduct(imgDeps(), imagesActor(), ctx(), loaded.id, { ...doc({ nameEn: loaded.nameEn, slug: loaded.slug, ...over }), expectedUpdatedAt: loaded.updatedAt });
+
+    beforeEach(() => {
+      storage = new MemoryStorage();
+    });
+
+    it("attaches staged uploads in order on create, the first being primary, and keeps a draft's images private", async () => {
+      const [a, b] = [await upload(), await upload()];
+      const created = await createProduct(imgDeps(), imagesActor(), ctx(), doc({ nameEn: "Pics", images: [image(a), image(b)] }));
+      expect(created.images.map((i) => i.mediaObjectId)).toEqual([a, b]);
+      expect(created.primaryMediaObjectId).toBe(a);
+      expect(await imageRows(created.id)).toMatchObject([{ position: 0, is_primary: true, alt_fa: "ا" }, { position: 1, is_primary: false }]);
+      // A draft's images are not public: still staged in the private bucket, previewed by the admin file endpoint.
+      expect((await media(a)).bucket).toBe("private");
+      expect(created.images[0]!.previewUrl).toBe(`/api/v1/admin/media/${a}/file`);
+      expect(storage.keys("public")).toEqual([]);
+      expect(created.images[0]).toMatchObject({ width: 60, height: 40 });
+    });
+
+    it("lets an admin choose the primary image, and the draft may leave alt text empty", async () => {
+      const [a, b] = [await upload(), await upload()];
+      const created = await createProduct(imgDeps(), imagesActor(), ctx(), doc({ nameEn: "Pics", images: [image(a, null, null), image(b, null, null)], primaryMediaObjectId: b }));
+      expect(created.primaryMediaObjectId).toBe(b);
+      expect(created.readiness.missing).toContain("images"); // alt text is only required to publish
+      expect((await imageRows(created.id)).filter((r) => r.is_primary).map((r) => r.media_object_id)).toEqual([b]);
+    });
+
+    it("reorders, changes the primary and the alt text, and removes an image by only detaching it", async () => {
+      const [a, b, c] = [await upload(), await upload(), await upload()];
+      const created = await createProduct(imgDeps(), imagesActor(), ctx(), doc({ nameEn: "Pics", images: [image(a), image(b), image(c)] }));
+      const reordered = await save(created, { images: [image(c, "ج", "c"), image(a), image(b)], primaryMediaObjectId: b });
+      expect(reordered.images.map((i) => i.mediaObjectId)).toEqual([c, a, b]);
+      expect(reordered.primaryMediaObjectId).toBe(b);
+      expect(reordered.images[0]).toMatchObject({ altFa: "ج", altEn: "c" });
+
+      const removed = await save(reordered, { images: [image(c, "ج", "c"), image(b)], primaryMediaObjectId: null });
+      expect(removed.images.map((i) => i.mediaObjectId)).toEqual([c, b]);
+      expect(removed.primaryMediaObjectId).toBe(c); // no explicit primary: the first one
+      expect(await imageRows(created.id)).toHaveLength(2);
+      // Detached, not deleted: the object stays registered until media-gc removes it.
+      expect(await media(a)).toBeDefined();
+      expect((await audit("product.update")).at(-1)!.change_summary).toEqual({ sections: ["images"] });
+    });
+
+    it("adds a new upload next to the existing ones", async () => {
+      const [a, b] = [await upload(), await upload()];
+      const created = await createProduct(imgDeps(), imagesActor(), ctx(), doc({ nameEn: "Pics", images: [image(a)] }));
+      const updated = await save(created, { images: [image(a), image(b)] });
+      expect(updated.images.map((i) => i.mediaObjectId)).toEqual([a, b]);
+    });
+
+    it("treats a save with the same images as no change", async () => {
+      const a = await upload();
+      const created = await createProduct(imgDeps(), imagesActor(), ctx(), doc({ nameEn: "Pics", images: [image(a)] }));
+      const again = await save(created, { images: [image(a)] });
+      expect(again.updatedAt).toBe(created.updatedAt);
+    });
+
+    it("refuses an upload that is not this admin's staged product image, saving nothing (422 media_invalid)", async () => {
+      const other = await fx.user();
+      const taken = await upload();
+      await createProduct(imgDeps(), imagesActor(), ctx(), doc({ nameEn: "Owner", images: [image(taken)] }));
+      for (const id of [await upload("product", other), await upload("brand"), ABSENT, taken]) {
+        const error = await rejection(createProduct(imgDeps(), imagesActor(), ctx(), doc({ nameEn: "Other", images: [image(id)] })));
+        expect([error.statusCode, error.data.code], id).toEqual([422, "media_invalid"]);
+      }
+      expect(await fx.q("SELECT 1 FROM perfumes")).toHaveLength(1);
+    });
+
+    it("needs manage-product-images: edit-products alone cannot change the images (403 forbidden_section)", async () => {
+      const a = await upload();
+      const created = await createProduct(imgDeps(), imagesActor(), ctx(), doc({ nameEn: "Pics", images: [image(a)] }));
+      const error = await rejection(updateProduct(imgDeps(), actor(), ctx(), created.id, { ...doc({ nameEn: "Pics", slug: created.slug, images: [] }), expectedUpdatedAt: created.updatedAt }));
+      expect([error.statusCode, error.data.code, error.data.sections]).toEqual([403, "forbidden_section", ["images"]]);
+      expect((await getProductDocument(imgDeps(), actor(), created.id)).images).toHaveLength(1);
+    });
+
+    it("promotes a newly attached upload to the public bucket when the perfume is already published, removing the private copy", async () => {
+      const brandId = await fx.brand("House");
+      const size = await fx.size(30, true);
+      const published = await fx.perfume({ brandId, nameEn: "Live", nameFa: "زنده", status: "published", notes: [await fx.note("N", "ن")], occasions: [await fx.occasion("O", "م")], prices: [[size, 1000]] });
+      await fx.q("UPDATE perfume_images SET alt_fa = 'ا', alt_en = 'a' WHERE perfume_id = $1", [published.id]);
+      const loaded = await getProductDocument(imgDeps(), imagesActor(), published.id);
+      const fresh = await upload();
+      const stagingKey = (await media(fresh)).object_key as string;
+      const existing = loaded.images.map((i) => ({ mediaObjectId: i.mediaObjectId, altFa: i.altFa, altEn: i.altEn }));
+      const updated = await updateProduct(imgDeps(), imagesActor(), ctx(), published.id, {
+        ...doc({ nameEn: loaded.nameEn, nameFa: loaded.nameFa, descriptionFa: loaded.descriptionFa, descriptionEn: loaded.descriptionEn, slug: loaded.slug, brandId, noteIds: loaded.noteIds, occasionIds: loaded.occasionIds, gender: loaded.gender, temperature: loaded.temperature, prices: loaded.prices, images: [...existing, image(fresh)], primaryMediaObjectId: loaded.primaryMediaObjectId }),
+        expectedUpdatedAt: loaded.updatedAt,
+      });
+      const row = await media(fresh);
+      expect(row.bucket).toBe("public");
+      expect(row.object_key).toMatch(/^images\//);
+      expect(storage.has("public", row.object_key as string)).toBe(true);
+      expect(storage.has("private", stagingKey)).toBe(false);
+      expect(updated.images.at(-1)!.previewUrl).toBe(`${BASE}/${row.object_key}`);
+    });
+
+    it("holds a published perfume to at least one image: removing the last one is publication_invalid and changes nothing", async () => {
+      const brandId = await fx.brand("House");
+      const size = await fx.size(30, true);
+      const published = await fx.perfume({ brandId, nameEn: "Live", nameFa: "زنده", status: "published", notes: [await fx.note("N", "ن")], occasions: [await fx.occasion("O", "م")], prices: [[size, 1000]] });
+      await fx.q("UPDATE perfume_images SET alt_fa = 'ا', alt_en = 'a' WHERE perfume_id = $1", [published.id]);
+      const loaded = await getProductDocument(imgDeps(), imagesActor(), published.id);
+      const error = await rejection(updateProduct(imgDeps(), imagesActor(), ctx(), published.id, {
+        ...doc({ nameEn: loaded.nameEn, nameFa: loaded.nameFa, descriptionFa: loaded.descriptionFa, descriptionEn: loaded.descriptionEn, slug: loaded.slug, brandId, noteIds: loaded.noteIds, occasionIds: loaded.occasionIds, gender: loaded.gender, temperature: loaded.temperature, prices: loaded.prices, images: [] }),
+        expectedUpdatedAt: loaded.updatedAt,
+      }));
+      expect([error.statusCode, error.data.code, error.data.missing]).toEqual([422, "publication_invalid", ["images"]]);
+      expect(await imageRows(published.id)).toHaveLength(1);
+    });
+
+    it("rolls back the images with the rest of the save when the audit event cannot be written", async () => {
+      const a = await upload();
+      const created = await createProduct(imgDeps(), imagesActor(), ctx(), doc({ nameEn: "Pics" }));
+      await expect(updateProduct(imgDeps(), imagesActor(), { actorUserId: "00000000-0000-0000-0000-000000000000" }, created.id, { ...doc({ nameEn: "Pics", slug: created.slug, images: [image(a)] }), expectedUpdatedAt: created.updatedAt })).rejects.toThrow();
+      expect(await imageRows(created.id)).toHaveLength(0);
     });
   });
 

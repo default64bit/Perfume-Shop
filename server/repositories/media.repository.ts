@@ -48,19 +48,20 @@ export async function countRecentUploads(db: Executor, userId: string, now: Date
   return row?.total ?? 0;
 }
 
-export type MediaOwner = { kind: "brand" | "scent-note"; id: string };
+/** Who may keep an object that is already attached: the brand or scent note itself, or the perfume whose image it is. */
+export type MediaOwner = { kind: "brand" | "scent-note" | "perfume"; id: string };
 
 /** The records that reference the object: `owners` lists which of brand, scent note or perfume image holds it. */
-export async function findMediaOwners(db: Executor, mediaId: string): Promise<{ kind: "brand" | "scent-note" | "perfume-image"; id: string }[]> {
+export async function findMediaOwners(db: Executor, mediaId: string): Promise<{ kind: "brand" | "scent-note" | "perfume-image"; id: string; perfumeId?: string }[]> {
   const [brandRows, noteRows, imageRows] = await Promise.all([
     db.select({ id: brands.id }).from(brands).where(eq(brands.imageMediaObjectId, mediaId)),
     db.select({ id: scentNotes.id }).from(scentNotes).where(eq(scentNotes.imageMediaObjectId, mediaId)),
-    db.select({ id: perfumeImages.id }).from(perfumeImages).where(eq(perfumeImages.mediaObjectId, mediaId)),
+    db.select({ id: perfumeImages.id, perfumeId: perfumeImages.perfumeId }).from(perfumeImages).where(eq(perfumeImages.mediaObjectId, mediaId)),
   ]);
   return [
     ...brandRows.map((row) => ({ kind: "brand" as const, id: row.id })),
     ...noteRows.map((row) => ({ kind: "scent-note" as const, id: row.id })),
-    ...imageRows.map((row) => ({ kind: "perfume-image" as const, id: row.id })),
+    ...imageRows.map((row) => ({ kind: "perfume-image" as const, id: row.id, perfumeId: row.perfumeId })),
   ];
 }
 

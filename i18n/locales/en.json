@@ -483,7 +483,8 @@
           "basics": "Basics",
           "classification": "Classification",
           "details": "Detail rows",
-          "prices": "Prices"
+          "prices": "Prices",
+          "images": "Images"
         },
         "save": "Save draft",
         "saving": "Saving…",
@@ -570,6 +571,18 @@
           "toman": "Toman",
           "none": "No bottle size is enabled yet. Enable one first, then set its price here.",
           "invalid": "Enter a whole number greater than zero."
+        },
+        "images": {
+          "hint": "Up to 10 images (JPEG, PNG or WebP). Reorder them, choose one primary image, and give each Persian and English alt text before publishing.",
+          "add": "Add image",
+          "counter": "{count} / {max}",
+          "none": "No images yet.",
+          "primary": "Primary image",
+          "makePrimary": "Make primary",
+          "moveEarlier": "Move earlier",
+          "moveLater": "Move later",
+          "imageN": "Image {n}",
+          "uploading": "Wait for the uploads to finish before saving."
         }
       }
     },
