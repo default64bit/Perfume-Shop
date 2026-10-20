@@ -33,6 +33,7 @@ services:
   migrate: *dev-node
   seed: *dev-node
   storage-init: *dev-node
+  media-gc: *dev-node
   monitoring-db-init: *dev-node
   db-ensure: *dev-node
 

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it } from "vitest";
-import { DomainError } from "../../server/utils/domain-errors";
+import type { DomainError } from "../../server/utils/domain-errors";
 import { occasionService, scentNoteService } from "../../server/services/admin-taxonomy.service";
 import sharp from "sharp";
 import { uploadStagedImage } from "../../server/services/admin-media.service";

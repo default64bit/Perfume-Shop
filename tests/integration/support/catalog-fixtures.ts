@@ -59,6 +59,12 @@ export function useCatalogFixtures() {
     await admin?.end();
   }, 30_000);
   beforeEach(async () => {
+    // Orders are only created by tests that need an order line; their history table is append-only by trigger.
+    for (const table of ["order_state_history", "order_items", "orders"]) {
+      await pool.query(`ALTER TABLE ${table} DISABLE TRIGGER ALL`);
+      await pool.query(`DELETE FROM ${table}`);
+      await pool.query(`ALTER TABLE ${table} ENABLE TRIGGER ALL`);
+    }
     await pool.query("ALTER TABLE perfumes DISABLE TRIGGER ALL");
     for (const table of ["faqs", "favorites", "perfume_images", "perfume_occasions", "perfume_scent_notes", "perfume_size_prices", "perfumes"]) {
       await pool.query(`DELETE FROM ${table}`);

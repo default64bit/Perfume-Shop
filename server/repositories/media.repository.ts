@@ -1,6 +1,6 @@
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, lt, sql, type SQL } from "drizzle-orm";
 import type { Executor } from "../database/types";
-import { brands, mediaObjects, perfumeImages, scentNotes } from "../database/schema";
+import { brands, mediaObjects, orderItems, perfumeImages, scentNotes } from "../database/schema";
 
 export type MediaPurpose = "brand" | "scent-note" | "product";
 
@@ -66,4 +66,41 @@ export async function findMediaOwners(db: Executor, mediaId: string): Promise<{ 
 
 export async function setMediaPublic(db: Executor, id: string, objectKey: string): Promise<void> {
   await db.update(mediaObjects).set({ bucket: "public", objectKey }).where(eq(mediaObjects.id, id));
+}
+
+/** True when no brand, scent note, perfume image or order line references the media object (checked in SQL, so a delete can re-check it atomically). */
+const unreferenced = (): SQL => sql`NOT EXISTS (SELECT 1 FROM ${brands} WHERE ${brands.imageMediaObjectId} = ${mediaObjects.id})
+  AND NOT EXISTS (SELECT 1 FROM ${scentNotes} WHERE ${scentNotes.imageMediaObjectId} = ${mediaObjects.id})
+  AND NOT EXISTS (SELECT 1 FROM ${perfumeImages} WHERE ${perfumeImages.mediaObjectId} = ${mediaObjects.id})
+  AND NOT EXISTS (SELECT 1 FROM ${orderItems} WHERE ${orderItems.imageMediaObjectId} = ${mediaObjects.id})`;
+
+/** Objects nothing references that were registered before `olderThan` (oldest first): abandoned uploads and detached images. */
+export async function findUnreferencedMedia(db: Executor, query: { olderThan: Date; limit: number }): Promise<MediaRecord[]> {
+  const rows = await db
+    .select(columns)
+    .from(mediaObjects)
+    .where(and(lt(mediaObjects.createdAt, query.olderThan), unreferenced()))
+    .orderBy(asc(mediaObjects.createdAt), asc(mediaObjects.id))
+    .limit(query.limit);
+  return rows as MediaRecord[];
+}
+
+/**
+ * Deletes a registry row only if nothing references it at this moment (the check and the delete are
+ * one statement, and the foreign keys still stand behind it). Returns where the object lives so the
+ * caller can delete it from storage afterwards, or null when it was kept.
+ */
+export async function deleteMediaIfUnreferenced(db: Executor, id: string): Promise<{ bucket: "private" | "public"; objectKey: string } | null> {
+  try {
+    const rows = await db
+      .delete(mediaObjects)
+      .where(and(eq(mediaObjects.id, id), unreferenced()))
+      .returning({ bucket: mediaObjects.bucket, objectKey: mediaObjects.objectKey });
+    return rows[0] ?? null;
+  } catch (error) {
+    // A reference appeared between the check and the delete: the foreign key refused it, so it stays.
+    const code = (error as { code?: string; cause?: { code?: string } }).code ?? (error as { cause?: { code?: string } }).cause?.code;
+    if (code === "23503" || code === "23001") return null;
+    throw error;
+  }
 }

@@ -78,6 +78,12 @@ db-push-local:
 storage-ensure:
     docker compose --profile ops run --rm storage-init
 
+# One-shot media cleanup: removes uploads nobody attached (older than 24 h) and replaced or removed images; never an
+# image that a brand, scent note, perfume image or order line references. Safe to repeat. Scheduling is up to the operator.
+# Pass flags through, e.g. `just media-gc --dry-run` or `just media-gc --older-than-hours=48`.
+media-gc *args:
+    docker compose --profile ops run --rm media-gc corepack pnpm media:gc {{args}}
+
 # Production-like local run: prepared database/storage, then the app and worker from the images of the active stack.
 up: db-prepare storage-ensure
     docker compose up -d app notification-worker

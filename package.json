@@ -27,6 +27,7 @@
     "db:types": "nuxt prepare && nuxt typecheck",
     "storage:ensure-buckets": "node scripts/storage/ensure-buckets.mjs",
     "worker:start": "tsx server/workers/notification-worker.ts",
+    "media:gc": "tsx server/jobs/media-gc.ts",
     "db:studio": "drizzle-kit studio",
     "monitoring:db:ensure": "node scripts/db/ensure-monitoring-database.mjs",
     "backup:status": "node scripts/ops/backup-status.mjs"

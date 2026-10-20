@@ -50,6 +50,7 @@ The first run builds the dev image and installs dependencies, so allow a couple 
 | Shell inside a container | `just shell app` |
 | Create a migration after changing the Drizzle schema | `just db-generate <name>`, then **review the SQL and commit it** |
 | Apply pending migrations / seeds | `just db-migrate` / `just db-seed` |
+| Remove abandoned uploads and replaced images (older than 24 h; never one that is still used) | `just media-gc` (`--dry-run` to preview, `--older-than-hours=N` to change the grace period) |
 | Wipe all local data and volumes (**destructive**, needs `APP_ENV=local` and a typed confirmation) | `just dev-reset` |
 
 Quality gates run on the host (they need Node 24 + Corepack): `just ci-install`, `just lint`, `just typecheck`, `just test`, `just test-integration` (set `TEST_DATABASE_ADMIN_URL` to a disposable PostgreSQL superuser URL, otherwise the database tests are skipped), `just build`, `just test-e2e`, and `just compose-check`. `just predeploy-check` runs them all together and refuses to run with `APP_ENV=production`.

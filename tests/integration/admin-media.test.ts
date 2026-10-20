@@ -1,7 +1,7 @@
 // @vitest-environment node
 import sharp from "sharp";
 import { beforeEach, describe, expect, it } from "vitest";
-import { DomainError } from "../../server/utils/domain-errors";
+import type { DomainError } from "../../server/utils/domain-errors";
 import { readMediaFile, resolveStagedMedia, uploadStagedImage, UPLOADS_PER_MINUTE } from "../../server/services/admin-media.service";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
 import { MemoryStorage } from "./support/memory-storage";
