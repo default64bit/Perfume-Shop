@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ADMIN_NAV } from "~~/shared/constants/admin-nav";
-import { IconCalendarEvent, IconFlower, IconRulerMeasure } from "@tabler/icons-vue";
+import { IconCalendarEvent, IconFlower, IconPerfume, IconRulerMeasure } from "@tabler/icons-vue";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 
 const root = join(__dirname, "../../..");
@@ -41,5 +41,6 @@ describe("new icons", () => {
     expect(ADMIN_NAV_ICONS["scent-notes"]).toBe(IconFlower);
     expect(ADMIN_NAV_ICONS["occasions"]).toBe(IconCalendarEvent);
     expect(ADMIN_NAV_ICONS["bottle-sizes"]).toBe(IconRulerMeasure);
+    expect(ADMIN_NAV_ICONS.products).toBe(IconPerfume);
   });
 });

@@ -1,5 +1,5 @@
 import {
-  IconBottle, IconBuildingStore, IconCalendarEvent, IconDiscount2, IconFileText, IconFlower, IconHistory, IconLayoutDashboard,
+  IconPerfume, IconBuildingStore, IconCalendarEvent, IconDiscount2, IconFileText, IconFlower, IconHistory, IconLayoutDashboard,
   IconMessageStar, IconPackage, IconReceiptRefund, IconRulerMeasure, IconScale, IconSettings, IconShieldLock, IconUsers, IconWallet,
 } from "@tabler/icons-vue";
 import type { Component } from "vue";
@@ -7,7 +7,7 @@ import type { Component } from "vue";
 /** Tabler icon per nav item key (kept out of `shared/` so the config stays framework-free). */
 export const ADMIN_NAV_ICONS: Record<string, Component> = {
   dashboard: IconLayoutDashboard,
-  products: IconBottle,
+  products: IconPerfume,
   brands: IconBuildingStore,
   "scent-notes": IconFlower,
   occasions: IconCalendarEvent,

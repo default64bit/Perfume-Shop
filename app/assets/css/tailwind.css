@@ -371,6 +371,14 @@ html[data-surface="storefront"] [data-sonner-toast][data-type="error"] {
   * {
     @apply border-border outline-ring/50;
   }
+  /*
+   * Reserve the scrollbar's space whether or not the page currently scrolls. Without it, content
+   * that grows past the viewport (switching to a longer tab, loading rows) makes a classic scrollbar
+   * appear, which narrows the layout and shifts everything sideways by the scrollbar's width.
+   */
+  html {
+    scrollbar-gutter: stable;
+  }
   body {
     @apply bg-background text-foreground;
   }
