@@ -1,0 +1,241 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h, ref } from "vue";
+import { createError, getQuery, readBody } from "h3";
+import { flushPromises } from "@vue/test-utils";
+import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
+import BottleSizeFormDialog from "~/components/admin/BottleSizeFormDialog.vue";
+import BottleSizesPage from "~/pages/admin/bottle-sizes.vue";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import type { AdminBottleSizeRow } from "~~/shared/schemas/admin-bottle-sizes";
+
+const { toastSuccess, toastError } = vi.hoisted(() => ({ toastSuccess: vi.fn(), toastError: vi.fn() }));
+vi.mock("vue-sonner", () => ({ toast: { success: toastSuccess, error: toastError } }));
+
+const size = (over: Partial<AdminBottleSizeRow> = {}): AdminBottleSizeRow => ({
+  id: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61",
+  sizeMl: 50,
+  enabled: true,
+  createdAt: "2026-10-19T21:00:00.000Z",
+  updatedAt: "2026-10-19T21:00:00.000Z",
+  coverage: { publishedTotal: 0, publishedPriced: 0, draftMissing: 0, archivedMissing: 0 },
+  pricedCount: 0,
+  usage: { prices: 0, orderLines: 0 },
+  ...over,
+});
+
+// A tiny in-memory server behind the registered endpoints.
+let rows: AdminBottleSizeRow[] = [];
+let listStatus = 200;
+let writeError: { status: number; data: unknown } | null = null;
+const requests: { method: string; url: string; query?: Record<string, unknown>; body?: unknown }[] = [];
+registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: true, user: { givenName: "Sara", familyName: null, isAdmin: true, permissions: ["manage-bottle-sizes"] } }));
+registerEndpoint("/api/v1/admin/bottle-sizes", {
+  method: "GET",
+  handler: (event) => {
+    const query = getQuery(event);
+    requests.push({ method: "GET", url: event.path, query });
+    if (listStatus !== 200) throw createError({ statusCode: listStatus, data: { code: "internal-error" } });
+    return { items: rows, total: rows.length, page: Number(query.page ?? 1), pageSize: 20 };
+  },
+});
+registerEndpoint("/api/v1/admin/bottle-sizes", {
+  method: "POST",
+  handler: async (event) => {
+    const body = await readBody(event);
+    requests.push({ method: "POST", url: event.path, body });
+    if (writeError) throw createError({ statusCode: writeError.status, data: writeError.data });
+    const created = size({ id: "new-id", sizeMl: Number(body.sizeMl), enabled: false });
+    rows.push(created);
+    return created;
+  },
+});
+
+const settle = async () => {
+  await flushPromises();
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  await flushPromises();
+};
+const mounted: { unmount: () => void }[] = [];
+// The locale comes from the route prefix (Persian is unprefixed), like in the app.
+async function mount(component: object, options: { route?: string; props?: Record<string, unknown> } = {}) {
+  const Host = defineComponent({ render: () => h(TooltipProvider, null, { default: () => h(component, options.props ?? {}) }) });
+  const wrapper = await mountSuspended(Host, { attachTo: document.body, route: options.route ?? "/en/admin/bottle-sizes" });
+  mounted.push(wrapper);
+  await settle();
+  return wrapper;
+}
+const dialog = () => document.querySelector<HTMLElement>('[role="dialog"], [role="alertdialog"]');
+const byText = (selector: string, text: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.textContent?.includes(text));
+async function type(selector: string, value: string) {
+  const input = document.querySelector<HTMLInputElement>(selector)!;
+  input.value = value;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await settle();
+}
+
+beforeEach(() => {
+  useNuxtApp().$queryClient.clear();
+  rows = [];
+  listStatus = 200;
+  writeError = null;
+  requests.length = 0;
+  toastSuccess.mockReset();
+  toastError.mockReset();
+});
+afterEach(() => {
+  mounted.splice(0).forEach((wrapper) => wrapper.unmount());
+  document.body.innerHTML = "";
+});
+
+describe("BottleSizeFormDialog", () => {
+  const Host = (onEvent: (name: string, row: AdminBottleSizeRow) => void = () => {}) =>
+    defineComponent({
+      setup() {
+        const open = ref(true);
+        return () => h(BottleSizeFormDialog, { open: open.value, "onUpdate:open": (value: boolean) => (open.value = value), onCreated: (s: AdminBottleSizeRow) => onEvent("created", s) });
+      },
+    });
+  const submit = async () => {
+    byText("button", "Create size")!.click();
+    await settle();
+  };
+
+  it("creates a size from the typed millilitres, closes, toasts, and reports created", async () => {
+    const events: string[] = [];
+    await mount(Host((name) => events.push(name)));
+    await type("#bottle-size-ml", " 15 ");
+    await submit();
+    expect(requests.find((r) => r.method === "POST")?.body).toEqual({ sizeMl: 15 });
+    expect(events).toEqual(["created"]);
+    expect(toastSuccess).toHaveBeenCalledWith("Bottle size created.");
+    expect(dialog()).toBeNull();
+  });
+
+  it("reads Persian digits", async () => {
+    await mount(Host());
+    await type("#bottle-size-ml", "۱۵");
+    await submit();
+    expect(requests.find((r) => r.method === "POST")?.body).toEqual({ sizeMl: 15 });
+  });
+
+  it.each([
+    ["", "Enter the size in millilitres."],
+    ["abc", "Enter a whole number."],
+    ["12.5", "Enter a whole number."],
+    ["0", "The size must be between 1 and 1000 ml."],
+    ["1001", "The size must be between 1 and 1000 ml."],
+  ])("refuses %j without a request and says why", async (value, text) => {
+    await mount(Host());
+    await type("#bottle-size-ml", value);
+    await submit();
+    expect(requests.filter((r) => r.method === "POST")).toHaveLength(0);
+    expect(document.querySelector("#bottle-size-ml-error")?.textContent).toContain(text);
+    expect(document.querySelector("#bottle-size-ml")?.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("shows a duplicate size as a field error and keeps the dialog open", async () => {
+    writeError = { status: 409, data: { code: "duplicate_size", fieldErrors: { sizeMl: ["duplicate_size"] } } };
+    await mount(Host());
+    await type("#bottle-size-ml", "50");
+    await submit();
+    expect(document.querySelector("#bottle-size-ml-error")?.textContent).toContain("This size already exists.");
+    expect(dialog()).not.toBeNull();
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("toasts when the request fails without a field error", async () => {
+    writeError = { status: 500, data: { code: "internal-error" } };
+    await mount(Host());
+    await type("#bottle-size-ml", "15");
+    await submit();
+    expect(toastError).toHaveBeenCalledWith("The bottle size could not be saved. Try again.");
+    expect(dialog()).not.toBeNull();
+  });
+
+  it("keeps the millilitres field left-to-right", async () => {
+    await mount(Host(), { route: "/admin/bottle-sizes" });
+    expect(document.querySelector("#bottle-size-ml")?.getAttribute("dir")).toBe("ltr");
+  });
+});
+
+describe("Bottle sizes page (en)", () => {
+  it("lists the sizes with status and coverage", async () => {
+    rows = [
+      size({ id: "a", sizeMl: 50, enabled: true, pricedCount: 7 }),
+      size({ id: "b", sizeMl: 15, enabled: false, coverage: { publishedTotal: 12, publishedPriced: 9, draftMissing: 2, archivedMissing: 1 } }),
+    ];
+    const wrapper = await mount(BottleSizesPage);
+    const text = wrapper.text();
+    expect(text).toContain("50 ml");
+    expect(text).toContain("Enabled");
+    expect(text).toContain("Priced on 7 perfumes");
+    expect(text).toContain("15 ml");
+    expect(text).toContain("Disabled");
+    expect(text).toContain("9 of 12 published perfumes priced");
+    expect(text).toContain("3 draft or archived perfumes have no price yet");
+    expect(text).toContain("20 Oct 2026");
+    expect(text).toContain("Showing 1–2 of 2");
+  });
+
+  it("says when a disabled size has no published perfumes to price", async () => {
+    rows = [size({ enabled: false })];
+    const wrapper = await mount(BottleSizesPage);
+    expect(wrapper.text()).toContain("No published perfumes");
+  });
+
+  it("shows the empty state Card with a New size button and no table", async () => {
+    const wrapper = await mount(BottleSizesPage);
+    expect(wrapper.text()).toContain("No bottle sizes yet");
+    expect(wrapper.find("table").exists()).toBe(false);
+    expect(wrapper.findAll("button").filter((button) => button.text().includes("New size"))).toHaveLength(1);
+    byText("button", "New size")!.click();
+    await settle();
+    expect(dialog()?.textContent).toContain("New bottle size");
+  });
+
+  it("shows the New size button in the header when sizes exist", async () => {
+    rows = [size()];
+    const wrapper = await mount(BottleSizesPage);
+    expect(wrapper.find("h1").text()).toBe("Bottle sizes");
+    byText("button", "New size")!.click();
+    await settle();
+    expect(dialog()?.textContent).toContain("New bottle size");
+  });
+
+  it("sends the page from the URL and offers no search", async () => {
+    rows = [size()];
+    const wrapper = await mount(BottleSizesPage, { route: "/en/admin/bottle-sizes?page=2" });
+    expect(requests.find((r) => r.method === "GET")?.query).toMatchObject({ page: "2" });
+    expect(wrapper.find('input[type="search"], [role="searchbox"]').exists()).toBe(false);
+  });
+
+  it("shows an inline alert with Retry when the list cannot be loaded", async () => {
+    listStatus = 500;
+    await mount(BottleSizesPage);
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain("Bottle sizes could not be loaded.");
+    expect(byText("button", "Retry")).toBeDefined();
+  });
+
+  it("refreshes the list after a size is created", async () => {
+    rows = [size()];
+    const wrapper = await mount(BottleSizesPage);
+    byText("button", "New size")!.click();
+    await settle();
+    await type("#bottle-size-ml", "15");
+    byText("button", "Create size")!.click();
+    await settle();
+    expect(wrapper.text()).toContain("15 ml");
+  });
+});
+
+describe("Bottle sizes page (fa)", () => {
+  it("uses Persian text, Persian digits and the Jalali date", async () => {
+    rows = [size({ sizeMl: 50, pricedCount: 12 })];
+    const wrapper = await mount(BottleSizesPage, { route: "/admin/bottle-sizes" });
+    expect(wrapper.text()).toContain("اندازه جدید");
+    expect(wrapper.text()).toContain("۵۰ میلی‌لیتر");
+    expect(wrapper.text()).toContain("قیمت‌گذاری‌شده برای ۱۲ عطر");
+    expect(wrapper.text()).toContain("۲۸ مهر ۱۴۰۵");
+    expect(wrapper.text()).toContain("نمایش ۱–۱ از ۱");
+  });
+});

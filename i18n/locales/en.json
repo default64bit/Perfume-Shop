@@ -374,6 +374,49 @@
         "cancel": "Cancel"
       }
     },
+    "bottleSizes": {
+      "newButton": "New size",
+      "sizeLabel": "{ml} ml",
+      "columns": {
+        "size": "Size",
+        "status": "Status",
+        "coverage": "Prices",
+        "updated": "Updated",
+        "actions": "Actions"
+      },
+      "status": {
+        "enabled": "Enabled",
+        "disabled": "Disabled"
+      },
+      "coverage": {
+        "enabled": "Priced on {count} perfume | Priced on {count} perfumes",
+        "disabled": "{priced} of {total} published perfumes priced",
+        "noPublished": "No published perfumes",
+        "otherMissing": "{count} draft or archived perfume has no price yet | {count} draft or archived perfumes have no price yet"
+      },
+      "empty": {
+        "title": "No bottle sizes yet",
+        "description": "Shoppers cannot buy anything until at least one bottle size is enabled. Create the first one."
+      },
+      "loadError": "Bottle sizes could not be loaded.",
+      "dialog": {
+        "createTitle": "New bottle size",
+        "description": "A new size starts disabled. Price it for your perfumes, then enable it.",
+        "sizeMl": "Size (ml)",
+        "cancel": "Cancel",
+        "create": "Create size"
+      },
+      "errors": {
+        "required": "Enter the size in millilitres.",
+        "invalid": "Enter a whole number.",
+        "outOfRange": "The size must be between 1 and 1000 ml.",
+        "duplicateSize": "This size already exists."
+      },
+      "toast": {
+        "created": "Bottle size created.",
+        "saveFailed": "The bottle size could not be saved. Try again."
+      }
+    },
     "media": {
       "field": {
         "label": "Image",

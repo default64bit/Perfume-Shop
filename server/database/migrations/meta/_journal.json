@@ -50,6 +50,13 @@
       "when": 1792480025914,
       "tag": "0006_products-updated-index",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792488321386,
+      "tag": "0007_admin-bottle-sizes",
+      "breakpoints": true
     }
   ]
 }

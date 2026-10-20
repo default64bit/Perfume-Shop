@@ -160,6 +160,7 @@ export const orderItems = pgTable(
   (t) => [
     uniqueIndex("order_items_line_unique").on(t.orderId, t.perfumeId, t.bottleSizeId),
     index("order_items_perfume_idx").on(t.perfumeId),
+    index("order_items_bottle_size_idx").on(t.bottleSizeId),
     index("order_items_media_idx").on(t.imageMediaObjectId),
     check("order_items_quantity_range", sql`${t.quantity} BETWEEN 1 AND 5`),
     check("order_items_unit_price_positive", sql`${t.unitPriceToman} > 0`),

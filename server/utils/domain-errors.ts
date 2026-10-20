@@ -11,6 +11,8 @@ export interface DomainErrorData {
   sections?: string[];
   /** `publication_invalid`: stable keys of the unmet publication requirements. */
   missing?: string[];
+  /** `prices_incomplete`: published perfumes that lack the size's price. */
+  missingCount?: number;
   /** `stale_version`: the document as it is now. */
   current?: Record<string, unknown>;
 }
@@ -42,6 +44,9 @@ export const serviceUnavailable = (code: string) => new DomainError(503, "Servic
 // Business errors of the admin catalog features (admin-products, admin-taxonomy, admin-media specs).
 export const inUse = () => new DomainError(409, "Conflict", "in_use");
 export const duplicateName = (field: string) => new DomainError(409, "Conflict", "duplicate_name", { fieldErrors: { [field]: ["duplicate_name"] } });
+export const duplicateSize = () => new DomainError(409, "Conflict", "duplicate_size", { fieldErrors: { sizeMl: ["duplicate_size"] } });
+/** Enabling a bottle size while published perfumes still lack its price (admin-bottle-sizes spec). */
+export const pricesIncomplete = (missingCount: number) => new DomainError(422, "Unprocessable Entity", "prices_incomplete", { missingCount });
 export const forbiddenSection = (sections: string[]) => new DomainError(403, "Forbidden", "forbidden_section", { sections });
 export const slugTaken = () => new DomainError(409, "Conflict", "slug_taken", { fieldErrors: { slug: ["slug_taken"] } });
 export const invalidTransition = () => new DomainError(409, "Conflict", "invalid_transition");

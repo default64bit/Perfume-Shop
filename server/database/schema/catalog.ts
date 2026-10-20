@@ -226,6 +226,8 @@ export const perfumeSizePrices = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.perfumeId, t.bottleSizeId] }),
+    // The primary key leads with `perfume_id`; coverage counts and the delete check go by size.
+    index("perfume_size_prices_size_idx").on(t.bottleSizeId),
     check("perfume_size_prices_positive", sql`${t.priceToman} > 0`),
   ],
 );

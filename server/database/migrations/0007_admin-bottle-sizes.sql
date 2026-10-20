@@ -1,0 +1,2 @@
+CREATE INDEX "perfume_size_prices_size_idx" ON "perfume_size_prices" USING btree ("bottle_size_id");--> statement-breakpoint
+CREATE INDEX "order_items_bottle_size_idx" ON "order_items" USING btree ("bottle_size_id");
