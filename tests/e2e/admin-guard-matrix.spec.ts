@@ -133,7 +133,7 @@ for (const permission of HOLDERS) {
 }
 
 test("the price panel endpoints need both manage-bottle-sizes and manage-product-prices", async ({ page }) => {
-  const both = await createAdminAccount("+989125550213", { permissions: ["manage-bottle-sizes", "manage-product-prices"] });
+  const both = await createAdminAccount("+989125550216", { permissions: ["manage-bottle-sizes", "manage-product-prices"] });
   try {
     await both.signIn(page);
     await gotoHydrated(page, "/en");

@@ -9,8 +9,8 @@ import { expect, test } from "./support/test";
 // size created here is a unique one that the test removes afterwards.
 test.describe.configure({ mode: "serial" });
 
-const PHONE = "+989125550191";
-const PRICER_PHONE = "+989125550192"; // holds manage-bottle-sizes and manage-product-prices
+const PHONE = "+989125550214";
+const PRICER_PHONE = "+989125550215"; // holds manage-bottle-sizes and manage-product-prices
 const SIZE_ML = 900 + Math.floor(Math.random() * 99); // 900..998: never one of the seeded sizes
 const UNUSED_ML = 800 + Math.floor(Math.random() * 49); // 800..848
 const USED_ML = 850 + Math.floor(Math.random() * 49); // 850..898
@@ -42,8 +42,23 @@ test.beforeAll(async () => {
   admin = await createAdminAccount(PHONE, { permissions: ["manage-bottle-sizes"] });
   pricer = await createAdminAccount(PRICER_PHONE, { permissions: ["manage-bottle-sizes", "manage-product-prices", "edit-products"] });
   pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  await dropSizePrices();
   await pool.query("DELETE FROM bottle_sizes WHERE size_ml = ANY($1)", [[SIZE_ML, UNUSED_ML, USED_ML, PANEL_ML]]);
 });
+/**
+ * Gives every published perfume except `exceptPerfumeId` a price for the size, as other admins' work would: the shared
+ * development database may hold published perfumes of other specs, and a size can only be enabled once all of them are priced.
+ * Returns how many perfumes are published (including the excepted one).
+ */
+async function priceOtherPublished(sizeMl: number, exceptPerfumeId: string): Promise<number> {
+  await pool.query(
+    "INSERT INTO perfume_size_prices (perfume_id, bottle_size_id, price_toman) SELECT p.id, b.id, 100000 FROM perfumes p CROSS JOIN bottle_sizes b WHERE p.status = 'published' AND p.id <> $2 AND b.size_ml = $1 ON CONFLICT DO NOTHING",
+    [sizeMl, exceptPerfumeId],
+  );
+  return Number((await pool.query("SELECT count(*) AS n FROM perfumes WHERE status = 'published'")).rows[0].n);
+}
+const dropSizePrices = () => pool.query("DELETE FROM perfume_size_prices WHERE bottle_size_id IN (SELECT id FROM bottle_sizes WHERE size_ml = ANY($1))", [[SIZE_ML, UNUSED_ML, USED_ML, PANEL_ML]]);
+
 /** Removes the perfumes (and brands) this spec seeded, so a published perfume left by one test never blocks the next one. */
 async function removeSeeded() {
   if (created.perfumes.length) {
@@ -62,6 +77,7 @@ async function removeSeeded() {
 test.afterEach(removeSeeded);
 test.afterAll(async () => {
   await removeSeeded();
+  await dropSizePrices();
   await pool?.query("DELETE FROM bottle_sizes WHERE size_ml = ANY($1)", [[SIZE_ML, UNUSED_ML, USED_ML, PANEL_ML]]);
   await pool?.end();
   await admin?.cleanup();
@@ -103,9 +119,10 @@ test("an admin sees the sizes, stages a new disabled one, and is refused a dupli
 test("Enable waits for a price on every published perfume; Disable asks first and keeps the size listed", async ({ page }) => {
   const row = page.locator("tbody tr").filter({ hasText: `${SIZE_ML} ml` });
   const perfumeId = await seedPublishedPerfume();
+  const published = await priceOtherPublished(SIZE_ML, perfumeId);
   await admin.signIn(page);
   await gotoHydrated(page, "/en/admin/bottle-sizes");
-  await expect(row).toContainText("0 of 1 published perfumes priced");
+  await expect(row).toContainText(`${published - 1} of ${published} published perfumes priced`);
 
   // Blocked: the item is disabled and says why.
   await page.getByRole("button", { name: `Actions for ${SIZE_ML} ml` }).click();
@@ -123,7 +140,7 @@ test("Enable waits for a price on every published perfume; Disable asks first an
   await page.getByRole("button", { name: `Actions for ${SIZE_ML} ml` }).click();
   await page.getByRole("menuitem", { name: "Enable" }).click();
   await expect(row).toContainText("Enabled");
-  await expect(row).toContainText("Priced on 1 perfume");
+  await expect(row).toContainText(`Priced on ${published} perfume`);
 
   // Disable asks first (other sizes stay enabled, so no last-size warning), then the row is Disabled again.
   await page.getByRole("button", { name: `Actions for ${SIZE_ML} ml` }).click();
@@ -133,7 +150,7 @@ test("Enable waits for a price on every published perfume; Disable asks first an
   await expect(confirmation).not.toContainText("last enabled size");
   await confirmation.getByRole("button", { name: "Disable size" }).click();
   await expect(row).toContainText("Disabled");
-  await expect(row).toContainText("1 of 1 published perfumes priced");
+  await expect(row).toContainText(`${published} of ${published} published perfumes priced`);
 });
 
 test("Delete removes a never-used size, and is blocked for a size that has a price", async ({ page }) => {
@@ -162,13 +179,14 @@ test("Delete removes a never-used size, and is blocked for a size that has a pri
 
 test("an admin who may manage prices stages prices in bulk on the panel, then enables the size", async ({ page }) => {
   await pool.query("INSERT INTO bottle_sizes (size_ml, enabled) VALUES ($1, false)", [PANEL_ML]);
-  await seedPublishedPerfume("E2E Panel Perfume");
+  const panelPerfumeId = await seedPublishedPerfume("E2E Panel Perfume");
+  const published = await priceOtherPublished(PANEL_ML, panelPerfumeId);
   await pricer.signIn(page);
   await gotoHydrated(page, "/en/admin/bottle-sizes", { fresh: true });
   await page.getByRole("button", { name: `Actions for ${PANEL_ML} ml` }).click();
   await page.getByRole("menuitem", { name: "Set prices" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Prices for ${PANEL_ML} ml`);
-  await expect(page.getByText("0 of 1 published perfumes priced")).toBeVisible();
+  await expect(page.getByText(`${published - 1} of ${published} published perfumes priced`)).toBeVisible();
   const enable = page.getByRole("button", { name: "Enable size" });
   await expect(enable).toBeDisabled();
   const field = page.getByRole("textbox", { name: new RegExp(`^Price of E2E Panel Perfume for ${PANEL_ML} ml$`) });
@@ -194,14 +212,14 @@ test("an admin who may manage prices stages prices in bulk on the panel, then en
 
   // Save: the summary updates, the row leaves the Needs-a-price scope, and Enable is available (drafts never block).
   await page.getByRole("button", { name: "Save prices" }).click();
-  await expect(page.getByText("1 of 1 published perfumes priced")).toBeVisible();
+  await expect(page.getByText(`${published} of ${published} published perfumes priced`)).toBeVisible();
   await expect(field).toHaveCount(0); // priced, so it left the Needs-a-price scope (the dev database may hold other unpriced drafts)
   await page.getByRole("button", { name: "All perfumes" }).click();
   await expect(page.getByRole("textbox", { name: new RegExp(`^Price of E2E Panel Perfume for ${PANEL_ML} ml$`) })).toHaveCount(1);
   await enable.click();
   await expect(page).toHaveURL(/\/en\/admin\/bottle-sizes$/);
   await expect(page.locator("tbody tr").filter({ hasText: `${PANEL_ML} ml` })).toContainText("Enabled");
-  expect((await pool.query("SELECT price_toman FROM perfume_size_prices ps JOIN bottle_sizes b ON b.id = ps.bottle_size_id WHERE b.size_ml = $1", [PANEL_ML])).rows.map((r) => Number(r.price_toman))).toEqual([1_500_000]);
+  expect((await pool.query("SELECT price_toman FROM perfume_size_prices ps JOIN bottle_sizes b ON b.id = ps.bottle_size_id WHERE b.size_ml = $1 AND ps.perfume_id = $2", [PANEL_ML, panelPerfumeId])).rows.map((r) => Number(r.price_toman))).toEqual([1_500_000]);
 });
 
 test("without the price permission the panel says so, and an enabled size has no panel", async ({ page }) => {

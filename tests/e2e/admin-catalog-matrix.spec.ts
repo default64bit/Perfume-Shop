@@ -17,6 +17,8 @@ const TAG = `E2E Matrix ${Date.now()}`;
 let admin: AdminAccount;
 let pool: pg.Pool;
 let productId = "";
+let stagedSizeId = "";
+const STAGED_ML = 970 + Math.floor(Math.random() * 29); // 970..998: never a seeded size
 
 test.beforeAll(async () => {
   admin = await createAdminAccount("+989125550211");
@@ -26,20 +28,26 @@ test.beforeAll(async () => {
   await pool.query("INSERT INTO brands (name_en, search_text) VALUES ($1, $2)", [TAG, search]);
   await pool.query("INSERT INTO scent_notes (name_en, name_fa, search_text) VALUES ($1, 'ماتریس', $2)", [TAG, search]);
   await pool.query("INSERT INTO occasions (name_en, name_fa, search_text) VALUES ($1, 'ماتریس', $2)", [TAG, search]);
+  stagedSizeId = (await pool.query("INSERT INTO bottle_sizes (size_ml, enabled) VALUES ($1, false) RETURNING id", [STAGED_ML])).rows[0].id as string;
 });
 test.afterAll(async () => {
   await pool?.query("DELETE FROM perfumes WHERE id = $1", [productId]);
   for (const table of ["brands", "scent_notes", "occasions"]) await pool?.query(`DELETE FROM ${table} WHERE name_en = $1`, [TAG]);
+  await pool?.query("DELETE FROM bottle_sizes WHERE id = $1", [stagedSizeId]);
   await pool?.end();
   await admin?.cleanup();
 });
 
-const LISTS = ["products", "brands", "scent-notes", "occasions"] as const;
-const PAGES = [
+const LISTS = ["products", "brands", "scent-notes", "occasions", "bottle-sizes"] as const;
+/** `open` runs the axe check with a dialog open: the Bottle sizes create dialog, or the confirmation of Disable on an enabled size. */
+const PAGES: { name: string; path: string; empty?: (typeof LISTS)[number]; open?: "create" | "disable" }[] = [
   ...LISTS.map((name) => ({ name: `${name} list`, path: `/admin/${name}` })),
   ...LISTS.map((name) => ({ name: `${name} empty state`, path: `/admin/${name}`, empty: name })),
   { name: "new product", path: "/admin/products/new" },
   { name: "edit product", path: "/admin/products/ID" },
+  { name: "bottle size price panel", path: "/admin/bottle-sizes/SIZE/prices" },
+  { name: "bottle sizes create dialog", path: "/admin/bottle-sizes", open: "create" },
+  { name: "bottle sizes disable dialog", path: "/admin/bottle-sizes", open: "disable" },
 ];
 
 /** Answers the list request of an admin list with no rows, so its empty state shows. */
@@ -53,18 +61,29 @@ for (const locale of ["fa", "en"] as const) {
   for (const scheme of ["light", "dark"] as const) {
     for (const [size, viewport] of [["desktop", { width: 1280, height: 800 }], ["mobile", { width: 390, height: 844 }]] as const) {
       test(`${locale} · ${scheme} · ${size}: every catalog page passes axe and fits the screen`, async ({ page }) => {
-        test.setTimeout(120_000);
+        test.setTimeout(240_000);
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize(viewport);
         await admin.signIn(page);
         for (const entry of PAGES) {
           await page.unrouteAll();
-          if ("empty" in entry) await emptyList(page, entry.empty);
-          const path = `${locale === "en" ? "/en" : ""}${entry.path.replace("ID", productId)}`;
+          if (entry.empty) await emptyList(page, entry.empty);
+          const path = `${locale === "en" ? "/en" : ""}${entry.path.replace("ID", productId).replace("SIZE", stagedSizeId)}`;
           await gotoHydrated(page, path);
           await expect(page.locator("main h1, main h2").first(), entry.name).toBeVisible();
-          if ("empty" in entry) await expect(page.locator('[data-slot="admin-empty-state"]'), entry.name).toBeVisible();
-          else if (entry.name.endsWith("list")) await expect(page.locator("table tbody tr").first(), entry.name).toBeVisible();
+          if (entry.empty) await expect(page.locator('[data-slot="admin-empty-state"]'), entry.name).toBeVisible();
+          else if (entry.name.endsWith("list") || entry.name === "bottle size price panel") await expect(page.locator("table tbody tr").first(), entry.name).toBeVisible();
+          if (entry.open === "create") {
+            await page.getByRole("button", { name: locale === "en" ? "New size" : "اندازه جدید" }).first().click();
+            await expect(page.getByRole("dialog"), entry.name).toBeVisible();
+          }
+          if (entry.open === "disable") {
+            // The first enabled row (a seeded size): its only action is Disable.
+            const enabledRow = page.locator("tbody tr").filter({ has: page.locator('[data-slot="badge"]', { hasText: locale === "en" ? /^Enabled$/ : /^فعال$/ }) }).first();
+            await enabledRow.getByRole("button", { name: /^(Actions for|عملیات)/ }).click();
+            await page.getByRole("menuitem").first().click();
+            await expect(page.getByRole("alertdialog"), entry.name).toBeVisible();
+          }
 
           await expect(page.locator("html"), entry.name).toHaveAttribute("dir", locale === "fa" ? "rtl" : "ltr");
           await expect(page.locator("html"), entry.name).toHaveAttribute("lang", new RegExp(`^${locale}`));

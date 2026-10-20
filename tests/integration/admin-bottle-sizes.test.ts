@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { PermissionKey } from "../../shared/constants/permissions";
 import { DomainError } from "../../server/utils/domain-errors";
 import { createBottleSize, deleteBottleSize, disableBottleSize, enableBottleSize, getBottleSizePricePanel, listAdminBottleSizes, saveBottleSizePrices } from "../../server/services/admin-bottle-sizes.service";
+import { getPrerequisiteStatus } from "../../server/services/admin-prerequisites.service";
 import { getProductDocument, publishProduct, updateProduct } from "../../server/services/admin-products.service";
+import { perfumeCards } from "../../server/services/perfume-cards";
 import type { AdminActor } from "../../server/services/authorization";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
 
@@ -530,6 +532,48 @@ dbSuite("admin bottle sizes", () => {
       release();
       await saving;
       expect(await enabling).toMatchObject({ id: staged, enabled: true });
+    });
+  });
+
+  describe("effects on the storefront, the checklist and the options", () => {
+    const MEDIA = "https://media.test/perfume-public";
+    const bottleSizeItem = async () => (await getPrerequisiteStatus({ db: fx.db }, "products")).items.find((item) => item.key === "bottle-size");
+
+    it("derives the storefront \"From\" price from the enabled sizes only and drops a perfume left with none", async () => {
+      const brandId = await fx.brand("Dior");
+      const kept = await fx.size(50, true);
+      const other = await fx.size(30, true);
+      const perfume = await fx.perfume({ brandId, prices: [[kept, 100_000], [other, 70_000]] });
+      const from = async () => (await perfumeCards(fx.db, [perfume.id], MEDIA))[0]?.fromPriceToman;
+      expect(await from()).toBe(70_000);
+      await disableBottleSize({ db: fx.db }, ctx(), other);
+      expect(await from()).toBe(100_000);
+      await disableBottleSize({ db: fx.db }, ctx(), kept);
+      expect(await from()).toBeUndefined(); // no enabled size left: not shown rather than half-shown
+      await enableBottleSize({ db: fx.db }, ctx(), other);
+      expect(await from()).toBe(70_000);
+    });
+
+    it("ticks and unticks the Products checklist item with the last enabled size", async () => {
+      expect(await bottleSizeItem()).toEqual({ key: "bottle-size", met: false });
+      const size = await fx.size(50, false);
+      expect(await bottleSizeItem()).toEqual({ key: "bottle-size", met: false });
+      await enableBottleSize({ db: fx.db }, ctx(), size);
+      expect(await bottleSizeItem()).toEqual({ key: "bottle-size", met: true });
+      await disableBottleSize({ db: fx.db }, ctx(), size);
+      expect(await bottleSizeItem()).toEqual({ key: "bottle-size", met: false });
+    });
+
+    it("drops a disabled size from a perfume's product form; with no size enabled the prices requirement cannot be met", async () => {
+      const brandId = await fx.brand("Dior");
+      const size = await fx.size(50, true);
+      const perfume = await fx.perfume({ brandId, notes: [await fx.note("Rose", "گل")], occasions: [await fx.occasion("Party", "مهمانی")], prices: [[size, 100_000]] });
+      expect((await getProductDocument({ db: fx.db }, productActor(), perfume.id)).enabledSizes.map((s) => s.sizeMl)).toEqual([50]);
+      await disableBottleSize({ db: fx.db }, ctx(), size);
+      const document = await getProductDocument({ db: fx.db }, productActor(), perfume.id);
+      expect(document.enabledSizes).toEqual([]);
+      // With nothing to sell the rule is unmet (publication-readiness), so a published perfume cannot be saved until a size is enabled again.
+      expect(document.readiness.missing).toEqual(["prices"]);
     });
   });
 });

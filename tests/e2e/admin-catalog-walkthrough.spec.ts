@@ -10,7 +10,8 @@ import { expect, test } from "./support/test";
 // only after publication. The shared development database is not empty, so the names are unique and the
 // real fresh-database run is the integration walkthrough (admin-catalog-walkthrough.test.ts). A file
 // upload needs the object store, which this environment has no credentials for, so the image is attached
-// by a database row standing in for a completed upload.
+// by a database row standing in for a completed upload. A bottle size is then staged, priced in the price
+// panel, enabled, seen in the product form, and disabled again.
 dotenv.config({ quiet: true });
 test.describe.configure({ mode: "serial" });
 
@@ -20,6 +21,7 @@ const NAME = `Walkthru ${STAMP}`;
 const BRAND = `Walkthru Brand ${STAMP}`;
 const NOTE = `Walkthru Note ${STAMP}`;
 const OCCASION = `Walkthru Occasion ${STAMP}`;
+const SIZE_ML = 600 + Math.floor(Math.random() * 99); // 600..698: never one of the seeded sizes
 let admin: AdminAccount;
 let pool: pg.Pool;
 let productId = "";
@@ -30,8 +32,11 @@ test.beforeAll(async () => {
   pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 });
 test.afterAll(async () => {
+  await pool.query("DELETE FROM perfume_size_prices WHERE bottle_size_id IN (SELECT id FROM bottle_sizes WHERE size_ml = $1)", [SIZE_ML]);
+  await pool.query("DELETE FROM bottle_sizes WHERE size_ml = $1", [SIZE_ML]);
   if (productId) {
-    await pool.query("UPDATE perfumes SET slug = NULL WHERE id = $1", [productId]);
+    // Back to a slugless draft first (a published perfume must keep its slug), so cleanup also works when the test stopped early.
+    await pool.query("UPDATE perfumes SET status = 'draft', published_at = NULL, slug = NULL WHERE id = $1", [productId]);
     for (const table of ["perfume_slugs", "perfume_images", "perfume_size_prices", "perfume_scent_notes", "perfume_occasions"]) await pool.query(`DELETE FROM ${table} WHERE perfume_id = $1`, [productId]);
     await pool.query("DELETE FROM perfumes WHERE id = $1", [productId]);
   }
@@ -115,7 +120,53 @@ test("an admin takes a new perfume from nothing to published, and the storefront
   await expect(page.locator("tbody tr").filter({ hasText: NAME })).toContainText("Published");
   expect((await storefront("published")).perfumes.map((card) => card.id)).toEqual([productId]);
 
-  // 7. Archiving takes it off the storefront again.
+  // 7. A new bottle size is staged; it cannot be enabled while the published perfume lacks its price.
+  await gotoHydrated(page, "/en/admin/bottle-sizes", { fresh: true });
+  await page.getByRole("button", { name: "New size" }).first().click();
+  await page.getByLabel("Size (ml)").fill(String(SIZE_ML));
+  await page.getByRole("button", { name: "Create size" }).click();
+  const sizeRow = page.locator("tbody tr").filter({ hasText: `${SIZE_ML} ml` });
+  await expect(sizeRow).toContainText("Disabled");
+  // The shared development database may hold other published perfumes; they are priced as other admins' work would be.
+  await pool.query(
+    "INSERT INTO perfume_size_prices (perfume_id, bottle_size_id, price_toman) SELECT p.id, b.id, 100000 FROM perfumes p CROSS JOIN bottle_sizes b WHERE p.status = 'published' AND p.id <> $2 AND b.size_ml = $1 ON CONFLICT DO NOTHING",
+    [SIZE_ML, productId],
+  );
+  const published = Number((await pool.query("SELECT count(*) AS n FROM perfumes WHERE status = 'published'")).rows[0].n);
+  await gotoHydrated(page, "/en/admin/bottle-sizes", { fresh: true });
+  await expect(sizeRow).toContainText(`${published - 1} of ${published} published perfumes priced`);
+  await sizeRow.getByRole("button", { name: /^Actions for/ }).click();
+  await expect(page.getByRole("menuitem", { name: "Enable" })).toHaveAttribute("data-disabled", "");
+
+  // 8. The price panel lists the perfume; saving its price lets the size be enabled.
+  await page.getByRole("menuitem", { name: "Set prices" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Prices for ${SIZE_ML} ml`);
+  await page.getByRole("textbox", { name: new RegExp(`^Price of ${NAME}.* for ${SIZE_ML} ml$`) }).fill("1800000");
+  await page.getByRole("button", { name: "Save prices" }).click();
+  await expect(page.getByText(`${published} of ${published} published perfumes priced`)).toBeVisible();
+  await page.getByRole("button", { name: "Enable size" }).click();
+  await expect(page).toHaveURL(/\/en\/admin\/bottle-sizes$/);
+  await expect(sizeRow).toContainText("Enabled");
+
+  // 9. The product form now has the size with the price just entered.
+  await gotoHydrated(page, `/en/admin/products/${productId}`);
+  await page.getByRole("tab", { name: "Prices" }).click();
+  await expect(page.getByLabel(`${SIZE_ML} ml`)).toHaveValue("1800000");
+  await expect(page.getByText("10 of 10 publication requirements met")).toBeVisible();
+
+  // 10. Disabling takes the size out of the form again and keeps the stored price.
+  await gotoHydrated(page, "/en/admin/bottle-sizes", { fresh: true });
+  await sizeRow.getByRole("button", { name: /^Actions for/ }).click();
+  await page.getByRole("menuitem", { name: "Disable" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Disable size" }).click();
+  await expect(sizeRow).toContainText("Disabled");
+  await gotoHydrated(page, `/en/admin/products/${productId}`);
+  await page.getByRole("tab", { name: "Prices" }).click();
+  await expect(page.getByLabel(`${SIZE_ML} ml`)).toHaveCount(0);
+  expect(Number((await pool.query("SELECT price_toman FROM perfume_size_prices ps JOIN bottle_sizes b ON b.id = ps.bottle_size_id WHERE b.size_ml = $1 AND ps.perfume_id = $2", [SIZE_ML, productId])).rows[0].price_toman)).toBe(1_800_000);
+
+  // 11. Archiving takes it off the storefront again.
+  await gotoHydrated(page, `/en/admin/products?q=${WORD}`, { fresh: true });
   await page.locator("tbody tr").filter({ hasText: NAME }).getByRole("button", { name: /^Actions for/ }).click();
   await page.getByRole("menuitem", { name: "Archive" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Archive" }).click();

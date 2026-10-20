@@ -280,7 +280,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminBottleSizePriceRow>[]
         <div v-if="total === 0" class="flex flex-col items-start gap-3 rounded-lg border border-dashed p-6" data-slot="price-panel-empty">
           <p class="text-sm font-medium">{{ scope === "missing" ? (data.coverage.publishedTotal + data.coverage.draftMissing + data.coverage.archivedMissing === 0 && data.coverage.publishedPriced === 0 ? t("admin.bottleSizes.panel.noPerfumes", { size: sizeLabel }) : t("admin.bottleSizes.panel.allPriced", { size: sizeLabel })) : t("admin.bottleSizes.panel.noPerfumes", { size: sizeLabel }) }}</p>
         </div>
-        <div v-else class="grid gap-3" :class="panel.isPlaceholderData.value ? 'opacity-60' : undefined">
+        <div v-else class="grid grid-cols-[minmax(0,1fr)] gap-3" :class="panel.isPlaceholderData.value ? 'opacity-60' : undefined">
           <DataTable :columns="columns" :data="data.items" :row-count="total" :page-size="ADMIN_PAGE_SIZE" :page="page" @update:page="(next: number) => setQuery({ page: next })" />
           <div class="flex flex-wrap items-center justify-between gap-3">
             <p class="text-muted-foreground text-sm" role="status">{{ dirty ? t("admin.bottleSizes.panel.unsaved", { count: digits(changes.length) }, changes.length) : t("admin.bottleSizes.panel.hint") }}</p>

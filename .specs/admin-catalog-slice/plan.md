@@ -69,3 +69,23 @@ Not verified, and not claimed:
 
 - **RustFS promotion on the pinned build.** No test has uploaded to, copied within, or deleted from a real RustFS: this environment's S3 identity is not provisioned (it answers 403) and it was deliberately not provisioned here. Staging, promotion and discard are exercised against the in-memory `ObjectStorage` double only, and the browser walkthrough attaches its image with a database row.
 - **`sharp` in the runtime image.** `sharp` loads and encodes in the running development container (same `node:24-bookworm-slim` base) and imports from a locally built `.output/server` on the host's Node 22. The `runtime` stage of the production `Dockerfile` was not built, so its copy of the traced native binaries is untested.
+
+## Verification status: Bottle sizes (final ticket of #99)
+
+Spec: `.specs/admin-bottle-sizes/spec.md`. Verified by running it:
+
+- **API-seam integration (PostgreSQL, throwaway migrated databases):** `tests/integration/admin-bottle-sizes.test.ts` covers create (duplicate, concurrent duplicate), list (order, coverage, usage, `enabledCount`, paging), enable (blocked by a published-unavailable perfume, drafts and archived not blocking, re-enable, wrong-state and unknown), disable (last size allowed, prices kept), delete (never-used only; price row and order line both block; a price added at the same moment is waited for), and the price panel (ordering, scopes, paging, bulk upsert, only changed prices written and audited with old and new values, `updated_at` bump, unknown perfume, enabled size, rollback when the audit write fails, `stale_version` on a product form opened earlier). The two directions of the publish/enable race are tested with held transactions; removing the publish-side lock makes the test fail (checked by hand).
+- **Regression:** a product-form save keeps the stored price of a disabled size; the storefront "From" price comes from enabled sizes only and a perfume left with none is not shown; the Products checklist item ticks and unticks with the last enabled size.
+- **Fresh-database walkthrough:** `tests/integration/admin-catalog-walkthrough.test.ts` now continues past publication: stage a size, enable refused, price it in the panel, enable, see it in the product form and the storefront price, disable, and the audit trail has the whole sequence. `tests/e2e/admin-catalog-walkthrough.spec.ts` drives the same chapter through the browser.
+- **Guard matrix:** every new handler has a row (`tests/e2e/admin-guard-matrix.spec.ts`); the two price endpoints need both keys, so no single permission qualifies, and a separate check shows an admin with both keys gets past the guard.
+- **Playwright and axe matrix:** `tests/e2e/admin-catalog-matrix.spec.ts` now also loads the Bottle sizes list and empty state, the create dialog, the Disable confirmation and the price panel, in fa (RTL) and en (LTR), light and dark, desktop and mobile (8 runs): no axe violations (colour contrast excluded, as elsewhere), right `dir`, `lang` and scheme, no horizontal scroll. It found and fixed one problem: the price panel's table footer overflowed the screen on a phone.
+- **Browser behaviour:** `tests/e2e/admin-bottle-sizes.spec.ts` (list, stage, duplicate and invalid size, Enable blocked and allowed, Disable confirm, Delete blocked and allowed, bulk pricing with the leave guard, forbidden panel, enabled-size notice, Persian page, guest 404/401).
+
+Not verified, and not claimed:
+
+- **The migration on the shared development database.** Every integration run applies it to a fresh database (it is two indexes), but `just db-migrate` was not run against the development database; the pages do not depend on the indexes.
+- **Lighthouse and performance.** Not run for these pages.
+- **`pnpm typecheck` is not clean in this environment (125 existing errors in other files, none in the Bottle sizes files).**
+
+Observed, not changed: with **no** enabled size the "prices" publication requirement cannot be met (`publication-readiness`, "nothing to sell"), so after the last size is disabled a published perfume cannot be saved through the product form until a size is enabled again. The Disable dialog warns that shoppers cannot buy anything; it does not mention this. The owner may want the dialog to say so, or the readiness rule to treat "no enabled size" differently.
+
