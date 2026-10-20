@@ -2,7 +2,7 @@
 import { useDebounceFn } from "@vueuse/core";
 import { useQueryClient } from "@tanstack/vue-query";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
 import BrandFormDialog from "~/components/admin/BrandFormDialog.vue";
 import OccasionFormDialog from "~/components/admin/OccasionFormDialog.vue";
 import ScentNoteFormDialog from "~/components/admin/ScentNoteFormDialog.vue";
@@ -59,7 +59,7 @@ async function created(record: { id: string }) {
 
 <template>
   <div class="grid gap-3">
-    <Input v-if="showSearch" v-model="search" type="search" :disabled="disabled" class="max-w-xs" :aria-label="t('admin.products.form.classification.search')" :placeholder="t('admin.products.form.classification.search')" />
+    <AdminSearchInput v-if="showSearch" v-model="search" :disabled="disabled" class="max-w-xs" :aria-label="t('admin.products.form.classification.search')" :placeholder="t('admin.products.form.classification.search')" />
     <div class="flex flex-wrap items-center gap-2" role="group">
       <button v-for="item in items" :key="item.id" type="button" :disabled="disabled" :aria-pressed="selectedIds.includes(item.id)" :class="chip(selectedIds.includes(item.id))" @click="toggle(item.id)">{{ label(item) }}</button>
       <span v-if="isEmpty" class="text-muted-foreground text-sm">{{ t(`admin.products.form.classification.${ns}.empty`) }}</span>

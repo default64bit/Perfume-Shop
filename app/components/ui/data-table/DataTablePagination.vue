@@ -14,7 +14,7 @@ const summary = computed(() => t("admin.table.showing", { from: digits(props.fro
 </script>
 
 <template>
-  <nav data-slot="table-pagination" :aria-label="t('admin.table.pagination')" class="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-2">
+  <nav data-slot="table-pagination" :aria-label="t('admin.table.pagination')" class="flex flex-wrap items-center justify-between gap-3 bg-muted/40 border-t px-3 py-2">
     <p class="text-muted-foreground text-sm" role="status">{{ summary }}</p>
     <div class="flex items-center gap-2">
       <Button data-slot="table-previous" type="button" variant="outline" size="sm" :disabled="!canPrevious" @click="emit('previous')">

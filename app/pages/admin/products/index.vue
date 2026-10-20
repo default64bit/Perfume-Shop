@@ -8,10 +8,10 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, DataTableEmpty, type DataTableFeatures } from "@/components/ui/data-table";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
+import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
 import AdminEmptyState from "~/components/admin/AdminEmptyState.vue";
 import AdminSetupChecklist from "~/components/admin/AdminSetupChecklist.vue";
 import ProductBrandFilter from "~/components/admin/ProductBrandFilter.vue";
@@ -192,7 +192,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminProductRow>[]>(() => 
       </template>
       <template v-if="!isEmpty" #toolbar>
         <div class="flex w-full flex-wrap items-center gap-2" role="search">
-          <Input v-model="searchText" type="search" class="max-w-xs min-w-48 flex-1" :aria-label="t('admin.products.searchLabel')" :placeholder="t('admin.products.searchPlaceholder')" />
+          <AdminSearchInput v-model="searchText" class="max-w-xs min-w-48 flex-1" :aria-label="t('admin.products.searchLabel')" :placeholder="t('admin.products.searchPlaceholder')" />
           <Select v-for="filter in filterSelects" :key="filter.key" :model-value="state[filter.key] ?? ALL" @update:model-value="(value) => setState({ [filter.key]: value === ALL ? undefined : String(value) })">
             <SelectTrigger class="w-36" :aria-label="t(`admin.products.filters.${filter.key}`)"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -213,7 +213,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminProductRow>[]>(() => 
     <div v-else-if="list.isPending.value" class="grid gap-2" data-slot="list-loading" aria-busy="true">
       <Skeleton v-for="n in 5" :key="n" class="h-14 w-full" />
     </div>
-    <AdminEmptyState v-else-if="isEmpty" :icon="ADMIN_NAV_ICONS.products" :hue="238" :title="t('admin.products.empty.title')" :description="t('admin.products.empty.description')">
+    <AdminEmptyState v-else-if="isEmpty" :icon="ADMIN_NAV_ICONS.products" :title="t('admin.products.empty.title')" :description="t('admin.products.empty.description')">
       <AdminSetupChecklist record="products" />
       <template v-if="canCreate" #actions>
         <Button as-child><NuxtLink :to="localePath('/admin/products/new')"><IconPlus aria-hidden="true" />{{ t("admin.products.newButton") }}</NuxtLink></Button>

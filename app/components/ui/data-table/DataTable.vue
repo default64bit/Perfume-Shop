@@ -57,7 +57,7 @@ const range = computed(() => {
 <template>
   <div class="rounded-md border">
     <Table>
-      <TableHeader>
+      <TableHeader class="bg-muted/40">
         <TableRow v-for="headerGroup in table.getHeaderGroups()" :key="headerGroup.id">
           <template v-for="header in headerGroup.headers" :key="header.id">
             <TableHead v-if="!header.isPlaceholder && !header.column.columnDef.meta?.headerless">

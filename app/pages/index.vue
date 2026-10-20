@@ -23,10 +23,6 @@ const faqEntries = computed(() => {
   const section = landing.section("faq");
   return section.status === "ok" ? section.data.entries : [];
 });
-
-toast.success("Hello", { duration: 100_000 });
-onMounted(() => {
-});
 </script>
 
 <template>

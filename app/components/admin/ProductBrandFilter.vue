@@ -2,7 +2,7 @@
 import { IconChevronDown } from "@tabler/icons-vue";
 import { useDebounceFn } from "@vueuse/core";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useAdminOptions } from "~/composables/admin/useAdminOptions";
 import type { BrandOption } from "~~/shared/schemas/admin-options";
@@ -49,7 +49,7 @@ const choose = (value: string | undefined) => {
       </Button>
     </PopoverTrigger>
     <PopoverContent align="start" class="w-64 p-2">
-      <Input v-model="search" type="search" class="mb-2" :aria-label="t('admin.products.filters.searchBrands')" :placeholder="t('admin.products.filters.searchBrands')" />
+      <AdminSearchInput v-model="search" class="mb-2" :aria-label="t('admin.products.filters.searchBrands')" :placeholder="t('admin.products.filters.searchBrands')" />
       <ul class="grid max-h-64 gap-0.5 overflow-y-auto" role="listbox" :aria-label="t('admin.products.filters.brand')">
         <li v-for="item in [{ value: undefined, text: t('admin.products.filters.allBrands') }, { value: 'none', text: t('admin.products.filters.noBrand') }]" :key="item.value ?? 'all'">
           <button type="button" role="option" :aria-selected="model === item.value" class="hover:bg-muted w-full rounded-md px-2 py-1.5 text-start text-sm aria-selected:font-medium" @click="choose(item.value)">{{ item.text }}</button>

@@ -18,26 +18,29 @@ describe("landing Why us section (Arches)", () => {
     await useNuxtApp().$i18n.setLocale("fa");
   });
 
-  it("shows the heading above exactly three numbered points in Persian by default", async () => {
+  it("shows the heading above exactly three points in Persian by default", async () => {
     const wrapper = await mount();
     expect(wrapper.find("h2").text()).toBe("برای انتخابی آرام ساخته شده");
     const points = wrapper.findAll("li");
     expect(points).toHaveLength(3);
     expect(points[0]!.find("h3").text()).toBe("هر اندازه‌ای");
-    expect(points.map((p) => p.find('[data-slot="why-us-badge"]').text())).toEqual(["۱", "۲", "۳"]);
   });
 
-  it("shows the English copy and Western digits under en", async () => {
+  it("shows the English copy under en", async () => {
     const wrapper = await mount("/en");
     expect(wrapper.find("h2").text()).toBe("Made to be chosen slowly");
     expect(wrapper.findAll("h3").map((h) => h.text())).toEqual(["Every size", "Start from a note", "An order you can follow"]);
-    expect(wrapper.findAll('[data-slot="why-us-badge"]').map((b) => b.text())).toEqual(["1", "2", "3"]);
   });
 
-  it("uses no icons and hides the decorative badges from assistive tech", async () => {
+  it("shows one icon per badge and hides the decorative badges from assistive tech", async () => {
     const wrapper = await mount();
-    expect(wrapper.find("svg").exists()).toBe(false);
-    for (const badge of wrapper.findAll('[data-slot="why-us-badge"]')) expect(badge.attributes("aria-hidden")).toBe("true");
+    const badges = wrapper.findAll('[data-slot="why-us-badge"]');
+    expect(badges).toHaveLength(3);
+    for (const badge of badges) {
+      expect(badge.find("svg").exists()).toBe(true);
+      expect(badge.text()).toBe("");
+      expect(badge.attributes("aria-hidden")).toBe("true");
+    }
   });
 
   it("offsets only the middle panel and only from md up (single column on mobile)", async () => {

@@ -7,9 +7,9 @@ import type { ColumnDef } from "@tanstack/vue-table";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { DataTable, DataTableEmpty, type DataTableFeatures } from "@/components/ui/data-table";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
+import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
 import AdminEmptyState from "~/components/admin/AdminEmptyState.vue";
 import BrandFormDialog from "~/components/admin/BrandFormDialog.vue";
 import BrandRowActions from "~/components/admin/BrandRowActions.vue";
@@ -128,7 +128,7 @@ async function confirmDelete() {
         <Button type="button" @click="openForm(null)"><IconPlus aria-hidden="true" />{{ t("admin.brands.newButton") }}</Button>
       </template>
       <template v-if="!isEmpty" #toolbar>
-        <Input v-model="searchText" type="search" class="max-w-sm" :aria-label="t('admin.brands.searchLabel')" :placeholder="t('admin.brands.searchPlaceholder')" />
+        <AdminSearchInput v-model="searchText" class="max-w-sm" :aria-label="t('admin.brands.searchLabel')" :placeholder="t('admin.brands.searchPlaceholder')" />
       </template>
     </AdminPageHeader>
 
@@ -139,7 +139,7 @@ async function confirmDelete() {
     <div v-else-if="list.isPending.value" class="grid gap-2" data-slot="brands-loading" aria-busy="true">
       <Skeleton v-for="n in 5" :key="n" class="h-12 w-full" />
     </div>
-    <AdminEmptyState v-else-if="isEmpty" :icon="ADMIN_NAV_ICONS.brands" :hue="25" :title="t('admin.brands.empty.title')" :description="t('admin.brands.empty.description')">
+    <AdminEmptyState v-else-if="isEmpty" :icon="ADMIN_NAV_ICONS.brands" :title="t('admin.brands.empty.title')" :description="t('admin.brands.empty.description')">
       <template #actions>
         <Button type="button" @click="openForm(null)"><IconPlus aria-hidden="true" />{{ t("admin.brands.newButton") }}</Button>
       </template>

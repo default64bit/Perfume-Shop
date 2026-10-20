@@ -140,6 +140,7 @@ names exist only as WEB code syntax and are NOT imported (they would restyle the
 | (hardcoded) scrim | n/a | black 18 %, blur 6 (Figma 24, reduced by owner request), same in both modes | `--shop-scrim`, `--shop-scrim-blur` | `bg-shop-scrim` | dialog stage, cart scrim | verified; promoted |
 | Menu kicker `#8a847c`, divider, active rail item `#f3f1ee` / `#2a2a2a` | Light, Dark | hard-coded in Figma | uses `muted`, `line`, `soft` | existing utilities | mega menu | **inferred deviation**: kicker 3.70:1 fails AA; mapped to `muted` |
 | (inferred) focus ring | n/a | 2 px ring, 2 px offset in `bg`, color `ink` | `--shop-ring` | `ring-shop-ring` | all shell controls | verified (defined); **inferred**, not in Figma (G20) |
+| (inferred) pastel tints | Light, Dark | not in Figma | `--shop-tint-rose/sage/lavender` | `bg-shop-tint-*` | landing Why-us number badges | **inferred**; light `#f5d9d6/#d9e8d8/#e3dff3`, dark deep tones `#3d2826/#24332a/#2c2940`; `ink` text on each is AA |
 
 Implementation note (tickets #28, #29, #30): the `--shop-*` layer, `@theme inline` aliases and
 scoped bridge live in `app/assets/css/tailwind.css`. Light/dark values were checked in the
