@@ -133,3 +133,21 @@ export function evaluatePublicationReadiness(draft: PublicationDraft, context: P
   const missing = requirements.filter((requirement) => !requirement.met).map((requirement) => requirement.key);
   return { requirements, missing, ready: missing.length === 0, fieldErrors };
 }
+
+/** The product page's sections (tabs): also the unit of permission for a save. */
+export const PRODUCT_SECTIONS = ["basics", "classification", "details", "prices", "images"] as const;
+export type ProductSection = (typeof PRODUCT_SECTIONS)[number];
+
+/** Which section each publication requirement belongs to (to mark a tab that still needs work). */
+export const PUBLICATION_SECTION: Record<PublicationKey, ProductSection> = {
+  names: "basics",
+  descriptions: "basics",
+  slug: "basics",
+  brand: "classification",
+  notes: "classification",
+  occasions: "classification",
+  attributes: "classification",
+  rows: "details",
+  prices: "prices",
+  images: "images",
+};

@@ -1,11 +1,18 @@
-import type { Db } from "../database/types";
+import type { Db, Tx } from "../database/types";
 import { ADMIN_PAGE_SIZE, pageOffset } from "../../shared/schemas/admin-list";
-import type { AdminProductList, AdminProductRow, ProductListQuery } from "../../shared/schemas/admin-products";
+import type { AdminProductDocument, AdminProductList, AdminProductRow, ProductDocument, ProductListQuery, ProductSaveBody } from "../../shared/schemas/admin-products";
+import { evaluatePublicationReadiness, PRODUCT_SECTIONS, type ProductSection } from "../../shared/utils/publication-readiness";
 import { normalizeSearchText } from "../../shared/utils/search-normalize";
+import { slugFromName } from "../../shared/utils/slug";
+import * as documents from "../repositories/admin-product-document.repository";
 import * as repository from "../repositories/admin-products.repository";
+import { rebuildPerfumeSearchText } from "../repositories/perfume-search.repository";
 import { containsPattern } from "../repositories/search.repository";
+import { DomainError, forbiddenSection, publicationInvalid, sectionUnavailable, slugTaken, staleVersion, validationFailed } from "../utils/domain-errors";
 import { publicMediaUrl } from "../utils/media-url";
+import { auditedTransaction, type AuditContext } from "./admin-audit.service";
 import { previewUrlOf } from "./admin-media.service";
+import type { AdminActor } from "./authorization";
 
 export interface ProductDeps {
   db: Db;
@@ -48,4 +55,263 @@ export async function listAdminProducts({ db, mediaBaseUrl = "" }: ProductDeps, 
     };
   });
   return { items, total, page: query.page, pageSize: ADMIN_PAGE_SIZE };
+}
+
+
+// ---------------------------------------------------------------------------------------------
+// The product document: read, create and save (admin-products spec). Prices and images are part of
+// the document and of the section permissions, but their persistence arrives with their own
+// tickets: until then a change to either is `section_unavailable`.
+// ---------------------------------------------------------------------------------------------
+
+const notFound = () => new DomainError(404, "Not Found", "not_found");
+
+/** The pg error code of a driver error, whether it arrives bare or wrapped by Drizzle. */
+function pgCode(error: unknown): string | undefined {
+  const candidate = error as { code?: string; cause?: { code?: string } } | null;
+  return candidate?.code ?? candidate?.cause?.code;
+}
+
+type Comparable = Pick<
+  AdminProductDocument,
+  "nameFa" | "nameEn" | "descriptionFa" | "descriptionEn" | "slug" | "brandId" | "noteIds" | "occasionIds" | "gender" | "temperature" | "detailRows" | "prices" | "images" | "primaryMediaObjectId"
+>;
+
+const blank = (value: string | null | undefined) => value ?? null;
+const sorted = (ids: readonly string[]) => [...ids].sort();
+const EMPTY_DOCUMENT: Comparable = {
+  nameFa: null, nameEn: null, descriptionFa: null, descriptionEn: null, slug: null, brandId: null, noteIds: [], occasionIds: [], gender: null, temperature: null,
+  detailRows: [], prices: {}, images: [], primaryMediaObjectId: null,
+};
+
+/** Which sections differ between the stored document and the incoming one (in the order of the page's tabs). */
+function changedSections(stored: Comparable, incoming: ProductDocument): ProductSection[] {
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const changed = new Set<ProductSection>();
+  if (
+    blank(stored.nameFa) !== blank(incoming.nameFa) ||
+    blank(stored.nameEn) !== blank(incoming.nameEn) ||
+    blank(stored.descriptionFa) !== blank(incoming.descriptionFa) ||
+    blank(stored.descriptionEn) !== blank(incoming.descriptionEn) ||
+    blank(stored.slug) !== blank(incoming.slug)
+  ) changed.add("basics");
+  if (
+    blank(stored.brandId) !== blank(incoming.brandId) ||
+    !same(sorted(stored.noteIds), sorted(incoming.noteIds)) ||
+    !same(sorted(stored.occasionIds), sorted(incoming.occasionIds)) ||
+    blank(stored.gender) !== blank(incoming.gender) ||
+    blank(stored.temperature) !== blank(incoming.temperature)
+  ) changed.add("classification");
+  if (!same(stored.detailRows, incoming.detailRows)) changed.add("details");
+  if (!same(Object.entries(stored.prices).sort(), Object.entries(incoming.prices).sort())) changed.add("prices");
+  const images = (doc: Comparable | ProductDocument) => doc.images.map((image) => [image.mediaObjectId, blank(image.altFa), blank(image.altEn)]);
+  if (!same(images(stored), images(incoming)) || blank(stored.primaryMediaObjectId) !== blank(incoming.primaryMediaObjectId)) changed.add("images");
+  return PRODUCT_SECTIONS.filter((section) => changed.has(section));
+}
+
+/** The permission each section needs: the form sections by create/edit, prices and images by their own keys. */
+function permissionFor(section: ProductSection, mode: "create" | "update") {
+  if (section === "prices") return "manage-product-prices" as const;
+  if (section === "images") return "manage-product-images" as const;
+  return mode === "create" ? ("create-products" as const) : ("edit-products" as const);
+}
+
+/** Throws `403 forbidden_section` naming every changed section the actor may not change; nothing is saved. */
+function assertMaySave(actor: AdminActor, sections: ProductSection[], mode: "create" | "update") {
+  const denied = sections.filter((section) => !actor.has(permissionFor(section, mode)));
+  if (denied.length > 0) throw forbiddenSection(denied);
+  const unavailable = sections.filter((section) => section === "prices" || section === "images");
+  if (unavailable.length > 0) throw sectionUnavailable(unavailable);
+}
+
+/** The sections this admin may change on an existing perfume. */
+function editableSections(actor: AdminActor): ProductSection[] {
+  return PRODUCT_SECTIONS.filter((section) => actor.has(permissionFor(section, "update")));
+}
+
+async function buildDocument(db: Db | Tx, record: documents.PerfumeRecord, actor: AdminActor, mediaBaseUrl: string): Promise<AdminProductDocument> {
+  const [brand, notes, occasions, detailRows, prices, images, enabledSizes] = await Promise.all([
+    documents.loadBrand(db, record.brandId),
+    documents.loadNotes(db, record.id),
+    documents.loadOccasions(db, record.id),
+    documents.loadDetailRows(db, record.id),
+    documents.loadPrices(db, record.id),
+    documents.loadImages(db, record.id),
+    documents.loadEnabledSizes(db),
+  ]);
+  const imageList = images.map((image) => ({
+    mediaObjectId: image.mediaObjectId,
+    altFa: image.altFa,
+    altEn: image.altEn,
+    previewUrl: image.bucket === "public" ? publicMediaUrl(mediaBaseUrl, image.objectKey) : previewUrlOf(image.mediaObjectId),
+    width: image.width,
+    height: image.height,
+  }));
+  const document = {
+    id: record.id,
+    nameFa: record.nameFa,
+    nameEn: record.nameEn,
+    descriptionFa: record.descriptionFa,
+    descriptionEn: record.descriptionEn,
+    slug: record.slug,
+    brandId: record.brandId,
+    noteIds: notes.map((note) => note.id),
+    occasionIds: occasions.map((occasion) => occasion.id),
+    gender: record.gender,
+    temperature: record.temperature,
+    detailRows,
+    prices,
+    images: imageList,
+    primaryMediaObjectId: images.find((image) => image.isPrimary)?.mediaObjectId ?? null,
+    status: record.status,
+    availability: record.availability,
+    updatedAt: record.updatedAt.toISOString(),
+    brand,
+    notes,
+    occasions,
+    enabledSizes,
+  };
+  const readiness = evaluatePublicationReadiness(document, { enabledSizeIds: enabledSizes.map((size) => size.id) });
+  return { ...document, readiness, editableSections: editableSections(actor) };
+}
+
+export async function getProductDocument({ db, mediaBaseUrl = "" }: ProductDeps, actor: AdminActor, id: string): Promise<AdminProductDocument> {
+  const record = await documents.findPerfume(db, id);
+  if (!record) throw notFound();
+  return buildDocument(db, record, actor, mediaBaseUrl);
+}
+
+/** The classification ids that must exist; a missing one is a field error, however the form got it. */
+async function assertReferencesExist(tx: Tx, incoming: ProductDocument): Promise<void> {
+  const errors: Record<string, string[]> = {};
+  if (incoming.brandId && !(await documents.existingIds(tx, "brands", [incoming.brandId])).has(incoming.brandId)) errors.brandId = ["not_found"];
+  const notes = await documents.existingIds(tx, "scent_notes", incoming.noteIds);
+  if (incoming.noteIds.some((id) => !notes.has(id))) errors.noteIds = ["not_found"];
+  const occasions = await documents.existingIds(tx, "occasions", incoming.occasionIds);
+  if (incoming.occasionIds.some((id) => !occasions.has(id))) errors.occasionIds = ["not_found"];
+  if (Object.keys(errors).length > 0) throw validationFailed(errors);
+}
+
+/** A slug free for this perfume: the base, then `-2`, `-3`, ... (a generated slug never fails on a collision). */
+async function uniqueGeneratedSlug(tx: Tx, base: string, perfumeId: string | undefined): Promise<string | null> {
+  if (!base) return null;
+  const candidates = [base, ...Array.from({ length: 50 }, (_, i) => `${base}-${i + 2}`.slice(0, 120))];
+  const used = await documents.slugsInUse(tx, candidates);
+  return candidates.find((candidate) => {
+    const owner = used.get(candidate);
+    return !owner || (owner.perfumeId === perfumeId && owner.isCurrent);
+  }) ?? null;
+}
+
+/** The slug this save should leave the perfume with: the given one (checked), else generated from the English name, else none. */
+async function resolveSlug(tx: Tx, incoming: ProductDocument, record: documents.PerfumeRecord | undefined): Promise<string | null> {
+  const wanted = incoming.slug ?? null;
+  if (wanted) {
+    if (wanted === record?.slug) return wanted;
+    if ((await documents.slugsInUse(tx, [wanted])).has(wanted)) throw slugTaken();
+    return wanted;
+  }
+  // Once published, a perfume keeps a slug (its public address).
+  if (record?.publishedAt) throw validationFailed({ slug: ["required"] });
+  return uniqueGeneratedSlug(tx, incoming.nameEn ? slugFromName(incoming.nameEn) : "", record?.id);
+}
+
+/** Moves the perfume to `next` slug: history is kept only once it has been published, else the old slug is released. */
+async function applySlug(tx: Tx, record: { id: string; slug: string | null; publishedAt: Date | null }, next: string | null): Promise<void> {
+  if (next === record.slug) return;
+  if (next) {
+    if (record.slug) await documents.markSlugsNotCurrent(tx, record.id);
+    await documents.insertSlug(tx, record.id, next);
+    await documents.setPerfumeSlug(tx, record.id, next);
+    if (record.slug && !record.publishedAt) await documents.deleteSlug(tx, record.id, record.slug);
+  } else {
+    await documents.setPerfumeSlug(tx, record.id, null);
+    if (record.slug) await documents.deleteSlug(tx, record.id, record.slug);
+  }
+}
+
+const fieldsOf = (input: ProductDocument): documents.PerfumeFields => ({
+  nameFa: blank(input.nameFa),
+  nameEn: blank(input.nameEn),
+  descriptionFa: blank(input.descriptionFa),
+  descriptionEn: blank(input.descriptionEn),
+  brandId: blank(input.brandId),
+  gender: input.gender ?? null,
+  temperature: input.temperature ?? null,
+});
+
+/** Writes the child rows and the search text for the sections that changed. */
+async function writeChildren(tx: Tx, id: string, input: ProductDocument, changed: ProductSection[]): Promise<void> {
+  if (changed.includes("classification")) {
+    await documents.replaceNotes(tx, id, input.noteIds);
+    await documents.replaceOccasions(tx, id, input.occasionIds);
+  }
+  if (changed.includes("details")) await documents.replaceDetailRows(tx, id, input.detailRows);
+  await rebuildPerfumeSearchText(tx, [id]);
+}
+
+export async function createProduct(deps: ProductDeps, actor: AdminActor, context: AuditContext, input: ProductDocument): Promise<AdminProductDocument> {
+  const changed = changedSections(EMPTY_DOCUMENT, input);
+  assertMaySave(actor, changed, "create");
+  try {
+    const id = await auditedTransaction(deps.db, context, async (tx) => {
+      await assertReferencesExist(tx, input);
+      const slug = await resolveSlug(tx, input, undefined);
+      const perfumeId = await documents.insertPerfume(tx, fieldsOf(input));
+      await applySlug(tx, { id: perfumeId, slug: null, publishedAt: null }, slug);
+      await writeChildren(tx, perfumeId, input, changed.length ? changed : ["basics"]);
+      return {
+        result: perfumeId,
+        audit: {
+          action: "product.create",
+          entityType: "perfume",
+          entityId: perfumeId,
+          changeSummary: { sections: changed, status: "draft", slug, ...(input.brandId ? { brandId: input.brandId } : {}), ...(input.gender ? { gender: input.gender } : {}), ...(input.temperature ? { temperature: input.temperature } : {}) },
+        },
+      };
+    });
+    return getProductDocument(deps, actor, id);
+  } catch (error) {
+    if (pgCode(error) === "23505") throw slugTaken();
+    throw error;
+  }
+}
+
+export async function updateProduct(deps: ProductDeps, actor: AdminActor, context: AuditContext, id: string, input: ProductSaveBody): Promise<AdminProductDocument> {
+  try {
+    await auditedTransaction(deps.db, context, async (tx) => {
+      const record = await documents.findPerfumeLocked(tx, id);
+      if (!record) throw notFound();
+      const mediaBaseUrl = deps.mediaBaseUrl ?? "";
+      const stored = await buildDocument(tx, record, actor, mediaBaseUrl);
+      if (new Date(input.expectedUpdatedAt).getTime() !== record.updatedAt.getTime()) throw staleVersion(stored as unknown as Record<string, unknown>);
+
+      const changed = changedSections(stored, input);
+      assertMaySave(actor, changed, "update");
+      if (changed.length === 0) return { result: undefined, audit: null };
+
+      if (changed.includes("classification")) await assertReferencesExist(tx, input);
+      const slug = changed.includes("basics") ? await resolveSlug(tx, input, record) : record.slug;
+      await documents.updatePerfume(tx, id, fieldsOf(input), new Date());
+      await applySlug(tx, record, slug);
+      await writeChildren(tx, id, input, changed);
+
+      // A published perfume must stay complete: the full publication rules run on the result.
+      if (record.status === "published") {
+        const after = await buildDocument(tx, (await documents.findPerfume(tx, id))!, actor, mediaBaseUrl);
+        if (!after.readiness.ready) throw publicationInvalid(after.readiness.missing, after.readiness.fieldErrors);
+      }
+
+      const summary: Record<string, unknown> = { sections: changed };
+      if (slug !== record.slug) summary.slug = { from: record.slug, to: slug };
+      if (blank(input.brandId) !== record.brandId) summary.brandId = { from: record.brandId, to: blank(input.brandId) };
+      if ((input.gender ?? null) !== record.gender) summary.gender = { from: record.gender, to: input.gender ?? null };
+      if ((input.temperature ?? null) !== record.temperature) summary.temperature = { from: record.temperature, to: input.temperature ?? null };
+      return { result: undefined, audit: { action: "product.update", entityType: "perfume", entityId: id, changeSummary: summary } };
+    });
+  } catch (error) {
+    if (pgCode(error) === "23505") throw slugTaken();
+    throw error;
+  }
+  return getProductDocument(deps, actor, id);
 }

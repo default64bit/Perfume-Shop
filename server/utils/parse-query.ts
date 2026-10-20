@@ -7,7 +7,7 @@ export function parseQuery<T extends z.ZodTypeAny>(event: H3Event, schema: T): z
   if (parsed.success) return parsed.data;
   const fieldErrors: Record<string, string[]> = {};
   for (const issue of parsed.error.issues) {
-    (fieldErrors[String(issue.path[0] ?? "query")] ??= []).push(issue.message);
+    (fieldErrors[issue.path.join(".") || "query"] ??= []).push(issue.message);
   }
   throw createError({
     statusCode: 400,

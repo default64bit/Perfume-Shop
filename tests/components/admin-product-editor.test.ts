@@ -1,0 +1,365 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h } from "vue";
+import { createError, getQuery, readBody } from "h3";
+import { flushPromises } from "@vue/test-utils";
+import { mockNuxtImport, mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
+import ProductEditor from "~/components/admin/ProductEditor.vue";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import type { AdminProductDocument } from "~~/shared/schemas/admin-products";
+
+const { navigateToMock, toastSuccess, toastError } = vi.hoisted(() => ({ navigateToMock: vi.fn(), toastSuccess: vi.fn(), toastError: vi.fn() }));
+mockNuxtImport("navigateTo", () => navigateToMock);
+vi.mock("vue-sonner", () => ({ toast: { success: toastSuccess, error: toastError } }));
+
+const ID = (n: number) => `0190a1b2-0000-7000-8000-${String(n).padStart(12, "0")}`;
+const PRODUCT = ID(1);
+const document = (over: Partial<AdminProductDocument> = {}): AdminProductDocument => ({
+  id: PRODUCT,
+  nameFa: "عود سلطانی",
+  nameEn: "Sultan Oud",
+  descriptionFa: null,
+  descriptionEn: "Warm",
+  slug: "sultan-oud",
+  brandId: ID(2),
+  noteIds: [ID(3)],
+  occasionIds: [],
+  gender: "both",
+  temperature: "warm",
+  detailRows: [{ labelFa: "ماندگاری", valueFa: "زیاد", labelEn: "Longevity", valueEn: "High" }],
+  prices: { [ID(5)]: 1500 },
+  images: [{ mediaObjectId: ID(6), altFa: "الف", altEn: "A", previewUrl: "/p", width: 1, height: 1 }],
+  primaryMediaObjectId: ID(6),
+  status: "draft",
+  availability: "available",
+  updatedAt: "2026-10-19T21:00:00.000Z",
+  brand: { id: ID(2), nameEn: "Tom Ford", nameFa: "تام فورد" },
+  notes: [{ id: ID(3), nameEn: "Saffron", nameFa: "زعفران" }],
+  occasions: [],
+  enabledSizes: [{ id: ID(5), sizeMl: 30 }],
+  readiness: { requirements: [], missing: [], ready: false, fieldErrors: {} },
+  editableSections: ["basics", "classification", "details"],
+  ...over,
+});
+
+let permissions: string[] = [];
+let stored: AdminProductDocument | null = null;
+let getStatus = 200;
+let writeError: { status: number; data: unknown } | null = null;
+let brandOptions: { id: string; nameEn: string; nameFa: string | null }[] = [];
+let noteOptions: { id: string; nameEn: string; nameFa: string | null }[] = [];
+const requests: { method: string; url: string; body?: unknown }[] = [];
+
+registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: true, user: { givenName: "Sara", familyName: null, isAdmin: true, permissions } }));
+registerEndpoint(`/api/v1/admin/products/${PRODUCT}`, { method: "GET", handler: () => { if (getStatus !== 200) throw createError({ statusCode: getStatus, data: { code: "not_found" } }); return stored; } });
+registerEndpoint(`/api/v1/admin/products/${PRODUCT}`, {
+  method: "PUT",
+  handler: async (event) => {
+    const body = await readBody(event);
+    requests.push({ method: "PUT", url: event.path, body });
+    if (writeError) throw createError({ statusCode: writeError.status, data: writeError.data });
+    stored = document({ ...stored!, ...body, updatedAt: "2026-10-20T08:00:00.000Z" });
+    return stored;
+  },
+});
+registerEndpoint("/api/v1/admin/products", {
+  method: "POST",
+  handler: async (event) => {
+    const body = await readBody(event);
+    requests.push({ method: "POST", url: event.path, body });
+    if (writeError) throw createError({ statusCode: writeError.status, data: writeError.data });
+    return document({ ...body, id: ID(9) });
+  },
+});
+registerEndpoint("/api/v1/admin/options/brands", (event) => {
+  const ids = String(getQuery(event).ids ?? "").split(",").filter(Boolean);
+  return { items: ids.length ? brandOptions.filter((b) => ids.includes(b.id)) : brandOptions };
+});
+registerEndpoint("/api/v1/admin/options/scent-notes", (event) => {
+  const ids = String(getQuery(event).ids ?? "").split(",").filter(Boolean);
+  return { items: ids.length ? noteOptions.filter((b) => ids.includes(b.id)) : noteOptions };
+});
+registerEndpoint("/api/v1/admin/options/occasions", () => ({ items: [] }));
+registerEndpoint("/api/v1/admin/brands", {
+  method: "POST",
+  handler: async (event) => {
+    const body = await readBody(event);
+    const created = { id: ID(20), nameEn: body.nameEn, nameFa: body.nameFa || null };
+    brandOptions = [...brandOptions, created];
+    return { ...created, perfumeCount: 0, updatedAt: "2026-10-20T00:00:00.000Z", image: null };
+  },
+});
+
+const settle = async () => {
+  await flushPromises();
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  await flushPromises();
+};
+const mounted: { unmount: () => void }[] = [];
+async function mount(props: Record<string, unknown> = {}, route = "/en/admin/products/new") {
+  const Host = defineComponent({ render: () => h(TooltipProvider, null, { default: () => h(ProductEditor, props) }) });
+  const wrapper = await mountSuspended(Host, { attachTo: document_(), route });
+  mounted.push(wrapper);
+  await settle();
+  return wrapper;
+}
+const document_ = () => globalThis.document.body;
+const byText = (selector: string, text: string) => [...globalThis.document.querySelectorAll<HTMLElement>(selector)].find((el) => el.textContent?.includes(text));
+async function type(selector: string, value: string) {
+  const input = globalThis.document.querySelector<HTMLInputElement>(selector)!;
+  input.value = value;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await settle();
+}
+const tab = async (name: string) => {
+  const trigger = byText('[role="tab"]', name)!;
+  trigger.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  trigger.click();
+  await settle();
+};
+const body = (method: string) => requests.find((r) => r.method === method)?.body as Record<string, unknown> | undefined;
+
+beforeEach(() => {
+  useNuxtApp().$queryClient.clear();
+  permissions = ["view-products", "create-products", "edit-products", "manage-brands", "manage-scent-notes", "manage-occasions"];
+  stored = document();
+  getStatus = 200;
+  writeError = null;
+  brandOptions = [{ id: ID(2), nameEn: "Tom Ford", nameFa: "تام فورد" }];
+  noteOptions = [{ id: ID(3), nameEn: "Saffron", nameFa: "زعفران" }];
+  requests.length = 0;
+  navigateToMock.mockReset();
+  toastSuccess.mockReset();
+  toastError.mockReset();
+});
+afterEach(() => {
+  mounted.splice(0).forEach((wrapper) => wrapper.unmount());
+  globalThis.document.body.innerHTML = "";
+});
+
+describe("new product", () => {
+  it("shows the three tabs, the readiness line, and a dot on the tabs that still need work", async () => {
+    const wrapper = await mount();
+    expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(["Basics", "Classification", "Detail rows"]);
+    expect(wrapper.text()).toContain("1 of 10 publication requirements met"); // only the optional detail rows are met
+    const dots = wrapper.findAll('[role="tab"]').map((t) => t.find('[data-slot="tab-dot"]').exists());
+    expect(dots).toEqual([true, true, false]);
+    expect(wrapper.find("h1").text()).toBe("New product");
+  });
+
+  it("generates the slug from the English name until the admin edits it", async () => {
+    const wrapper = await mount();
+    await type("#product-nameEn", "Sultan Oud");
+    expect(wrapper.find("#product-slug-hint").text()).toContain("/shop/sultan-oud");
+    expect((wrapper.find("#product-slug").element as HTMLInputElement).value).toBe("sultan-oud");
+    await type("#product-slug", "my-slug");
+    await type("#product-nameEn", "Another Name");
+    expect((wrapper.find("#product-slug").element as HTMLInputElement).value).toBe("my-slug");
+  });
+
+  it("keeps Persian fields right-to-left and English fields left-to-right", async () => {
+    const wrapper = await mount();
+    for (const key of ["nameFa", "descriptionFa"]) expect(wrapper.find(`#product-${key}`).attributes("dir")).toBe("rtl");
+    for (const key of ["nameEn", "descriptionEn", "slug"]) expect(wrapper.find(`#product-${key}`).attributes("dir")).toBe("ltr");
+  });
+
+  it("saves a draft with only a name, then opens the edit page", async () => {
+    await mount();
+    await type("#product-nameEn", "Sultan Oud");
+    byText("button", "Save draft")!.click();
+    await settle();
+    expect(body("POST")).toMatchObject({ nameFa: null, nameEn: "Sultan Oud", slug: "sultan-oud", brandId: null, noteIds: [], occasionIds: [], gender: null, temperature: null, detailRows: [], prices: {}, images: [] });
+    expect(toastSuccess).toHaveBeenCalledWith("Product created.");
+    expect(navigateToMock).toHaveBeenCalledWith(`/en/admin/products/${ID(9)}`);
+  });
+
+  it("shows 'No brands yet' with a New brand button only for an admin who may manage brands", async () => {
+    brandOptions = [];
+    const withPermission = await mount();
+    await tab("Classification");
+    expect(withPermission.text()).toContain("No brands yet.");
+    expect(byText("button", "New brand")).toBeDefined();
+    mounted.pop()!.unmount();
+    globalThis.document.body.innerHTML = "";
+
+    permissions = ["view-products", "create-products"];
+    useNuxtApp().$queryClient.clear();
+    const without = await mount();
+    await tab("Classification");
+    expect(without.text()).toContain("No brands yet.");
+    expect(byText("button", "New brand")).toBeUndefined();
+  });
+
+  it("creates a brand from the picker, selects it, and keeps what was typed", async () => {
+    brandOptions = [];
+    await mount();
+    await type("#product-nameEn", "Keep Me");
+    await tab("Classification");
+    byText("button", "New brand")!.click();
+    await settle();
+    await type("#brand-name-en", "Dior");
+    byText("button", "Create brand")!.click();
+    await settle();
+    const chip = byText('button[aria-pressed]', "Dior")!;
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
+    await tab("Basics");
+    expect((globalThis.document.querySelector("#product-nameEn") as HTMLInputElement).value).toBe("Keep Me");
+  });
+
+  it("toggles notes, picks gender and temperature, and sends them", async () => {
+    await mount();
+    await tab("Classification");
+    byText("button[aria-pressed]", "Saffron")!.click();
+    byText("button[aria-pressed]", "Both")!.click();
+    byText("button[aria-pressed]", "Cold")!.click();
+    await settle();
+    byText("button", "Save draft")!.click();
+    await settle();
+    expect(body("POST")).toMatchObject({ noteIds: [ID(3)], gender: "both", temperature: "cold" });
+  });
+
+  it("adds detail rows with labelled fields, reorders and removes them, and refuses an incomplete row without sending", async () => {
+    await mount();
+    await tab("Detail rows");
+    byText("button", "Add row")!.click();
+    byText("button", "Add row")!.click();
+    await settle();
+    const rows = () => globalThis.document.querySelectorAll('[data-slot="detail-row"]');
+    expect(rows()).toHaveLength(2);
+    // every field has a visible label above it
+    const first = rows()[0]!;
+    for (const label of ["Label (Persian)", "Label (English)", "Value (Persian)", "Value (English)"]) expect(first.textContent).toContain(label);
+    for (const input of first.querySelectorAll("input")) expect(first.querySelector(`label[for="${input.id}"]`)).not.toBeNull();
+    await type(`#${first.querySelector("input")!.id}`, "typed");
+    (rows()[1]!.querySelector('button[aria-label="Move up"]') as HTMLElement).click();
+    await settle();
+    expect((rows()[1]!.querySelector("input") as HTMLInputElement).value).toBe("typed");
+    (rows()[1]!.querySelector('button[aria-label="Remove row"]') as HTMLElement).click();
+    await settle();
+    expect(rows()).toHaveLength(1);
+
+    byText("button", "Save draft")!.click();
+    await settle();
+    expect(requests).toHaveLength(0);
+    expect(globalThis.document.body.textContent).toContain("This field is required.");
+    expect(toastError).toHaveBeenCalledWith("Fix the highlighted fields and save again.");
+  });
+
+  it("shows a taken slug as a field error from the server and stays on the form", async () => {
+    writeError = { status: 409, data: { code: "slug_taken", fieldErrors: { slug: ["slug_taken"] } } };
+    await mount();
+    await type("#product-nameEn", "Sultan Oud");
+    byText("button", "Save draft")!.click();
+    await settle();
+    expect(globalThis.document.body.textContent).toContain("This slug is already used by another product.");
+    expect(navigateToMock).not.toHaveBeenCalled();
+  });
+
+  it("is hidden from an admin who cannot create (no Save button, read-only message)", async () => {
+    permissions = ["view-products"];
+    const wrapper = await mount();
+    expect(wrapper.text()).not.toContain("Save draft");
+    expect(wrapper.find('[data-slot="read-only"]').exists()).toBe(true);
+  });
+});
+
+describe("edit product", () => {
+  const edit = () => mount({ productId: PRODUCT }, `/en/admin/products/${PRODUCT}`);
+
+  it("loads the document into the form and shows the status, the selected brand and the title", async () => {
+    const wrapper = await edit();
+    expect(wrapper.find("h1").text()).toBe("Sultan Oud");
+    expect(wrapper.text()).toContain("Draft");
+    expect((wrapper.find("#product-nameEn").element as HTMLInputElement).value).toBe("Sultan Oud");
+    expect((wrapper.find("#product-slug").element as HTMLInputElement).value).toBe("sultan-oud");
+    await tab("Classification");
+    expect(byText("button[aria-pressed]", "Tom Ford")!.getAttribute("aria-pressed")).toBe("true");
+    expect(byText("button[aria-pressed]", "Both")!.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("saves with the version it loaded, passing prices and images back unchanged", async () => {
+    await edit();
+    await type("#product-nameEn", "Sultan Oud II");
+    byText("button", "Save draft")!.click();
+    await settle();
+    expect(body("PUT")).toMatchObject({
+      nameEn: "Sultan Oud II",
+      slug: "sultan-oud",
+      expectedUpdatedAt: "2026-10-19T21:00:00.000Z",
+      prices: { [ID(5)]: 1500 },
+      images: [{ mediaObjectId: ID(6), altFa: "الف", altEn: "A" }],
+      primaryMediaObjectId: ID(6),
+    });
+    expect(toastSuccess).toHaveBeenCalledWith("Product saved.");
+    expect(globalThis.document.querySelector("h1")?.textContent).toBe("Sultan Oud II");
+  });
+
+  it("uses the new version for the next save", async () => {
+    await edit();
+    await type("#product-nameEn", "One");
+    byText("button", "Save draft")!.click();
+    await settle();
+    await type("#product-nameEn", "Two");
+    byText("button", "Save draft")!.click();
+    await settle();
+    expect(requests.filter((r) => r.method === "PUT").map((r) => (r.body as { expectedUpdatedAt: string }).expectedUpdatedAt)).toEqual(["2026-10-19T21:00:00.000Z", "2026-10-20T08:00:00.000Z"]);
+  });
+
+  it("offers to load the latest version when the perfume changed elsewhere, replacing the form", async () => {
+    await edit();
+    writeError = { status: 409, data: { code: "stale_version", current: document({ nameEn: "Changed Elsewhere", updatedAt: "2026-10-20T09:00:00.000Z" }) } };
+    await type("#product-nameEn", "My Edit");
+    byText("button", "Save draft")!.click();
+    await settle();
+    expect(globalThis.document.querySelector('[data-slot="stale-version"]')?.textContent).toContain("This product was changed elsewhere");
+    byText("button", "Load the latest version")!.click();
+    await settle();
+    expect((globalThis.document.querySelector("#product-nameEn") as HTMLInputElement).value).toBe("Changed Elsewhere");
+    expect(globalThis.document.querySelector('[data-slot="stale-version"]')).toBeNull();
+  });
+
+  it("is fully read-only for an admin with only view-products: no Save button, every field disabled", async () => {
+    permissions = ["view-products"];
+    stored = document({ editableSections: [] });
+    const wrapper = await edit();
+    expect(wrapper.text()).not.toContain("Save draft");
+    expect(wrapper.find('[data-slot="read-only"]').exists()).toBe(true);
+    expect(wrapper.find("fieldset").attributes("disabled")).toBeDefined();
+    await tab("Classification");
+    expect(globalThis.document.querySelector("fieldset")!.hasAttribute("disabled")).toBe(true);
+    for (const chip of globalThis.document.querySelectorAll<HTMLButtonElement>("button[aria-pressed]")) expect(chip.disabled).toBe(true);
+    expect(byText("button", "New brand")).toBeUndefined();
+  });
+
+  it("disables only the sections the admin may not edit", async () => {
+    stored = document({ editableSections: ["basics"] });
+    const wrapper = await edit();
+    expect(wrapper.text()).toContain("Save draft");
+    expect(wrapper.find("fieldset").attributes("disabled")).toBeUndefined();
+    await tab("Detail rows");
+    expect(globalThis.document.querySelector('[role="tabpanel"][data-state="active"] fieldset')!.hasAttribute("disabled")).toBe(true);
+  });
+
+  it("says 'Product not found' with a link back when the perfume does not exist", async () => {
+    getStatus = 404;
+    const wrapper = await edit();
+    expect(wrapper.text()).toContain("Product not found");
+    expect(wrapper.find("a").attributes("href")).toBe("/en/admin/products");
+  });
+
+  it("shows an error with Retry when the perfume cannot be loaded", async () => {
+    getStatus = 500;
+    await edit();
+    expect(globalThis.document.body.textContent).toContain("The product could not be loaded.");
+    expect(byText("button", "Retry")).toBeDefined();
+  });
+});
+
+describe("product page (fa)", () => {
+  it("uses Persian labels, Persian digits and the Persian name as the title", async () => {
+    const wrapper = await mount({ productId: PRODUCT }, `/admin/products/${PRODUCT}`);
+    expect(wrapper.find("h1").text()).toBe("عود سلطانی");
+    expect(wrapper.text()).toContain("ذخیره پیش‌نویس");
+    expect(wrapper.text()).toMatch(/[۰-۹]+ از ۱۰ الزام انتشار برقرار است/);
+    expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(["اطلاعات پایه", "دسته‌بندی", "ردیف‌های جزئیات"]);
+  });
+});

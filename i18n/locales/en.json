@@ -472,7 +472,98 @@
         "title": "No products match",
         "description": "Try different filters or a different search."
       },
-      "loadError": "Products could not be loaded."
+      "loadError": "Products could not be loaded.",
+      "form": {
+        "titleNew": "New product",
+        "readiness": "{met} of {total} publication requirements met",
+        "readinessHint": "A dot on a tab means it still has requirements to complete.",
+        "readOnly": "You can view this product but not edit it.",
+        "sectionReadOnly": "You can't edit this section.",
+        "tabs": {
+          "basics": "Basics",
+          "classification": "Classification",
+          "details": "Detail rows"
+        },
+        "save": "Save draft",
+        "saving": "Saving…",
+        "basics": {
+          "nameFa": "Name (Persian)",
+          "nameEn": "Name (English)",
+          "descriptionFa": "Description (Persian)",
+          "descriptionEn": "Description (English)",
+          "slug": "URL slug",
+          "slugHint": "/shop/{slug} · generated from the English name until you edit it.",
+          "slugEmpty": "/shop/… · generated from the English name when you save."
+        },
+        "classification": {
+          "brand": {
+            "title": "Brand",
+            "hint": "One brand.",
+            "empty": "No brands yet.",
+            "create": "New brand"
+          },
+          "notes": {
+            "title": "Scent notes",
+            "hint": "At least one is needed to publish.",
+            "empty": "No scent notes yet.",
+            "create": "New scent note"
+          },
+          "occasions": {
+            "title": "Occasions",
+            "hint": "At least one is needed to publish.",
+            "empty": "No occasions yet.",
+            "create": "New occasion"
+          },
+          "gender": {
+            "title": "Gender",
+            "hint": "“Both” appears under women and men."
+          },
+          "temperature": {
+            "title": "Temperature",
+            "hint": "Cold or warm."
+          },
+          "search": "Search",
+          "noMatches": "Nothing matches your search."
+        },
+        "details": {
+          "hint": "Optional. Bilingual label and value pairs shown on the product page.",
+          "add": "Add row",
+          "row": "Row {n}",
+          "moveUp": "Move up",
+          "moveDown": "Move down",
+          "remove": "Remove row",
+          "labelFa": "Label (Persian)",
+          "valueFa": "Value (Persian)",
+          "labelEn": "Label (English)",
+          "valueEn": "Value (English)"
+        },
+        "errors": {
+          "required": "This field is required.",
+          "tooLong": "This is too long.",
+          "invalid": "This value is not valid.",
+          "slugTaken": "This slug is already used by another product.",
+          "notFound": "This choice no longer exists. Select again.",
+          "duplicate": "Each choice can only be selected once."
+        },
+        "toast": {
+          "created": "Product created.",
+          "saved": "Product saved.",
+          "saveFailed": "The product could not be saved. Try again.",
+          "forbidden": "You are not allowed to change: {sections}.",
+          "fixErrors": "Fix the highlighted fields and save again."
+        },
+        "stale": {
+          "title": "This product was changed elsewhere",
+          "description": "Someone saved a newer version. Load it to continue; your unsaved edits on this page will be replaced.",
+          "load": "Load the latest version"
+        },
+        "loadError": "The product could not be loaded.",
+        "notFound": {
+          "title": "Product not found",
+          "description": "It may have been removed, or the link is wrong."
+        },
+        "back": "Back to products"
+      }
     }
   },
   "megaMenu": {

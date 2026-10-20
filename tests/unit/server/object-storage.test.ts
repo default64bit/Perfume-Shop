@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { CopyObjectCommand, DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { PutObjectCommand, S3Client, type CopyObjectCommand, type DeleteObjectCommand, type GetObjectCommand } from "@aws-sdk/client-s3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createS3Storage } from "../../../server/utils/object-storage";
 

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { DomainError } from "../../../server/utils/domain-errors";
+import type { DomainError } from "../../../server/utils/domain-errors";
 import { processImage, sniffImageType } from "../../../server/utils/image-processing";
 
 const canvas = (width: number, height: number) => sharp({ create: { width, height, channels: 3, background: { r: 200, g: 120, b: 40 } } });

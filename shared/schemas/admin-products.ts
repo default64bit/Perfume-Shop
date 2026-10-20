@@ -103,3 +103,43 @@ export interface AdminProductList {
   page: number;
   pageSize: number;
 }
+
+export interface ProductReference {
+  id: string;
+  nameEn: string;
+  nameFa: string | null;
+}
+
+/** The whole editable perfume as `GET /api/v1/admin/products/:id` returns it (admin-products spec). */
+export interface AdminProductDocument {
+  id: string;
+  nameFa: string | null;
+  nameEn: string | null;
+  descriptionFa: string | null;
+  descriptionEn: string | null;
+  slug: string | null;
+  brandId: string | null;
+  noteIds: string[];
+  occasionIds: string[];
+  gender: (typeof PERFUME_GENDERS)[number] | null;
+  temperature: (typeof PERFUME_TEMPERATURES)[number] | null;
+  detailRows: { labelFa: string; valueFa: string; labelEn: string; valueEn: string }[];
+  /** Whole Toman by bottle-size id. */
+  prices: Record<string, number>;
+  images: { mediaObjectId: string; altFa: string | null; altEn: string | null; previewUrl: string; width: number; height: number }[];
+  primaryMediaObjectId: string | null;
+  status: (typeof PERFUME_STATUSES)[number];
+  availability: (typeof PERFUME_AVAILABILITIES)[number];
+  /** The version: send it back as `expectedUpdatedAt` on a save. */
+  updatedAt: string;
+  /** The selected records with their labels, so a picker can show them without another request. */
+  brand: ProductReference | null;
+  notes: ProductReference[];
+  occasions: ProductReference[];
+  /** The globally enabled bottle sizes (each needs a price to publish). */
+  enabledSizes: { id: string; sizeMl: number }[];
+  /** The server's verdict on the publication requirements; authoritative. */
+  readiness: { requirements: { key: string; met: boolean }[]; missing: string[]; ready: boolean; fieldErrors: Record<string, string[]> };
+  /** The sections the requesting admin may change. */
+  editableSections: ("basics" | "classification" | "details" | "prices" | "images")[];
+}

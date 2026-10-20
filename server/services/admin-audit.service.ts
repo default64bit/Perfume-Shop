@@ -25,10 +25,12 @@ export interface AuditContext {
 export async function auditedTransaction<T>(
   db: Db,
   context: AuditContext,
-  work: (tx: Tx) => Promise<{ result: T; audit: AuditEntry }>,
+  work: (tx: Tx) => Promise<{ result: T; audit: AuditEntry | null }>,
 ): Promise<T> {
   return db.transaction(async (tx) => {
     const { result, audit } = await work(tx);
+    // A mutation that turned out to change nothing has nothing to audit.
+    if (!audit) return result;
     await insertAuditEvent(tx, {
       actorUserId: context.actorUserId,
       action: audit.action,
