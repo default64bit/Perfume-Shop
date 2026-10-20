@@ -2,7 +2,9 @@
 import { IconPhoto, IconPlus } from "@tabler/icons-vue";
 import { useDebounceFn } from "@vueuse/core";
 import { h, resolveComponent } from "vue";
+import { toast } from "vue-sonner";
 import type { ColumnDef } from "@tanstack/vue-table";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, DataTableEmpty, type DataTableFeatures } from "@/components/ui/data-table";
@@ -14,10 +16,12 @@ import AdminEmptyState from "~/components/admin/AdminEmptyState.vue";
 import AdminSetupChecklist from "~/components/admin/AdminSetupChecklist.vue";
 import ProductBrandFilter from "~/components/admin/ProductBrandFilter.vue";
 import ProductRowActions from "~/components/admin/ProductRowActions.vue";
+import { useProductStateMutations } from "~/composables/admin/useAdminProduct";
 import { useAdminProductsList } from "~/composables/admin/useAdminProducts";
 import { ADMIN_PAGE_SIZE } from "~~/shared/schemas/admin-list";
 import type { AdminProductRow } from "~~/shared/schemas/admin-products";
 import { PERFUME_AVAILABILITIES, PERFUME_GENDERS, PERFUME_STATUSES, PERFUME_TEMPERATURES } from "~~/shared/constants/database-enums";
+import { parseApiError } from "~~/shared/utils/api-error-client";
 import { formatDate } from "~~/shared/utils/format-date";
 import { localizedPath } from "~~/shared/utils/locale-path";
 import { buildProductListUrlQuery, parseProductListUrl, type ProductListState } from "~~/shared/utils/product-list-url";
@@ -37,7 +41,8 @@ const localePath = (path: string) => localizedPath(path, digitLocale.value);
 const permissions = computed(() => (session.value?.loggedIn ? (session.value.user?.permissions ?? []) : []));
 const canCreate = computed(() => permissions.value.includes("create-products"));
 const canEdit = computed(() => permissions.value.includes("edit-products"));
-const showActions = computed(() => canEdit.value);
+const canArchive = computed(() => permissions.value.includes("archive-products"));
+const showActions = computed(() => canEdit.value || canArchive.value);
 
 // The URL is the single source of the list state.
 const state = computed(() => parseProductListUrl(route.query));
@@ -69,6 +74,40 @@ const filterSelects = [
   { key: "gender", values: PERFUME_GENDERS, ns: "gender" },
   { key: "temperature", values: PERFUME_TEMPERATURES, ns: "temperature" },
 ] as const;
+
+// Archive asks first; Restore acts at once (the perfume comes back as a draft). Both send the row's version.
+const { transition } = useProductStateMutations();
+const archiving = ref<AdminProductRow | null>(null);
+const archiveOpen = ref(false);
+const askArchive = (product: AdminProductRow) => {
+  archiving.value = product;
+  archiveOpen.value = true;
+};
+async function changeState(product: AdminProductRow, action: "archive" | "restore") {
+  try {
+    await transition.mutateAsync({ id: product.id, action, expectedUpdatedAt: product.updatedAt });
+    toast.success(t(action === "archive" ? "admin.products.toast.archived" : "admin.products.toast.restored"));
+  } catch (error) {
+    const parsed = parseApiError(error);
+    if (parsed.code === "stale_version") {
+      toast.error(t("admin.products.toast.stale"));
+      list.refetch();
+    } else if (parsed.code === "invalid_transition") {
+      toast.error(t("admin.products.toast.invalidTransition"));
+      list.refetch();
+    } else if (parsed.status !== 401 && parsed.status !== 403) toast.error(t("admin.products.toast.stateFailed"));
+  }
+}
+// `archiving` outlives the dialog's closing: the confirm button closes the dialog before its click handler runs.
+async function confirmArchive() {
+  const product = archiving.value;
+  if (!product) return;
+  try {
+    await changeState(product, "archive");
+  } finally {
+    archiving.value = null;
+  }
+}
 
 const NuxtLink = resolveComponent("NuxtLink");
 const displayName = (product: AdminProductRow) => {
@@ -130,7 +169,15 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminProductRow>[]>(() => 
           id: "actions",
           header: t("admin.products.columns.actions"),
           cell: ({ row }: { row: { original: AdminProductRow } }) =>
-            h(ProductRowActions, { name: displayName(row.original).text, canEdit: canEdit.value, onEdit: () => navigateTo(editPath(row.original)) }),
+            h(ProductRowActions, {
+              name: displayName(row.original).text,
+              status: row.original.status,
+              canEdit: canEdit.value,
+              canArchive: canArchive.value,
+              onEdit: () => navigateTo(editPath(row.original)),
+              onArchive: () => askArchive(row.original),
+              onRestore: () => changeState(row.original, "restore"),
+            }),
         } as ColumnDef<DataTableFeatures, AdminProductRow>,
       ]
     : []),
@@ -189,5 +236,18 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminProductRow>[]>(() => 
         </template>
       </DataTable>
     </div>
+
+    <AlertDialog v-model:open="archiveOpen">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{{ t("admin.products.archiveDialog.title") }}</AlertDialogTitle>
+          <AlertDialogDescription>{{ t("admin.products.archiveDialog.description", { name: archiving ? displayName(archiving).text : "" }) }}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{{ t("admin.products.archiveDialog.cancel") }}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" @click="confirmArchive">{{ t("admin.products.archiveDialog.confirm") }}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </div>
 </template>

@@ -84,6 +84,15 @@ export async function updatePerfume(db: Executor, id: string, fields: PerfumeFie
   await db.update(perfumes).set({ ...fields, updatedAt }).where(eq(perfumes.id, id));
 }
 
+/** Moves the perfume to a lifecycle state; `publishedAt` is written only when given (the first publication). */
+export async function setStatus(db: Executor, id: string, status: PerfumeRecord["status"], updatedAt: Date, publishedAt?: Date): Promise<void> {
+  await db.update(perfumes).set({ status, updatedAt, ...(publishedAt ? { publishedAt } : {}) }).where(eq(perfumes.id, id));
+}
+
+export async function setAvailability(db: Executor, id: string, availability: PerfumeRecord["availability"], updatedAt: Date): Promise<void> {
+  await db.update(perfumes).set({ availability, updatedAt }).where(eq(perfumes.id, id));
+}
+
 export async function setSearchText(db: Executor, id: string, searchText: string): Promise<void> {
   await db.update(perfumes).set({ searchText }).where(eq(perfumes.id, id));
 }

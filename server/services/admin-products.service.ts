@@ -1,14 +1,15 @@
 import type { Db, Tx } from "../database/types";
 import { ADMIN_PAGE_SIZE, pageOffset } from "../../shared/schemas/admin-list";
-import type { AdminProductDocument, AdminProductList, AdminProductRow, ProductDocument, ProductListQuery, ProductSaveBody } from "../../shared/schemas/admin-products";
+import type { AdminProductDocument, AdminProductList, AdminProductRow, ProductAvailabilityBody, ProductDocument, ProductStateBody, ProductListQuery, ProductSaveBody } from "../../shared/schemas/admin-products";
 import { evaluatePublicationReadiness, PRODUCT_SECTIONS, type ProductSection } from "../../shared/utils/publication-readiness";
 import { normalizeSearchText } from "../../shared/utils/search-normalize";
 import { slugFromName } from "../../shared/utils/slug";
 import * as documents from "../repositories/admin-product-document.repository";
 import * as repository from "../repositories/admin-products.repository";
+import { findMedia } from "../repositories/media.repository";
 import { rebuildPerfumeSearchText } from "../repositories/perfume-search.repository";
 import { containsPattern } from "../repositories/search.repository";
-import { DomainError, forbiddenSection, publicationInvalid, slugTaken, staleVersion, validationFailed } from "../utils/domain-errors";
+import { DomainError, forbiddenSection, invalidTransition, publicationInvalid, slugTaken, staleVersion, validationFailed } from "../utils/domain-errors";
 import type { ObjectStorage } from "../utils/object-storage";
 import { publicMediaUrl } from "../utils/media-url";
 import { auditedTransaction, type AuditContext } from "./admin-audit.service";
@@ -372,6 +373,89 @@ export async function updateProduct(deps: ProductDeps, actor: AdminActor, contex
     if (pgCode(error) === "23505") throw slugTaken();
     throw error;
   }
+  return getProductDocument(deps, actor, id);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lifecycle: publish, archive, restore and availability (admin-products spec, "Lifecycle"). Each is
+// one transaction with its audit event, checks the document version, and allows only its transition.
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Locks the perfume and checks the version the admin saw. A mismatch is `409 stale_version`
+ * carrying the current document, so the page can offer to load it.
+ */
+async function lockedForTransition(tx: Tx, deps: ProductDeps, actor: AdminActor, id: string, expectedUpdatedAt: string) {
+  const record = await documents.findPerfumeLocked(tx, id);
+  if (!record) throw notFound();
+  if (new Date(expectedUpdatedAt).getTime() !== record.updatedAt.getTime()) {
+    throw staleVersion((await buildDocument(tx, record, actor, deps.mediaBaseUrl ?? "")) as unknown as Record<string, unknown>);
+  }
+  return record;
+}
+
+type Status = documents.PerfumeRecord["status"];
+
+/** Runs one status change: allowed only from `from`, audited as `action`, the document returned afterwards. */
+async function transition(
+  deps: ProductDeps,
+  actor: AdminActor,
+  context: AuditContext,
+  id: string,
+  input: ProductStateBody,
+  rule: { action: string; from: readonly Status[]; to: Status; before?: (tx: Tx, record: documents.PerfumeRecord) => Promise<Promotion[]> },
+): Promise<AdminProductDocument> {
+  let promotions: Promotion[] = [];
+  await auditedTransaction(deps.db, context, async (tx) => {
+    const record = await lockedForTransition(tx, deps, actor, id, input.expectedUpdatedAt);
+    if (!rule.from.includes(record.status)) throw invalidTransition();
+    if (rule.before) promotions = await rule.before(tx, record);
+    const now = new Date();
+    // The first publication time is kept for good, so a restored and republished perfume keeps its place in "newest".
+    await documents.setStatus(tx, id, rule.to, now, rule.to === "published" && !record.publishedAt ? now : undefined);
+    return { result: undefined, audit: { action: rule.action, entityType: "perfume", entityId: id, changeSummary: { status: { from: record.status, to: rule.to } } } };
+  });
+  await Promise.all(promotions.map((promotion) => (deps.storage ? discardStagingCopy(deps.storage, promotion) : undefined)));
+  return getProductDocument(deps, actor, id);
+}
+
+/**
+ * The full publication rules run on the stored document; any miss is `422 publication_invalid` and
+ * nothing changes. A draft's images are still private, so they are copied to the public bucket in the
+ * same transaction (the staging copies are deleted after the commit).
+ */
+async function promoteDraftImages(tx: Tx, deps: ProductDeps, actor: AdminActor, record: documents.PerfumeRecord): Promise<Promotion[]> {
+  const stored = await buildDocument(tx, record, actor, deps.mediaBaseUrl ?? "");
+  if (!stored.readiness.ready) throw publicationInvalid(stored.readiness.missing, stored.readiness.fieldErrors);
+  const promotions: Promotion[] = [];
+  for (const image of await documents.loadImages(tx, record.id)) {
+    if (image.bucket !== "private") continue;
+    if (!deps.storage) throw new Error("an object store is required to publish a product with private images");
+    const media = await findMedia(tx, image.mediaObjectId);
+    if (media) promotions.push(await promoteStagedMedia(tx, deps.storage, { ...media, attached: true }));
+  }
+  return promotions;
+}
+
+export const publishProduct = (deps: ProductDeps, actor: AdminActor, context: AuditContext, id: string, input: ProductStateBody) =>
+  transition(deps, actor, context, id, input, { action: "product.publish", from: ["draft"], to: "published", before: (tx, record) => promoteDraftImages(tx, deps, actor, record) });
+
+export const archiveProduct = (deps: ProductDeps, actor: AdminActor, context: AuditContext, id: string, input: ProductStateBody) =>
+  transition(deps, actor, context, id, input, { action: "product.archive", from: ["draft", "published"], to: "archived" });
+
+export const restoreProduct = (deps: ProductDeps, actor: AdminActor, context: AuditContext, id: string, input: ProductStateBody) =>
+  transition(deps, actor, context, id, input, { action: "product.restore", from: ["archived"], to: "draft" });
+
+/** Marks a published perfume available or unavailable (a catalog flag only; no stock is involved). Setting the current value changes nothing. */
+export async function setProductAvailability(deps: ProductDeps, actor: AdminActor, context: AuditContext, id: string, input: ProductAvailabilityBody): Promise<AdminProductDocument> {
+  await auditedTransaction(deps.db, context, async (tx) => {
+    const record = await lockedForTransition(tx, deps, actor, id, input.expectedUpdatedAt);
+    if (record.status !== "published") throw invalidTransition();
+    const next = input.available ? "available" : "unavailable";
+    if (next === record.availability) return { result: undefined, audit: null };
+    await documents.setAvailability(tx, id, next, new Date());
+    return { result: undefined, audit: { action: "product.availability", entityType: "perfume", entityId: id, changeSummary: { availability: { from: record.availability, to: next } } } };
+  });
   return getProductDocument(deps, actor, id);
 }
 

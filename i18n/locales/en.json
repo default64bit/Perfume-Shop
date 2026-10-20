@@ -462,7 +462,9 @@
       "noImage": "No image",
       "actions": {
         "open": "Actions for {name}",
-        "edit": "Edit"
+        "edit": "Edit",
+        "archive": "Archive",
+        "restore": "Restore as draft"
       },
       "empty": {
         "title": "No products yet",
@@ -552,7 +554,9 @@
           "saved": "Product saved.",
           "saveFailed": "The product could not be saved. Try again.",
           "forbidden": "You are not allowed to change: {sections}.",
-          "fixErrors": "Fix the highlighted fields and save again."
+          "fixErrors": "Fix the highlighted fields and save again.",
+          "publishBlocked": "This product can't be published yet. Complete the tabs marked with a dot.",
+          "savedNotPublished": "Saved as a draft, but it can't be published yet. Complete the tabs marked with a dot."
         },
         "stale": {
           "title": "This product was changed elsewhere",
@@ -583,7 +587,33 @@
           "moveLater": "Move later",
           "imageN": "Image {n}",
           "uploading": "Wait for the uploads to finish before saving."
+        },
+        "publish": "Publish",
+        "publishing": "Publishing…",
+        "saveKeep": "Save and keep published",
+        "saveArchived": "Save changes",
+        "archive": "Archive",
+        "restore": "Restore as draft",
+        "availability": {
+          "label": "Available to buy",
+          "hint": "Turn off to show this product as unavailable while it stays in the shop."
         }
+      },
+      "archiveDialog": {
+        "title": "Archive this product?",
+        "description": "“{name}” leaves the shop and is hidden from the catalog, search and sitemaps. Order history is kept, and you can restore it as a draft later.",
+        "cancel": "Cancel",
+        "confirm": "Archive"
+      },
+      "toast": {
+        "published": "Product published.",
+        "archived": "Product archived.",
+        "restored": "Product restored as a draft.",
+        "availableOn": "Product marked available.",
+        "availableOff": "Product marked unavailable.",
+        "stateFailed": "The change could not be made. Try again.",
+        "invalidTransition": "This product can't be changed that way any more. Reload and try again.",
+        "stale": "This product was changed elsewhere. Reload and try again."
       }
     },
     "setup": {

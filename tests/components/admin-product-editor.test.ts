@@ -56,7 +56,7 @@ registerEndpoint(`/api/v1/admin/products/${PRODUCT}`, {
   method: "PUT",
   handler: async (event) => {
     const body = await readBody(event);
-    requests.push({ method: "PUT", url: event.path, body });
+    requests.push({ method: "PUT", url: event.path.replace(/^\/_/, ""), body });
     if (writeError) throw createError({ statusCode: writeError.status, data: writeError.data });
     stored = document({ ...stored!, ...body, updatedAt: "2026-10-20T08:00:00.000Z" });
     return stored;
@@ -66,9 +66,35 @@ registerEndpoint("/api/v1/admin/products", {
   method: "POST",
   handler: async (event) => {
     const body = await readBody(event);
-    requests.push({ method: "POST", url: event.path, body });
+    requests.push({ method: "POST", url: event.path.replace(/^\/_/, ""), body });
     if (writeError) throw createError({ statusCode: writeError.status, data: writeError.data });
     return document({ ...body, id: ID(9) });
+  },
+});
+// The lifecycle actions: each moves `stored` to the next status with a new version.
+let stateError: { status: number; data: unknown } | null = null;
+let versions = 0;
+const nextVersion = () => `2026-10-20T10:00:${String((versions += 1)).padStart(2, "0")}.000Z`;
+const STATE_TARGET = { publish: "published", archive: "archived", restore: "draft" } as const;
+for (const [productId, action] of [PRODUCT, ID(9)].flatMap((productId) => (["publish", "archive", "restore"] as const).map((action) => [productId, action] as const))) {
+  registerEndpoint(`/api/v1/admin/products/${productId}/${action}`, {
+    method: "POST",
+    handler: async (event) => {
+      requests.push({ method: "POST", url: event.path.replace(/^\/_/, ""), body: await readBody(event) });
+      if (stateError) throw createError({ statusCode: stateError.status, data: stateError.data });
+      stored = document({ ...stored!, id: productId, status: STATE_TARGET[action], updatedAt: nextVersion() });
+      return stored;
+    },
+  });
+}
+registerEndpoint(`/api/v1/admin/products/${PRODUCT}/availability`, {
+  method: "POST",
+  handler: async (event) => {
+    const body = await readBody(event);
+    requests.push({ method: "POST", url: event.path.replace(/^\/_/, ""), body });
+    if (stateError) throw createError({ statusCode: stateError.status, data: stateError.data });
+    stored = document({ ...stored!, availability: body.available ? "available" : "unavailable", updatedAt: nextVersion() });
+    return stored;
   },
 });
 registerEndpoint("/api/v1/admin/options/brands", (event) => {
@@ -127,6 +153,7 @@ beforeEach(() => {
   stored = document();
   getStatus = 200;
   writeError = null;
+  stateError = null;
   brandOptions = [{ id: ID(2), nameEn: "Tom Ford", nameFa: "تام فورد" }];
   noteOptions = [{ id: ID(3), nameEn: "Saffron", nameFa: "زعفران" }];
   sizeOptions = [];
@@ -636,5 +663,135 @@ describe("product page (fa)", () => {
     expect(wrapper.text()).toContain("ذخیره پیش‌نویس");
     expect(wrapper.text()).toMatch(/[۰-۹]+ از ۱۰ الزام انتشار برقرار است/);
     expect(wrapper.findAll('[role="tab"]').map((t) => t.text())).toEqual(["اطلاعات پایه", "دسته‌بندی", "ردیف‌های جزئیات", "قیمت‌ها", "تصاویر"]);
+  });
+});
+
+describe("lifecycle actions", () => {
+  const LIFECYCLE = ["view-products", "create-products", "edit-products", "publish-products", "archive-products", "manage-product-availability"];
+  const button = (text: string) => [...globalThis.document.querySelectorAll<HTMLElement>("button")].find((el) => el.textContent?.trim() === text);
+  const lifecycleCalls = () => requests.filter((r) => r.url.endsWith("/publish") || r.url.endsWith("/archive") || r.url.endsWith("/restore") || r.url.endsWith("/availability"));
+  const edit = (props: Record<string, unknown> = { productId: PRODUCT }) => mount(props, `/en/admin/products/${PRODUCT}`);
+
+  beforeEach(() => {
+    permissions = LIFECYCLE;
+  });
+
+  it("offers Save draft, Publish and Archive on a draft, and nothing for another status", async () => {
+    await edit();
+    expect(["Save draft", "Publish", "Archive"].map((label) => Boolean(button(label)))).toEqual([true, true, true]);
+    expect(button("Restore as draft")).toBeUndefined();
+    expect(globalThis.document.querySelector('[role="switch"]')).toBeNull();
+  });
+
+  it("hides the lifecycle buttons from an admin without their permissions", async () => {
+    permissions = ["view-products", "edit-products"];
+    await edit();
+    expect(["Publish", "Archive", "Restore as draft"].map((label) => button(label))).toEqual([undefined, undefined, undefined]);
+    expect(button("Save draft")).toBeDefined();
+  });
+
+  it("publishes an unchanged draft with its version and then shows it as published", async () => {
+    const wrapper = await edit();
+    button("Publish")!.click();
+    await settle();
+    expect(lifecycleCalls()).toEqual([{ method: "POST", url: `/api/v1/admin/products/${PRODUCT}/publish`, body: { expectedUpdatedAt: "2026-10-19T21:00:00.000Z" } }]);
+    expect(requests.some((r) => r.method === "PUT")).toBe(false);
+    expect(toastSuccess).toHaveBeenCalledWith("Product published.");
+    expect(wrapper.text()).toContain("Published");
+    expect(button("Save and keep published")).toBeDefined();
+    expect(button("Publish")).toBeUndefined();
+    expect(globalThis.document.querySelector('[role="switch"]')).not.toBeNull();
+  });
+
+  it("saves unsaved edits first and publishes the version that save returned", async () => {
+    await edit();
+    await type("#product-nameEn", "Renamed Oud");
+    button("Publish")!.click();
+    await settle();
+    expect(requests.map((r) => `${r.method} ${r.url}`)).toEqual([`PUT /api/v1/admin/products/${PRODUCT}`, `POST /api/v1/admin/products/${PRODUCT}/publish`]);
+    expect(requests[1]!.body).toEqual({ expectedUpdatedAt: "2026-10-20T08:00:00.000Z" });
+  });
+
+  it("marks the failing tab and keeps the draft when the server refuses to publish", async () => {
+    stateError = { status: 422, data: { code: "publication_invalid", missing: ["brand"], fieldErrors: { brandId: ["required"] } } };
+    const wrapper = await edit();
+    button("Publish")!.click();
+    await settle();
+    expect(toastError).toHaveBeenCalledWith("This product can't be published yet. Complete the tabs marked with a dot.");
+    expect(byText('[role="tab"][data-state="active"]', "Classification")).toBeDefined();
+    expect(wrapper.text()).toContain("Draft");
+    expect(button("Publish")).toBeDefined();
+  });
+
+  it("creates and publishes a new product in one go, then opens its edit page", async () => {
+    permissions = LIFECYCLE;
+    await mount({}, "/en/admin/products/new");
+    await type("#product-nameEn", "Sultan Oud");
+    button("Publish")!.click();
+    await settle();
+    expect(requests.map((r) => `${r.method} ${r.url}`)).toEqual(["POST /api/v1/admin/products", `POST /api/v1/admin/products/${ID(9)}/publish`]);
+    expect(navigateToMock).toHaveBeenCalledWith(`/en/admin/products/${ID(9)}`);
+  });
+
+  it("keeps the created draft and says so when the new product cannot be published yet", async () => {
+    stateError = { status: 422, data: { code: "publication_invalid", missing: ["brand"], fieldErrors: { brandId: ["required"] } } };
+    await mount({}, "/en/admin/products/new");
+    await type("#product-nameEn", "Sultan Oud");
+    button("Publish")!.click();
+    await settle();
+    expect(toastError).toHaveBeenCalledWith("Saved as a draft, but it can't be published yet. Complete the tabs marked with a dot.");
+    expect(navigateToMock).toHaveBeenCalledWith(`/en/admin/products/${ID(9)}`);
+  });
+
+  it("archives only after the confirmation, then offers Restore as draft, which returns it to a draft", async () => {
+    const wrapper = await edit();
+    button("Archive")!.click();
+    await settle();
+    expect(globalThis.document.querySelector('[role="alertdialog"]')).not.toBeNull();
+    expect(lifecycleCalls()).toHaveLength(0);
+    (globalThis.document.querySelector('[role="alertdialog"]')!.querySelectorAll("button")[1] as HTMLElement).click();
+    await settle();
+    expect(lifecycleCalls()[0]).toMatchObject({ url: `/api/v1/admin/products/${PRODUCT}/archive`, body: { expectedUpdatedAt: "2026-10-19T21:00:00.000Z" } });
+    expect(wrapper.text()).toContain("Archived");
+    expect(button("Archive")).toBeUndefined();
+    expect(button("Save changes")).toBeDefined();
+    button("Restore as draft")!.click();
+    await settle();
+    expect(lifecycleCalls()[1]).toMatchObject({ url: `/api/v1/admin/products/${PRODUCT}/restore` });
+    expect(wrapper.text()).toContain("Draft");
+    expect(toastSuccess).toHaveBeenCalledWith("Product restored as a draft.");
+  });
+
+  it("keeps unsaved edits when the product is archived", async () => {
+    await edit();
+    await type("#product-nameEn", "Typed But Unsaved");
+    button("Archive")!.click();
+    await settle();
+    (globalThis.document.querySelector('[role="alertdialog"]')!.querySelectorAll("button")[1] as HTMLElement).click();
+    await settle();
+    expect((globalThis.document.querySelector("#product-nameEn") as HTMLInputElement).value).toBe("Typed But Unsaved");
+  });
+
+  it("switches availability on a published product", async () => {
+    stored = document({ status: "published" });
+    await edit();
+    (globalThis.document.querySelector('[role="switch"]') as HTMLElement).click();
+    await settle();
+    expect(lifecycleCalls()).toEqual([{ method: "POST", url: `/api/v1/admin/products/${PRODUCT}/availability`, body: { available: false, expectedUpdatedAt: "2026-10-19T21:00:00.000Z" } }]);
+    expect(toastSuccess).toHaveBeenCalledWith("Product marked unavailable.");
+    expect(globalThis.document.querySelector('[role="switch"]')!.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("shows the newer-version banner when an action finds the product changed elsewhere", async () => {
+    stateError = { status: 409, data: { code: "stale_version", current: document({ nameEn: "Changed Elsewhere", updatedAt: "2026-10-20T09:00:00.000Z" }) } };
+    const wrapper = await edit();
+    button("Publish")!.click();
+    await settle();
+    expect(wrapper.find('[data-slot="stale-version"]').exists()).toBe(true);
+  });
+
+  it("uses Persian labels for the lifecycle buttons in fa", async () => {
+    await mount({ productId: PRODUCT }, `/admin/products/${PRODUCT}`);
+    expect(["انتشار", "بایگانی"].map((label) => Boolean(button(label)))).toEqual([true, true]);
   });
 });

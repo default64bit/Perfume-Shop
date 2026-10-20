@@ -3,11 +3,13 @@ import { IconDots } from "@tabler/icons-vue";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-// The Actions dropdown of a Products row. Edit is the only action so far; Archive and Restore join it
-// with the state actions. The caller shows this only when the admin may perform at least one action.
-defineProps<{ name: string; canEdit: boolean }>();
-const emit = defineEmits<{ edit: [] }>();
+// The Actions dropdown of a Products row: Edit, Archive (draft and published rows) and Restore
+// (archived rows). The caller shows this only when the admin may perform at least one action.
+const props = defineProps<{ name: string; status: "draft" | "published" | "archived"; canEdit: boolean; canArchive: boolean }>();
+const emit = defineEmits<{ edit: []; archive: []; restore: [] }>();
 const { t } = useI18n();
+const archivable = computed(() => props.canArchive && props.status !== "archived");
+const restorable = computed(() => props.canArchive && props.status === "archived");
 </script>
 
 <template>
@@ -19,6 +21,8 @@ const { t } = useI18n();
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end">
       <DropdownMenuItem v-if="canEdit" @select="emit('edit')">{{ t("admin.products.actions.edit") }}</DropdownMenuItem>
+      <DropdownMenuItem v-if="archivable" variant="destructive" @select="emit('archive')">{{ t("admin.products.actions.archive") }}</DropdownMenuItem>
+      <DropdownMenuItem v-if="restorable" @select="emit('restore')">{{ t("admin.products.actions.restore") }}</DropdownMenuItem>
     </DropdownMenuContent>
   </DropdownMenu>
 </template>

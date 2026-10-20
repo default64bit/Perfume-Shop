@@ -1,13 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
-import { createError, getQuery } from "h3";
+import { createError, getQuery, readBody } from "h3";
 import { flushPromises } from "@vue/test-utils";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import ProductsPage from "~/pages/admin/products/index.vue";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { AdminProductRow } from "~~/shared/schemas/admin-products";
 
+const { toastSuccess, toastError } = vi.hoisted(() => ({ toastSuccess: vi.fn(), toastError: vi.fn() }));
+vi.mock("vue-sonner", () => ({ toast: { success: toastSuccess, error: toastError } }));
+
 const BRAND = "0190a1b2-0000-7000-8000-000000000001";
+const PRODUCT_ID = "0190a1b2-0000-7000-8000-0000000000a1";
 const product = (over: Partial<AdminProductRow> = {}): AdminProductRow => ({
   id: "0190a1b2-0000-7000-8000-0000000000a1",
   slug: "sultan-oud",
@@ -36,6 +40,18 @@ registerEndpoint("/api/v1/admin/products", {
     return { items, total: total ?? items.length, page: Number(query.page ?? 1), pageSize: 20 };
   },
 });
+let stateError: { status: number; data: unknown } | null = null;
+const stateCalls: { action: string; id: string; body: unknown }[] = [];
+for (const action of ["archive", "restore"] as const) {
+  registerEndpoint(`/api/v1/admin/products/${PRODUCT_ID}/${action}`, {
+    method: "POST",
+    handler: async (event) => {
+      stateCalls.push({ action, id: PRODUCT_ID, body: await readBody(event) });
+      if (stateError) throw createError({ statusCode: stateError.status, data: stateError.data });
+      return {};
+    },
+  });
+}
 registerEndpoint("/api/v1/admin/prerequisites", () => ({ record: "products", items: [{ key: "brand", met: false }, { key: "scent-note", met: false }, { key: "occasion", met: false }, { key: "bottle-size", met: true }] }));
 registerEndpoint("/api/v1/admin/options/brands", () => ({ items: [{ id: BRAND, nameEn: "Tom Ford", nameFa: "تام فورد" }] }));
 
@@ -61,10 +77,109 @@ beforeEach(() => {
   total = null;
   listStatus = 200;
   requests.length = 0;
+  stateCalls.length = 0;
+  stateError = null;
+  toastSuccess.mockReset();
+  toastError.mockReset();
 });
 afterEach(() => {
   mounted.splice(0).forEach((wrapper) => wrapper.unmount());
   document.body.innerHTML = "";
+});
+
+const openActions = async (wrapper: Awaited<ReturnType<typeof mount>>) => {
+  await wrapper.find("tbody button[aria-haspopup=menu]").trigger("keydown", { key: "Enter" });
+  await settle();
+};
+const menuLabels = () => [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim());
+
+describe("Products list row actions", () => {
+  beforeEach(() => {
+    permissions = ["view-products", "edit-products", "archive-products"];
+  });
+
+  it("offers Edit and Archive on a draft or published row, and Restore on an archived one", async () => {
+    items = [product({ status: "published" })];
+    await openActions(await mount());
+    expect(menuLabels()).toEqual(["Edit", "Archive"]);
+    mounted.pop()!.unmount();
+    document.body.innerHTML = "";
+
+    items = [product({ status: "archived" })];
+    useNuxtApp().$queryClient.clear();
+    await openActions(await mount());
+    expect(menuLabels()).toEqual(["Edit", "Restore as draft"]);
+  });
+
+  it("shows the Actions column to an admin who can only archive, without Edit", async () => {
+    permissions = ["view-products", "archive-products"];
+    items = [product({ status: "draft" })];
+    await openActions(await mount());
+    expect(menuLabels()).toEqual(["Archive"]);
+  });
+
+  it("hides Archive and Restore without archive-products", async () => {
+    permissions = ["view-products", "edit-products"];
+    items = [product({ status: "published" })];
+    await openActions(await mount());
+    expect(menuLabels()).toEqual(["Edit"]);
+  });
+
+  it("archives after the confirmation, sending the row's version, and refreshes the list", async () => {
+    items = [product({ status: "published" })];
+    await openActions(await mount());
+    byText('[role="menuitem"]', "Archive")!.click();
+    await settle();
+    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain("“Sultan Oud” leaves the shop");
+    expect(stateCalls).toHaveLength(0);
+    const before = requests.length;
+    byText('[role="alertdialog"] button', "Archive")!.click();
+    await settle();
+    expect(stateCalls).toEqual([{ action: "archive", id: PRODUCT_ID, body: { expectedUpdatedAt: "2026-10-19T21:00:00.000Z" } }]);
+    expect(toastSuccess).toHaveBeenCalledWith("Product archived.");
+    expect(requests.length).toBeGreaterThan(before);
+  });
+
+  it("does not archive when the confirmation is cancelled", async () => {
+    items = [product({ status: "published" })];
+    await openActions(await mount());
+    byText('[role="menuitem"]', "Archive")!.click();
+    await settle();
+    byText('[role="alertdialog"] button', "Cancel")!.click();
+    await settle();
+    expect(stateCalls).toHaveLength(0);
+  });
+
+  it("restores an archived row at once", async () => {
+    items = [product({ status: "archived" })];
+    await openActions(await mount());
+    byText('[role="menuitem"]', "Restore as draft")!.click();
+    await settle();
+    expect(stateCalls).toEqual([{ action: "restore", id: PRODUCT_ID, body: { expectedUpdatedAt: "2026-10-19T21:00:00.000Z" } }]);
+    expect(toastSuccess).toHaveBeenCalledWith("Product restored as a draft.");
+  });
+
+  it("tells the admin and reloads when the row was changed elsewhere, or the action no longer applies", async () => {
+    items = [product({ status: "published" })];
+    stateError = { status: 409, data: { code: "stale_version", current: {} } };
+    await openActions(await mount());
+    byText('[role="menuitem"]', "Archive")!.click();
+    await settle();
+    const before = requests.length;
+    byText('[role="alertdialog"] button', "Archive")!.click();
+    await settle();
+    expect(toastError).toHaveBeenCalledWith("This product was changed elsewhere. Reload and try again.");
+    expect(requests.length).toBeGreaterThan(before);
+  });
+
+  it("shows an error toast when the action fails", async () => {
+    items = [product({ status: "archived" })];
+    stateError = { status: 500, data: { code: "internal-error" } };
+    await openActions(await mount());
+    byText('[role="menuitem"]', "Restore as draft")!.click();
+    await settle();
+    expect(toastError).toHaveBeenCalledWith("The change could not be made. Try again.");
+  });
 });
 
 describe("Products list (en)", () => {

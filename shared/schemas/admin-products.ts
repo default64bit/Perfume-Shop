@@ -81,6 +81,8 @@ export const productListQuerySchema = adminListQuerySchema.extend({
 
 export type ProductDocument = z.output<typeof productDocumentSchema>;
 export type ProductSaveBody = z.output<typeof productSaveSchema>;
+export type ProductStateBody = z.output<typeof productStateBodySchema>;
+export type ProductAvailabilityBody = z.output<typeof productAvailabilityBodySchema>;
 export type ProductListQuery = z.output<typeof productListQuerySchema>;
 
 /** One row of the admin Products list. */
