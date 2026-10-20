@@ -213,7 +213,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminProductRow>[]>(() => 
     <div v-else-if="list.isPending.value" class="grid gap-2" data-slot="list-loading" aria-busy="true">
       <Skeleton v-for="n in 5" :key="n" class="h-14 w-full" />
     </div>
-    <AdminEmptyState v-else-if="isEmpty" :icon="ADMIN_NAV_ICONS.products" :title="t('admin.products.empty.title')" :description="t('admin.products.empty.description')">
+    <AdminEmptyState v-else-if="isEmpty" :icon="ADMIN_NAV_ICONS.products" :hue="238" :title="t('admin.products.empty.title')" :description="t('admin.products.empty.description')">
       <AdminSetupChecklist record="products" />
       <template v-if="canCreate" #actions>
         <Button as-child><NuxtLink :to="localePath('/admin/products/new')"><IconPlus aria-hidden="true" />{{ t("admin.products.newButton") }}</NuxtLink></Button>

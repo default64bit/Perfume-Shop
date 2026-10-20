@@ -139,7 +139,7 @@ async function confirmDelete() {
     <div v-else-if="list.isPending.value" class="grid gap-2" data-slot="brands-loading" aria-busy="true">
       <Skeleton v-for="n in 5" :key="n" class="h-12 w-full" />
     </div>
-    <AdminEmptyState v-else-if="isEmpty" :icon="ADMIN_NAV_ICONS.brands" :title="t('admin.brands.empty.title')" :description="t('admin.brands.empty.description')">
+    <AdminEmptyState v-else-if="isEmpty" :icon="ADMIN_NAV_ICONS.brands" :hue="25" :title="t('admin.brands.empty.title')" :description="t('admin.brands.empty.description')">
       <template #actions>
         <Button type="button" @click="openForm(null)"><IconPlus aria-hidden="true" />{{ t("admin.brands.newButton") }}</Button>
       </template>
