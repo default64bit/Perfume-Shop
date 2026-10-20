@@ -9,6 +9,13 @@ import {
   SEO_PAGES,
   apiCacheControlFor,
   buildRouteRules,
+  NO_STORE_CACHE_CONTROL,
+  PUBLIC_API_PATTERN_RULES,
+  SHOP_CACHEABLE_MAX_FACET_VALUES,
+  shopApiCacheControl,
+  shopPageCacheKey,
+  shopPageSeo,
+  isShopStateSharedCacheable,
   isSharedCachedPagePath,
   pathsForPrefix,
 } from "~~/shared/utils/route-rules";
@@ -123,4 +130,90 @@ describe("isSharedCachedPagePath", () => {
       expect(isSharedCachedPagePath(path)).toBe(false);
     },
   );
+});
+
+describe("isShopStateSharedCacheable", () => {
+  it("accepts the plain shop page and facet-only states", () => {
+    expect(isShopStateSharedCacheable({})).toBe(true);
+    expect(isShopStateSharedCacheable({ brand: ["a"], gender: ["women"], temperature: [], note: [], occasion: [] })).toBe(true);
+  });
+
+  it("rejects search, price and size states", () => {
+    expect(isShopStateSharedCacheable({ q: "oud" })).toBe(false);
+    expect(isShopStateSharedCacheable({ priceMin: 0 })).toBe(false);
+    expect(isShopStateSharedCacheable({ priceMax: 1 })).toBe(false);
+    expect(isShopStateSharedCacheable({ size: 50 })).toBe(false);
+  });
+
+  it("allows at most the facet-value limit in total", () => {
+    expect(SHOP_CACHEABLE_MAX_FACET_VALUES).toBe(10);
+    const values = (n: number) => Array.from({ length: n }, (_, i) => String(i));
+    expect(isShopStateSharedCacheable({ brand: values(10) })).toBe(true);
+    expect(isShopStateSharedCacheable({ brand: values(5), note: values(5), gender: ["women"] })).toBe(false);
+  });
+});
+
+describe("catalog list, filter options and perfume detail are public reads", () => {
+  it("allowlists the list and the filter options exactly", () => {
+    for (const path of ["/api/v1/catalog/perfumes", "/api/v1/catalog/filter-options"]) {
+      expect(PUBLIC_API_ALLOWLIST).toContain(path);
+      expect(apiCacheControlFor(`${path}?x=1`)).toBe(PUBLIC_API_CACHE_CONTROL);
+      expect(rules[path]?.headers).toEqual({ "cache-control": PUBLIC_API_CACHE_CONTROL });
+    }
+    expect(apiCacheControlFor("/api/v1/catalog/filter-options/extra")).toBe(PRIVATE_CACHE_CONTROL);
+  });
+
+  it("shares the perfume detail path (one segment) publicly and nothing deeper", () => {
+    expect(apiCacheControlFor("/api/v1/catalog/perfumes/oud-royal")).toBe(PUBLIC_API_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/catalog/perfumes/oud-royal?x=1")).toBe(PUBLIC_API_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/catalog/perfumes/oud-royal/reviews")).toBe(PRIVATE_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/catalog/perfumes/a/b/c")).toBe(PRIVATE_CACHE_CONTROL);
+    for (const rule of PUBLIC_API_PATTERN_RULES) {
+      expect(rules[rule]?.headers).toEqual({ "cache-control": PUBLIC_API_CACHE_CONTROL });
+    }
+  });
+
+  it("downgrades a list response to no-store when the request carries q, price or size", () => {
+    expect(NO_STORE_CACHE_CONTROL).toBe("no-store");
+    expect(shopApiCacheControl({})).toBe(PUBLIC_API_CACHE_CONTROL);
+    expect(shopApiCacheControl({ brand: ["a"], gender: ["women"] })).toBe(PUBLIC_API_CACHE_CONTROL);
+    expect(shopApiCacheControl({ q: "oud" })).toBe(NO_STORE_CACHE_CONTROL);
+    expect(shopApiCacheControl({ priceMin: 0 })).toBe(NO_STORE_CACHE_CONTROL);
+    expect(shopApiCacheControl({ priceMax: 10 })).toBe(NO_STORE_CACHE_CONTROL);
+    expect(shopApiCacheControl({ size: 50 })).toBe(NO_STORE_CACHE_CONTROL);
+  });
+});
+
+describe("shopPageCacheKey", () => {
+  it("joins the normalized path and the canonical query, ignoring a trailing slash", () => {
+    expect(shopPageCacheKey("/shop", "")).toBe("/shop");
+    expect(shopPageCacheKey("/shop/", "gender=women")).toBe("/shop?gender=women");
+    expect(shopPageCacheKey("/en/shop", "brand=x&sort=oldest")).toBe("/en/shop?brand=x&sort=oldest");
+  });
+
+  it("keeps the two locales apart", () => {
+    expect(shopPageCacheKey("/shop", "gender=men")).not.toBe(shopPageCacheKey("/en/shop", "gender=men"));
+  });
+});
+
+describe("shopPageSeo", () => {
+  it("indexes only the plain catalog page and canonicalizes to itself", () => {
+    expect(shopPageSeo("/shop", {})).toEqual({ robots: "index,follow", canonical: "/shop" });
+    expect(shopPageSeo("/en/shop/", {})).toEqual({ robots: "index,follow", canonical: "/en/shop" });
+  });
+
+  it("marks any URL carrying a query as noindex,follow with the plain page as canonical", () => {
+    expect(shopPageSeo("/shop", { brand: "x", sort: "cheapest" })).toEqual({ robots: "noindex,follow", canonical: "/shop" });
+    expect(shopPageSeo("/en/shop", { q: "oud" })).toEqual({ robots: "noindex,follow", canonical: "/en/shop" });
+  });
+
+  it("treats an unknown parameter as a query too", () => {
+    expect(shopPageSeo("/shop", { utm_source: "x" })).toEqual({ robots: "noindex,follow", canonical: "/shop" });
+  });
+
+  it("answers null for anything that is not the catalog page", () => {
+    expect(shopPageSeo("/perfume/oud-royal", {})).toBeNull();
+    expect(shopPageSeo("/shopping", {})).toBeNull();
+    expect(shopPageSeo("/shop/women", {})).toBeNull();
+  });
 });

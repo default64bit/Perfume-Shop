@@ -15,6 +15,8 @@ export function useShopRoutes() {
     shopBrand: catalog.brand,
     shopNote: catalog.note,
     shopSearch: catalog.search,
+    /** The catalog for a full URL state (filters, price, size, `available`, sort, search). */
+    shopState: catalog.shopState,
     perfume: catalog.perfume,
     home: () => localePath("/"),
     shop: () => localePath("/shop"),
