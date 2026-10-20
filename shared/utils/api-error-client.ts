@@ -38,3 +38,9 @@ export function parseFieldErrors(error: unknown): Record<string, string[]> {
   }
   return result;
 }
+
+/** `data.missingCount` of a `422 prices_incomplete` body (published perfumes still without the size's price), or null. */
+export function parseMissingCount(error: unknown): number | null {
+  const raw = (error as { data?: { data?: { missingCount?: unknown } } } | null)?.data?.data?.missingCount;
+  return typeof raw === "number" && Number.isInteger(raw) && raw >= 0 ? raw : null;
+}

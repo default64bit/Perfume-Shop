@@ -1,7 +1,11 @@
 // @vitest-environment node
+import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
+import type { PermissionKey } from "../../shared/constants/permissions";
 import { DomainError } from "../../server/utils/domain-errors";
-import { createBottleSize, listAdminBottleSizes } from "../../server/services/admin-bottle-sizes.service";
+import { createBottleSize, disableBottleSize, enableBottleSize, listAdminBottleSizes } from "../../server/services/admin-bottle-sizes.service";
+import { getProductDocument, publishProduct, updateProduct } from "../../server/services/admin-products.service";
+import type { AdminActor } from "../../server/services/authorization";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
 
 dbSuite("admin bottle sizes", () => {
@@ -62,6 +66,12 @@ dbSuite("admin bottle sizes", () => {
       expect(result.items.map((s) => [s.sizeMl, s.enabled])).toEqual([[15, false], [50, true], [100, true]]);
     });
 
+    it("reports how many sizes are enabled in all, whichever page is shown", async () => {
+      for (let ml = 1; ml <= 25; ml += 1) await fx.size(ml, ml === 3 || ml === 24);
+      expect((await listAdminBottleSizes({ db: fx.db }, { page: 1 })).enabledCount).toBe(2);
+      expect((await listAdminBottleSizes({ db: fx.db }, { page: 2 })).enabledCount).toBe(2);
+    });
+
     it("reports coverage of published perfumes and the drafts and archived ones that lack a price", async () => {
       const brandId = await fx.brand("Dior");
       const staged = await fx.size(15, false);
@@ -86,6 +96,182 @@ dbSuite("admin bottle sizes", () => {
 
     it("is empty when no size exists", async () => {
       expect(await listAdminBottleSizes({ db: fx.db }, { page: 1 })).toMatchObject({ items: [], total: 0 });
+    });
+  });
+
+  const NO_ID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const ALL: PermissionKey[] = ["view-products", "create-products", "edit-products", "manage-product-prices", "manage-product-images", "publish-products", "archive-products", "manage-product-availability"];
+  const productActor = (): AdminActor => ({ userId: actorUserId, permissions: ALL, has: (key) => ALL.includes(key) });
+  const enabledOf = async (id: string) => (await fx.q("SELECT enabled FROM bottle_sizes WHERE id = $1", [id]))[0]!.enabled as boolean;
+
+  describe("enable", () => {
+    it("enables a staged size and audits it", async () => {
+      const staged = await fx.size(15, false);
+      const result = await enableBottleSize({ db: fx.db }, ctx(), staged);
+      expect(result).toMatchObject({ id: staged, sizeMl: 15, enabled: true });
+      expect(await enabledOf(staged)).toBe(true);
+      const [event] = await audit("bottle-size.enable");
+      expect(event).toMatchObject({ actor_user_id: actorUserId, entity_type: "bottle_size", entity_id: staged, outcome: "success", correlation_id: "req-1" });
+      expect(event!.change_summary).toEqual({ sizeMl: 15 });
+    });
+
+    it("is refused with prices_incomplete and the count while a published perfume, even an unavailable one, lacks the price", async () => {
+      const brandId = await fx.brand("Dior");
+      const staged = await fx.size(15, false);
+      await fx.perfume({ brandId, prices: [[staged, 90_000]] });
+      await fx.perfume({ brandId, availability: "unavailable" });
+      await fx.perfume({ brandId });
+      const error = await rejection(enableBottleSize({ db: fx.db }, ctx(), staged));
+      expect([error.statusCode, error.data.code, error.data.missingCount]).toEqual([422, "prices_incomplete", 2]);
+      expect(await enabledOf(staged)).toBe(false);
+      expect(await audit("bottle-size.enable")).toHaveLength(0);
+    });
+
+    it("is not blocked by drafts or archived perfumes, which then cannot be published until they are priced", async () => {
+      const brandId = await fx.brand("Dior");
+      const old = await fx.size(50, true);
+      const staged = await fx.size(15, false);
+      await fx.perfume({ brandId, prices: [[old, 100_000], [staged, 90_000]] });
+      const draft = await fx.perfume({ brandId, status: "draft", prices: [[old, 100_000]], notes: [await fx.note("Rose", "گل")], occasions: [await fx.occasion("Party", "مهمانی")] });
+      await fx.perfume({ brandId, status: "archived", prices: [[old, 100_000]] });
+      await enableBottleSize({ db: fx.db }, ctx(), staged);
+      expect(await enabledOf(staged)).toBe(true);
+      const document = await getProductDocument({ db: fx.db }, productActor(), draft.id);
+      expect(document.readiness.missing).toEqual(["prices"]);
+      const published = await rejection(publishProduct({ db: fx.db }, productActor(), ctx(), draft.id, { expectedUpdatedAt: document.updatedAt }));
+      expect([published.data.code, published.data.missing]).toEqual(["publication_invalid", ["prices"]]);
+    });
+
+    it("applies the same rule when a disabled size is enabled again", async () => {
+      const brandId = await fx.brand("Dior");
+      const size = await fx.size(30, false);
+      const priced = await fx.perfume({ brandId, prices: [[size, 70_000]] });
+      await enableBottleSize({ db: fx.db }, ctx(), size);
+      await disableBottleSize({ db: fx.db }, ctx(), size);
+      await fx.perfume({ brandId }); // published while the size was off
+      const error = await rejection(enableBottleSize({ db: fx.db }, ctx(), size));
+      expect([error.data.code, error.data.missingCount]).toEqual(["prices_incomplete", 1]);
+      expect(priced.id).toBeTruthy();
+    });
+
+    it("answers 409 invalid_transition for an enabled size and 404 for an unknown one", async () => {
+      const enabled = await fx.size(50, true);
+      const already = await rejection(enableBottleSize({ db: fx.db }, ctx(), enabled));
+      expect([already.statusCode, already.data.code]).toEqual([409, "invalid_transition"]);
+      expect((await rejection(enableBottleSize({ db: fx.db }, ctx(), NO_ID))).statusCode).toBe(404);
+      expect(await audit("bottle-size.enable")).toHaveLength(0);
+    });
+
+    it("waits for a publish that is in flight and then counts that perfume", async () => {
+      const brandId = await fx.brand("Dior");
+      const staged = await fx.size(15, false);
+      const draft = await fx.perfume({ brandId, status: "draft" });
+      let release!: () => void;
+      const hold = new Promise<void>((resolve) => (release = resolve));
+      // What publishing does first: share-lock the sizes, then flip the perfume to published (uncommitted).
+      const publishing = fx.db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT id FROM bottle_sizes FOR SHARE`);
+        await tx.execute(sql`UPDATE perfumes SET status = 'published', published_at = now() WHERE id = ${draft.id}`);
+        await hold;
+      });
+      await sleep(100);
+      let settled = false;
+      const enabling = enableBottleSize({ db: fx.db }, ctx(), staged).finally(() => (settled = true));
+      enabling.catch(() => undefined);
+      await sleep(300);
+      expect(settled).toBe(false);
+      release();
+      await publishing;
+      const error = await rejection(enabling);
+      expect([error.data.code, error.data.missingCount]).toEqual(["prices_incomplete", 1]);
+      expect(await enabledOf(staged)).toBe(false);
+    });
+
+    it("makes a publish that runs at the same time see the size as enabled", async () => {
+      const brandId = await fx.brand("Dior");
+      const old = await fx.size(50, true);
+      const staged = await fx.size(15, false);
+      const draft = await fx.perfume({ brandId, status: "draft", prices: [[old, 100_000]], notes: [await fx.note("Rose", "گل")], occasions: [await fx.occasion("Party", "مهمانی")] });
+      const version = (await getProductDocument({ db: fx.db }, productActor(), draft.id)).updatedAt;
+      let release!: () => void;
+      const hold = new Promise<void>((resolve) => (release = resolve));
+      // An enable that has not committed yet: it holds the size row.
+      const enabling = fx.db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT id FROM bottle_sizes WHERE id = ${staged} FOR UPDATE`);
+        await tx.execute(sql`UPDATE bottle_sizes SET enabled = true WHERE id = ${staged}`);
+        await hold;
+      });
+      await sleep(100);
+      let settled = false;
+      const publishing = publishProduct({ db: fx.db }, productActor(), ctx(), draft.id, { expectedUpdatedAt: version }).finally(() => (settled = true));
+      publishing.catch(() => undefined);
+      await sleep(300);
+      expect(settled).toBe(false);
+      release();
+      await enabling;
+      const error = await rejection(publishing);
+      expect([error.data.code, error.data.missing]).toEqual(["publication_invalid", ["prices"]]);
+      expect((await fx.q("SELECT status FROM perfumes WHERE id = $1", [draft.id]))[0]!.status).toBe("draft");
+    });
+  });
+
+  describe("disable", () => {
+    it("disables an enabled size, keeps every price, and audits it", async () => {
+      const brandId = await fx.brand("Dior");
+      const size = await fx.size(50, true);
+      await fx.perfume({ brandId, prices: [[size, 100_000]] });
+      const result = await disableBottleSize({ db: fx.db }, ctx(), size);
+      expect(result).toMatchObject({ id: size, enabled: false, pricedCount: 1 });
+      expect(await fx.q("SELECT price_toman FROM perfume_size_prices WHERE bottle_size_id = $1", [size])).toHaveLength(1);
+      const [event] = await audit("bottle-size.disable");
+      expect(event).toMatchObject({ entity_id: size, outcome: "success" });
+      expect(event!.change_summary).toEqual({ sizeMl: 50 });
+    });
+
+    it("allows disabling the last enabled size", async () => {
+      const only = await fx.size(50, true);
+      await disableBottleSize({ db: fx.db }, ctx(), only);
+      expect(await fx.q("SELECT 1 FROM bottle_sizes WHERE enabled")).toHaveLength(0);
+    });
+
+    it("answers 409 invalid_transition for a disabled size and 404 for an unknown one", async () => {
+      const staged = await fx.size(15, false);
+      const error = await rejection(disableBottleSize({ db: fx.db }, ctx(), staged));
+      expect([error.statusCode, error.data.code]).toEqual([409, "invalid_transition"]);
+      expect((await rejection(disableBottleSize({ db: fx.db }, ctx(), NO_ID))).statusCode).toBe(404);
+      expect(await audit("bottle-size.disable")).toHaveLength(0);
+    });
+
+    it("stops the size being offered in the product form while the stored price survives a product save", async () => {
+      const brandId = await fx.brand("Dior");
+      const kept = await fx.size(50, true);
+      const dropped = await fx.size(30, true);
+      const perfume = await fx.perfume({ brandId, notes: [await fx.note("Rose", "گل")], occasions: [await fx.occasion("Party", "مهمانی")], prices: [[kept, 100_000], [dropped, 70_000]] });
+      await disableBottleSize({ db: fx.db }, ctx(), dropped);
+      const document = await getProductDocument({ db: fx.db }, productActor(), perfume.id);
+      expect(document.enabledSizes.map((s) => s.id)).toEqual([kept]);
+      expect(document.readiness.ready).toBe(true);
+      // The form only shows the enabled size, but it sends back the whole price map it was given.
+      await updateProduct({ db: fx.db }, productActor(), ctx(), perfume.id, {
+        expectedUpdatedAt: document.updatedAt,
+        nameFa: document.nameFa,
+        nameEn: "Renamed",
+        descriptionFa: document.descriptionFa,
+        descriptionEn: document.descriptionEn,
+        slug: document.slug,
+        brandId: document.brandId,
+        noteIds: document.noteIds,
+        occasionIds: document.occasionIds,
+        gender: document.gender,
+        temperature: document.temperature,
+        detailRows: document.detailRows,
+        prices: document.prices,
+        images: document.images.map(({ mediaObjectId, altFa, altEn }) => ({ mediaObjectId, altFa, altEn })),
+        primaryMediaObjectId: document.primaryMediaObjectId,
+      });
+      const prices = await fx.q("SELECT bottle_size_id, price_toman FROM perfume_size_prices WHERE perfume_id = $1 ORDER BY price_toman", [perfume.id]);
+      expect(prices.map((p) => [p.bottle_size_id, Number(p.price_toman)])).toEqual([[dropped, 70_000], [kept, 100_000]]);
     });
   });
 });

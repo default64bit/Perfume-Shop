@@ -338,6 +338,8 @@ export async function updateProduct(deps: ProductDeps, actor: AdminActor, contex
       const changed = changedSections(stored, input);
       assertMaySave(actor, changed, "update");
       if (changed.length === 0) return { result: undefined, audit: null };
+      // A published perfume must keep a price for every enabled size: take the sizes shared before the writes and the final check.
+      if (record.status === "published") await documents.lockBottleSizesShared(tx);
 
       if (changed.includes("classification")) await assertReferencesExist(tx, input);
       const slug = changed.includes("basics") ? await resolveSlug(tx, input, record) : record.slug;
@@ -425,6 +427,8 @@ async function transition(
  * same transaction (the staging copies are deleted after the commit).
  */
 async function promoteDraftImages(tx: Tx, deps: ProductDeps, actor: AdminActor, record: documents.PerfumeRecord): Promise<Promotion[]> {
+  // Before the readiness check reads the enabled sizes (see `lockBottleSizesShared`).
+  await documents.lockBottleSizesShared(tx);
   const stored = await buildDocument(tx, record, actor, deps.mediaBaseUrl ?? "");
   if (!stored.readiness.ready) throw publicationInvalid(stored.readiness.missing, stored.readiness.fieldErrors);
   const promotions: Promotion[] = [];

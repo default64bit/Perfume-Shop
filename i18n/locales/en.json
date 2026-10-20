@@ -414,7 +414,25 @@
       },
       "toast": {
         "created": "Bottle size created.",
-        "saveFailed": "The bottle size could not be saved. Try again."
+        "saveFailed": "The bottle size could not be saved. Try again.",
+        "enabled": "{size} enabled.",
+        "disabled": "{size} disabled.",
+        "changed": "This size was changed in the meantime. The list has been refreshed.",
+        "enableFailed": "The size could not be enabled. Try again.",
+        "disableFailed": "The size could not be disabled. Try again."
+      },
+      "actions": {
+        "open": "Actions for {size}",
+        "enable": "Enable",
+        "disable": "Disable",
+        "enableBlocked": "{count} published perfume still needs a price | {count} published perfumes still need a price"
+      },
+      "disableDialog": {
+        "title": "Disable {size}?",
+        "effects": "Shoppers can no longer add this size or check it out. Carts that already hold it keep the line with a warning until it is removed. Orders awaiting payment and all order history stay as they are, and you can enable the size again later.",
+        "lastEnabled": "This is the last enabled size. Until a size is enabled again, shoppers cannot buy anything.",
+        "cancel": "Cancel",
+        "confirm": "Disable size"
       }
     },
     "media": {

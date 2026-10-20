@@ -43,6 +43,8 @@ const ENDPOINTS: Endpoint[] = [
   { file: "occasions/[id].delete.ts", method: "DELETE", url: `/occasions/${ID}`, allowed: [OCCASIONS] },
   { file: "bottle-sizes/index.get.ts", method: "GET", url: "/bottle-sizes", allowed: [SIZES] },
   { file: "bottle-sizes/index.post.ts", method: "POST", url: "/bottle-sizes", allowed: [SIZES] },
+  { file: "bottle-sizes/[id]/enable.post.ts", method: "POST", url: `/bottle-sizes/${ID}/enable`, allowed: [SIZES] },
+  { file: "bottle-sizes/[id]/disable.post.ts", method: "POST", url: `/bottle-sizes/${ID}/disable`, allowed: [SIZES] },
   { file: "options/brands.get.ts", method: "GET", url: "/options/brands", allowed: ["view-products", "create-products", "edit-products", BRANDS] },
   { file: "options/scent-notes.get.ts", method: "GET", url: "/options/scent-notes", allowed: ["view-products", "create-products", "edit-products", NOTES] },
   { file: "options/occasions.get.ts", method: "GET", url: "/options/occasions", allowed: ["view-products", "create-products", "edit-products", OCCASIONS] },

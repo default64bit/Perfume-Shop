@@ -13,6 +13,25 @@ const PHONE = "+989125550191";
 const SIZE_ML = 900 + Math.floor(Math.random() * 99); // 900..998: never one of the seeded sizes
 let admin: AdminAccount;
 let pool: pg.Pool;
+const created = { perfumes: [] as string[], brands: [] as string[] };
+
+/** A published perfume with no prices at all: the kind that keeps a staged size from being enabled. */
+async function seedPublishedPerfume(): Promise<string> {
+  const stamp = `${Date.now()}${Math.floor(Math.random() * 1000)}`;
+  const brandId = (await pool.query("INSERT INTO brands (name_en, search_text) VALUES ($1, $2) RETURNING id", [`E2E Size Brand ${stamp}`, `e2e size brand ${stamp}`])).rows[0].id as string;
+  created.brands.push(brandId);
+  const perfumeId = (
+    await pool.query(
+      "INSERT INTO perfumes (brand_id, name_fa, name_en, description_fa, description_en, gender, temperature, availability, search_text) VALUES ($1,'آزمون','E2E Sized','d','d','both','warm','unavailable',$2) RETURNING id",
+      [brandId, `e2e sized ${stamp}`],
+    )
+  ).rows[0].id as string;
+  created.perfumes.push(perfumeId);
+  const slug = `e2e-sized-${stamp}`;
+  await pool.query("INSERT INTO perfume_slugs (perfume_id, slug) VALUES ($1,$2)", [perfumeId, slug]);
+  await pool.query("UPDATE perfumes SET slug = $2, status = 'published', published_at = now() WHERE id = $1", [perfumeId, slug]);
+  return perfumeId;
+}
 
 test.beforeAll(async () => {
   admin = await createAdminAccount(PHONE, { permissions: ["manage-bottle-sizes"] });
@@ -20,6 +39,14 @@ test.beforeAll(async () => {
   await pool.query("DELETE FROM bottle_sizes WHERE size_ml = $1", [SIZE_ML]);
 });
 test.afterAll(async () => {
+  if (created.perfumes.length) {
+    await pool.query("DELETE FROM perfume_size_prices WHERE perfume_id = ANY($1)", [created.perfumes]);
+    // The perfume and its slug row reference each other (RESTRICT): back to a slugless draft first, then both can go.
+    await pool.query("UPDATE perfumes SET status = 'draft', published_at = NULL, slug = NULL WHERE id = ANY($1)", [created.perfumes]);
+    await pool.query("DELETE FROM perfume_slugs WHERE perfume_id = ANY($1)", [created.perfumes]);
+    await pool.query("DELETE FROM perfumes WHERE id = ANY($1)", [created.perfumes]);
+  }
+  if (created.brands.length) await pool.query("DELETE FROM brands WHERE id = ANY($1)", [created.brands]);
   await pool?.query("DELETE FROM bottle_sizes WHERE size_ml = $1", [SIZE_ML]);
   await pool?.end();
   await admin?.cleanup();
@@ -55,6 +82,40 @@ test("an admin sees the sizes, stages a new disabled one, and is refused a dupli
   await gotoHydrated(page, "/en/admin/bottle-sizes?page=9");
   await expect(page).not.toHaveURL(/page=/);
   await expect(page.locator("tbody tr").first()).toBeVisible();
+});
+
+test("Enable waits for a price on every published perfume; Disable asks first and keeps the size listed", async ({ page }) => {
+  const row = page.locator("tbody tr").filter({ hasText: `${SIZE_ML} ml` });
+  const perfumeId = await seedPublishedPerfume();
+  await admin.signIn(page);
+  await gotoHydrated(page, "/en/admin/bottle-sizes");
+  await expect(row).toContainText("0 of 1 published perfumes priced");
+
+  // Blocked: the item is disabled and says why.
+  await page.getByRole("button", { name: `Actions for ${SIZE_ML} ml` }).click();
+  const blocked = page.getByRole("menuitem", { name: "Enable" });
+  await expect(blocked).toHaveAttribute("data-disabled", "");
+  await expect(blocked).toHaveAttribute("aria-description", "1 published perfume still needs a price");
+  await page.keyboard.press("Escape");
+
+  // Priced: Enable goes through and the row turns Enabled.
+  const sizeId = (await pool.query("SELECT id FROM bottle_sizes WHERE size_ml = $1", [SIZE_ML])).rows[0].id as string;
+  await pool.query("INSERT INTO perfume_size_prices (perfume_id, bottle_size_id, price_toman) VALUES ($1,$2,1500000)", [perfumeId, sizeId]);
+  await gotoHydrated(page, "/en/admin/bottle-sizes", { fresh: true });
+  await page.getByRole("button", { name: `Actions for ${SIZE_ML} ml` }).click();
+  await page.getByRole("menuitem", { name: "Enable" }).click();
+  await expect(row).toContainText("Enabled");
+  await expect(row).toContainText("Priced on 1 perfume");
+
+  // Disable asks first (other sizes stay enabled, so no last-size warning), then the row is Disabled again.
+  await page.getByRole("button", { name: `Actions for ${SIZE_ML} ml` }).click();
+  await page.getByRole("menuitem", { name: "Disable" }).click();
+  const confirmation = page.getByRole("alertdialog");
+  await expect(confirmation).toContainText(`Disable ${SIZE_ML} ml?`);
+  await expect(confirmation).not.toContainText("last enabled size");
+  await confirmation.getByRole("button", { name: "Disable size" }).click();
+  await expect(row).toContainText("Disabled");
+  await expect(row).toContainText("1 of 1 published perfumes priced");
 });
 
 test("the Persian page uses Persian digits and the Persian unit", async ({ page }) => {

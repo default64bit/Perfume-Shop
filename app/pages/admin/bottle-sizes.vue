@@ -2,6 +2,8 @@
 import { IconPlus } from "@tabler/icons-vue";
 import { h } from "vue";
 import type { ColumnDef } from "@tanstack/vue-table";
+import { toast } from "vue-sonner";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, type DataTableFeatures } from "@/components/ui/data-table";
@@ -9,9 +11,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import AdminEmptyState from "~/components/admin/AdminEmptyState.vue";
 import BottleSizeFormDialog from "~/components/admin/BottleSizeFormDialog.vue";
-import { useAdminBottleSizesList } from "~/composables/admin/useAdminBottleSizes";
+import BottleSizeRowActions from "~/components/admin/BottleSizeRowActions.vue";
+import { useAdminBottleSizesList, useBottleSizeMutations } from "~/composables/admin/useAdminBottleSizes";
 import { ADMIN_PAGE_SIZE } from "~~/shared/schemas/admin-list";
 import type { AdminBottleSizeRow } from "~~/shared/schemas/admin-bottle-sizes";
+import { parseApiError, parseMissingCount } from "~~/shared/utils/api-error-client";
 import { formatDate } from "~~/shared/utils/format-date";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
 
@@ -68,9 +72,53 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminBottleSizeRow>[]>(() 
   },
   { id: "coverage", header: t("admin.bottleSizes.columns.coverage"), cell: ({ row }) => coverageCell(row.original) },
   { id: "updated", header: t("admin.bottleSizes.columns.updated"), cell: ({ row }) => formatDate(row.original.updatedAt, digitLocale.value) },
+  {
+    id: "actions",
+    header: t("admin.bottleSizes.columns.actions"),
+    cell: ({ row }) => h(BottleSizeRowActions, { size: row.original, onEnable: () => enableSize(row.original), onDisable: () => askDisable(row.original) }),
+  },
 ]);
 
 const formOpen = ref(false);
+
+const { enable, disable } = useBottleSizeMutations();
+const sizeName = (size: AdminBottleSizeRow) => t("admin.bottleSizes.sizeLabel", { ml: digits(size.sizeMl) });
+// The server decides: a refusal (published perfumes still unpriced, or the size changed under us) is explained, and the list refreshes.
+async function enableSize(size: AdminBottleSizeRow) {
+  try {
+    await enable.mutateAsync(size.id);
+    toast.success(t("admin.bottleSizes.toast.enabled", { size: sizeName(size) }));
+  } catch (error) {
+    const parsed = parseApiError(error);
+    const missing = parseMissingCount(error);
+    if (parsed.code === "prices_incomplete") toast.error(t("admin.bottleSizes.actions.enableBlocked", { count: digits(missing ?? 0) }, missing ?? 0));
+    else if (parsed.code === "invalid_transition") toast.error(t("admin.bottleSizes.toast.changed"));
+    else if (parsed.status !== 401 && parsed.status !== 403) toast.error(t("admin.bottleSizes.toast.enableFailed"));
+  }
+}
+
+// `disabling` outlives the dialog's closing: the confirm button closes the dialog before its click handler runs.
+const disabling = ref<AdminBottleSizeRow | null>(null);
+const disableOpen = ref(false);
+const askDisable = (size: AdminBottleSizeRow) => {
+  disabling.value = size;
+  disableOpen.value = true;
+};
+const isLastEnabled = computed(() => (list.data.value?.enabledCount ?? 0) <= 1);
+async function confirmDisable() {
+  const size = disabling.value;
+  if (!size) return;
+  try {
+    await disable.mutateAsync(size.id);
+    toast.success(t("admin.bottleSizes.toast.disabled", { size: sizeName(size) }));
+  } catch (error) {
+    const parsed = parseApiError(error);
+    if (parsed.code === "invalid_transition") toast.error(t("admin.bottleSizes.toast.changed"));
+    else if (parsed.status !== 401 && parsed.status !== 403) toast.error(t("admin.bottleSizes.toast.disableFailed"));
+  } finally {
+    disabling.value = null;
+  }
+}
 </script>
 
 <template>
@@ -105,5 +153,21 @@ const formOpen = ref(false);
     </div>
 
     <BottleSizeFormDialog v-model:open="formOpen" />
+
+    <AlertDialog v-model:open="disableOpen">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{{ t("admin.bottleSizes.disableDialog.title", { size: disabling ? sizeName(disabling) : "" }) }}</AlertDialogTitle>
+          <AlertDialogDescription as="div" class="grid gap-2">
+            <p>{{ t("admin.bottleSizes.disableDialog.effects") }}</p>
+            <p v-if="isLastEnabled" class="text-destructive font-medium" data-slot="last-enabled-warning">{{ t("admin.bottleSizes.disableDialog.lastEnabled") }}</p>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{{ t("admin.bottleSizes.disableDialog.cancel") }}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" @click="confirmDisable">{{ t("admin.bottleSizes.disableDialog.confirm") }}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </div>
 </template>

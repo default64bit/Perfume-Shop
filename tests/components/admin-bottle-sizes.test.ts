@@ -35,7 +35,7 @@ registerEndpoint("/api/v1/admin/bottle-sizes", {
     const query = getQuery(event);
     requests.push({ method: "GET", url: event.path, query });
     if (listStatus !== 200) throw createError({ statusCode: listStatus, data: { code: "internal-error" } });
-    return { items: rows, total: rows.length, page: Number(query.page ?? 1), pageSize: 20 };
+    return { items: rows, total: rows.length, enabledCount: rows.filter((row) => row.enabled).length, page: Number(query.page ?? 1), pageSize: 20 };
   },
 });
 registerEndpoint("/api/v1/admin/bottle-sizes", {
@@ -49,6 +49,18 @@ registerEndpoint("/api/v1/admin/bottle-sizes", {
     return created;
   },
 });
+
+for (const action of ["enable", "disable"] as const) {
+  registerEndpoint(`/api/v1/admin/bottle-sizes/0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61/${action}`, {
+    method: "POST",
+    handler: (event) => {
+      requests.push({ method: "POST", url: event.path });
+      if (writeError) throw createError({ statusCode: writeError.status, data: writeError.data });
+      rows = rows.map((row) => (row.id === "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61" ? { ...row, enabled: action === "enable" } : row));
+      return rows.find((row) => row.id === "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61");
+    },
+  });
+}
 
 const settle = async () => {
   await flushPromises();
@@ -225,6 +237,89 @@ describe("Bottle sizes page (en)", () => {
     byText("button", "Create size")!.click();
     await settle();
     expect(wrapper.text()).toContain("15 ml");
+  });
+});
+
+describe("Bottle sizes page: enable and disable", () => {
+  const OTHER = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a62";
+  const openMenu = async (wrapper: Awaited<ReturnType<typeof mount>>, index = 0) => {
+    await wrapper.findAll("button[aria-haspopup=menu]")[index]!.trigger("keydown", { key: "Enter" });
+    await settle();
+  };
+  const menuItem = (text: string) => byText('[role="menuitem"]', text);
+
+  it("offers only Disable on an enabled size, and asks before disabling it", async () => {
+    rows = [size({ sizeMl: 50, enabled: true }), size({ id: OTHER, sizeMl: 100, enabled: true })];
+    const wrapper = await mount(BottleSizesPage);
+    await openMenu(wrapper);
+    expect(menuItem("Enable")).toBeUndefined();
+    menuItem("Disable")!.click();
+    await settle();
+    const confirmation = dialog()!;
+    expect(confirmation.textContent).toContain("Disable 50 ml?");
+    expect(confirmation.textContent).toContain("Orders awaiting payment and all order history stay as they are");
+    expect(confirmation.querySelector('[data-slot="last-enabled-warning"]')).toBeNull();
+    expect(requests.filter((r) => r.method === "POST")).toHaveLength(0);
+    byText('[role="alertdialog"] button', "Disable size")!.click();
+    await settle();
+    expect(requests.filter((r) => r.method === "POST").map((r) => r.url)).toEqual([expect.stringMatching(/4a61\/disable$/)]);
+    expect(toastSuccess).toHaveBeenCalledWith("50 ml disabled.");
+    expect(wrapper.find("tbody tr").text()).toContain("Disabled");
+  });
+
+  it("warns that shoppers cannot buy anything when the last enabled size is being disabled", async () => {
+    rows = [size({ sizeMl: 50, enabled: true }), size({ id: OTHER, sizeMl: 100, enabled: false })];
+    const wrapper = await mount(BottleSizesPage);
+    await openMenu(wrapper);
+    menuItem("Disable")!.click();
+    await settle();
+    expect(dialog()?.querySelector('[data-slot="last-enabled-warning"]')?.textContent).toContain("shoppers cannot buy anything");
+    byText('[role="alertdialog"] button', "Disable size")!.click();
+    await settle();
+    expect(toastSuccess).toHaveBeenCalledWith("50 ml disabled.");
+  });
+
+  it("explains why Enable is disabled while published perfumes lack the price", async () => {
+    rows = [size({ enabled: false, coverage: { publishedTotal: 5, publishedPriced: 3, draftMissing: 0, archivedMissing: 0 } })];
+    const wrapper = await mount(BottleSizesPage);
+    await openMenu(wrapper);
+    const enableItem = menuItem("Enable")!;
+    expect(enableItem.getAttribute("data-disabled")).not.toBeNull();
+    expect(enableItem.getAttribute("aria-description")).toBe("2 published perfumes still need a price");
+    enableItem.click();
+    await settle();
+    expect(requests.filter((r) => r.method === "POST")).toHaveLength(0);
+  });
+
+  it("enables a size with every published perfume priced, and shows it as Enabled", async () => {
+    rows = [size({ sizeMl: 15, enabled: false, coverage: { publishedTotal: 5, publishedPriced: 5, draftMissing: 2, archivedMissing: 0 } })];
+    const wrapper = await mount(BottleSizesPage);
+    await openMenu(wrapper);
+    menuItem("Enable")!.click();
+    await settle();
+    expect(requests.filter((r) => r.method === "POST").map((r) => r.url)).toEqual([expect.stringMatching(/4a61\/enable$/)]);
+    expect(toastSuccess).toHaveBeenCalledWith("15 ml enabled.");
+    expect(wrapper.find("tbody tr").text()).toContain("Enabled");
+  });
+
+  it("tells the admin when the server still refuses to enable", async () => {
+    rows = [size({ enabled: false })];
+    writeError = { status: 422, data: { code: "prices_incomplete", missingCount: 3 } };
+    const wrapper = await mount(BottleSizesPage);
+    await openMenu(wrapper);
+    menuItem("Enable")!.click();
+    await settle();
+    expect(toastError).toHaveBeenCalledWith("3 published perfumes still need a price");
+  });
+
+  it("says the size changed when the server answers invalid_transition", async () => {
+    rows = [size({ enabled: false })];
+    writeError = { status: 409, data: { code: "invalid_transition" } };
+    const wrapper = await mount(BottleSizesPage);
+    await openMenu(wrapper);
+    menuItem("Enable")!.click();
+    await settle();
+    expect(toastError).toHaveBeenCalledWith("This size was changed in the meantime. The list has been refreshed.");
   });
 });
 

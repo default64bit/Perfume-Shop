@@ -154,6 +154,15 @@ export async function loadImages(db: Executor, perfumeId: string) {
     .orderBy(asc(perfumeImages.position), asc(perfumeImages.id));
 }
 
+/**
+ * Share-locks every bottle size until the transaction ends. A publish (or a save of a published
+ * perfume) takes it before it reads the enabled sizes, and enabling a size takes the row `FOR UPDATE`:
+ * so the two never interleave, and a published perfume cannot end up without a price for an enabled size.
+ */
+export async function lockBottleSizesShared(db: Executor): Promise<void> {
+  await db.select({ id: bottleSizes.id }).from(bottleSizes).for("share");
+}
+
 export async function loadEnabledSizes(db: Executor): Promise<{ id: string; sizeMl: number }[]> {
   return db.select({ id: bottleSizes.id, sizeMl: bottleSizes.sizeMl }).from(bottleSizes).where(eq(bottleSizes.enabled, true)).orderBy(asc(bottleSizes.sizeMl));
 }

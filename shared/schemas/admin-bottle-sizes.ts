@@ -63,6 +63,8 @@ export interface AdminBottleSizeRow {
 export interface AdminBottleSizeList {
   items: AdminBottleSizeRow[];
   total: number;
+  /** Enabled sizes in all (not just this page): the Disable dialog warns when it is the last one. */
+  enabledCount: number;
   page: number;
   pageSize: number;
 }

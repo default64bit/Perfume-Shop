@@ -1,6 +1,6 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, notExists, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
-import { bottleSizes } from "../database/schema";
+import { bottleSizes, perfumes, perfumeSizePrices } from "../database/schema";
 import type { BottleSizeCoverage } from "../../shared/schemas/admin-bottle-sizes";
 
 export interface BottleSizeRecord {
@@ -58,14 +58,33 @@ const toRecord = (row: SelectRow): BottleSizeRecord => ({
 export async function listBottleSizes(db: Executor, query: { offset: number; limit: number }) {
   const [rows, [counted]] = await Promise.all([
     db.select(columns).from(bottleSizes).orderBy(asc(bottleSizes.sizeMl)).limit(query.limit).offset(query.offset),
-    db.select({ total: sql<number>`count(*)::int` }).from(bottleSizes),
+    db.select({ total: sql<number>`count(*)::int`, enabled: sql<number>`(count(*) FILTER (WHERE ${bottleSizes.enabled}))::int` }).from(bottleSizes),
   ]);
-  return { rows: (rows as SelectRow[]).map(toRecord), total: counted?.total ?? 0 };
+  return { rows: (rows as SelectRow[]).map(toRecord), total: counted?.total ?? 0, enabledCount: counted?.enabled ?? 0 };
 }
 
 export async function findBottleSize(db: Executor, id: string): Promise<BottleSizeRecord | undefined> {
   const [row] = await db.select(columns).from(bottleSizes).where(eq(bottleSizes.id, id));
   return row ? toRecord(row as SelectRow) : undefined;
+}
+
+/** Row-locks the size (waits for a publish that holds the sizes shared) and returns its flag, or undefined when it does not exist. */
+export async function lockBottleSize(db: Executor, id: string): Promise<{ id: string; sizeMl: number; enabled: boolean } | undefined> {
+  const [row] = await db.select({ id: bottleSizes.id, sizeMl: bottleSizes.sizeMl, enabled: bottleSizes.enabled }).from(bottleSizes).where(eq(bottleSizes.id, id)).for("update");
+  return row;
+}
+
+/** Published perfumes (available or not) that have no price for the size: the ones that keep it from being enabled. */
+export async function countPublishedWithoutPrice(db: Executor, sizeId: string): Promise<number> {
+  const [row] = await db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(perfumes)
+    .where(and(eq(perfumes.status, "published"), notExists(db.select({ one: sql`1` }).from(perfumeSizePrices).where(and(eq(perfumeSizePrices.perfumeId, perfumes.id), eq(perfumeSizePrices.bottleSizeId, sizeId))))));
+  return row?.total ?? 0;
+}
+
+export async function setBottleSizeEnabled(db: Executor, id: string, enabled: boolean): Promise<void> {
+  await db.update(bottleSizes).set({ enabled }).where(eq(bottleSizes.id, id));
 }
 
 /** Stages a size: a new row is always disabled. */
