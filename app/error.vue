@@ -20,7 +20,12 @@ const kind = computed(() => (isNotFound.value ? "notFound" : "generic"));
     <NuxtLayout name="default">
       <section class="grid min-h-[60dvh] place-items-center p-6 text-center">
         <div class="flex max-w-md flex-col items-center gap-4">
-          <p class="text-shop-muted text-sm" dir="ltr">{{ error.statusCode }}</p>
+          <div class="bg-shop-surface rounded-shop-pill p-4">
+            <img src="/images/404.png" alt="404" class="size-44" />
+          </div>
+          <p class="text-shop-muted text-sm" dir="ltr">
+            {{ error.statusCode }}
+          </p>
           <h1 class="text-2xl font-semibold">{{ t(`error.${kind}.title`) }}</h1>
           <p class="text-shop-muted">{{ t(`error.${kind}.description`) }}</p>
           <NuxtLink

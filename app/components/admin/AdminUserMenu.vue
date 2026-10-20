@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { IconUser } from "@tabler/icons-vue";
 import { toast } from "vue-sonner";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { localizedPath } from "~~/shared/utils/locale-path";
 
@@ -11,7 +10,6 @@ const signOut = useSignOut();
 
 const home = computed(() => localizedPath("/", locale.value === "en" ? "en" : "fa"));
 const name = computed(() => [user.value?.givenName, user.value?.familyName].filter(Boolean).join(" ").trim() || t("admin.shell.userFallback"));
-const initial = computed(() => user.value?.givenName?.trim().charAt(0) || null);
 
 // Leaving the admin is always a full page load (surface isolation), never a client navigation.
 const backToShop = () => navigateTo(home.value, { external: true });
@@ -38,10 +36,7 @@ async function onSignOut() {
     <DropdownMenuTrigger as-child>
       <button type="button" :aria-label="t('admin.shell.userMenu')" class="focus-visible:ring-ring rounded-full outline-none focus-visible:ring-2">
         <Avatar class="size-8">
-          <AvatarFallback>
-            <span v-if="initial">{{ initial }}</span>
-            <IconUser v-else aria-hidden="true" :size="16" />
-          </AvatarFallback>
+          <AvatarImage src="/images/admin-avatar-default.webp" alt="" width="64" height="64" />
         </Avatar>
       </button>
     </DropdownMenuTrigger>
