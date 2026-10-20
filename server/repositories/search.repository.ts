@@ -9,6 +9,7 @@ import {
   perfumes,
   scentNotes,
 } from "../database/schema";
+import type { CategoryMatch } from "../../shared/utils/catalog-categories";
 import type { TaxonomyRow } from "./catalog-menu.repository";
 
 /** `%q%` with the LIKE metacharacters escaped, so a query is always matched literally. */
@@ -20,22 +21,12 @@ export interface PerfumeCandidate {
   nameEn: string | null;
 }
 
-export interface CategoryMatch {
-  genders: ("women" | "men" | "both")[];
-  temperatures: ("cold" | "warm")[];
-}
-
 /**
- * Published perfumes whose own searchable text, brand, scent note or occasion contains the query, or
- * whose category (gender / temperature) the caller matched. Newest first, then slug; the caller
- * re-ranks a bounded window.
+ * The search predicate shared by the landing suggestions and the shop results: the perfume's own
+ * searchable text, its brand, a scent note or an occasion contains the query, or the caller matched
+ * its category (gender / temperature).
  */
-export async function matchingPerfumes(
-  db: Executor,
-  pattern: string,
-  category: CategoryMatch,
-  limit: number,
-): Promise<PerfumeCandidate[]> {
+export function perfumeSearchCondition(db: Executor, pattern: string, category: CategoryMatch): SQL {
   const viaBrand = exists(
     db.select({ one: sql`1` }).from(brands).where(and(eq(brands.id, perfumes.brandId), like(brands.searchText, pattern))),
   );
@@ -56,11 +47,23 @@ export async function matchingPerfumes(
   const matches: SQL[] = [like(perfumes.searchText, pattern), viaBrand, viaNote, viaOccasion];
   if (category.genders.length) matches.push(inArray(perfumes.gender, category.genders));
   if (category.temperatures.length) matches.push(inArray(perfumes.temperature, category.temperatures));
+  return or(...matches)!;
+}
 
+/**
+ * Published perfumes matching the search predicate. Newest first, then slug; the caller re-ranks a
+ * bounded window.
+ */
+export async function matchingPerfumes(
+  db: Executor,
+  pattern: string,
+  category: CategoryMatch,
+  limit: number,
+): Promise<PerfumeCandidate[]> {
   return db
     .select({ id: perfumes.id, nameFa: perfumes.nameFa, nameEn: perfumes.nameEn })
     .from(perfumes)
-    .where(and(eq(perfumes.status, "published"), or(...matches)))
+    .where(and(eq(perfumes.status, "published"), perfumeSearchCondition(db, pattern, category)))
     .orderBy(desc(perfumes.publishedAt), asc(perfumes.slug))
     .limit(limit);
 }

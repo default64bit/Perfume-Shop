@@ -1,29 +1,10 @@
 import type { Db } from "../database/types";
 import { SUGGESTION_LIMITS, type SearchSuggestions } from "../../shared/schemas/search-suggestions";
+import { categoryMatchFor } from "../../shared/utils/catalog-categories";
 import { normalizeSearchText } from "../../shared/utils/search-normalize";
 import * as repository from "../repositories/search.repository";
 import { faName, taxonomyEntry } from "./catalog-notes";
 import { perfumeCards } from "./perfume-cards";
-
-// Category names (landing search matches them like labels). A query matches a category when it is a
-// prefix of one of its Persian or English names, so "men" never matches "women".
-const CATEGORY_NAMES = [
-  { names: ["women", "زنانه"], genders: ["women", "both"] as const, temperatures: [] as const },
-  { names: ["men", "مردانه"], genders: ["men", "both"] as const, temperatures: [] as const },
-  { names: ["cold", "سرد"], genders: [] as const, temperatures: ["cold"] as const },
-  { names: ["warm", "گرم"], genders: [] as const, temperatures: ["warm"] as const },
-];
-
-function categoryMatch(query: string): repository.CategoryMatch {
-  const genders = new Set<"women" | "men" | "both">();
-  const temperatures = new Set<"cold" | "warm">();
-  for (const category of CATEGORY_NAMES) {
-    if (!category.names.some((name) => normalizeSearchText(name).startsWith(query))) continue;
-    category.genders.forEach((g) => genders.add(g));
-    category.temperatures.forEach((t) => temperatures.add(t));
-  }
-  return { genders: [...genders], temperatures: [...temperatures] };
-}
 
 // A bounded window of the newest matches is re-ranked so name-prefix matches come first.
 const CANDIDATE_WINDOW = 40;
@@ -50,7 +31,7 @@ export async function buildSearchSuggestions({ db, q, mediaBaseUrl }: SearchSugg
   const pattern = repository.containsPattern(query);
 
   const [candidates, brandRows, noteRows] = await Promise.all([
-    repository.matchingPerfumes(db, pattern, categoryMatch(query), CANDIDATE_WINDOW),
+    repository.matchingPerfumes(db, pattern, categoryMatchFor(query), CANDIDATE_WINDOW),
     repository.matchingBrands(db, pattern, SUGGESTION_LIMITS.entries * 2),
     repository.matchingNotes(db, pattern, SUGGESTION_LIMITS.entries * 2),
   ]);
