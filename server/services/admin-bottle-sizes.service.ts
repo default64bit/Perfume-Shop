@@ -1,8 +1,19 @@
 import type { Db } from "../database/types";
 import { ADMIN_PAGE_SIZE, pageOffset } from "../../shared/schemas/admin-list";
-import { bottleSizeListQuerySchema, type AdminBottleSizeList, type AdminBottleSizeRow, type BottleSizeInput, type BottleSizeListQuery } from "../../shared/schemas/admin-bottle-sizes";
+import {
+  bottleSizeListQuerySchema,
+  bottleSizePricesQuerySchema,
+  type AdminBottleSizeList,
+  type AdminBottleSizePricePanel,
+  type AdminBottleSizeRow,
+  type BottleSizeInput,
+  type BottleSizeListQuery,
+  type BottleSizePricesBody,
+  type BottleSizePricesQuery,
+  type BottleSizePricesSaved,
+} from "../../shared/schemas/admin-bottle-sizes";
 import * as repository from "../repositories/admin-bottle-sizes.repository";
-import { DomainError, duplicateSize, inUse, invalidTransition, pricesIncomplete } from "../utils/domain-errors";
+import { DomainError, duplicateSize, inUse, invalidTransition, pricesIncomplete, validationFailed } from "../utils/domain-errors";
 import { auditedTransaction, type AuditContext } from "./admin-audit.service";
 
 export interface BottleSizeDeps {
@@ -105,4 +116,46 @@ export async function deleteBottleSize({ db }: BottleSizeDeps, context: AuditCon
     if (pgCode(error) === "23503") throw inUse();
     throw error;
   }
+}
+
+/**
+ * The price panel's data for a disabled size: its coverage and one page of perfumes (those with no
+ * price, or all of them). An enabled size has no panel: its prices change per perfume in the product form.
+ */
+export async function getBottleSizePricePanel({ db }: BottleSizeDeps, id: string, query: BottleSizePricesQuery): Promise<AdminBottleSizePricePanel> {
+  const { scope, page } = bottleSizePricesQuerySchema.parse(query);
+  const size = await repository.findBottleSize(db, id);
+  if (!size) throw notFound();
+  if (size.enabled) throw invalidTransition();
+  const { items, total } = await repository.listPerfumePrices(db, id, { scope, offset: pageOffset(page), limit: ADMIN_PAGE_SIZE });
+  return { size: { id: size.id, sizeMl: size.sizeMl, enabled: size.enabled }, coverage: size.coverage, items, total, page, pageSize: ADMIN_PAGE_SIZE };
+}
+
+/**
+ * Saves prices for a disabled size across perfumes (any status). Only prices that change are written;
+ * those perfumes get a new `updated_at`, so a product form opened earlier fails with `stale_version`
+ * instead of silently deleting the price it did not know about. The size row is share-locked, so an
+ * enable cannot interleave: it waits for the save (and then counts the new prices), and a save that
+ * comes after an enable is refused.
+ */
+export async function saveBottleSizePrices({ db }: BottleSizeDeps, context: AuditContext, id: string, input: BottleSizePricesBody): Promise<BottleSizePricesSaved> {
+  return auditedTransaction(db, context, async (tx) => {
+    const size = await repository.lockBottleSizeShared(tx, id);
+    if (!size) throw notFound();
+    if (size.enabled) throw invalidTransition();
+    const entries = Object.entries(input.prices).map(([perfumeId, price]) => ({ perfumeId, price }));
+    const known = await repository.existingPerfumeIds(tx, entries.map((entry) => entry.perfumeId));
+    const unknown = entries.filter((entry) => !known.has(entry.perfumeId));
+    if (unknown.length > 0) throw validationFailed(Object.fromEntries(unknown.map((entry) => [`prices.${entry.perfumeId}`, ["not_found"]])));
+    const stored = await repository.storedPrices(tx, id, entries.map((entry) => entry.perfumeId));
+    const changed = entries.filter((entry) => stored.get(entry.perfumeId) !== entry.price);
+    if (changed.length === 0) return { result: { updated: 0 }, audit: null };
+    await repository.upsertPrices(tx, id, changed);
+    await repository.touchPerfumes(tx, changed.map((entry) => entry.perfumeId), new Date());
+    const changes = Object.fromEntries(changed.map((entry) => [entry.perfumeId, { from: stored.get(entry.perfumeId) ?? null, to: entry.price }]));
+    return {
+      result: { updated: changed.length },
+      audit: { action: "bottle-size.prices", entityType: "bottle_size", entityId: id, changeSummary: { sizeMl: size.sizeMl, count: changed.length, changes } },
+    };
+  });
 }

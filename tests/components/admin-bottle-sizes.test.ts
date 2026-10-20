@@ -4,7 +4,7 @@ import { createError, getQuery, readBody } from "h3";
 import { flushPromises } from "@vue/test-utils";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import BottleSizeFormDialog from "~/components/admin/BottleSizeFormDialog.vue";
-import BottleSizesPage from "~/pages/admin/bottle-sizes.vue";
+import BottleSizesPage from "~/pages/admin/bottle-sizes/index.vue";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { AdminBottleSizeRow } from "~~/shared/schemas/admin-bottle-sizes";
 

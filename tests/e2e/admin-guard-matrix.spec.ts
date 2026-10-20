@@ -44,6 +44,9 @@ const ENDPOINTS: Endpoint[] = [
   { file: "bottle-sizes/index.get.ts", method: "GET", url: "/bottle-sizes", allowed: [SIZES] },
   { file: "bottle-sizes/index.post.ts", method: "POST", url: "/bottle-sizes", allowed: [SIZES] },
   { file: "bottle-sizes/[id].delete.ts", method: "DELETE", url: `/bottle-sizes/${ID}`, allowed: [SIZES] },
+  // The two price endpoints need both keys, so no single permission qualifies (see the both-keys test below).
+  { file: "bottle-sizes/[id]/prices.get.ts", method: "GET", url: `/bottle-sizes/${ID}/prices`, allowed: [] },
+  { file: "bottle-sizes/[id]/prices.put.ts", method: "PUT", url: `/bottle-sizes/${ID}/prices`, allowed: [] },
   { file: "bottle-sizes/[id]/enable.post.ts", method: "POST", url: `/bottle-sizes/${ID}/enable`, allowed: [SIZES] },
   { file: "bottle-sizes/[id]/disable.post.ts", method: "POST", url: `/bottle-sizes/${ID}/disable`, allowed: [SIZES] },
   { file: "options/brands.get.ts", method: "GET", url: "/options/brands", allowed: ["view-products", "create-products", "edit-products", BRANDS] },
@@ -128,3 +131,20 @@ for (const permission of HOLDERS) {
     expect(wrong).toEqual([]);
   });
 }
+
+test("the price panel endpoints need both manage-bottle-sizes and manage-product-prices", async ({ page }) => {
+  const both = await createAdminAccount("+989125550213", { permissions: ["manage-bottle-sizes", "manage-product-prices"] });
+  try {
+    await both.signIn(page);
+    await gotoHydrated(page, "/en");
+    // A key-holder gets past the guard and reaches the lookup: the unknown size answers 404, never 403.
+    const result = await page.evaluate(async (id) => {
+      const call = async (method: string, body?: unknown) =>
+        (await fetch(`/api/v1/admin/bottle-sizes/${id}/prices`, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined })).status;
+      return { get: await call("GET"), put: await call("PUT", { prices: {} }) };
+    }, ID);
+    expect(result).toEqual({ get: 404, put: 404 });
+  } finally {
+    await both.cleanup();
+  }
+});

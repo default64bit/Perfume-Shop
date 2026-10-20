@@ -4,17 +4,20 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AdminBottleSizeRow } from "~~/shared/schemas/admin-bottle-sizes";
+import { localizedPath } from "~~/shared/utils/locale-path";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
 
 // The Actions dropdown of a size row (admin-bottle-sizes spec). Enable is offered on a disabled size
 // and is disabled, with the reason as a tooltip and as its accessible description, while published
 // perfumes still lack the price; the server still decides. Disable is offered on an enabled size.
 // Delete is offered on a disabled size, and is disabled with the usage as its reason while any perfume
-// price or order line references the size.
-const props = defineProps<{ size: AdminBottleSizeRow }>();
+// price or order line references the size. Set prices opens the price panel of a disabled size; it is
+// offered only to an admin who may also manage product prices.
+const props = defineProps<{ size: AdminBottleSizeRow; canSetPrices?: boolean }>();
 const emit = defineEmits<{ enable: []; disable: []; delete: [] }>();
 
 const { t, locale } = useI18n();
+const pricesPath = computed(() => localizedPath(`/admin/bottle-sizes/${props.size.id}/prices`, locale.value === "en" ? "en" : "fa"));
 const digits = (value: number) => toLocaleDigits(String(value), locale.value === "en" ? "en" : "fa");
 const blocking = computed(() => props.size.coverage.publishedTotal - props.size.coverage.publishedPriced);
 const blockedReason = computed(() => t("admin.bottleSizes.actions.enableBlocked", { count: digits(blocking.value) }, blocking.value));
@@ -42,6 +45,9 @@ const label = computed(() => t("admin.bottleSizes.sizeLabel", { ml: digits(props
         <DropdownMenuItem @select="emit('disable')">{{ t("admin.bottleSizes.actions.disable") }}</DropdownMenuItem>
       </template>
       <template v-else>
+        <DropdownMenuItem v-if="canSetPrices" as-child>
+          <NuxtLink :to="pricesPath">{{ t("admin.bottleSizes.actions.setPrices") }}</NuxtLink>
+        </DropdownMenuItem>
         <Tooltip v-if="blocking > 0">
           <TooltipTrigger as-child>
             <span class="block" data-slot="enable-blocked">

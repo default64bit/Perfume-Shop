@@ -68,3 +68,45 @@ export interface AdminBottleSizeList {
   page: number;
   pageSize: number;
 }
+
+// ---- Price panel (bulk price entry for a disabled size) ----
+
+export const BOTTLE_SIZE_PRICE_SCOPES = ["missing", "all"] as const;
+export type BottleSizePriceScope = (typeof BOTTLE_SIZE_PRICE_SCOPES)[number];
+/** At most this many prices per save: the panel saves one page of entries at a time. */
+export const MAX_BOTTLE_SIZE_PRICES_PER_SAVE = 100;
+
+/** `scope=missing` (the default) lists the perfumes with no price for the size; `all` lists every perfume. */
+export const bottleSizePricesQuerySchema = adminListQuerySchema.pick({ page: true }).extend({ scope: z.enum(BOTTLE_SIZE_PRICE_SCOPES).default("missing") });
+export type BottleSizePricesQuery = z.output<typeof bottleSizePricesQuerySchema>;
+
+/** Save body: whole positive Toman by perfume id, the same price rule as the product document. */
+export const bottleSizePricesBodySchema = z.object({
+  prices: z
+    .record(z.string().uuid("invalid"), z.number({ invalid_type_error: "invalid" }).int("invalid").positive("invalid"), { required_error: "required", invalid_type_error: "invalid" })
+    .refine((prices) => Object.keys(prices).length <= MAX_BOTTLE_SIZE_PRICES_PER_SAVE, "too_many"),
+});
+export type BottleSizePricesBody = z.output<typeof bottleSizePricesBodySchema>;
+
+export interface AdminBottleSizePriceRow {
+  perfumeId: string;
+  /** Either name may be missing on a draft. */
+  name: { fa: string | null; en: string | null };
+  status: "draft" | "published" | "archived";
+  availability: "available" | "unavailable";
+  priceToman: number | null;
+}
+
+export interface AdminBottleSizePricePanel {
+  size: { id: string; sizeMl: number; enabled: boolean };
+  coverage: BottleSizeCoverage;
+  items: AdminBottleSizePriceRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface BottleSizePricesSaved {
+  /** Prices that actually changed (an entry equal to the stored price is not counted). */
+  updated: number;
+}

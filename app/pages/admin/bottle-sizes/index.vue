@@ -28,6 +28,9 @@ const route = useRoute();
 const router = useRouter();
 useHead({ title: () => t("admin.nav.items.bottleSizes") });
 
+const { session } = useAuthSession();
+const permissions = computed(() => (session.value?.loggedIn ? (session.value.user?.permissions ?? []) : []));
+const canSetPrices = computed(() => permissions.value.includes("manage-product-prices"));
 const digitLocale = computed(() => (locale.value === "en" ? "en" : "fa"));
 const digits = (value: number) => toLocaleDigits(String(value), digitLocale.value);
 // The URL is the single source of the list state: `page`.
@@ -75,7 +78,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminBottleSizeRow>[]>(() 
   {
     id: "actions",
     header: t("admin.bottleSizes.columns.actions"),
-    cell: ({ row }) => h(BottleSizeRowActions, { size: row.original, onEnable: () => enableSize(row.original), onDisable: () => askDisable(row.original), onDelete: () => askDelete(row.original) }),
+    cell: ({ row }) => h(BottleSizeRowActions, { size: row.original, canSetPrices: canSetPrices.value, onEnable: () => enableSize(row.original), onDisable: () => askDisable(row.original), onDelete: () => askDelete(row.original) }),
   },
 ]);
 

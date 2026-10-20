@@ -1,7 +1,7 @@
-import { and, asc, eq, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, notExists, sql, type SQL } from "drizzle-orm";
 import type { Executor } from "../database/types";
 import { bottleSizes, perfumes, perfumeSizePrices } from "../database/schema";
-import type { BottleSizeCoverage } from "../../shared/schemas/admin-bottle-sizes";
+import type { AdminBottleSizePriceRow, BottleSizeCoverage, BottleSizePriceScope } from "../../shared/schemas/admin-bottle-sizes";
 
 export interface BottleSizeRecord {
   id: string;
@@ -106,4 +106,69 @@ export async function bottleSizeUsage(db: Executor, id: string): Promise<{ price
 export async function insertBottleSize(db: Executor, sizeMl: number): Promise<string> {
   const [row] = await db.insert(bottleSizes).values({ sizeMl, enabled: false }).returning({ id: bottleSizes.id });
   return row!.id;
+}
+
+// ---- Price panel ----
+
+/** Share-locks the size row (a concurrent enable waits for the save, and the save sees the result of an enable that came first). */
+export async function lockBottleSizeShared(db: Executor, id: string): Promise<{ id: string; sizeMl: number; enabled: boolean } | undefined> {
+  const [row] = await db.select({ id: bottleSizes.id, sizeMl: bottleSizes.sizeMl, enabled: bottleSizes.enabled }).from(bottleSizes).where(eq(bottleSizes.id, id)).for("share");
+  return row;
+}
+
+const statusRank = sql`CASE ${perfumes.status} WHEN 'published' THEN 0 WHEN 'draft' THEN 1 ELSE 2 END`;
+
+/** Perfumes with their price for the size: those with no price, or every perfume. Published first, then drafts, then archived; English name, then id. */
+export async function listPerfumePrices(db: Executor, sizeId: string, query: { scope: BottleSizePriceScope; offset: number; limit: number }) {
+  const joined = and(eq(perfumeSizePrices.perfumeId, perfumes.id), eq(perfumeSizePrices.bottleSizeId, sizeId));
+  const where: SQL | undefined = query.scope === "missing" ? isNull(perfumeSizePrices.perfumeId) : undefined;
+  const [rows, [counted]] = await Promise.all([
+    db
+      .select({ perfumeId: perfumes.id, nameFa: perfumes.nameFa, nameEn: perfumes.nameEn, status: perfumes.status, availability: perfumes.availability, price: perfumeSizePrices.priceToman })
+      .from(perfumes)
+      .leftJoin(perfumeSizePrices, joined)
+      .where(where)
+      .orderBy(asc(statusRank), asc(sql`lower(coalesce(${perfumes.nameEn}, ''))`), asc(perfumes.id))
+      .limit(query.limit)
+      .offset(query.offset),
+    db.select({ total: sql<number>`count(*)::int` }).from(perfumes).leftJoin(perfumeSizePrices, joined).where(where),
+  ]);
+  const items: AdminBottleSizePriceRow[] = rows.map((row) => ({
+    perfumeId: row.perfumeId,
+    name: { fa: row.nameFa, en: row.nameEn },
+    status: row.status,
+    availability: row.availability,
+    priceToman: row.price === null ? null : Number(row.price),
+  }));
+  return { items, total: counted?.total ?? 0 };
+}
+
+export async function existingPerfumeIds(db: Executor, ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await db.select({ id: perfumes.id }).from(perfumes).where(inArray(perfumes.id, ids));
+  return new Set(rows.map((row) => row.id));
+}
+
+/** The stored prices of these perfumes for the size, by perfume id. */
+export async function storedPrices(db: Executor, sizeId: string, perfumeIds: string[]): Promise<Map<string, number>> {
+  if (perfumeIds.length === 0) return new Map();
+  const rows = await db
+    .select({ perfumeId: perfumeSizePrices.perfumeId, price: perfumeSizePrices.priceToman })
+    .from(perfumeSizePrices)
+    .where(and(eq(perfumeSizePrices.bottleSizeId, sizeId), inArray(perfumeSizePrices.perfumeId, perfumeIds)));
+  return new Map(rows.map((row) => [row.perfumeId, Number(row.price)]));
+}
+
+export async function upsertPrices(db: Executor, sizeId: string, entries: { perfumeId: string; price: number }[]): Promise<void> {
+  if (entries.length === 0) return;
+  await db
+    .insert(perfumeSizePrices)
+    .values(entries.map(({ perfumeId, price }) => ({ perfumeId, bottleSizeId: sizeId, priceToman: price })))
+    .onConflictDoUpdate({ target: [perfumeSizePrices.perfumeId, perfumeSizePrices.bottleSizeId], set: { priceToman: sql`excluded.price_toman`, updatedAt: new Date() } });
+}
+
+/** Marks perfumes as changed (their document version), so a product form opened earlier fails with `stale_version`. */
+export async function touchPerfumes(db: Executor, ids: string[], at: Date): Promise<void> {
+  if (ids.length === 0) return;
+  await db.update(perfumes).set({ updatedAt: at }).where(inArray(perfumes.id, ids));
 }

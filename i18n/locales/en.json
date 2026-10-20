@@ -433,7 +433,8 @@
         "usedBy": "Used by {usage}",
         "usedPrices": "{count} price | {count} prices",
         "usedOrderLines": "{count} order line | {count} order lines",
-        "usedAnd": "{first} and {second}"
+        "usedAnd": "{first} and {second}",
+        "setPrices": "Set prices"
       },
       "disableDialog": {
         "title": "Disable {size}?",
@@ -447,6 +448,50 @@
         "description": "{size} will be permanently removed. This cannot be undone.",
         "confirm": "Delete size",
         "cancel": "Cancel"
+      },
+      "panel": {
+        "title": "Prices for {size}",
+        "back": "Back to bottle sizes",
+        "enable": "Enable size",
+        "enableUnsaved": "Save your prices first.",
+        "toman": "Toman",
+        "priceLabel": "Price of {name} for {size}",
+        "columns": {
+          "perfume": "Perfume",
+          "status": "Status",
+          "availability": "Availability",
+          "price": "Price"
+        },
+        "scope": {
+          "label": "Show",
+          "missing": "Needs a price",
+          "all": "All perfumes"
+        },
+        "otherMissing": "{count} draft or archived perfume also has no price yet. It does not block enabling, but cannot be published or restored until priced. | {count} draft or archived perfumes also have no price yet. They do not block enabling, but cannot be published or restored until priced.",
+        "allPriced": "Every perfume has a price for {size}.",
+        "noPerfumes": "There are no perfumes to price for {size} yet.",
+        "hint": "Leave a field empty to keep it as it is. Prices are whole Toman.",
+        "unsaved": "{count} unsaved price | {count} unsaved prices",
+        "save": "Save prices",
+        "enabledNotice": "This size is already enabled. Prices of an enabled size are changed per perfume in the product form.",
+        "missingNotice": "This bottle size no longer exists.",
+        "loadError": "The prices could not be loaded.",
+        "errors": {
+          "invalid": "Enter a whole number greater than zero.",
+          "notFound": "This perfume no longer exists."
+        },
+        "toast": {
+          "saved": "{count} price saved. | {count} prices saved.",
+          "saveFailed": "The prices could not be saved. Try again.",
+          "changed": "This size was changed in the meantime. Reload the page.",
+          "stillBlocked": "Some published perfumes still have no price for this size."
+        },
+        "discard": {
+          "title": "Discard unsaved prices?",
+          "description": "Prices you entered but did not save will be lost.",
+          "stay": "Keep editing",
+          "leave": "Discard"
+        }
       }
     },
     "media": {
