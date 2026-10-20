@@ -27,7 +27,13 @@ export const invalidCursor = () => new DomainError(400, "Bad Request", "invalid_
  */
 export async function listPerfumes(deps: ListPerfumesDeps): Promise<CatalogListPage> {
   const { db, mediaBaseUrl } = deps;
-  const state = parseShopQuery(deps.query, { enabledSizes: await repository.enabledSizeMls(db) });
+  const parsed = parseShopQuery(deps.query, { enabledSizes: await repository.enabledSizeMls(db) });
+  // An id that names no brand, note or occasion is ignored individually; an id that exists but has no
+  // published perfume still filters (and so yields the empty state).
+  const known = await repository.existingEntityIds(db, parsed);
+  const isKnown = (id: string) => known.has(id);
+  const state = { ...parsed, brand: parsed.brand.filter(isKnown), note: parsed.note.filter(isKnown), occasion: parsed.occasion.filter(isKnown) };
+  const unknownIds = [...parsed.brand, ...parsed.note, ...parsed.occasion].filter((id) => !known.has(id));
   const cursor = deps.cursor ? decodeCatalogCursor(deps.cursor, state.sort) : null;
   if (deps.cursor && !cursor) throw invalidCursor();
 
@@ -61,5 +67,5 @@ export async function listPerfumes(deps: ListPerfumesDeps): Promise<CatalogListP
       sizeMl: state.size ?? null,
     });
   }
-  return catalogListPageSchema.parse({ items, nextCursor });
+  return catalogListPageSchema.parse({ items, nextCursor, unknownIds });
 }

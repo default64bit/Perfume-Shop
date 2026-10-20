@@ -172,7 +172,7 @@ suite("public catalog list", () => {
   });
 
   it("returns an empty page for an empty catalog", async () => {
-    expect(await list()).toEqual({ items: [], nextCursor: null });
+    expect(await list()).toEqual({ items: [], nextCursor: null, unknownIds: [] });
   });
 
   it("lists published, complete perfumes newest first with the card payload", async () => {
@@ -294,6 +294,40 @@ suite("public catalog list", () => {
       const notEnabled = await list({ size: "100" });
       expect(notEnabled.items.every((item) => item.sizeMl === null)).toBe(true);
       expect(notEnabled.items).toHaveLength(2);
+    });
+
+    it("ignores an id that matches no brand, note or occasion, and reports it", async () => {
+      const b = await brand("B");
+      const rose = await note("Rose", "گل رز");
+      await perfume({ brandId: b, slug: "women", gender: "women", notes: [rose], prices: [[s10, 1000]] });
+      await perfume({ brandId: b, slug: "men", gender: "men", prices: [[s10, 1000]] });
+      const stranger = randomUUID();
+      const strangerNote = randomUUID();
+      const strangerOccasion = randomUUID();
+      const page = await list({ brand: stranger, note: strangerNote, occasion: strangerOccasion, gender: "women" });
+      expect(slugs(page)).toEqual(["women"]);
+      expect([...page.unknownIds].sort()).toEqual([stranger, strangerNote, strangerOccasion].sort());
+      // a known id next to an unknown one in the same group still filters by the known one
+      const mixed = await list({ note: [rose, strangerNote] });
+      expect(slugs(mixed)).toEqual(["women"]);
+      expect(mixed.unknownIds).toEqual([strangerNote]);
+    });
+
+    it("answers an empty list, not an ignored filter, for an id that exists but has no published perfume", async () => {
+      const used = await brand("Used");
+      const idle = await brand("Idle");
+      await perfume({ brandId: used, slug: "live", prices: [[s10, 1000]] });
+      await perfume({ brandId: idle, slug: "draft", status: "draft", prices: [[s10, 1000]] });
+      const page = await list({ brand: idle });
+      expect(slugs(page)).toEqual([]);
+      expect(page.unknownIds).toEqual([]);
+    });
+
+    it("reports no unknown ids when every id is known or none was sent", async () => {
+      const b = await brand("B");
+      await perfume({ brandId: b, slug: "x", prices: [[s10, 1000]] });
+      expect((await list({})).unknownIds).toEqual([]);
+      expect((await list({ brand: b })).unknownIds).toEqual([]);
     });
 
     it("never returns a draft or archived perfume whatever the filters", async () => {

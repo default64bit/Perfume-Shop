@@ -33,7 +33,42 @@
     "backHome": "Back to home"
   },
   "shop": {
-    "name": "Perfume Shop"
+    "name": "Perfume Shop",
+    "catalog": {
+      "page": {
+        "title": "Shop",
+        "eyebrow": "The shop",
+        "heading": "All perfumes"
+      },
+      "search": {
+        "label": "Search the shop",
+        "placeholder": "Search perfumes, brands, and notes",
+        "submit": "Search",
+        "clear": "Clear search text"
+      },
+      "card": {
+        "fromPrice": "From {price} Toman",
+        "sizePrice": "{size} ml · {price} Toman",
+        "unavailable": "Unavailable"
+      },
+      "list": {
+        "label": "Perfumes",
+        "loading": "Loading perfumes",
+        "loadingMore": "Loading more perfumes",
+        "loadMore": "Load more",
+        "moreLoaded": "{count} more perfumes loaded",
+        "end": "You've seen every perfume.",
+        "error": "We couldn't load the perfumes.",
+        "moreError": "We couldn't load more perfumes.",
+        "retry": "Retry"
+      },
+      "empty": {
+        "title": "No perfumes found",
+        "body": "Nothing matches this search. Try a perfume, a brand, or a note.",
+        "clearFilters": "Clear filters",
+        "clearSearch": "Clear search"
+      }
+    }
   },
   "a11y": {
     "skipToContent": "Skip to content"

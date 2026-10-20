@@ -27,5 +27,10 @@ export const catalogListPageSchema = z.object({
   items: z.array(shopPerfumeCardSchema).max(CATALOG_PAGE_SIZE),
   /** An opaque keyset cursor for the next batch, or null when this was the last one. */
   nextCursor: z.string().nullable(),
+  /**
+   * Brand, note and occasion ids in the request that match no entity. They were ignored (catalog-browsing
+   * "Filters and sorting are reflected in the URL"), so the page can rewrite its URL without them.
+   */
+  unknownIds: z.array(z.string()),
 });
 export type CatalogListPage = z.infer<typeof catalogListPageSchema>;

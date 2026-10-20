@@ -6,6 +6,7 @@ import {
   mediaObjects,
   perfumeImages,
   perfumeOccasions,
+  occasions,
   perfumeScentNotes,
   perfumeSizePrices,
   perfumes,
@@ -211,4 +212,21 @@ export async function notesOfPerfumes(db: Executor, perfumeIds: string[]): Promi
 export async function enabledSizeMls(db: Executor): Promise<number[]> {
   const rows = await db.select({ sizeMl: bottleSizes.sizeMl }).from(bottleSizes).where(eq(bottleSizes.enabled, true));
   return rows.map((row) => row.sizeMl);
+}
+
+/** The subset of the given brand, note and occasion ids that name an existing entity (published perfumes or not). */
+export async function existingEntityIds(db: Executor, ids: { brand: string[]; note: string[]; occasion: string[] }): Promise<Set<string>> {
+  const known = new Set<string>();
+  const lookups: Array<[string[], typeof brands | typeof scentNotes | typeof occasions]> = [
+    [ids.brand, brands],
+    [ids.note, scentNotes],
+    [ids.occasion, occasions],
+  ];
+  await Promise.all(
+    lookups.map(async ([list, table]) => {
+      if (list.length === 0) return;
+      for (const row of await db.select({ id: table.id }).from(table).where(inArray(table.id, list))) known.add(row.id);
+    }),
+  );
+  return known;
 }

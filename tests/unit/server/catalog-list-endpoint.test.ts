@@ -7,7 +7,7 @@ import { createCatalogListHandler } from "../../../server/services/catalog-list.
 import { invalidCursor } from "../../../server/services/catalog-list.service";
 import { apiCacheControlFor, NO_STORE_CACHE_CONTROL, PUBLIC_API_CACHE_CONTROL } from "../../../shared/utils/route-rules";
 
-const empty: CatalogListPage = { items: [], nextCursor: null };
+const empty: CatalogListPage = { items: [], nextCursor: null, unknownIds: [] };
 type Input = { query: Record<string, unknown>; cursor: string | null };
 function setup(list: (event: unknown, input: Input) => Promise<CatalogListPage> = async () => empty) {
   const spy = vi.fn(list);
