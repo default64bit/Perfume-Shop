@@ -2,7 +2,7 @@ import type { Db } from "../database/types";
 import { ADMIN_PAGE_SIZE, pageOffset } from "../../shared/schemas/admin-list";
 import { bottleSizeListQuerySchema, type AdminBottleSizeList, type AdminBottleSizeRow, type BottleSizeInput, type BottleSizeListQuery } from "../../shared/schemas/admin-bottle-sizes";
 import * as repository from "../repositories/admin-bottle-sizes.repository";
-import { DomainError, duplicateSize, invalidTransition, pricesIncomplete } from "../utils/domain-errors";
+import { DomainError, duplicateSize, inUse, invalidTransition, pricesIncomplete } from "../utils/domain-errors";
 import { auditedTransaction, type AuditContext } from "./admin-audit.service";
 
 export interface BottleSizeDeps {
@@ -83,4 +83,26 @@ export async function disableBottleSize({ db }: BottleSizeDeps, context: AuditCo
     return { result: undefined, audit: { action: "bottle-size.disable", entityType: "bottle_size", entityId: id, changeSummary: { sizeMl: size.sizeMl } } };
   });
   return reload(db, id);
+}
+
+/**
+ * Deletes a disabled size that was never used: no perfume price row and no order line. The size row
+ * is locked first, which also holds off a price being added at the same moment (its foreign key waits),
+ * and the foreign keys still stop anything that slips through.
+ */
+export async function deleteBottleSize({ db }: BottleSizeDeps, context: AuditContext, id: string): Promise<void> {
+  try {
+    await auditedTransaction(db, context, async (tx) => {
+      const size = await repository.lockBottleSize(tx, id);
+      if (!size) throw notFound();
+      if (size.enabled) throw invalidTransition();
+      const usage = await repository.bottleSizeUsage(tx, id);
+      if (usage.prices > 0 || usage.orderLines > 0) throw inUse();
+      await repository.deleteBottleSizeRow(tx, id);
+      return { result: undefined, audit: { action: "bottle-size.delete", entityType: "bottle_size", entityId: id, changeSummary: { sizeMl: size.sizeMl } } };
+    });
+  } catch (error) {
+    if (pgCode(error) === "23503") throw inUse();
+    throw error;
+  }
 }

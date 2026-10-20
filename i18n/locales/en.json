@@ -419,13 +419,21 @@
         "disabled": "{size} disabled.",
         "changed": "This size was changed in the meantime. The list has been refreshed.",
         "enableFailed": "The size could not be enabled. Try again.",
-        "disableFailed": "The size could not be disabled. Try again."
+        "disableFailed": "The size could not be disabled. Try again.",
+        "deleted": "{size} deleted.",
+        "inUse": "This size is used by prices or orders and cannot be deleted.",
+        "deleteFailed": "The size could not be deleted. Try again."
       },
       "actions": {
         "open": "Actions for {size}",
         "enable": "Enable",
         "disable": "Disable",
-        "enableBlocked": "{count} published perfume still needs a price | {count} published perfumes still need a price"
+        "enableBlocked": "{count} published perfume still needs a price | {count} published perfumes still need a price",
+        "delete": "Delete",
+        "usedBy": "Used by {usage}",
+        "usedPrices": "{count} price | {count} prices",
+        "usedOrderLines": "{count} order line | {count} order lines",
+        "usedAnd": "{first} and {second}"
       },
       "disableDialog": {
         "title": "Disable {size}?",
@@ -433,6 +441,12 @@
         "lastEnabled": "This is the last enabled size. Until a size is enabled again, shoppers cannot buy anything.",
         "cancel": "Cancel",
         "confirm": "Disable size"
+      },
+      "deleteDialog": {
+        "title": "Delete {size}?",
+        "description": "{size} will be permanently removed. This cannot be undone.",
+        "confirm": "Delete size",
+        "cancel": "Cancel"
       }
     },
     "media": {

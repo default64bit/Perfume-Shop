@@ -62,6 +62,17 @@ for (const action of ["enable", "disable"] as const) {
   });
 }
 
+registerEndpoint("/api/v1/admin/bottle-sizes/0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61", {
+  method: "DELETE",
+  handler: (event) => {
+    requests.push({ method: "DELETE", url: event.path });
+    if (writeError) throw createError({ statusCode: writeError.status, data: writeError.data });
+    rows = rows.filter((row) => row.id !== "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61");
+    event.node.res.statusCode = 204;
+    return null;
+  },
+});
+
 const settle = async () => {
   await flushPromises();
   await new Promise((resolve) => setTimeout(resolve, 60));
@@ -320,6 +331,66 @@ describe("Bottle sizes page: enable and disable", () => {
     menuItem("Enable")!.click();
     await settle();
     expect(toastError).toHaveBeenCalledWith("This size was changed in the meantime. The list has been refreshed.");
+  });
+});
+
+describe("Bottle sizes page: delete", () => {
+  const openMenu = async (wrapper: Awaited<ReturnType<typeof mount>>) => {
+    await wrapper.find("button[aria-haspopup=menu]").trigger("keydown", { key: "Enter" });
+    await settle();
+  };
+  const menuItem = (text: string) => byText('[role="menuitem"]', text);
+
+  it("offers no Delete on an enabled size", async () => {
+    rows = [size({ enabled: true })];
+    const wrapper = await mount(BottleSizesPage);
+    await openMenu(wrapper);
+    expect(menuItem("Delete")).toBeUndefined();
+  });
+
+  it.each([
+    [{ prices: 3, orderLines: 1 }, "Used by 3 prices and 1 order line"],
+    [{ prices: 1, orderLines: 0 }, "Used by 1 price"],
+    [{ prices: 0, orderLines: 2 }, "Used by 2 order lines"],
+  ])("disables Delete for a used size and says why (%j)", async (usage, reason) => {
+    rows = [size({ enabled: false, usage })];
+    const wrapper = await mount(BottleSizesPage);
+    await openMenu(wrapper);
+    const item = menuItem("Delete")!;
+    expect(item.getAttribute("data-disabled")).not.toBeNull();
+    expect(item.getAttribute("aria-description")).toBe(reason);
+    item.click();
+    await settle();
+    expect(dialog()).toBeNull();
+    expect(requests.filter((r) => r.method === "DELETE")).toHaveLength(0);
+  });
+
+  it("deletes an unused disabled size after confirmation and refreshes the list", async () => {
+    rows = [size({ sizeMl: 15, enabled: false })];
+    const wrapper = await mount(BottleSizesPage);
+    await openMenu(wrapper);
+    menuItem("Delete")!.click();
+    await settle();
+    expect(dialog()?.textContent).toContain("Delete 15 ml?");
+    expect(dialog()?.textContent).toContain("15 ml will be permanently removed.");
+    expect(requests.filter((r) => r.method === "DELETE")).toHaveLength(0);
+    byText('[role="alertdialog"] button', "Delete size")!.click();
+    await settle();
+    expect(requests.some((r) => r.method === "DELETE")).toBe(true);
+    expect(toastSuccess).toHaveBeenCalledWith("15 ml deleted.");
+    expect(wrapper.text()).toContain("No bottle sizes yet");
+  });
+
+  it("explains a 409 in_use answer from the server", async () => {
+    rows = [size({ enabled: false })];
+    writeError = { status: 409, data: { code: "in_use" } };
+    const wrapper = await mount(BottleSizesPage);
+    await openMenu(wrapper);
+    menuItem("Delete")!.click();
+    await settle();
+    byText('[role="alertdialog"] button', "Delete size")!.click();
+    await settle();
+    expect(toastError).toHaveBeenCalledWith("This size is used by prices or orders and cannot be deleted.");
   });
 });
 

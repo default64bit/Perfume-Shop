@@ -11,6 +11,8 @@ test.describe.configure({ mode: "serial" });
 
 const PHONE = "+989125550191";
 const SIZE_ML = 900 + Math.floor(Math.random() * 99); // 900..998: never one of the seeded sizes
+const UNUSED_ML = 800 + Math.floor(Math.random() * 49); // 800..848
+const USED_ML = 850 + Math.floor(Math.random() * 49); // 850..898
 let admin: AdminAccount;
 let pool: pg.Pool;
 const created = { perfumes: [] as string[], brands: [] as string[] };
@@ -36,7 +38,7 @@ async function seedPublishedPerfume(): Promise<string> {
 test.beforeAll(async () => {
   admin = await createAdminAccount(PHONE, { permissions: ["manage-bottle-sizes"] });
   pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-  await pool.query("DELETE FROM bottle_sizes WHERE size_ml = $1", [SIZE_ML]);
+  await pool.query("DELETE FROM bottle_sizes WHERE size_ml = ANY($1)", [[SIZE_ML, UNUSED_ML, USED_ML]]);
 });
 test.afterAll(async () => {
   if (created.perfumes.length) {
@@ -47,7 +49,7 @@ test.afterAll(async () => {
     await pool.query("DELETE FROM perfumes WHERE id = ANY($1)", [created.perfumes]);
   }
   if (created.brands.length) await pool.query("DELETE FROM brands WHERE id = ANY($1)", [created.brands]);
-  await pool?.query("DELETE FROM bottle_sizes WHERE size_ml = $1", [SIZE_ML]);
+  await pool?.query("DELETE FROM bottle_sizes WHERE size_ml = ANY($1)", [[SIZE_ML, UNUSED_ML, USED_ML]]);
   await pool?.end();
   await admin?.cleanup();
 });
@@ -116,6 +118,30 @@ test("Enable waits for a price on every published perfume; Disable asks first an
   await confirmation.getByRole("button", { name: "Disable size" }).click();
   await expect(row).toContainText("Disabled");
   await expect(row).toContainText("1 of 1 published perfumes priced");
+});
+
+test("Delete removes a never-used size, and is blocked for a size that has a price", async ({ page }) => {
+  const row = (ml: number) => page.locator("tbody tr").filter({ hasText: `${ml} ml` });
+  await pool.query("INSERT INTO bottle_sizes (size_ml, enabled) VALUES ($1, false), ($2, false)", [UNUSED_ML, USED_ML]);
+  const usedId = (await pool.query("SELECT id FROM bottle_sizes WHERE size_ml = $1", [USED_ML])).rows[0].id as string;
+  const perfumeId = await seedPublishedPerfume();
+  await pool.query("INSERT INTO perfume_size_prices (perfume_id, bottle_size_id, price_toman) VALUES ($1,$2,1500000)", [perfumeId, usedId]);
+  await admin.signIn(page);
+  await gotoHydrated(page, "/en/admin/bottle-sizes", { fresh: true });
+
+  await page.getByRole("button", { name: `Actions for ${USED_ML} ml` }).click();
+  const blocked = page.getByRole("menuitem", { name: "Delete" });
+  await expect(blocked).toHaveAttribute("data-disabled", "");
+  await expect(blocked).toHaveAttribute("aria-description", "Used by 1 price");
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: `Actions for ${UNUSED_ML} ml` }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText(`Delete ${UNUSED_ML} ml?`);
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete size" }).click();
+  await expect(row(UNUSED_ML)).toHaveCount(0);
+  await expect(row(USED_ML)).toBeVisible();
+  expect((await pool.query("SELECT 1 FROM bottle_sizes WHERE size_ml = $1", [UNUSED_ML])).rowCount).toBe(0);
 });
 
 test("the Persian page uses Persian digits and the Persian unit", async ({ page }) => {

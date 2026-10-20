@@ -75,13 +75,13 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminBottleSizeRow>[]>(() 
   {
     id: "actions",
     header: t("admin.bottleSizes.columns.actions"),
-    cell: ({ row }) => h(BottleSizeRowActions, { size: row.original, onEnable: () => enableSize(row.original), onDisable: () => askDisable(row.original) }),
+    cell: ({ row }) => h(BottleSizeRowActions, { size: row.original, onEnable: () => enableSize(row.original), onDisable: () => askDisable(row.original), onDelete: () => askDelete(row.original) }),
   },
 ]);
 
 const formOpen = ref(false);
 
-const { enable, disable } = useBottleSizeMutations();
+const { enable, disable, remove } = useBottleSizeMutations();
 const sizeName = (size: AdminBottleSizeRow) => t("admin.bottleSizes.sizeLabel", { ml: digits(size.sizeMl) });
 // The server decides: a refusal (published perfumes still unpriced, or the size changed under us) is explained, and the list refreshes.
 async function enableSize(size: AdminBottleSizeRow) {
@@ -104,6 +104,29 @@ const askDisable = (size: AdminBottleSizeRow) => {
   disabling.value = size;
   disableOpen.value = true;
 };
+// Delete (only a disabled, never-used size): same shape as the disable confirmation.
+const deleting = ref<AdminBottleSizeRow | null>(null);
+const deleteOpen = ref(false);
+const askDelete = (size: AdminBottleSizeRow) => {
+  deleting.value = size;
+  deleteOpen.value = true;
+};
+async function confirmDelete() {
+  const size = deleting.value;
+  if (!size) return;
+  try {
+    await remove.mutateAsync(size.id);
+    toast.success(t("admin.bottleSizes.toast.deleted", { size: sizeName(size) }));
+  } catch (error) {
+    const parsed = parseApiError(error);
+    if (parsed.code === "in_use") toast.error(t("admin.bottleSizes.toast.inUse"));
+    else if (parsed.code === "invalid_transition") toast.error(t("admin.bottleSizes.toast.changed"));
+    else if (parsed.status !== 401 && parsed.status !== 403) toast.error(t("admin.bottleSizes.toast.deleteFailed"));
+  } finally {
+    deleting.value = null;
+  }
+}
+
 const isLastEnabled = computed(() => (list.data.value?.enabledCount ?? 0) <= 1);
 async function confirmDisable() {
   const size = disabling.value;
@@ -166,6 +189,19 @@ async function confirmDisable() {
         <AlertDialogFooter>
           <AlertDialogCancel>{{ t("admin.bottleSizes.disableDialog.cancel") }}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" @click="confirmDisable">{{ t("admin.bottleSizes.disableDialog.confirm") }}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+
+    <AlertDialog v-model:open="deleteOpen">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{{ t("admin.bottleSizes.deleteDialog.title", { size: deleting ? sizeName(deleting) : "" }) }}</AlertDialogTitle>
+          <AlertDialogDescription>{{ t("admin.bottleSizes.deleteDialog.description", { size: deleting ? sizeName(deleting) : "" }) }}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{{ t("admin.bottleSizes.deleteDialog.cancel") }}</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" @click="confirmDelete">{{ t("admin.bottleSizes.deleteDialog.confirm") }}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

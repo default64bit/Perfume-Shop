@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { PermissionKey } from "../../shared/constants/permissions";
 import { DomainError } from "../../server/utils/domain-errors";
-import { createBottleSize, disableBottleSize, enableBottleSize, listAdminBottleSizes } from "../../server/services/admin-bottle-sizes.service";
+import { createBottleSize, deleteBottleSize, disableBottleSize, enableBottleSize, listAdminBottleSizes } from "../../server/services/admin-bottle-sizes.service";
 import { getProductDocument, publishProduct, updateProduct } from "../../server/services/admin-products.service";
 import type { AdminActor } from "../../server/services/authorization";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
@@ -272,6 +272,91 @@ dbSuite("admin bottle sizes", () => {
       });
       const prices = await fx.q("SELECT bottle_size_id, price_toman FROM perfume_size_prices WHERE perfume_id = $1 ORDER BY price_toman", [perfume.id]);
       expect(prices.map((p) => [p.bottle_size_id, Number(p.price_toman)])).toEqual([[dropped, 70_000], [kept, 100_000]]);
+    });
+  });
+
+  /** An order with one line of the given size: what makes a size "used" even when no price row remains. */
+  async function orderLineOf(sizeId: string, perfumeId: string) {
+    const userId = await fx.user();
+    const mediaId = await fx.media("order-image.webp");
+    const [order] = await fx.q(
+      `INSERT INTO orders (user_id, state, checkout_locale, purchaser_given_name, purchaser_family_name, purchaser_phone_snapshot, delivery_province, delivery_city,
+         delivery_postal_code, delivery_address_text, recipient_phone, merchandise_subtotal_toman, discount_toman, delivery_base_fee_toman, free_delivery_threshold_toman,
+         qualifying_subtotal_toman, free_delivery_applied, delivery_charge_toman, gift_wrap_selected, gift_wrap_fee_toman, payable_total_toman)
+       VALUES ($1,'pending_payment','fa','A','B','+989120000000','Tehran','Tehran','1234567890','street','+989120000001',100,0,50,5000,100,false,50,false,0,150) RETURNING id`,
+      [userId],
+    );
+    await fx.q(
+      `INSERT INTO order_items (order_id, perfume_id, bottle_size_id, perfume_slug, perfume_name_fa, perfume_name_en, size_ml, unit_price_toman, quantity, line_subtotal_toman, image_media_object_id, image_object_key)
+       VALUES ($1,$2,$3,'slug','ن','N',30,100,1,100,$4,'order-image.webp')`,
+      [order!.id, perfumeId, sizeId, mediaId],
+    );
+  }
+
+  describe("delete", () => {
+    it("removes a disabled size that was never used and audits it", async () => {
+      const size = await fx.size(15, false);
+      await deleteBottleSize({ db: fx.db }, ctx(), size);
+      expect(await fx.q("SELECT 1 FROM bottle_sizes WHERE id = $1", [size])).toHaveLength(0);
+      const [event] = await audit("bottle-size.delete");
+      expect(event).toMatchObject({ actor_user_id: actorUserId, entity_type: "bottle_size", entity_id: size, outcome: "success", correlation_id: "req-1" });
+      expect(event!.change_summary).toEqual({ sizeMl: 15 });
+    });
+
+    it("refuses an enabled size, even an unused one", async () => {
+      const size = await fx.size(50, true);
+      const error = await rejection(deleteBottleSize({ db: fx.db }, ctx(), size));
+      expect([error.statusCode, error.data.code]).toEqual([409, "invalid_transition"]);
+      expect(await fx.q("SELECT 1 FROM bottle_sizes")).toHaveLength(1);
+      expect(await audit("bottle-size.delete")).toHaveLength(0);
+    });
+
+    it("answers 409 in_use for a size with a perfume price, of any perfume status, and keeps it", async () => {
+      const brandId = await fx.brand("Dior");
+      const size = await fx.size(15, false);
+      await fx.perfume({ brandId, status: "draft", prices: [[size, 90_000]] });
+      const error = await rejection(deleteBottleSize({ db: fx.db }, ctx(), size));
+      expect([error.statusCode, error.data.code]).toEqual([409, "in_use"]);
+      expect(await fx.q("SELECT 1 FROM bottle_sizes")).toHaveLength(1);
+      expect(await audit("bottle-size.delete")).toHaveLength(0);
+    });
+
+    it("answers 409 in_use for a size that an order line references, even with no price row left", async () => {
+      const brandId = await fx.brand("Dior");
+      const size = await fx.size(15, false);
+      const perfume = await fx.perfume({ brandId });
+      await orderLineOf(size, perfume.id);
+      const error = await rejection(deleteBottleSize({ db: fx.db }, ctx(), size));
+      expect(error.data.code).toBe("in_use");
+      const [row] = (await listAdminBottleSizes({ db: fx.db }, { page: 1 })).items;
+      expect(row!.usage).toEqual({ prices: 0, orderLines: 1 });
+    });
+
+    it("answers 404 for an unknown size", async () => {
+      expect((await rejection(deleteBottleSize({ db: fx.db }, ctx(), NO_ID))).statusCode).toBe(404);
+    });
+
+    it("waits for a price that is being added at the same moment and then refuses", async () => {
+      const brandId = await fx.brand("Dior");
+      const size = await fx.size(15, false);
+      const perfume = await fx.perfume({ brandId, status: "draft" });
+      let release!: () => void;
+      const hold = new Promise<void>((resolve) => (release = resolve));
+      // A price insert that has not committed: its foreign key holds the size row.
+      const pricing = fx.db.transaction(async (tx) => {
+        await tx.execute(sql`INSERT INTO perfume_size_prices (perfume_id, bottle_size_id, price_toman) VALUES (${perfume.id}, ${size}, 90000)`);
+        await hold;
+      });
+      await sleep(100);
+      let settled = false;
+      const deleting = deleteBottleSize({ db: fx.db }, ctx(), size).finally(() => (settled = true));
+      deleting.catch(() => undefined);
+      await sleep(300);
+      expect(settled).toBe(false);
+      release();
+      await pricing;
+      expect((await rejection(deleting)).data.code).toBe("in_use");
+      expect(await fx.q("SELECT 1 FROM bottle_sizes WHERE id = $1", [size])).toHaveLength(1);
     });
   });
 });

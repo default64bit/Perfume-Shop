@@ -87,6 +87,21 @@ export async function setBottleSizeEnabled(db: Executor, id: string, enabled: bo
   await db.update(bottleSizes).set({ enabled }).where(eq(bottleSizes.id, id));
 }
 
+export async function deleteBottleSizeRow(db: Executor, id: string): Promise<void> {
+  await db.delete(bottleSizes).where(eq(bottleSizes.id, id));
+}
+
+/** What references the size: perfume price rows (any perfume status) and order lines. Delete needs both at 0. */
+export async function bottleSizeUsage(db: Executor, id: string): Promise<{ prices: number; orderLines: number }> {
+  const [row] = await db
+    .select({
+      prices: count(sql`SELECT count(*) FROM perfume_size_prices WHERE perfume_size_prices.bottle_size_id = ${id}`),
+      orderLines: count(sql`SELECT count(*) FROM order_items WHERE order_items.bottle_size_id = ${id}`),
+    })
+    .from(sql`(SELECT 1) AS one`);
+  return { prices: row?.prices ?? 0, orderLines: row?.orderLines ?? 0 };
+}
+
 /** Stages a size: a new row is always disabled. */
 export async function insertBottleSize(db: Executor, sizeMl: number): Promise<string> {
   const [row] = await db.insert(bottleSizes).values({ sizeMl, enabled: false }).returning({ id: bottleSizes.id });

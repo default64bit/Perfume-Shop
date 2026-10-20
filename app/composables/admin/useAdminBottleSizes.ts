@@ -38,6 +38,7 @@ export function useBottleSizeMutations() {
   return {
     create: useMutation({ mutationFn: (input: { sizeMl: string | number }) => request(BASE, { method: "POST", body: input }) as Promise<AdminBottleSizeRow>, onSuccess: refresh }),
     enable: useMutation({ mutationFn: (id: string) => request(`${BASE}/${id}/enable`, { method: "POST" }) as Promise<AdminBottleSizeRow>, onSettled: refresh }),
+    remove: useMutation({ mutationFn: (id: string) => request(`${BASE}/${id}`, { method: "DELETE" }), onSettled: refresh }),
     disable: useMutation({ mutationFn: (id: string) => request(`${BASE}/${id}/disable`, { method: "POST" }) as Promise<AdminBottleSizeRow>, onSettled: refresh }),
   };
 }
