@@ -86,14 +86,34 @@ evidenced through explicit frame modes on the Landing canvas. Behavior comes fro
 | Review `75:132`, Reviews `76:428` (heading, average, rows), Buyer mark `150:369`, Empty state `170:513` (reviews kind) | as drawn; Buyer pill `soft` with a 12 px icon; the not-a-buyer variant draws nothing | storefront | `components/shop/PerfumeReviews.vue` (the card's content: it sits in the host's surface), `usePerfumeReviews` | implemented (slice 13); not drawn: loading skeleton, error and failed-page rows, "Show more reviews" button (pill with `line` border), neutral avatar (Tabler user icon on the `soft` disc); the Buyer icon is a Tabler shopping bag (the drawn glyph is not an exported asset) |
 | Product popup `171:11098` (820 px, Product card `171:11099` + Reviews card), Close `171:11104` | scrim `--shop-scrim` with blur; Product card radius 28 on `popover`; Close 32 px `soft` circle at the inline-end of the brand row | storefront | `components/shop/PerfumeDialogHost.vue` (one host in the default layout, over `ui/dialog`), `PerfumeDialogContent.vue`, `PerfumeDetailView.vue` (`close` slot, heading prop accepts the dialog title) | implemented (shop-page slice 12); the dialog frame itself is transparent so the view's own two cards show as drawn; the loading skeleton, error and Retry reuse the page's; the close control's label and an `sr-only` title while loading are inferred |
 | Review form `150:361`; viewer rows (Guest bar, Write a review pill, Waiting line) of `76:428` | as drawn | storefront | `components/shop/` (the card's `footer` slot) | discovered (slice 14) |
-| Checkout checkbox `105:209`, Address option `110:209` | as drawn | storefront | `components/design-system/` / `components/shop/` | discovered |
-| Favorite row `116:398`, Profile nav `116:404`, Wallet transaction `116:406` | as drawn | storefront | `components/shop/` | discovered |
 | Order product `127:197`, Order status `127:276`, Order card `127:405`, Order filter `143:440` | 8 states / 9 statuses | storefront | `components/shop/` | discovered; Figma shows `Refunded` after shipping, which the order spec forbids: resolve with the orders effort |
 | Shop filters `152:7931` (300 px, radius 28, padding 16 x 20, gap 16), Filter chip `61:85`, Note pill `61:86`, Brand chip `61:5` | chips: resting `card` + `line` border / selected `primary` (inverse) fill; note pill 28 px disc; brand card 96 x 36 logo + 12 px name, radius 16 | storefront | `components/shop/ShopFilterRail.vue` (presentational; hidden below `lg`), `ShopPriceRange.vue` | implemented (shop-page slice 7); Category gains Unisex, Occasion chips and the text-only brand card are added (not drawn); selected brand card, the note without an image (initial on a `soft` disc) and the clear-all link are inferred |
 | Price range `150:355` | track `soft` 4 px, fill `primary`, 16 px ring knobs, ends row 13 px | storefront | `components/design-system/ShopSlider.vue` over Reka UI `Slider` (two knobs, `dir` mirrors, aria-label and aria-valuetext per knob) | implemented (slice 7); the end labels show the current low and high amounts with the unit, not the fixed bounds |
 | Availability switch `150:372` | 40 x 26 track; Off `soft` + `line` border, On `primary` | storefront | `components/design-system/ShopSwitch.vue` over `ui/switch` | implemented (slice 7); the thumb is resized to 18 px through a child selector, its dark-mode colors stay the primitive's |
 | Sort control `153:7861`, Sort menu `153:7865` | pill with chevron; menu radius 16, row 14 px with `soft` selected row in semibold | storefront | `components/shop/ShopSortControl.vue` over `ui/dropdown-menu` (radio group, non-modal) | implemented (slice 7, desktop only; the phone sheet is slice 8); the menu adds Popular and calls Most seller "Best seller" (spec), default Newest (spec) instead of Figma's Suggested |
 | Active filter `150:350` | as drawn | storefront | `components/shop/` | discovered (phone chips, slice 8) |
+
+### Profile components (wayfinder map "User profile"; source `docs/research/figma-profile-inventory.md` on branch `research/figma-profile-inventory`)
+
+Statuses stay `discovered` or `mapped`; nothing here is `verified`. The Figma file is `CC2UAvtrSVZeDoH9pWni5m`, page "Landing", desktop frames only (light and dark). Orders frames are out of scope.
+
+| Figma page/component | Surface | Variants/states to cover | Responsive / RTL / dark requirements | Intended Vue path | Status | Gaps / source reference |
+|---|---|---|---|---|---|---|
+| Profile nav `116:404` (`Active=Account/Addresses/Wallet/Orders/Favorites`) | storefront | active, resting, hover, focus (added); Orders row links to the normal 404 | desktop 260 px card at inline-start; **below `lg` a sticky touch-draggable pill carousel** (shadcn carousel, decided; no Figma frame); mirrors in RTL | `components/shop/ProfileNav.vue` (links, `aria-current`) | mapped | P1, P11 |
+| Checkout field `105:197` | storefront | default, filled, focus, error + message, disabled, read-only (phone), amount, numeric LTR (added) | `dir="ltr"` for digits in RTL; 48 px input | `components/design-system/TextField.vue` | mapped | P3, P5, P7 |
+| Outlined pill button (Add address) | storefront | default, hover, focus, disabled, loading; leading icon (checkout) | both modes | `components/design-system/ShopButton.vue` variant `outline` (new) | discovered | P3 |
+| Responsive dialog shell (New address `121:5240`, Add balance `121:5231`) | storefront | dialog at `lg` and up, bottom drawer below (the filter-drawer pattern) | 480 px wide as drawn (documented exception to 420); shared scrim (blur 6), `--shop-shadow-xl` | `components/design-system/ResponsiveDialog.vue` | discovered | P9 |
+| Address option `110:209` (`Selected=Yes/No`) | storefront | default/selected, **Default badge** (added), Edit, Remove, focus, long text (two-line clamp) | mark swaps side in RTL; radio group semantics | `components/shop/AddressRow.vue` | discovered | P7 |
+| Address form (frame layers `121:5240`, `112:4797`) | storefront | create, edit (added), validation, saving, error; recipient phone, label (added) | one component for profile and checkout; saving from checkout selects the address | `components/shop/AddressFormDialog.vue` | discovered | P7; C6 |
+| Favorite row `116:398` | storefront | published, **unavailable** (added), **"No longer listed"** (added), removing | photo and name are one link; Remove 44 px target; photo swatch fallback; mirrored | `components/shop/FavoriteRow.vue` | discovered | P8 |
+| Wallet balance card and strip (frame layers `120:4879`, `120:4882`) | storefront | Spendable hero plus Balance and On hold strip, zero balance, hold line | Persian digits and `تومان`; desktop card, mobile stacked | `components/shop/WalletBalanceCard.vue` | discovered | P6; C3 |
+| Pending payment row (undrawn) | storefront | waiting (deadline), under review, several at once, Continue payment | inferred from the strip and toast side-bar colours | `components/shop/PendingTopUpRow.vue` | discovered | P6 |
+| Wallet transaction `116:406` | storefront | top-up, top-up credited after review, order payment, order refund, shop adjustment; date and reference | sign and unit in RTL; Jalali dates | `components/shop/WalletTransactionRow.vue` | discovered | P6; C4 |
+| Add balance dialog (`121:5231`) | storefront | idle, invalid amount, submitting, limit error | uses the responsive dialog shell | `components/shop/AddBalanceDialog.vue` | discovered | C5 |
+| Phone-change dialog (undrawn) | storefront | new number, code, wrong code, expired, locked, in use, success; admin Telegram notice | reuses `OtpField` and the dialog shell | `components/shop/PhoneChangeDialog.vue` | discovered | P5 |
+| Empty state `170:513` kinds Addresses `170:492`, Favorites `172:477`, Wallet `172:483` | storefront | the three kinds plus an action slot (added) | 320 x 172 stack, centered | `components/design-system/EmptyState.vue` | mapped | action slot undrawn |
+
+Token notes: only existing `Shop` variables are used (no new variable); text sizes 32 (page title), 40 (balance amount) and 18 (dialog and card titles) are recorded as inferred from Figma; the dialog shadow `0 12 32 / 0.12` is not promoted (use `--shop-shadow-xl`) and the profile scrims use the shared blur 6.
 
 ### Shell-implementation set
 
@@ -203,6 +223,22 @@ Figma defects or omissions the shell resolves by inference; ids refer to the Fig
 Open design items for the owner (recorded, not blocking): Figma `line` borders give 1.17:1
 (light) and 1.38:1 (dark) against `bg`, below WCAG 1.4.11 for input boundaries; kept as drawn.
 Kicker `#8a847c` fails AA at 11 px; replaced by `muted`.
+
+**Profile gaps (map "User profile")**
+
+| Id | Gap | Resolution |
+|---|---|---|
+| P1 | No mobile profile frames or section switcher | Sticky pill row as a touch-draggable carousel below `lg` (decided after a prototype, branch `prototype/profile-shell`) |
+| P2 | No fa/RTL frame | Logical properties; `dir="ltr"` for digits; Persian copy `unapproved` |
+| P3 | No error, loading, disabled, focus or validation states | `--shop-ring`, `--shop-destructive`, `ui/skeleton`, `ShopButton` loading |
+| P4 | Telephone field on Account | Dropped (decision log, C1) |
+| P5 | Phone drawn as an editable field | Read-only with Change; OTP dialog reusing `OtpField` |
+| P6 | Wallet shows one figure, no pending cards, thin history | Three values, Pending payments section, richer rows (decision log) |
+| P7 | Address rows lack actions; the dialog lacks recipient phone and label | Edit and Remove, Default badge, the shared form |
+| P8 | No archived or unavailable favorite row | Dimmed row with "No longer listed"; red "Unavailable" label |
+| P9 | Two dialog chrome styles and a 12/32/.12 shadow | One shell, `--shop-shadow-xl`, shared scrim |
+| P10 | Dark Addresses-Empty twin misplaces the Add address pill | Follow the Light frame |
+| P11 | Sign out unreachable on phones (no avatar menu) | Footer Account column Sign out (shell spec) |
 
 ## Explicit comparison checklist
 

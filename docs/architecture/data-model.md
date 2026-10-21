@@ -39,6 +39,14 @@ The schema lives in `server/database/schema/` (one module per feature, re-export
 - **OTP.** `otp_challenges` allows one active challenge per phone and purpose; the plaintext `code` must be NULL once consumed or invalidated (CHECK). `otp_send_events` records one row per actual SMS send with an HMAC of the client IP (`NUXT_IP_HASH_SECRET`) and is pruned after 24 hours.
 - **Known gap.** Neither saved addresses nor order snapshots store a recipient name (only the purchaser's name and the recipient phone), exactly as the specs enumerate. A recipient-name column can be added later without a destructive migration.
 
+### Profile and top-up schema changes (wayfinder map "User profile", 2026-10-21)
+
+- **`addresses.recipient_phone`** gains a `CHECK` that it matches `^\+989[0-9]{9}$` (Iranian mobile, canonical). The per-user cap of 10 addresses is enforced by the service in the creating transaction (per-user lock or equivalent), not by a constraint. Orders store their own address and recipient-phone snapshot and never reference `addresses`, so a saved address may be hard-deleted.
+- **`payment_intents.locale`** (`fa` or `en`, not null for new rows) records the locale at creation so the gateway callback can redirect to the shopper's locale. Added by one reviewed migration (`just db-generate`, SQL inspected); no other column is needed for top-ups.
+- **Deadline arithmetic** is `created_at + 15 minutes + 10 minutes x redirect_count` (`redirect_count` 0 to 3, so at most 45 minutes); the first redirect also adds 10. The service computes and writes `deadline_at` in the same transaction that increments `redirect_count`.
+- **Lazy wallet account:** `wallet_accounts` has no row until the first credit or hold; reads treat a missing row as zeros.
+- **Top-up credit idempotency:** one `topup_credit` ledger entry per intent, idempotency key `topup:<intentId>`, protected by the existing unique indexes on the key and on `(payment_intent_id)` for credit types.
+
 ## Identity and authentication
 
 ### `users`

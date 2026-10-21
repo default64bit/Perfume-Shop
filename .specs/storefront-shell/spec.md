@@ -61,7 +61,7 @@ Because SEO pages are shared-cached and their HTML is identical for every visito
 
 ### Requirement: Rendering mode and cache invariants for shell data
 
-SEO pages (landing, about, policy pages, shop/catalog, perfume) are shared-cached `swr` SSR whose HTML never contains session data. Private pages (cart, checkout, profile/wallet/orders, `/sign-in`) are uncached SSR with the session in the payload, `Cache-Control: private, no-store` and `X-Robots-Tag: noindex`. Every route rule exists for both the unprefixed and the `/en/` path. The shell MUST obey these invariants:
+SEO pages (landing, about, policy pages, shop/catalog, perfume) are shared-cached `swr` SSR whose HTML never contains session data. Private pages (cart, checkout, `/profile/**` (Account, Addresses, Wallet, Favorites and, later, Orders), `/sign-in`) are uncached SSR with the session in the payload, `Cache-Control: private, no-store` and `X-Robots-Tag: noindex`. Every route rule exists for both the unprefixed and the `/en/` path. The shell MUST obey these invariants:
 
 - Cached HTML MUST be identical for every visitor: no session, no user name, no cookie-dependent value, no `Set-Cookie`.
 - The shell's own public reads (`GET /api/v1/public/site-info`, `GET /api/v1/catalog/menu`) are on the public cache allowlist with `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`, carry no cookie and no `Vary: cookie`.
@@ -125,14 +125,14 @@ The header auth slot is rendered through the shared `<AuthState>` component with
 
 Guest: the Login pill opens the global dialog with no intent (`useSignInDialog().open()`), staying on the current page.
 
-Signed in: a 40 px avatar (the initial of `givenName`, or a user icon when `givenName` is null) opens a Reka `DropdownMenu` with, in order: Profile, Orders, Wallet, Favorites, **Admin panel** (only when `isAdmin`; a full page load to `/admin` or `/en/admin`), a separator, Sign out. The menu has no header label (the session payload carries no phone). Each item has a leading icon (Profile, Orders, Wallet, Favorites, Admin panel, Sign out) and a comfortable row height; item corners are concentric with the panel (panel radius minus the panel padding). Items are links except Sign out, which is styled destructive in its normal and hover/focus states.
+Signed in: a 40 px avatar (the initial of `givenName`, or a user icon when `givenName` is null) opens a Reka `DropdownMenu` with, in order: Profile, Addresses, Orders, Wallet, Favorites, **Admin panel** (only when `isAdmin`; a full page load to `/admin` or `/en/admin`), a separator, Sign out. The menu has no header label (the session payload carries no phone). Each item has a leading icon (Profile, Addresses, Orders, Wallet, Favorites, Admin panel, Sign out) and a comfortable row height; item corners are concentric with the panel (panel radius minus the panel padding). Items are links except Sign out, which is styled destructive in its normal and hover/focus states.
 
 Choosing Sign out first opens a confirmation dialog (Cancel and a destructive Sign out); nothing is sent until the visitor confirms, and Cancel leaves the session untouched. On confirmation, sign-out calls `POST /api/v1/auth/logout`, clears the session cache and any pending sign-in intent, shows a toast, leaves the cart untouched, and keeps the visitor on the page unless it is a private user route or admin, in which case it navigates to `/`. A failed sign-out shows an error toast and leaves the state unchanged (no retry).
 
 #### Scenario: Admin opens the avatar menu
 
 - **WHEN** a signed-in user with `isAdmin: true` opens the avatar menu
-- **THEN** it lists Profile, Orders, Wallet, Favorites, Admin panel, then a separator and Sign out
+- **THEN** it lists Profile, Addresses, Orders, Wallet, Favorites, Admin panel, then a separator and Sign out
 
 #### Scenario: Normal user opens the avatar menu
 
@@ -310,7 +310,7 @@ The footer is a full-width `surface` band with a 1 px `line` top border: an Abou
 |  | FAQ | `/#faq`, hidden when no FAQ exists |
 |  | Contact | button opening `FooterContactDialog`; hidden when site-info has no contact data |
 | Account | guest | Sign in (opens the global dialog, no intent) |
-|  | signed in | Profile, Orders, Wallet |
+|  | signed in | Profile, Orders, Wallet, Sign out (a button that opens the same confirmation dialog as the avatar menu; it is the only Sign out on phones, whose top bar has no avatar menu) |
 | Base row | tagline | fixed translated copy |
 |  | Language switch, Theme switch | shared `LanguageSwitch` and `AppearanceSwitch`, `variant="footer"`, at the inline-end of the base row beside Social profiles; language first, then theme |
 |  | Social profiles | button opening `FooterSocialPopover`; hidden when no social link exists |
@@ -334,7 +334,13 @@ The footer's optional parts MUST NOT cause layout shift: on SEO pages they come 
 #### Scenario: Signed-in sees Account
 
 - **WHEN** a signed-in user views the footer
-- **THEN** Account lists Profile, Orders and Wallet and no Sign in item
+- **THEN** Account lists Profile, Orders, Wallet and Sign out and no Sign in item
+
+#### Scenario: Signed-in phone user signs out from the footer
+
+- **GIVEN** a signed-in user on a phone-width screen (no avatar menu)
+- **WHEN** they choose Sign out in the footer and confirm
+- **THEN** the same confirmation and sign-out behavior as the avatar menu applies
 
 #### Scenario: Social link opens safely
 

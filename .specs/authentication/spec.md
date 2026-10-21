@@ -328,7 +328,7 @@ The server MUST expose exactly these public auth endpoints; routes are thin, val
 
 - `otp/request` issues a challenge, or resends the same code while one is active; there is no separate resend endpoint. The success body is identical for registered, unregistered and disabled phones and for new versus reused codes. `expiresIn` and `resendIn` are relative seconds (a deliberate exception to ADR-0009's ISO-timestamp rule for countdown fields); a resend does not extend `expiresIn`; errors carry `retryAfter` seconds in the body and the standard `Retry-After` header.
 - The 30-second interval is measured from the last actual send for that phone (`otp_send_events`), not the challenge row, so it holds across invalidation.
-- `otp/verify` reaches only purpose `login`; the `phone_change` purpose (profile) gets its own authenticated endpoint. On success the challenge is consumed (code cleared), the user row is upserted, and an `auth_sessions` row is inserted, all in one transaction.
+- `otp/verify` reaches only purpose `login`; the `phone_change` purpose (profile) gets its own authenticated endpoints, `POST /api/v1/me/phone-change/request` and `/verify`, defined in `.specs/profile/spec.md`; they share the per-phone and per-IP rolling send limits of this spec, reject a number already assigned to another account only at verification, and on success revoke the user's other sessions. On success the challenge is consumed (code cleared), the user row is upserted, and an `auth_sessions` row is inserted, all in one transaction.
 - The OTP SMS is sent by `auth.service` calling `SmsProvider.send` directly with `tokens: [code]`, never through the notification outbox. The comment on `SmsMessage.tokens` that says "never an OTP code" MUST be reworded to "never an OTP code in outbox payloads".
 - `otp_challenges` keeps one active row per phone and purpose; `otp_send_events` gets one row only after a successful provider send; `verify` increments `attempt_count` atomically.
 - Phone and code inputs accept Persian/Arabic-Indic digits, spaces and dashes; one normalizer in `shared/` (used by client and server) produces `+989XXXXXXXXX` and ASCII digits.
@@ -556,8 +556,8 @@ A guest-gated action MUST be carried through sign-in as a **sign-in intent** `{ 
 
 #### Scenario: Signed-in visitor opens the page
 
-- **WHEN** a signed-in visitor opens `/sign-in?redirect=/wallet`
-- **THEN** they are redirected to `/wallet`
+- **WHEN** a signed-in visitor opens `/sign-in?redirect=/profile/wallet`
+- **THEN** they are redirected to `/profile/wallet`
 
 #### Scenario: Admin route for a guest
 
