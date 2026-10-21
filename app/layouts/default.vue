@@ -29,6 +29,7 @@ const chrome = computed(() => chromeSets(hydrated.value, isDesktop.value));
     </main>
     <SiteFooter />
     <MobileTabBar v-if="chrome.mobile" class="lg:hidden" />
+    <PerfumeDialogHost />
     <SignInDialogHost />
   </div>
 </template>

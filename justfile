@@ -132,6 +132,11 @@ test-e2e:
 playwright-install:
     corepack pnpm exec playwright install chromium
 
+# The `@cross-browser` subset (product dialog open/close, focus return, Back/Forward) in Firefox and WebKit.
+test-e2e-cross-browser:
+    corepack pnpm exec playwright install firefox webkit
+    CROSS_BROWSER=1 corepack pnpm exec playwright test --grep @cross-browser
+
 build:
     corepack pnpm build
 

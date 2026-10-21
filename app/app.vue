@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import { ConfigProvider } from "reka-ui";
+import type { RouteLocationNormalized } from "vue-router";
 import { Toaster } from "@/components/ui/sonner";
 import "vue-sonner/style.css";
 
 const { surface, direction } = useRootAttributes();
 const colorMode = useColorMode();
 useFontPreload();
+
+// While the product dialog is open the address is the perfume's, but the page behind it stays the
+// one it was opened from (so its batches, scroll offset and filters are untouched): the router's
+// route is replaced by the stored background route for display. Closed on the server and at hydration.
+const router = useRouter();
+const dialog = usePerfumeDialogStore();
+const backgroundRoute = computed(() => (dialog.backgroundPath ? (router.resolve(dialog.backgroundPath) as RouteLocationNormalized) : undefined));
 
 // Storefront toasts open at the inline-start edge; the admin keeps Sonner's default.
 const toastPosition = computed(() =>
@@ -20,7 +28,7 @@ const toastPosition = computed(() =>
 <template>
   <ConfigProvider :dir="direction">
     <NuxtLayout>
-      <NuxtPage />
+      <NuxtPage :route="backgroundRoute" />
     </NuxtLayout>
     <ClientOnly>
       <Toaster

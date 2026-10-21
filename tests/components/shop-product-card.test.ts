@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { flushPromises } from "@vue/test-utils";
+import { usePerfumeDialogStore } from "~/stores/perfume-dialog";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import ShopProductCard from "~/components/shop/ShopProductCard.vue";
 import type { ShopPerfumeCard } from "~~/shared/schemas/catalog-list";
@@ -90,5 +92,67 @@ describe("ShopProductCard", () => {
   it("loads images lazily except a priority card, whose image is eager", async () => {
     expect((await mount(card())).get("img").attributes("loading")).toBe("lazy");
     expect((await mount(card(), { priority: true })).get("img").attributes("loading")).toBe("eager");
+  });
+
+  describe("opening the perfume", () => {
+    const wide = (matches: boolean) =>
+      vi.stubGlobal("matchMedia", (query: string) => ({ matches, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }));
+    const click = async (wrapper: Awaited<ReturnType<typeof mount>>, init: MouseEventInit = {}) => {
+      const event = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...init });
+      wrapper.get("h2 a").element.dispatchEvent(event);
+      await flushPromises();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return event;
+    };
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("is a real link carrying the opener id", async () => {
+      const link = (await mount(card())).get("h2 a");
+      expect(link.attributes("href")).toBe("/perfume/bergamot-hour");
+      expect(link.attributes("data-perfume-opener")).toBe("bergamot-hour");
+    });
+
+    it("a plain primary click opens the dialog from lg: the address changes and the shop stays the background", async () => {
+      wide(true);
+      const wrapper = await mount(card(), {}, "/shop?gender=women");
+      const event = await click(wrapper);
+      expect(event.defaultPrevented).toBe(true);
+      // The first navigation to the perfume route loads its page component.
+      await vi.waitFor(() => expect(useRouter().currentRoute.value.fullPath).toBe("/perfume/bergamot-hour"));
+      expect(usePerfumeDialogStore().isOpen).toBe(true);
+      expect(usePerfumeDialogStore().backgroundPath).toBe("/shop?gender=women");
+      expect(usePerfumeDialogStore().opener).toBe("bergamot-hour");
+    });
+
+    it("a modified or non-primary click is left to the browser", async () => {
+      wide(true);
+      const wrapper = await mount(card(), {}, "/shop");
+      for (const init of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { button: 1 }]) {
+        const event = await click(wrapper, init);
+        expect(event.defaultPrevented, JSON.stringify(init)).toBe(false);
+      }
+      expect(useRouter().currentRoute.value.fullPath).toBe("/shop");
+      expect(usePerfumeDialogStore().isOpen).toBe(false);
+    });
+
+    it("below lg a tap navigates to the dedicated page and opens no dialog", async () => {
+      wide(false);
+      const wrapper = await mount(card(), {}, "/shop");
+      const event = await click(wrapper);
+      expect(event.defaultPrevented).toBe(true);
+      await vi.waitFor(() => expect(useRouter().currentRoute.value.fullPath).toBe("/perfume/bergamot-hour"));
+      expect(usePerfumeDialogStore().isOpen).toBe(false);
+    });
+
+    it("uses the English address in English", async () => {
+      wide(true);
+      const wrapper = await mount(card(), {}, "/en/shop");
+      await useNuxtApp().$i18n.setLocale("en");
+      const wrapperEn = await mount(card(), {}, "/en/shop");
+      await click(wrapperEn);
+      await vi.waitFor(() => expect(useRouter().currentRoute.value.fullPath).toBe("/en/perfume/bergamot-hour"));
+      expect(usePerfumeDialogStore().backgroundPath).toBe("/en/shop");
+      wrapper.unmount();
+    });
   });
 });

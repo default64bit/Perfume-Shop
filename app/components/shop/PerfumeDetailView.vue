@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { IconHeart } from "@tabler/icons-vue";
+import type { Component } from "vue";
 import type { PerfumeDetail } from "~~/shared/schemas/perfume-detail";
 
 // The one perfume view shared by the product dialog and the dedicated page (shop-page spec "Perfume
 // detail content"): brand, name, notes line, description, attribute line, optional detail rows,
 // bottle sizes, the actions row (Add to cart, which arrives with the cart slices, and the favorite
 // heart), then the Reviews card in its slot. The heading element is a prop: the dialog uses its
-// dialog title (h2), the dedicated page the page's only h1.
-const props = withDefaults(defineProps<{ detail: PerfumeDetail; headingTag?: "h1" | "h2" }>(), { headingTag: "h1" });
+// dialog title (a component rendering the h2), the dedicated page the page's only h1.
+const props = withDefaults(defineProps<{ detail: PerfumeDetail; headingTag?: "h1" | "h2" | Component }>(), { headingTag: "h1" });
 defineSlots<{
+  /** The dialog's close control, at the inline-end of the brand row. */
+  close?: () => unknown;
   /** Add to cart (available perfumes only); receives the selected size. */
   actions?: (props: { size: { ml: number; priceToman: number } | null }) => unknown;
   reviews?: () => unknown;
@@ -48,7 +51,10 @@ const favorited = computed(() => isFavorite(props.detail.id));
 
       <div class="flex min-w-0 flex-col gap-4">
         <div class="flex flex-col gap-1">
-          <p data-slot="perfume-brand" class="text-shop-muted text-[13px] font-medium">{{ pick(detail.brand) }}</p>
+          <div class="flex items-center justify-between gap-3" :class="$slots.close ? 'min-h-8' : ''">
+            <p data-slot="perfume-brand" class="text-shop-muted text-[13px] font-medium">{{ pick(detail.brand) }}</p>
+            <slot name="close" />
+          </div>
           <component :is="headingTag" data-slot="perfume-name" class="text-shop-ink text-2xl font-semibold lg:text-3xl">{{ name }}</component>
           <p v-if="detail.unavailable" data-slot="perfume-unavailable" class="text-shop-destructive text-sm font-medium">{{ t("shop.perfume.unavailable") }}</p>
         </div>

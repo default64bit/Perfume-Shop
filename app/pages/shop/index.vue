@@ -35,7 +35,7 @@ useShopSeo();
       <div data-slot="shop-results" class="scroll-mt-24 mx-auto flex w-full max-w-245 min-w-0 flex-1 flex-col gap-6 lg:gap-8">
         <header class="flex flex-col gap-1 text-start lg:items-center lg:text-center">
           <p class="text-shop-muted text-[13px] font-medium">{{ t("shop.catalog.page.eyebrow") }}</p>
-          <h1 class="text-shop-ink text-3xl font-semibold lg:text-5xl">{{ t("shop.catalog.page.heading") }}</h1>
+          <h1 tabindex="-1" class="text-shop-ink text-3xl font-semibold outline-none lg:text-5xl">{{ t("shop.catalog.page.heading") }}</h1>
         </header>
 
         <div class="hidden lg:block">

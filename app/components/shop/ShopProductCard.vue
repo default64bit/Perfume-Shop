@@ -2,22 +2,35 @@
 import type { ShopPerfumeCard } from "~~/shared/schemas/catalog-list";
 import { IconHeart } from "@tabler/icons-vue";
 import { formatToman } from "~~/shared/utils/mega-menu";
+import { isPlainPrimaryClick } from "~~/shared/utils/perfume-dialog";
 
 // One shop grid card (Figma `Shop product` 61:87): below `lg` the compact card (149 x 132 photo, no
 // notes line), from `lg` the desktop card (392 x 248 photo with the notes line). It is one component
 // with responsive classes, so the markup never differs between the server and the client. The name
 // is the card's link (stretched over the whole card), so the accessible name is the perfume's name
-// and the dialog opener can later intercept a plain click on it. The favorite heart sits above the stretched link and reports its
-// toggle to the grid, which owns the favorites state (filled when favorited).
+// and the dialog opener intercepts a plain primary click on it: from `lg` it opens the product dialog,
+// below `lg` (and for any modified click, which the browser handles itself) the link navigates to
+// the dedicated page. The favorite heart sits above the stretched link and reports its toggle to the
+// grid, which owns the favorites state (filled when favorited).
 const props = defineProps<{ perfume: ShopPerfumeCard; priority?: boolean; favorited?: boolean }>();
 defineEmits<{ toggle: [] }>();
 
 const { t, locale } = useI18n();
 const routes = useShopRoutes();
+const router = useRouter();
+const perfumeDialog = usePerfumeDialog();
 const lang = computed(() => (locale.value === "en" ? "en" : "fa"));
 const nameOf = (name: { fa: string; en: string }) => (lang.value === "en" ? name.en || name.fa : name.fa || name.en);
 
 const name = computed(() => nameOf(props.perfume.name));
+const href = computed(() => routes.perfume(props.perfume.slug));
+
+function openPerfume(event: MouseEvent) {
+  // Ctrl, Cmd, Shift, Alt and non-primary clicks keep the link's own behavior (new tab or window).
+  if (!isPlainPrimaryClick(event)) return;
+  event.preventDefault();
+  if (!perfumeDialog.open(props.perfume.slug, { opener: props.perfume.slug })) void router.push(href.value);
+}
 const brand = computed(() => nameOf(props.perfume.brand));
 const alt = computed(() => (lang.value === "en" ? props.perfume.image.alt.en : props.perfume.image.alt.fa) || name.value);
 const notes = computed(() => new Intl.ListFormat(lang.value, { type: "unit", style: "short" }).format(props.perfume.notes[lang.value]));
@@ -51,12 +64,14 @@ const price = computed(() => {
     <div class="flex flex-col gap-0.5 lg:gap-1">
       <p data-slot="shop-product-brand" class="text-shop-muted truncate text-[11px] font-medium lg:text-[13px]">{{ brand }}</p>
       <h2 class="text-sm font-semibold lg:text-lg" :class="perfume.unavailable ? 'text-shop-muted' : 'text-shop-ink'">
-        <NuxtLink
-          :to="routes.perfume(perfume.slug)"
+        <a
+          :href="href"
+          :data-perfume-opener="perfume.slug"
           class="focus-visible:ring-shop-ring rounded-sm outline-none after:absolute after:inset-0 after:content-[''] focus-visible:ring-2"
+          @click="openPerfume"
         >
           {{ name }}
-        </NuxtLink>
+        </a>
       </h2>
       <p v-if="hasNotes" data-slot="shop-product-notes" class="text-shop-muted hidden text-[13px] lg:block">{{ notes }}</p>
       <p

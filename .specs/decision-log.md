@@ -571,3 +571,13 @@ Spec: `.specs/shop-page/spec.md` (add-to-cart motion). Prototype (throwaway, not
 - The sort menu is non-modal (focus is managed, Esc and outside click close it) so the rest of the page is not hidden from assistive technology while it is open.
 - Filter changes made before the previous navigation settled build on it, and a grid scrolled away from the top returns to its first card after a change. A polite live region announces "Results updated" after a change; the silent removal of an unknown id is not announced.
 - Persian copy for the new controls (Filters, Clear all, the group names, the seven sorts, the price labels) is the implementer's draft and is not yet owner-approved.
+
+### Shop page: product dialog implementation notes (slice 12; implementation assumptions, not new product behavior)
+
+- The card is a plain `<a href>` (not `NuxtLink`) so the opener's click handler runs before any router handler; a modified or non-primary click is never intercepted, and below `lg` the same handler navigates with the router.
+- The dialog state is `{ tok, bg, depth, opener }` on the history entry (`opener` is the card's slug, the explicit opener id for focus return). The store is written only from `afterEach`; an entry whose background does not resolve, is not a same-origin path, or whose address is not a perfume address is no dialog.
+- Focus returns to the card with `preventScroll`, falling back to the shop's heading when the card is gone, so the page behind keeps its offset.
+- The footer language menu is covered by the dialog's scrim while it is open, so a shopper cannot reach it with the dialog open; the replace-the-entry behaviour from the spec is implemented in the opener (`switchLocale`) and the menu's links, and is tested at component level only.
+- Nuxt takes the server-rendered payload path over the address bar when they differ, so a Back pressed before a freshly reloaded page has hydrated can land on the wrong page; this is Nuxt's behavior and not specific to the dialog. The e2e waits for hydration after a reload.
+- Firefox and WebKit are not installed here: the `@cross-browser` tests (open/close, focus return, Back/Forward after refresh) run in Chromium, and `just test-e2e-cross-browser` runs them in the other two; that run has not been made.
+

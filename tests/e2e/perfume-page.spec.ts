@@ -120,6 +120,8 @@ test.describe("the dedicated perfume page", () => {
   });
 
   test("'< Shop' goes back to the shop it came from, else opens a fresh /shop", async ({ page }) => {
+    // On a phone a card tap navigates to this page (from lg it opens the product dialog instead).
+    await page.setViewportSize({ width: 390, height: 844 });
     await gotoHydrated(page, `/en/shop?available=1`);
     await page.locator("[data-slot='shop-product'] h2 a").first().click();
     await expect(page).toHaveURL(/\/en\/perfume\//);

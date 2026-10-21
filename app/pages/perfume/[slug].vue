@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { IconChevronLeft } from "@tabler/icons-vue";
 import { buildPerfumeJsonLd, perfumeAlternates } from "~~/shared/utils/perfume-jsonld";
+import { isPerfumeDialogEntry } from "~/utils/perfume-dialog-entry";
 
 // The dedicated perfume page (`/perfume/{slug}`, `/en/perfume/{slug}`): the shared perfume view under
 // the page's only h1, in an 820 px column with a "< Shop" link above it. The server fetches the
 // detail under the key the product dialog will share and emits the `Product` structured data; the
 // client refetches on mount. A historical slug is redirected (301) before this page renders; a draft,
 // archived or unknown slug renders the storefront 404.
+// Opening a perfume in the product dialog is a navigation to this route that must not scroll the page
+// behind it (the shop keeps its offset); every other navigation to it scrolls as usual.
+definePageMeta({ scrollToTop: () => !isPerfumeDialogEntry() });
+
 const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();

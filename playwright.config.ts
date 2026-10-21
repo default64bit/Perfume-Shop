@@ -1,6 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const externalBaseUrl = process.env.PLAYWRIGHT_BASE_URL;
+// Firefox and WebKit run only the tests tagged `@cross-browser` (the product dialog's open/close, focus
+// return and Back/Forward), and only when asked: `just e2e-cross-browser` installs them and sets this.
+const crossBrowser = Boolean(process.env.CROSS_BROWSER);
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -18,7 +21,15 @@ export default defineConfig({
     screenshot: "only-on-failure",
     ...devices["Desktop Chrome"],
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    ...(crossBrowser
+      ? [
+          { name: "firefox", use: { ...devices["Desktop Firefox"] }, grep: /@cross-browser/ },
+          { name: "webkit", use: { ...devices["Desktop Safari"] }, grep: /@cross-browser/ },
+        ]
+      : []),
+  ],
   webServer: externalBaseUrl
     ? undefined
     : {
