@@ -128,6 +128,11 @@ export default defineNuxtConfig({
     componentDir: "@/components/ui",
   },
 
+  // Perfume pages are dynamic: the source lists every published perfume's current slug (both locales).
+  sitemap: {
+    sources: ["/api/__sitemap__/urls"],
+  },
+
   i18n: {
     defaultLocale: "fa",
     strategy: "prefix_except_default",

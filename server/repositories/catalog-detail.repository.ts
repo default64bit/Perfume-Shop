@@ -113,3 +113,24 @@ export async function ratingOf(db: Executor, perfumeId: string): Promise<{ avera
     .where(and(eq(reviews.perfumeId, perfumeId), eq(reviews.status, "verified")));
   return { average: row?.average ?? null, count: row?.count ?? 0 };
 }
+
+/** The current slug of the published perfume that ever held `slug`; undefined for any other slug. */
+export async function currentSlugOfPublished(db: Executor, slug: string): Promise<string | undefined> {
+  const [row] = await db
+    .select({ slug: perfumes.slug })
+    .from(perfumeSlugs)
+    .innerJoin(perfumes, and(eq(perfumes.id, perfumeSlugs.perfumeId), eq(perfumes.status, "published")))
+    .where(eq(perfumeSlugs.slug, slug))
+    .limit(1);
+  return row?.slug ?? undefined;
+}
+
+/** Every published perfume's current slug, for the sitemap. */
+export async function publishedSlugs(db: Executor): Promise<{ slug: string; updatedAt: Date }[]> {
+  const rows = await db
+    .select({ slug: perfumes.slug, updatedAt: perfumes.updatedAt })
+    .from(perfumes)
+    .where(eq(perfumes.status, "published"))
+    .orderBy(asc(perfumes.slug));
+  return rows.flatMap((row) => (row.slug ? [{ slug: row.slug, updatedAt: row.updatedAt }] : []));
+}

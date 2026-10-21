@@ -68,6 +68,33 @@
         "clearFilters": "پاک کردن فیلترها",
         "clearSearch": "پاک کردن جستجو"
       }
+    },
+    "perfume": {
+      "page": {
+        "back": "فروشگاه",
+        "backLabel": "بازگشت به فروشگاه"
+      },
+      "attributes": {
+        "separator": " · "
+      },
+      "details": {
+        "label": "مشخصات"
+      },
+      "sizes": {
+        "label": "حجم بطری، به تومان",
+        "option": "{ml} میلی‌لیتر",
+        "optionLabel": "{ml} میلی‌لیتر، {price} تومان"
+      },
+      "gallery": {
+        "label": "تصاویر {name}",
+        "slide": "تصویر {n} از {total}",
+        "goTo": "تصویر {n} از {total}"
+      },
+      "favorite": "علاقه‌مندی {name}",
+      "unavailable": "ناموجود",
+      "loading": "در حال بارگذاری عطر",
+      "error": "بارگذاری این عطر ممکن نشد.",
+      "retry": "تلاش دوباره"
     }
   },
   "a11y": {

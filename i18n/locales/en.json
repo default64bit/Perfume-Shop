@@ -68,6 +68,33 @@
         "clearFilters": "Clear filters",
         "clearSearch": "Clear search"
       }
+    },
+    "perfume": {
+      "page": {
+        "back": "Shop",
+        "backLabel": "Back to the shop"
+      },
+      "attributes": {
+        "separator": " · "
+      },
+      "details": {
+        "label": "Details"
+      },
+      "sizes": {
+        "label": "Bottle size, in Toman",
+        "option": "{ml} ml",
+        "optionLabel": "{ml} ml, {price} Toman"
+      },
+      "gallery": {
+        "label": "Photos of {name}",
+        "slide": "Photo {n} of {total}",
+        "goTo": "Image {n} of {total}"
+      },
+      "favorite": "Favorite {name}",
+      "unavailable": "Unavailable",
+      "loading": "Loading the perfume",
+      "error": "We couldn't load this perfume.",
+      "retry": "Retry"
     }
   },
   "a11y": {
