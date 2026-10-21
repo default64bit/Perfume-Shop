@@ -45,7 +45,7 @@ The command is fail-fast and names the failing step. On a first deploy there is 
 
 After the first deploy:
 
-1. Provision the least-privilege S3 identity in RustFS (`storage-init` only creates buckets and the public-read policy). `/api/health/ready` returns 503 until the app identity can reach both buckets.
+1. `storage-init` creates the buckets, the public-read policy and the least-privilege S3 identity (`NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY`, limited to the two media buckets). It is rerun on every deploy; changing `NUXT_S3_SECRET_KEY` and redeploying rotates the secret. Confirm `/api/health/ready` returns 200.
 2. Complete the one-time GlitchTip bootstrap (admin, project, DSNs) and keep registration disabled.
 3. The default super admin is created by the seed from `DEFAULT_ADMIN_PHONE` (and optional `DEFAULT_ADMIN_GIVEN_NAME`/`DEFAULT_ADMIN_FAMILY_NAME`) in `.env`. If the phone was blank during the first deploy, set it and re-run the deploy (or `docker compose --profile ops run --rm seed`); the seed creates the admin once and never changes it afterwards.
 

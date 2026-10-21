@@ -8,13 +8,13 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, type DataTableFeatures } from "@/components/ui/data-table";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { InputGroup, InputGroupAddon } from "@/components/ui/input-group";
+import AdminPriceInput from "~/components/admin/AdminPriceInput.vue";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import AdminForbiddenAlert from "~/components/admin/AdminForbiddenAlert.vue";
 import { useAdminBottleSizePrices, useBottleSizeMutations, useSaveBottleSizePrices } from "~/composables/admin/useAdminBottleSizes";
-import { cleanPriceInput } from "~/utils/product-form";
 import { BOTTLE_SIZE_PRICE_SCOPES, type AdminBottleSizePriceRow, type BottleSizePriceScope } from "~~/shared/schemas/admin-bottle-sizes";
 import { ADMIN_PAGE_SIZE } from "~~/shared/schemas/admin-list";
 import { parseApiError, parseFieldErrors } from "~~/shared/utils/api-error-client";
@@ -181,18 +181,15 @@ const PriceCell = defineComponent({
     return () =>
       h("div", { class: "grid gap-1" }, [
         h(InputGroup, { class: "max-w-56" }, () => [
-          h(InputGroupInput, {
+          h(AdminPriceInput, {
             id: `price-${props.perfumeId}`,
             "aria-label": props.label,
             "aria-invalid": rowErrors[props.perfumeId] ? "true" : undefined,
             "aria-describedby": rowErrors[props.perfumeId] ? `price-${props.perfumeId}-error` : undefined,
             modelValue: edits[props.perfumeId] ?? "",
-            dir: "ltr",
-            inputmode: "numeric",
-            autocomplete: "off",
             placeholder: "0",
-            "onUpdate:modelValue": (value: string | number) => {
-              edits[props.perfumeId] = cleanPriceInput(String(value));
+            "onUpdate:modelValue": (value: string) => {
+              edits[props.perfumeId] = value;
               drop(rowErrors, props.perfumeId);
             },
           }),

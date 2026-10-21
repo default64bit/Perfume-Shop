@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { InputGroup, InputGroupAddon } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
+import AdminPriceInput from "~/components/admin/AdminPriceInput.vue";
 import { useProductFormContext } from "~/composables/admin/product-form-context";
-import { cleanPriceInput, errorMessageKey } from "~/utils/product-form";
+import { errorMessageKey } from "~/utils/product-form";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
 
 // One price per enabled bottle size, stacked, each an input group with a "Toman" addon. Whole Toman
@@ -15,8 +16,8 @@ const message = (field: string) => {
   if (!code) return "";
   return code === "invalid" ? t("admin.products.form.prices.invalid") : t(`admin.products.form.errors.${errorMessageKey(code)}`);
 };
-function onInput(sizeId: string, value: string | number) {
-  form.prices[sizeId] = cleanPriceInput(String(value));
+function onInput(sizeId: string, value: string) {
+  form.prices[sizeId] = value;
   clearError(`prices.${sizeId}`);
 }
 </script>
@@ -28,7 +29,7 @@ function onInput(sizeId: string, value: string | number) {
     <div v-for="size in enabledSizes" :key="size.id" class="grid gap-1.5">
       <Label :for="`price-${size.id}`">{{ t("admin.products.form.prices.size", { ml: digits(size.sizeMl) }) }}</Label>
       <InputGroup>
-        <InputGroupInput :id="`price-${size.id}`" :model-value="form.prices[size.id] ?? ''" dir="ltr" inputmode="numeric" autocomplete="off" placeholder="0" :aria-invalid="Boolean(errors[`prices.${size.id}`])" :aria-describedby="errors[`prices.${size.id}`] ? `price-${size.id}-error` : undefined" @update:model-value="onInput(size.id, $event)" />
+        <AdminPriceInput :id="`price-${size.id}`" :model-value="form.prices[size.id] ?? ''" placeholder="0" :aria-invalid="Boolean(errors[`prices.${size.id}`])" :aria-describedby="errors[`prices.${size.id}`] ? `price-${size.id}-error` : undefined" @update:model-value="onInput(size.id, $event)" />
         <InputGroupAddon align="inline-end">{{ t("admin.products.form.prices.toman") }}</InputGroupAddon>
       </InputGroup>
       <p v-if="errors[`prices.${size.id}`]" :id="`price-${size.id}-error`" class="text-destructive text-sm" role="alert">{{ message(`prices.${size.id}`) }}</p>

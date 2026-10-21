@@ -26,6 +26,8 @@
     "db:seed": "tsx server/database/seed.ts",
     "db:types": "nuxt prepare && nuxt typecheck",
     "storage:ensure-buckets": "node scripts/storage/ensure-buckets.mjs",
+    "storage:ensure-identity": "node scripts/storage/ensure-app-identity.mjs",
+    "storage:init": "node scripts/storage/ensure-buckets.mjs && node scripts/storage/ensure-app-identity.mjs",
     "worker:start": "tsx server/workers/notification-worker.ts",
     "media:gc": "tsx server/jobs/media-gc.ts",
     "db:studio": "drizzle-kit studio",

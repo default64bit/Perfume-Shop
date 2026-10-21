@@ -86,6 +86,8 @@ const orNull = (value: string) => value.trim() || null;
 
 /** Keeps only the digits of what was typed (Persian and Arabic-Indic digits become ASCII, separators are dropped). */
 export const cleanPriceInput = (value: string) => normalizeDigits(value).replace(/[^0-9]/g, "");
+/** The digits of a price grouped in thousands for display (`2400000` -> `2,400,000`); the form keeps the plain digits. */
+export const formatPriceInput = (value: string) => value.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 const isPrice = (value: string) => /^[0-9]+$/.test(value) && Number(value) > 0;
 const priceBody = (prices: Record<string, string>) =>
   Object.fromEntries(Object.entries(prices).flatMap(([sizeId, value]) => (isPrice(value.trim()) ? [[sizeId, Number(value.trim())]] : [])));

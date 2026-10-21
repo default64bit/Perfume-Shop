@@ -137,7 +137,7 @@ describe("Bottle size price panel", () => {
     const wrapper = await mount();
     expect(byText("button", "Save prices")!.hasAttribute("disabled")).toBe(true);
     await type(input(1), "۱٬۵۰۰٬۰۰۰");
-    expect(input(1).value).toBe("1500000");
+    expect(input(1).value).toBe("1,500,000");
     expect(wrapper.text()).toContain("1 unsaved price");
     byText("button", "Save prices")!.click();
     await settle();
@@ -146,6 +146,21 @@ describe("Bottle size price panel", () => {
     expect(toastSuccess).toHaveBeenCalledWith("1 price saved.");
     expect(input(1).value).toBe("");
     expect(byText("button", "Save prices")!.hasAttribute("disabled")).toBe(true);
+  });
+
+  it("shows the typed price grouped in thousands, sends plain digits, and keeps the caret after the same digit", async () => {
+    await mount();
+    await type(input(1), "1234567");
+    expect(input(1).value).toBe("1,234,567");
+    input(1).value = "1,2x34,567";
+    input(1).setSelectionRange(4, 4);
+    input(1).dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    expect(input(1).value).toBe("1,234,567");
+    expect(input(1).selectionStart).toBe(3);
+    byText("button", "Save prices")!.click();
+    await settle();
+    expect(puts()[0]!.body).toEqual({ prices: { [row(1).perfumeId]: 1_234_567 } });
   });
 
   it("sends several entries in one save and counts them", async () => {
@@ -178,7 +193,7 @@ describe("Bottle size price panel", () => {
     byText("button", "Save prices")!.click();
     await settle();
     expect(document.querySelector(`#price-${row(2).perfumeId}-error`)?.textContent).toContain("This perfume no longer exists.");
-    expect(input(1).value).toBe("90000");
+    expect(input(1).value).toBe("90,000");
     expect(toastError).not.toHaveBeenCalled();
   });
 
@@ -189,7 +204,7 @@ describe("Bottle size price panel", () => {
     byText("button", "Save prices")!.click();
     await settle();
     expect(toastError).toHaveBeenCalledWith("The prices could not be saved. Try again.");
-    expect(input(1).value).toBe("90000");
+    expect(input(1).value).toBe("90,000");
   });
 
   it("switches between the two scopes through the URL", async () => {

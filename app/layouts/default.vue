@@ -24,7 +24,11 @@ const chrome = computed(() => chromeSets(hydrated.value, isDesktop.value));
     </a>
     <SiteHeader v-if="chrome.desktop" class="max-lg:hidden" />
     <MobileTopBar v-if="chrome.mobile" class="lg:hidden" />
-    <main id="main" tabindex="-1" class="flex-1 scroll-mt-21.75 pb-[calc(95px+env(safe-area-inset-bottom))] outline-none lg:pb-0">
+    <main
+      id="main"
+      tabindex="-1"
+      class="flex-1 scroll-mt-21.75 pb-[calc(95px+env(safe-area-inset-bottom))] lg:mt-4 outline-none lg:pb-0"
+    >
       <slot />
     </main>
     <SiteFooter />

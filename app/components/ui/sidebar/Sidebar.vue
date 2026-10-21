@@ -54,7 +54,7 @@ const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
   <div
     v-else
     :class="cn(
-      'group peer text-sidebar-foreground hidden md:block',
+      'group peer text-sidebar-foreground hidden md:block dark',
       side === 'end' && 'order-last',
     )"
     data-slot="sidebar"

@@ -399,7 +399,7 @@ describe("prices tab", () => {
     await tab("Prices");
     const fields = wrapper.findAll('[role="tabpanel"][data-state="active"] input');
     expect(fields.map((f) => f.attributes("id"))).toEqual([`price-${SIZE_30}`, `price-${SIZE_50}`]);
-    expect((fields[0]!.element as HTMLInputElement).value).toBe("1500");
+    expect((fields[0]!.element as HTMLInputElement).value).toBe("1,500");
     expect((fields[1]!.element as HTMLInputElement).value).toBe("");
     const panel = globalThis.document.querySelector('[role="tabpanel"][data-state="active"]')!;
     expect(panel.textContent).toContain("30 ml");
@@ -414,7 +414,7 @@ describe("prices tab", () => {
     await edit();
     await tab("Prices");
     await type(`#price-${SIZE_50}`, "۲٬۴۰۰ abc");
-    expect((globalThis.document.querySelector(`#price-${SIZE_50}`) as HTMLInputElement).value).toBe("2400");
+    expect((globalThis.document.querySelector(`#price-${SIZE_50}`) as HTMLInputElement).value).toBe("2,400");
   });
 
   it("sends the prices as whole numbers with the save, leaving an emptied field out", async () => {

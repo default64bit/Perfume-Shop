@@ -216,11 +216,13 @@ services:
     command:
     - corepack
     - pnpm
-    - storage:ensure-buckets
+    - storage:init
     environment:
       RUSTFS_ENDPOINT: http://rustfs:9000
       RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:?Set RUSTFS_ACCESS_KEY in .env}
       RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:?Set RUSTFS_SECRET_KEY in .env}
+      NUXT_S3_ACCESS_KEY: ${NUXT_S3_ACCESS_KEY:?Set least-privilege NUXT_S3_ACCESS_KEY in .env}
+      NUXT_S3_SECRET_KEY: ${NUXT_S3_SECRET_KEY:?Set least-privilege NUXT_S3_SECRET_KEY in .env}
       NUXT_S3_REGION: ${NUXT_S3_REGION:-us-east-1}
       NUXT_S3_PRIVATE_BUCKET: ${NUXT_S3_PRIVATE_BUCKET:-perfume-private}
       NUXT_S3_PUBLIC_BUCKET: ${NUXT_S3_PUBLIC_BUCKET:-perfume-public}

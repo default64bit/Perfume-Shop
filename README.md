@@ -55,10 +55,6 @@ The first run builds the dev image and installs dependencies, so allow a couple 
 
 Quality gates run on the host (they need Node 24 + Corepack): `just ci-install`, `just lint`, `just typecheck`, `just test`, `just test-integration` (set `TEST_DATABASE_ADMIN_URL` to a disposable PostgreSQL superuser URL, otherwise the database tests are skipped), `just build`, `just test-e2e`, and `just compose-check`. `just predeploy-check` runs them all together and refuses to run with `APP_ENV=production`.
 
-### Known limitation (dev and prod)
-
-`/api/health/ready` currently returns **503** and the `app` container reports *unhealthy* until the least-privilege RustFS application identity (`NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY`) is created in RustFS. Provisioning it is not automated yet. The app still serves pages in development; `/api/health/live` returns 200.
-
 ---
 
 ## Production deployment
@@ -85,7 +81,7 @@ Create `.env` on the server from `.env.example` with **real, unique secrets** an
 
 - `APP_ENV=production`.
 - Real values for `SITE_DOMAIN`, `MEDIA_DOMAIN`, `ERRORS_DOMAIN`, `ACME_EMAIL`, and matching URLs: `NUXT_PUBLIC_SITE_URL=https://<SITE_DOMAIN>` and `NUXT_PUBLIC_MEDIA_BASE_URL=https://<MEDIA_DOMAIN>/<public bucket>`. Placeholder domains/emails make `deploy` refuse to run.
-- Strong database, RustFS root and application S3 credentials. RustFS root credentials are used only by RustFS and the storage-init job, never by the app.
+- Strong database, RustFS root and application S3 credentials. RustFS root credentials are used only by RustFS and the storage-init job, never by the app; storage-init also creates the app identity from `NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY` (these must differ from the root pair).
 - `DEFAULT_ADMIN_PHONE` for the first super admin (created once by the seed; later changes never modify it).
 - A real SMS provider. Production refuses a disabled or mock SMS adapter, and the vendor is still undecided, so a customer-facing release is blocked on that decision.
 - Optional: `BACKUP_S3_*` for off-host backups. Blank values only print a warning.
@@ -132,7 +128,7 @@ Release state is kept in `.deploy/release.env` on the server (git-ignored).
 
 ### 7. First-deploy follow-ups and caveats
 
-- **Readiness:** as noted above, `/api/health/ready` stays 503 until the RustFS application identity is provisioned, which also makes the deploy's health wait fail. This must be solved before the first real deploy.
+- **Readiness:** `storage-init` provisions the least-privilege RustFS application identity from `NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY`, so `/api/health/ready` can reach both buckets on the first deploy. It has not yet been run against a real VPS.
 - **GlitchTip:** complete the one-time admin/project bootstrap and set the DSNs; keep registration disabled.
 - **Not yet verified on a real server:** Let's Encrypt issuance, firewall exposure, pulling from GHCR on the VPS, GlitchTip, and backups. See the "Not yet verified" list in the [runbook](docs/architecture/vps-runbook.md) and do not assume these work until you have tried them.
 

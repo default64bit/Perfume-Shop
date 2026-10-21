@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { IconChevronLeft, IconChevronRight, IconPlayerPause, IconPlayerPlay } from "@tabler/icons-vue";
+import {
+  IconChevronLeft,
+  IconChevronRight,
+  IconPlayerPause,
+  IconPlayerPlay,
+} from "@tabler/icons-vue";
 import { useMediaQuery } from "@vueuse/core";
 import type { PerfumeCard } from "~~/shared/schemas/perfume-card";
 import { formatToman } from "~~/shared/utils/mega-menu";
@@ -7,32 +12,49 @@ import type { UnwrapRefCarouselApi } from "~/components/ui/carousel/interface";
 
 // Landing hero (landing spec): fixed copy and CTA above an arch-image carousel of perfumes. The
 // slides arrive from the landing feed; this component owns presentation and playback only.
-const props = defineProps<{ slides: PerfumeCard[]; status: "ok" | "failed" | "pending" }>();
+const props = defineProps<{
+  slides: PerfumeCard[];
+  status: "ok" | "failed" | "pending";
+}>();
 const emit = defineEmits<{ retry: [] }>();
 
 const { t, locale } = useI18n();
 const routes = useShopRoutes();
 const digits = computed(() => (locale.value === "en" ? "en" : "fa"));
 const dir = computed(() => (locale.value === "en" ? "ltr" : "rtl"));
-const nameOf = (name: { fa: string; en: string }) => (locale.value === "en" ? name.en || name.fa : name.fa || name.en);
-const altOf = (card: PerfumeCard) => (locale.value === "en" ? card.image.alt.en : card.image.alt.fa) || nameOf(card.name);
+const nameOf = (name: { fa: string; en: string }) =>
+  locale.value === "en" ? name.en || name.fa : name.fa || name.en;
+const altOf = (card: PerfumeCard) =>
+  (locale.value === "en" ? card.image.alt.en : card.image.alt.fa) ||
+  nameOf(card.name);
 
 // Slides visible at once: 5 desktop, 3 tablet, about 1.5 on mobile (so more than one slide scrolls).
 const isDesktop = useMediaQuery("(min-width: 1024px)");
 const isTablet = useMediaQuery("(min-width: 768px)");
-const visibleSlots = computed(() => (isDesktop.value ? 5 : isTablet.value ? 3 : 1));
+const visibleSlots = computed(() =>
+  isDesktop.value ? 5 : isTablet.value ? 3 : 1,
+);
 
 const hydrated = ref(false);
 onMounted(() => (hydrated.value = true));
 const api = ref<UnwrapRefCarouselApi>();
-const scrollable = computed(() => hydrated.value && props.slides.length > visibleSlots.value);
+const scrollable = computed(
+  () => hydrated.value && props.slides.length > visibleSlots.value,
+);
 
-const autoplay = useCarouselAutoplay({ advance: () => api.value?.scrollNext(), active: scrollable });
+const autoplay = useCarouselAutoplay({
+  advance: () => api.value?.scrollNext(),
+  active: scrollable,
+});
 
 // The shared carousel primitive maps ArrowLeft to "previous" in every direction; in RTL the inline
 // order is mirrored, so swap the keys before they reach it.
 function onKeydownCapture(event: KeyboardEvent) {
-  if (dir.value !== "rtl" || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
+  if (
+    dir.value !== "rtl" ||
+    (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+  )
+    return;
   event.preventDefault();
   event.stopPropagation();
   if (event.key === "ArrowLeft") api.value?.scrollNext();
@@ -41,13 +63,24 @@ function onKeydownCapture(event: KeyboardEvent) {
 </script>
 
 <template>
-  <section class="px-4 md:px-6" aria-labelledby="landing-hero-title">
-    <div class="bg-shop-inverse text-shop-inverse-ink rounded-shop-panel relative overflow-hidden px-4 py-12 text-center md:px-16 md:py-16">
-      <p class="rounded-shop-pill mx-auto inline-block border border-current/25 px-3 py-1 text-xs">{{ t("landing.hero.badge") }}</p>
-      <h1 id="landing-hero-title" class="mx-auto mt-6 max-w-2xl text-4xl leading-tight font-semibold text-balance md:text-5xl">
+  <section class="px-4 md:px-6 lg:pt-4" aria-labelledby="landing-hero-title">
+    <div
+      class="bg-shop-inverse text-shop-inverse-ink rounded-shop-panel shadow-xl relative overflow-hidden px-4 py-12 text-center md:px-16 md:py-16"
+    >
+      <p
+        class="rounded-shop-pill mx-auto inline-block border border-current/25 px-3 py-1 text-xs"
+      >
+        {{ t("landing.hero.badge") }}
+      </p>
+      <h1
+        id="landing-hero-title"
+        class="mx-auto mt-6 max-w-2xl text-4xl leading-tight font-semibold text-balance md:text-5xl"
+      >
         {{ t("landing.hero.headline") }}
       </h1>
-      <p class="mx-auto mt-4 max-w-xl text-sm opacity-75 md:text-base">{{ t("landing.hero.subline") }}</p>
+      <p class="mx-auto mt-4 max-w-xl text-sm opacity-75 md:text-base">
+        {{ t("landing.hero.subline") }}
+      </p>
       <NuxtLink
         data-slot="hero-cta"
         :to="routes.shopPopular()"
@@ -56,7 +89,11 @@ function onKeydownCapture(event: KeyboardEvent) {
         {{ t("landing.hero.cta") }}
       </NuxtLink>
 
-      <div v-if="status === 'ok' && slides.length > 0" class="relative mt-12" @keydown.capture="onKeydownCapture">
+      <div
+        v-if="status === 'ok' && slides.length > 0"
+        class="relative mt-12"
+        @keydown.capture="onKeydownCapture"
+      >
         <div
           @pointerenter="autoplay.handlers.onPointerEnter"
           @pointerleave="autoplay.handlers.onPointerLeave"
@@ -67,7 +104,12 @@ function onKeydownCapture(event: KeyboardEvent) {
           @touchcancel="autoplay.handlers.onTouchEnd"
         >
           <Carousel
-            :opts="{ loop: true, align: 'start', direction: dir, slidesToScroll: 1 }"
+            :opts="{
+              loop: true,
+              align: 'start',
+              direction: dir,
+              slidesToScroll: 1,
+            }"
             :aria-label="t('landing.hero.carouselLabel')"
             class="text-start"
             @init-api="api = $event"
@@ -77,14 +119,27 @@ function onKeydownCapture(event: KeyboardEvent) {
                 v-for="(slide, index) in slides"
                 :key="slide.slug"
                 class="basis-2/3 md:basis-1/3 lg:basis-1/5"
-                :aria-label="t('landing.hero.slideLabel', { index: digits === 'fa' ? formatToman(index + 1, 'fa') : index + 1, total: digits === 'fa' ? formatToman(slides.length, 'fa') : slides.length })"
+                :aria-label="
+                  t('landing.hero.slideLabel', {
+                    index:
+                      digits === 'fa'
+                        ? formatToman(index + 1, 'fa')
+                        : index + 1,
+                    total:
+                      digits === 'fa'
+                        ? formatToman(slides.length, 'fa')
+                        : slides.length,
+                  })
+                "
               >
                 <NuxtLink
                   data-slot="hero-slide"
                   :to="routes.perfume(slide.slug)"
                   class="focus-visible:ring-shop-inverse-ink group block outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-shop-inverse"
                 >
-                  <span class="relative block aspect-3/4 overflow-hidden rounded-t-full rounded-b-2xl bg-white/10">
+                  <span
+                    class="relative block aspect-3/4 overflow-hidden rounded-t-full rounded-b-2xl bg-white/10"
+                  >
                     <NuxtImg
                       :src="slide.image.url"
                       :alt="altOf(slide)"
@@ -96,12 +151,22 @@ function onKeydownCapture(event: KeyboardEvent) {
                       class="size-full object-cover"
                       :class="slide.unavailable ? 'opacity-50' : ''"
                     />
-                    <span class="bg-shop-surface text-shop-ink rounded-shop-pill absolute inset-x-0 bottom-3 mx-auto w-fit px-3 py-1 text-xs font-medium">
-                      <template v-if="slide.unavailable">{{ t("landing.hero.unavailable") }}</template>
-                      <template v-else>{{ t("landing.hero.fromPrice", { price: formatToman(slide.fromPriceToman, digits) }) }}</template>
+                    <span
+                      class="bg-shop-surface text-shop-ink rounded-shop-pill absolute inset-x-0 bottom-3 mx-auto w-fit px-3 py-1 text-xs font-medium"
+                    >
+                      <template v-if="slide.unavailable">{{
+                        t("landing.hero.unavailable")
+                      }}</template>
+                      <template v-else>{{
+                        t("landing.hero.fromPrice", {
+                          price: formatToman(slide.fromPriceToman, digits),
+                        })
+                      }}</template>
                     </span>
                   </span>
-                  <span class="mt-3 block text-center text-sm font-medium">{{ nameOf(slide.name) }}</span>
+                  <span class="mt-3 block text-center text-sm font-medium">{{
+                    nameOf(slide.name)
+                  }}</span>
                 </NuxtLink>
               </CarouselItem>
             </CarouselContent>
@@ -114,7 +179,10 @@ function onKeydownCapture(event: KeyboardEvent) {
               class="bg-shop-surface text-shop-ink absolute start-0 top-1/3 z-10"
               @click="api?.scrollPrev()"
             >
-              <IconChevronLeft aria-hidden="true" class="size-5 rtl:rotate-180" />
+              <IconChevronLeft
+                aria-hidden="true"
+                class="size-5 rtl:rotate-180"
+              />
             </IconButton>
             <IconButton
               data-slot="hero-next"
@@ -122,26 +190,42 @@ function onKeydownCapture(event: KeyboardEvent) {
               class="bg-shop-surface text-shop-ink absolute end-0 top-1/3 z-10"
               @click="api?.scrollNext()"
             >
-              <IconChevronRight aria-hidden="true" class="size-5 rtl:rotate-180" />
+              <IconChevronRight
+                aria-hidden="true"
+                class="size-5 rtl:rotate-180"
+              />
             </IconButton>
           </template>
         </div>
         <IconButton
           v-if="scrollable && autoplay.canAutoplay.value"
           data-slot="hero-playpause"
-          :label="autoplay.userPaused.value ? t('landing.hero.play') : t('landing.hero.pause')"
+          :label="
+            autoplay.userPaused.value
+              ? t('landing.hero.play')
+              : t('landing.hero.pause')
+          "
           :aria-pressed="autoplay.userPaused.value"
           class="bg-shop-surface text-shop-ink mx-auto mt-6"
           @click="autoplay.toggle"
         >
-          <IconPlayerPlay v-if="autoplay.userPaused.value" aria-hidden="true" class="size-5" />
+          <IconPlayerPlay
+            v-if="autoplay.userPaused.value"
+            aria-hidden="true"
+            class="size-5"
+          />
           <IconPlayerPause v-else aria-hidden="true" class="size-5" />
         </IconButton>
       </div>
 
-      <div v-else class="mt-12 flex min-h-64 flex-col items-center justify-center gap-4 text-sm opacity-80">
+      <div
+        v-else
+        class="mt-12 flex min-h-64 flex-col items-center justify-center gap-4 text-sm opacity-80"
+      >
         <template v-if="status === 'failed'">
-          <p data-slot="hero-error" role="status">{{ t("landing.hero.error") }}</p>
+          <p data-slot="hero-error" role="status">
+            {{ t("landing.hero.error") }}
+          </p>
           <button
             data-slot="hero-retry"
             type="button"
@@ -151,7 +235,9 @@ function onKeydownCapture(event: KeyboardEvent) {
             {{ t("landing.hero.retry") }}
           </button>
         </template>
-        <p v-else-if="status === 'ok'" data-slot="hero-empty">{{ t("landing.hero.empty") }}</p>
+        <p v-else-if="status === 'ok'" data-slot="hero-empty">
+          {{ t("landing.hero.empty") }}
+        </p>
       </div>
     </div>
   </section>
