@@ -44,15 +44,9 @@ watch(() => route.fullPath, close);
   <span data-slot="cart-live" role="status" aria-live="polite" class="sr-only">{{ announcement }}</span>
   <Popover v-model:open="isOpen">
     <PopoverTrigger as-child>
-      <IconButton :label="badge ? `${t('nav.cart')}, ${badgeText}` : t('nav.cart')" class="border-[3px] transition-all hover:border-foreground" :class="isOpen && 'z-20'">
-        <IconShoppingBag aria-hidden="true" :size="20" />
-        <span
-          v-if="badge"
-          data-slot="cart-badge"
-          class="bg-shop-inverse text-shop-inverse-ink rounded-shop-pill absolute -top-1 -end-1 grid min-w-5 place-items-center px-1 text-[11px] font-medium"
-        >
-          {{ badgeText }}
-        </span>
+      <IconButton data-cart-target :label="badge ? `${t('nav.cart')}, ${badgeText}` : t('nav.cart')" class="border-[3px] transition-all hover:border-foreground" :class="isOpen && 'z-20'">
+        <span data-cart-bell class="grid origin-top place-items-center"><IconShoppingBag aria-hidden="true" :size="20" /></span>
+        <CartBadge :visible="!!badge" :text="badgeText" />
       </IconButton>
     </PopoverTrigger>
     <PopoverContent

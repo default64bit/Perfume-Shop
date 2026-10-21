@@ -189,7 +189,8 @@
       "dialog": {
         "close": "Close",
         "label": "Perfume"
-      }
+      },
+      "addToCart": "Add to cart"
     }
   },
   "a11y": {

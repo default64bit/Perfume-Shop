@@ -18,14 +18,10 @@ watch(() => route.fullPath, () => (open.value = false));
   <span data-slot="cart-live" role="status" aria-live="polite" class="sr-only">{{ announcement }}</span>
   <Sheet v-model:open="open">
     <SheetTrigger as-child>
-      <button type="button" data-slot="cart-tab" :class="tabClass" aria-haspopup="dialog">
+      <button type="button" data-slot="cart-tab" data-cart-target :class="tabClass" aria-haspopup="dialog">
         <span class="relative">
-          <IconShoppingBag aria-hidden="true" :size="22" />
-          <span
-            v-if="badge"
-            data-slot="cart-badge"
-            class="bg-shop-inverse text-shop-inverse-ink rounded-shop-pill absolute -top-1.5 -end-2.5 grid min-w-4.5 place-items-center px-1 text-[10px] leading-4.5 font-medium"
-          >{{ badgeText }}</span>
+          <span data-cart-bell class="grid origin-top place-items-center"><IconShoppingBag aria-hidden="true" :size="22" /></span>
+          <CartBadge :visible="!!badge" :text="badgeText" compact />
         </span>
         <span>{{ t("nav.cart") }}</span>
       </button>

@@ -1,5 +1,6 @@
 import { badgeValue } from "~~/shared/utils/cart";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
+import { useCartMotionStore } from "~/stores/cart-motion";
 import { useCartStore } from "~/stores/cart";
 
 /**
@@ -10,13 +11,15 @@ import { useCartStore } from "~/stores/cart";
 export function useCartBadge(override?: () => number | undefined) {
   const { t, locale } = useI18n();
   const cart = useCartStore();
+  const motion = useCartMotionStore();
   // The cart loads after this trigger has mounted (never into server HTML); the plugin does the same
   // on `app:mounted`, and whichever comes first wins.
   onMounted(() => {
     if (!cart.hydrated) cart.hydrate();
   });
   const lang = computed(() => (locale.value === "en" ? "en" : "fa"));
-  const total = computed(() => override?.() ?? cart.totalBottles);
+  // The counter follows the flights that have landed: bottles still in the air are not counted yet.
+  const total = computed(() => override?.() ?? Math.max(0, cart.totalBottles - motion.inflight));
   const announcement = ref("");
   watch(
     () => (override?.() !== undefined || cart.hydrated ? total.value : null),

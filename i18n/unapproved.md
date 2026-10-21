@@ -13,3 +13,7 @@ key from this list when it is approved.
 
 - every key under `cart.dropdown` (`price`, `count`, `size`, `priceChanged`, `reason.*`, `remove`,
   `decrease`, `increase`, `quantity`, `maxHint`, `subtotal`, `checkFailed`, `retry`, `help`)
+
+## Add to cart (shop-page slice 17)
+
+- `shop.perfume.addToCart`
