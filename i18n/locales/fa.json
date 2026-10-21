@@ -109,6 +109,18 @@
         "expensive": "گران‌ترین",
         "newest": "جدیدترین",
         "oldest": "قدیمی‌ترین"
+      },
+      "mobile": {
+        "close": "بستن",
+        "showResults": "نمایش نتایج",
+        "filtersHelp": "فیلترها را انتخاب کنید. نتایج همزمان به‌روز می‌شوند.",
+        "sortHelp": "روش مرتب‌سازی عطرها را انتخاب کنید.",
+        "activeLabel": "فیلترهای فعال",
+        "removeFilter": "حذف فیلتر: {label}",
+        "priceRange": "{min}–{max} تومان",
+        "priceFrom": "از {min} تومان",
+        "priceUpTo": "تا {max} تومان",
+        "activeSuffix": "فعال"
       }
     },
     "perfume": {

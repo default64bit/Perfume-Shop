@@ -1,6 +1,6 @@
 import type { ShopSort, ShopState } from "~~/shared/schemas/shop-query";
 import { normalizeShopQuery } from "~~/shared/utils/shop-url";
-import { toggleFilter, withAvailable, withPriceRange, withSort, type PriceBounds, type ShopFilterGroup } from "~~/shared/utils/shop-filters";
+import { toggleFilter, withAvailable, withPriceRange, withSort, withoutPrice, type PriceBounds, type ShopFilterGroup } from "~~/shared/utils/shop-filters";
 
 /**
  * The shop's filter and sort controls (shop-page spec "Filter groups and controls"): each change
@@ -35,6 +35,7 @@ export function useShopFilters() {
     toggle: <G extends ShopFilterGroup>(group: G, value: ShopState[G][number]) => go(toggleFilter(current(), group, value)),
     setAvailable: (on: boolean) => go(withAvailable(current(), on)),
     setPrice: (range: readonly [number, number], bounds: PriceBounds) => go(withPriceRange(current(), range, bounds)),
+    clearPrice: () => go(withoutPrice(current())),
     setSort: (sort: ShopSort) => go(withSort(current(), sort)),
   };
 }

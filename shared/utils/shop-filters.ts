@@ -46,3 +46,16 @@ export function withPriceRange(state: ShopState, [low, high]: readonly [number, 
   const next: ShopState = { ...state, priceMin: low > bounds.min ? low : undefined, priceMax: high < bounds.max ? high : undefined };
   return next;
 }
+
+/** Removes the price range (both bounds). */
+export const withoutPrice = (state: ShopState): ShopState => ({ ...state, priceMin: undefined, priceMax: undefined });
+
+/** How many filter groups are active: each multi-select group with a value, the price range, and `available`. */
+export function activeGroupCount(state: ShopState): number {
+  const groups: ShopFilterGroup[] = ["gender", "temperature", "occasion", "note", "brand"];
+  return (
+    groups.filter((group) => state[group].length > 0).length +
+    (state.priceMin !== undefined || state.priceMax !== undefined ? 1 : 0) +
+    (state.available ? 1 : 0)
+  );
+}

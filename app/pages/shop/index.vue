@@ -2,7 +2,8 @@
 // The shop at `/shop` (Persian) and `/en/shop` (English): search, heading and the infinite product
 // grid for the URL's state (shop-page spec). The state lives in the URL; this page only reads it,
 // shows the first batch server-rendered and answers the grid's and the controls' events. The mobile
-// drawer, sort sheet and the product dialog arrive in their own slices.
+// drawer, sort sheet and active-filter chips (below `lg`) answer the same filter events as the rail;
+// the product dialog arrives in its own slice.
 const { t } = useI18n();
 const catalog = useShopCatalog();
 const filters = useShopFilters();
@@ -39,6 +40,31 @@ useShopSeo();
 
         <div class="hidden lg:block">
           <ShopSortControl :sort="filters.state.value.sort" @change="filters.setSort" />
+        </div>
+
+        <div class="flex flex-col gap-3 lg:hidden">
+          <div data-slot="shop-toolbar" class="flex items-center gap-2">
+            <ShopFilterDrawer
+              :state="filters.state.value"
+              :options="filterOptions.options.value"
+              :status="filterOptions.status.value"
+              :has-filters="catalog.hasFilters.value"
+              @toggle="filters.toggle"
+              @available="filters.setAvailable"
+              @price="filters.setPrice"
+              @clear="catalog.clearFilters"
+              @retry="filterOptions.retry"
+            />
+            <ShopSortSheet :sort="filters.state.value.sort" @change="filters.setSort" />
+          </div>
+          <ShopActiveFilters
+            :state="filters.state.value"
+            :options="filterOptions.options.value"
+            @remove="filters.toggle"
+            @remove-price="filters.clearPrice"
+            @remove-available="filters.setAvailable(false)"
+            @clear="catalog.clearFilters"
+          />
         </div>
 
         <ShopProductGrid

@@ -109,6 +109,18 @@
         "expensive": "Most expensive",
         "newest": "Newest",
         "oldest": "Oldest"
+      },
+      "mobile": {
+        "close": "Close",
+        "showResults": "Show results",
+        "filtersHelp": "Choose filters. Results update as you choose.",
+        "sortHelp": "Choose how to sort the perfumes.",
+        "activeLabel": "Active filters",
+        "removeFilter": "Remove filter: {label}",
+        "priceRange": "{min}–{max} Toman",
+        "priceFrom": "From {min} Toman",
+        "priceUpTo": "Up to {max} Toman",
+        "activeSuffix": "active"
       }
     },
     "perfume": {

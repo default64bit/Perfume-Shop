@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseShopQuery, type ShopState } from "~~/shared/schemas/shop-query";
-import { PRICE_STEP, priceRangeOf, sliderBoundsOf, toggleFilter, withAvailable, withPriceRange, withSort } from "~~/shared/utils/shop-filters";
+import { PRICE_STEP, activeGroupCount, withoutPrice, priceRangeOf, sliderBoundsOf, toggleFilter, withAvailable, withPriceRange, withSort } from "~~/shared/utils/shop-filters";
 
 const ID_A = "0b7d1c52-3f1e-4c55-9a1e-6a7a2f0d9a01";
 const ID_B = "1c8e2d63-4a2f-4d66-8b2f-7b8b3a1e0b02";
@@ -85,5 +85,23 @@ describe("withPriceRange", () => {
   });
   it("keeps the other parameters", () => {
     expect(withPriceRange(parseShopQuery({ q: "oud", gender: "men" }), [150_000, 250_000], bounds)).toMatchObject({ q: "oud", gender: ["men"] });
+  });
+});
+
+describe("activeGroupCount and withoutPrice", () => {
+  it("counts groups, not values: two genders are one group; price and available count once each", () => {
+    expect(activeGroupCount(empty())).toBe(0);
+    expect(activeGroupCount(toggleFilter(toggleFilter(empty(), "gender", "women"), "gender", "men"))).toBe(1);
+    const state = withAvailable(withPriceRange(toggleFilter(toggleFilter(empty(), "gender", "women"), "temperature", "cold"), [100_000, 400_000], { min: 0, max: 1_000_000 }), true);
+    expect(activeGroupCount(state)).toBe(4);
+    expect(activeGroupCount({ ...empty(), priceMax: 400_000 })).toBe(1);
+  });
+
+  it("removes both price bounds and keeps everything else", () => {
+    const next = withoutPrice({ ...toggleFilter(empty(), "gender", "men"), priceMin: 100_000, priceMax: 400_000, sort: "newest" });
+    expect(next.priceMin).toBeUndefined();
+    expect(next.priceMax).toBeUndefined();
+    expect(next.gender).toEqual(["men"]);
+    expect(next.sort).toBe("newest");
   });
 });

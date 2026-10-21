@@ -9,14 +9,16 @@ import { priceRangeOf, sliderBoundsOf, type ShopFilterGroup } from "~~/shared/ut
 // Notes, Brands, Price and the Available-only switch. Every group is multi-select (OR inside a group,
 // AND across groups); a selected control is shown in the inverse fill and exposes `aria-pressed`.
 // Presentational: the page owns the URL and answers the events. Clear all shows whenever anything is
-// active. Below `lg` the panel is replaced by the drawer (a later slice), so it is hidden there.
-const props = defineProps<{
+// active. Below `lg` the rail is hidden and the same groups appear in the filter drawer (`variant`
+// "drawer": no frame, full width, and no Clear all, which the drawer footer provides).
+const props = withDefaults(defineProps<{
   state: ShopState;
   options: FilterOptions | undefined;
   /** The options request: pending, failed, or settled. */
   status: "loading" | "error" | "ready";
   hasFilters: boolean;
-}>();
+  variant?: "rail" | "drawer";
+}>(), { variant: "rail" });
 const emit = defineEmits<{
   toggle: [group: ShopFilterGroup, value: string];
   available: [on: boolean];
@@ -26,6 +28,10 @@ const emit = defineEmits<{
 }>();
 
 const { t, locale } = useI18n();
+// Group ids are unique per instance: the drawer can be open while the (hidden) rail is in the DOM.
+const uid = useId();
+// The desktop rail keeps stable ids; the drawer's are per instance.
+const idFor = (name: string) => (props.variant === "rail" ? (name.startsWith("available") ? `shop-${name}` : `shop-filter-${name}`) : `${uid}-${name}`);
 const nameOf = (name: { fa: string; en: string }) => (locale.value === "en" ? name.en || name.fa : name.fa || name.en);
 const altOf = (alt: { fa: string; en: string }) => (locale.value === "en" ? alt.en : alt.fa);
 const initialOf = (name: { fa: string; en: string }) => [...nameOf(name)][0] ?? "";
@@ -48,10 +54,10 @@ function clear() {
 </script>
 
 <template>
-  <aside ref="panel" data-slot="shop-filters" tabindex="-1" :aria-label="t('shop.catalog.filters.label')" class="hidden outline-none lg:block">
-    <div class="bg-shop-surface border-shop-line rounded-shop-panel flex w-75 flex-col gap-4 border px-4 py-5">
+  <aside ref="panel" data-slot="shop-filters" tabindex="-1" :aria-label="t('shop.catalog.filters.label')" class="outline-none" :class="variant === 'rail' ? 'hidden lg:block' : ''">
+    <div :class="variant === 'rail' ? 'bg-shop-surface border-shop-line rounded-shop-panel w-75 border px-4 py-5' : 'w-full'" class="flex flex-col gap-4">
       <button
-        v-if="hasFilters"
+        v-if="hasFilters && variant === 'rail'"
         data-slot="shop-filters-clear"
         type="button"
         class="text-shop-ink focus-visible:ring-shop-ring ring-offset-shop-bg -mb-1 inline-flex items-center gap-1.5 self-start rounded-md text-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
@@ -61,8 +67,8 @@ function clear() {
         {{ t("shop.catalog.filters.clearAll") }}
       </button>
 
-      <section role="group" aria-labelledby="shop-filter-category" class="flex flex-col gap-4">
-        <p id="shop-filter-category" class="text-shop-ink text-sm font-medium">{{ t("shop.catalog.filters.category.title") }}</p>
+      <section role="group" :aria-labelledby="idFor('category')" class="flex flex-col gap-4">
+        <p :id="idFor('category')" class="text-shop-ink text-sm font-medium">{{ t("shop.catalog.filters.category.title") }}</p>
         <div class="flex flex-wrap gap-2">
           <button
             v-for="entry in genders"
@@ -78,8 +84,8 @@ function clear() {
         </div>
       </section>
 
-      <section role="group" aria-labelledby="shop-filter-temperature" class="flex flex-col gap-4">
-        <p id="shop-filter-temperature" class="text-shop-ink text-sm font-medium">{{ t("shop.catalog.filters.temperature.title") }}</p>
+      <section role="group" :aria-labelledby="idFor('temperature')" class="flex flex-col gap-4">
+        <p :id="idFor('temperature')" class="text-shop-ink text-sm font-medium">{{ t("shop.catalog.filters.temperature.title") }}</p>
         <div class="flex flex-wrap gap-2">
           <button
             v-for="entry in temperatures"
@@ -96,8 +102,8 @@ function clear() {
       </section>
 
       <template v-if="status === 'ready' && options">
-        <section v-if="options.occasions.length" role="group" aria-labelledby="shop-filter-occasion" class="flex flex-col gap-4">
-          <p id="shop-filter-occasion" class="text-shop-ink text-sm font-medium">{{ t("shop.catalog.filters.occasion") }}</p>
+        <section v-if="options.occasions.length" role="group" :aria-labelledby="idFor('occasion')" class="flex flex-col gap-4">
+          <p :id="idFor('occasion')" class="text-shop-ink text-sm font-medium">{{ t("shop.catalog.filters.occasion") }}</p>
           <div class="flex flex-wrap gap-2">
             <button
               v-for="occasion in options.occasions"
@@ -113,8 +119,8 @@ function clear() {
           </div>
         </section>
 
-        <section v-if="options.notes.length" role="group" aria-labelledby="shop-filter-notes" class="flex flex-col gap-4">
-          <p id="shop-filter-notes" class="text-shop-ink text-sm font-medium">{{ t("shop.catalog.filters.notes") }}</p>
+        <section v-if="options.notes.length" role="group" :aria-labelledby="idFor('notes')" class="flex flex-col gap-4">
+          <p :id="idFor('notes')" class="text-shop-ink text-sm font-medium">{{ t("shop.catalog.filters.notes") }}</p>
           <div data-slot="shop-notes-row" class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:thin]">
             <button
               v-for="note in options.notes"
@@ -140,8 +146,8 @@ function clear() {
           </div>
         </section>
 
-        <section v-if="options.brands.length" role="group" aria-labelledby="shop-filter-brands" class="flex flex-col gap-4">
-          <p id="shop-filter-brands" class="text-shop-ink text-sm font-medium">{{ t("shop.catalog.filters.brands") }}</p>
+        <section v-if="options.brands.length" role="group" :aria-labelledby="idFor('brands')" class="flex flex-col gap-4">
+          <p :id="idFor('brands')" class="text-shop-ink text-sm font-medium">{{ t("shop.catalog.filters.brands") }}</p>
           <div data-slot="shop-brands-row" class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:thin]">
             <button
               v-for="brand in options.brands"
@@ -180,10 +186,10 @@ function clear() {
 
       <div data-slot="shop-available" class="flex items-center justify-between gap-3">
         <div class="flex min-w-0 flex-col gap-0.5">
-          <p id="shop-available-label" class="text-shop-ink text-sm font-medium">{{ t("shop.catalog.filters.available.title") }}</p>
-          <p id="shop-available-help" class="text-shop-muted text-xs">{{ t(state.available ? "shop.catalog.filters.available.on" : "shop.catalog.filters.available.off") }}</p>
+          <p :id="idFor('available-label')" class="text-shop-ink text-sm font-medium">{{ t("shop.catalog.filters.available.title") }}</p>
+          <p :id="idFor('available-help')" class="text-shop-muted text-xs">{{ t(state.available ? "shop.catalog.filters.available.on" : "shop.catalog.filters.available.off") }}</p>
         </div>
-        <ShopSwitch :model-value="state.available" aria-labelledby="shop-available-label" aria-describedby="shop-available-help" @update:model-value="(on) => emit('available', on)" />
+        <ShopSwitch :model-value="state.available" :aria-labelledby="idFor('available-label')" :aria-describedby="idFor('available-help')" @update:model-value="(on) => emit('available', on)" />
       </div>
     </div>
   </aside>
