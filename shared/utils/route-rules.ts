@@ -38,9 +38,8 @@ export const SEO_PAGES: readonly PageRule[] = [
 export const PRIVATE_PAGES: readonly PageRule[] = [
   { name: "cart", path: "/cart" },
   { name: "checkout", path: "/checkout/**" },
+  // One parent page; Account, Addresses, Wallet, Orders and Favorites are nested under it.
   { name: "profile", path: "/profile/**" },
-  { name: "wallet", path: "/wallet/**" },
-  { name: "orders", path: "/orders/**" },
   { name: "sign-in", path: "/sign-in" },
   { name: "admin", path: "/admin/**" },
 ];

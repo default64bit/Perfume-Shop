@@ -36,7 +36,7 @@ export function sanitizeReturnPath(raw: unknown, fallback = "/"): string {
   return raw;
 }
 
-const PRIVATE_USER_ROUTES = ["/profile", "/orders", "/wallet", "/checkout"];
+const PRIVATE_USER_ROUTES = ["/profile", "/checkout"];
 
 export interface PrivateRouteInput {
   /** Request path as received, with any locale prefix. */

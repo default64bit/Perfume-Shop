@@ -43,6 +43,11 @@ describe("activeTab", () => {
     ["/profile", "profile"],
     ["/profile/orders", "profile"],
     ["/en/profile/orders", "profile"],
+    ["/profile/addresses", "profile"],
+    ["/profile/wallet", "profile"],
+    ["/profile/favorites/", "profile"],
+    ["/en/profile/addresses", "profile"],
+    ["/en/profile/favorites/", "profile"],
   ] as const)("%s activates %s", (path, tab) => {
     expect(activeTab(path)).toBe(tab);
   });
@@ -55,9 +60,33 @@ describe("activeTab", () => {
 
 describe("isPrivateUserOrAdminPath", () => {
   it("is true for private user routes and admin, in both locales", () => {
-    for (const path of ["/profile", "/en/profile/orders", "/wallet", "/orders/5", "/checkout", "/cart", "/admin", "/en/admin/x"]) {
+    for (const path of [
+      "/profile",
+      "/profile/",
+      "/profile/addresses",
+      "/profile/wallet",
+      "/profile/favorites",
+      "/profile/orders",
+      "/en/profile",
+      "/en/profile/orders",
+      "/en/profile/addresses/",
+      "/checkout",
+      "/cart",
+      "/admin",
+      "/en/admin/x",
+    ]) {
       expect(isPrivateUserOrAdminPath(path), path).toBe(true);
     }
     for (const path of ["/", "/shop", "/en/about", "/perfume/x"]) expect(isPrivateUserOrAdminPath(path), path).toBe(false);
+  });
+
+  it("no longer lists the retired /wallet and /orders bases", () => {
+    for (const path of ["/wallet", "/en/wallet/topup", "/orders", "/orders/5", "/en/orders/5"]) {
+      expect(isPrivateUserOrAdminPath(path), path).toBe(false);
+    }
+  });
+
+  it("does not match lookalike prefixes", () => {
+    for (const path of ["/profile-x", "/profiles", "/en/profilex/wallet"]) expect(isPrivateUserOrAdminPath(path), path).toBe(false);
   });
 });

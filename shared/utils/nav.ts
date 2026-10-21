@@ -34,5 +34,5 @@ export function activeTab(path: string): TabItem | null {
 /** Private user routes and the admin panel: signing out there navigates home. */
 export function isPrivateUserOrAdminPath(path: string): boolean {
   const bare = barePath(path);
-  return ["/cart", "/checkout", "/profile", "/wallet", "/orders", "/admin"].some((base) => isUnder(bare, base));
+  return ["/cart", "/checkout", "/profile", "/admin"].some((base) => isUnder(bare, base));
 }

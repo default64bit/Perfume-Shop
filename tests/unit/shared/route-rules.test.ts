@@ -17,6 +17,7 @@ import {
   shopPageCacheKey,
   shopPageSeo,
   isShopStateSharedCacheable,
+  isPrivatePagePath,
   isSharedCachedPagePath,
   pathsForPrefix,
 } from "~~/shared/utils/route-rules";
@@ -253,3 +254,35 @@ describe("shopPageAlternates", () => {
     expect(shopPageAlternates("/shop", {}, "https://shop.example/")[0]).toEqual({ hreflang: "fa-IR", href: "https://shop.example/shop" });
   });
 });
+
+describe("profile pages", () => {
+  const profilePaths = ["/profile", "/profile/addresses", "/profile/wallet", "/profile/favorites", "/profile/orders"];
+
+  it.each(profilePaths.flatMap((path) => [path, `/en${path}`, `${path}/`]))("%s is private, uncached and noindex", (path) => {
+    expect(isPrivatePagePath(path)).toBe(true);
+    expect(isSharedCachedPagePath(path)).toBe(false);
+  });
+
+  it("covers /profile/** and its /en/ mirror with the private page rule", () => {
+    for (const key of ["/profile", "/profile/**", "/en/profile", "/en/profile/**"]) {
+      expect(rules[key], key).toMatchObject({
+        ssr: true,
+        cache: false,
+        headers: { "cache-control": PRIVATE_CACHE_CONTROL, "x-robots-tag": "noindex" },
+      });
+    }
+  });
+
+  it("has no stale /wallet or /orders page rules in either locale", () => {
+    for (const key of ["/wallet", "/wallet/**", "/orders", "/orders/**", "/en/wallet", "/en/wallet/**", "/en/orders", "/en/orders/**"]) {
+      expect(rules[key], key).toBeUndefined();
+    }
+    expect(PRIVATE_PAGES.map((page) => page.path)).not.toContain("/wallet/**");
+    expect(PRIVATE_PAGES.map((page) => page.path)).not.toContain("/orders/**");
+  });
+
+  it("does not treat lookalike paths as profile pages", () => {
+    for (const path of ["/profile-x", "/profiles", "/wallet", "/en/orders/5"]) expect(isPrivatePagePath(path), path).toBe(false);
+  });
+});
+
