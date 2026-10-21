@@ -172,10 +172,13 @@ describe("catalog list, filter options and perfume detail are public reads", () 
     expect(apiCacheControlFor("/api/v1/catalog/filter-options/extra")).toBe(PRIVATE_CACHE_CONTROL);
   });
 
-  it("shares the perfume detail path (one segment) publicly and nothing deeper", () => {
+  it("shares the perfume detail and its reviews publicly and nothing else below it", () => {
     expect(apiCacheControlFor("/api/v1/catalog/perfumes/oud-royal")).toBe(PUBLIC_API_CACHE_CONTROL);
     expect(apiCacheControlFor("/api/v1/catalog/perfumes/oud-royal?x=1")).toBe(PUBLIC_API_CACHE_CONTROL);
-    expect(apiCacheControlFor("/api/v1/catalog/perfumes/oud-royal/reviews")).toBe(PRIVATE_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/catalog/perfumes/oud-royal/reviews")).toBe(PUBLIC_API_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/catalog/perfumes/oud-royal/reviews?cursor=abc")).toBe(PUBLIC_API_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/catalog/perfumes/oud-royal/other")).toBe(PRIVATE_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/catalog/perfumes/oud-royal/reviews/extra")).toBe(PRIVATE_CACHE_CONTROL);
     expect(apiCacheControlFor("/api/v1/catalog/perfumes/a/b/c")).toBe(PRIVATE_CACHE_CONTROL);
     for (const rule of PUBLIC_API_PATTERN_RULES) {
       expect(rules[rule]?.headers).toEqual({ "cache-control": PUBLIC_API_CACHE_CONTROL });

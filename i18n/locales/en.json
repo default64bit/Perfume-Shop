@@ -148,7 +148,24 @@
       "unavailable": "Unavailable",
       "loading": "Loading the perfume",
       "error": "We couldn't load this perfume.",
-      "retry": "Retry"
+      "retry": "Retry",
+      "reviews": {
+        "title": "Reviews",
+        "verified": "{count} verified",
+        "noRating": "No ratings yet",
+        "stars": "{rating} out of 5 stars",
+        "buyer": "Buyer",
+        "more": "Show more reviews",
+        "moreLoaded": "{count} more reviews loaded",
+        "loading": "Loading reviews",
+        "error": "We couldn't load the reviews.",
+        "moreError": "We couldn't load more reviews.",
+        "retry": "Retry",
+        "empty": {
+          "title": "No reviews yet",
+          "body": "The stars stay empty until an admin verifies one."
+        }
+      }
     }
   },
   "a11y": {

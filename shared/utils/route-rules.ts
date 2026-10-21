@@ -59,9 +59,10 @@ export const PUBLIC_API_ALLOWLIST: readonly string[] = [
 
 /**
  * Public reads addressed by a path segment: `*` matches exactly one non-empty segment. The perfume
- * detail is `/api/v1/catalog/perfumes/{slug}`; nothing below it is public here.
+ * detail is `/api/v1/catalog/perfumes/{slug}` and its verified reviews are
+ * `/api/v1/catalog/perfumes/{slug}/reviews`; nothing else below the slug is public here.
  */
-export const PUBLIC_API_PATTERN_RULES: readonly string[] = ["/api/v1/catalog/perfumes/*"];
+export const PUBLIC_API_PATTERN_RULES: readonly string[] = ["/api/v1/catalog/perfumes/*", "/api/v1/catalog/perfumes/*/reviews"];
 
 /** Always private, even if a handler forgets to say so. */
 export const PRIVATE_API_PATTERNS: readonly string[] = ["/api/_auth/**", "/api/v1/auth/**"];

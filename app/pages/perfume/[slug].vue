@@ -72,7 +72,9 @@ function onBack(event: MouseEvent) {
       {{ t("shop.perfume.page.back") }}
     </NuxtLink>
 
-    <PerfumeDetailView v-if="detail" :detail="detail" heading-tag="h1" />
+    <PerfumeDetailView v-if="detail" :detail="detail" heading-tag="h1">
+      <template #reviews><PerfumeReviews :slug="detail.slug" :rating="detail.rating" /></template>
+    </PerfumeDetailView>
     <div v-else-if="query.isError.value && !notFound" data-slot="perfume-error" class="flex min-h-52 flex-col items-center justify-center gap-4 text-sm">
       <p role="status">{{ t("shop.perfume.error") }}</p>
       <ShopButton data-slot="perfume-retry" @click="query.refetch()">{{ t("shop.perfume.retry") }}</ShopButton>
