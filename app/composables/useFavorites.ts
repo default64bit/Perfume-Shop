@@ -21,7 +21,8 @@ export const saveFavorite = (perfumeId: string) => request(favoriteUrl(perfumeId
  */
 export function useFavorites(perfumeIds: Ref<string[]>) {
   const { t } = useI18n();
-  const route = useRoute();
+  // The router's current route, not `useRoute()`: behind the product dialog `useRoute()` is still the shop.
+  const currentRoute = useRouter().currentRoute;
   const session = useAuthSession();
   const queryClient = useQueryClient();
   const dialog = useSignInDialogStore();
@@ -63,7 +64,7 @@ export function useFavorites(perfumeIds: Ref<string[]>) {
 
   function toggle(perfumeId: string) {
     if (!session.isSignedIn.value) {
-      dialog.open({ intent: { kind: "favorite", payload: { perfumeId }, returnPath: route.fullPath } });
+      dialog.open({ intent: { kind: "favorite", payload: { perfumeId }, returnPath: currentRoute.value.fullPath } });
       return;
     }
     // Optimistic and synchronous, so the heart flips on the tap; a failed write restores the snapshot.

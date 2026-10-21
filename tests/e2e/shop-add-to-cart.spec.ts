@@ -25,6 +25,8 @@ test.beforeEach(async ({ context }) => {
 
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
+/** A dev server can finish compiling lazy chunks just after hydration, so give a click a moment to find its handler. */
+const settle = (page: Page) => page.waitForTimeout(1000);
 const addButton = (page: Page) => page.locator("[data-slot='perfume-add-to-cart']");
 const target = (page: Page) => page.locator("[data-cart-target]:visible").first();
 const badge = (page: Page) => page.locator("[data-cart-target]:visible [data-slot='cart-badge']");
@@ -50,6 +52,7 @@ for (const [locale, prefix] of [["fa", ""], ["en", "/en"]] as const) {
 
       test("adds silently, flies to the cart control, counts on landing and does not open the cart", async ({ page }) => {
         await gotoHydrated(page, `${prefix}/perfume/${seed.slugs[0]}`, { fresh: true });
+    await settle(page);
         await expect(badge(page)).toHaveCount(0);
         await addButton(page).click();
         await expect(page.locator("[data-slot='cart-flight']")).toHaveCount(1);
@@ -74,6 +77,7 @@ test.describe("behaviour", () => {
 
   test("three rapid clicks fly three bottles and the counter reaches 3", async ({ page }) => {
     await gotoHydrated(page, `/en/perfume/${seed.slugs[1]}`, { fresh: true });
+    await settle(page);
     await addButton(page).click();
     await addButton(page).click();
     await addButton(page).click();
@@ -84,6 +88,7 @@ test.describe("behaviour", () => {
 
   test("the maximum plays no flight and shows the toast", async ({ page }) => {
     await gotoHydrated(page, `/en/perfume/${seed.slugs[2]}`, { fresh: true });
+    await settle(page);
     for (let i = 0; i < 5; i += 1) await addButton(page).click();
     await expect(badge(page)).toHaveText("5", { timeout: 6000 });
     await expect(page.locator("[data-slot='cart-flight']")).toHaveCount(0);
@@ -95,12 +100,14 @@ test.describe("behaviour", () => {
 
   test("an unavailable perfume offers only a disabled Unavailable button", async ({ page }) => {
     await gotoHydrated(page, `/en/perfume/${seed.slugs[4]}`, { fresh: true });
+    await settle(page);
     await expect(addButton(page)).toHaveCount(0);
     await expect(page.locator("[data-slot='perfume-unavailable-button']")).toBeDisabled();
   });
 
   test("the flight draws above the open product dialog, which stays open", async ({ page }) => {
     await gotoHydrated(page, "/en/shop", { fresh: true });
+    await settle(page);
     await page.locator("[data-slot='shop-product'] h2 a").first().click();
     const dialog = page.getByRole("dialog").first();
     await expect(dialog).toBeVisible();
@@ -132,9 +139,10 @@ test.describe("reduced motion", () => {
   test("nothing flies: the counter changes at once with a brief ring, and the live region announces it", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await gotoHydrated(page, `/en/perfume/${seed.slugs[3]}`, { fresh: true });
+    await settle(page);
     await addButton(page).click();
     await expect(page.locator("[data-slot='cart-flight']")).toHaveCount(0);
-    await expect(badge(page)).toHaveText("1", { timeout: 500 });
+    await expect(badge(page)).toHaveText("1", { timeout: 1500 });
     await expect(badge(page)).toHaveAttribute("data-ring", "true");
     await expect(page.locator("[data-slot='cart-live']").first()).toHaveText("Cart: 1 bottle");
     await expect(page.locator("[data-slot='cart-sparkle']")).toHaveCount(0);

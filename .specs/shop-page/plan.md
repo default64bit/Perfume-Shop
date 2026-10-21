@@ -45,3 +45,32 @@ See "Verification" in `.specs/shop-page/spec.md`: unit, component, real-PostgreS
 ## Open items (not blocking the build)
 
 Persian copy approval; bullet styling and sparkle colour tuning against the prototype; implementation of detail-view event recording for Popular (separate effort); the cart page and checkout (separate efforts, which add Discount code, Delivery, Total and Checkout through the dropdown's `footer` slot).
+
+## Verification (slice 18, run 2026-10-21)
+
+What was verified **by running it**, and what is **not claimed**.
+
+### Verified by running
+
+- **Unit, component and integration (Vitest, real PostgreSQL for the integration files):** the whole suite, green at the end of this slice, including the shop URL contract, cursors, the seven sorts, filter options, perfume detail, reviews read and write, cart-check endpoints, the cart store (expiry, corruption, clamping, 20-line cap, add rules, tab sync, blocked storage), the motion path maths and reduced-motion branch, the modal-route logic, and the component tests for cards, filters, chips, review composer and viewer states, gallery, size picker and the cart dropdown, drawer and badge.
+- **E2E (Playwright, Chromium):** 11 spec files, 159 tests, all passing in one run against a dev server started on a **freshly created, migrated and seeded throwaway database** (the e2e specs seed and remove their own rows): `shop`, `shop-filters`, `shop-mobile`, `shop-seo`, `perfume-dialog`, `perfume-page`, `perfume-reviews`, `shop-review-write`, `shop-cart`, `shop-add-to-cart`, `shop-verification`.
+- **axe matrix (WCAG 2 A/AA and 2.1 A/AA, zero violations):** the shop at 1440 and 390 px in `fa` (RTL) and `en` (LTR), light and dark (`shop-verification`); the open product dialog at 1440 px in `fa` and `en`, light and dark (`shop-verification`; below `lg` there is no dialog, the page is used); the open cart dropdown at 1440 and the cart drawer at 390 px, `fa`/`en`, light/dark (`shop-cart`); the filter drawer, sort sheet and active chips at 390 px (`shop-mobile`); the review composer on desktop and phone (`shop-review-write`); the perfume page (`perfume-page`, `perfume-reviews`).
+- **Acceptance walkthrough** (`shop-verification`): filter by Men, open a perfume in the dialog, add two sizes (the cart holds both), sign in from the review bar, the composer opens empty and nothing is stored, submit a review (stored `pending`), the cart is unchanged after sign-in, after a refresh and after a sign-out.
+- **Guards:** `GET` and `POST /api/v1/me/reviews/{perfumeId}` answer a guest 401 with `no-store`; a cross-origin submit is refused and stores nothing.
+- **Core Web Vitals probe:** a browser `PerformanceObserver` for LCP and CLS on `/shop` and the perfume page at 1440 and 390 px (`shop-verification`). Result on the dev server with mocked media: CLS 0.0001 to 0.0006 (limit asserted: 0.1) and LCP 60 to 105 ms.
+
+### Defects found and fixed by this pass
+
+- Signing in from the **product dialog** closed the dialog and the review composer: the guest intents recorded `useRoute().fullPath`, which is still the shop behind the dialog, so the intent handler navigated to the shop. They now use the router's current route (reviews and favorites).
+- The review composer, filter drawer and cart drawer used `<header>` inside a dialog, which axe counted as a second banner landmark; they are plain containers now.
+- The cart dropdown used a menu primitive (`role="menu"`) around non-menu content; it is a popover now (slice 16).
+
+### Not claimed
+
+- **Firefox and WebKit were not run.** The Playwright projects, the `@cross-browser` tags (dialog open and close, focus return, Back/Forward) and the CI step (`just test-e2e-cross-browser`, which installs both browsers) exist, but those browsers were not installed or run here. Safari and Firefox behavior is unverified.
+- **Lighthouse was not run and INP was not measured.** The probe above is a dev-server measurement with mocked media and says nothing about a production build, real images, a network or a phone CPU. LCP, CLS and INP are **not** claimed verified for production.
+- **The Buyer badge against real orders** is not claimed: there is no checkout yet; it is verified with fixture orders only (integration).
+- **RTL pixel details** beyond the axe checks, the explicit direction assertions and the screenshots taken on failure are not claimed; no pixel comparison was done.
+- **Figma was not inspected** during implementation (the Figma MCP was not authorized); layouts follow the spec text and the storefront tokens, and the bullet, sparkle and drawer styling were not compared with the prototype or the frames.
+- **Persian copy** drafted in these slices is unapproved (`i18n/unapproved.md`).
+- The e2e suites need a server on a throwaway database; run against a development database that holds real published perfumes, the older exact-count assertions in `shop.spec` and `shop-filters.spec` do not hold. On a dev server the first page load after a code change can reload once while dependencies are optimised, which is why several specs retry or wait before the first click.

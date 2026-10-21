@@ -62,7 +62,7 @@ test.describe("writing a review", () => {
     await page.setViewportSize(DESKTOP);
     const calls: string[] = [];
     page.on("request", (request) => request.url().includes("/api/v1/me/reviews") && calls.push(request.method()));
-    await gotoHydrated(page, perfumePath("/en"));
+    await gotoHydrated(page, perfumePath("/en"), { fresh: true });
     await expect(page.locator("[data-slot='review-sign-in']")).toHaveText("Sign in to write a review");
     expect(calls).toEqual([]);
     await page.locator("[data-slot='review-sign-in']").click();
@@ -77,7 +77,7 @@ test.describe("writing a review", () => {
 
   test("submits with validation, shows the Waiting line, stores one pending review, and offers no second", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
-    await gotoHydrated(page, perfumePath("/en", 1));
+    await gotoHydrated(page, perfumePath("/en", 1), { fresh: true });
     await page.locator("[data-slot='review-sign-in']").click();
     await signInThroughDialog(page);
     await expect(composer(page)).toBeVisible();
@@ -111,7 +111,7 @@ test.describe("writing a review", () => {
 
   test("an account with a pending review gets no composer from the sign-in intent", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
-    await gotoHydrated(page, perfumePath("/en", 2));
+    await gotoHydrated(page, perfumePath("/en", 2), { fresh: true });
     await page.locator("[data-slot='review-sign-in']").click();
     await page.getByRole("dialog").locator("input[type=tel]").fill(PHONE_INPUT);
     // The account exists with a pending review by the time sign-in completes.
@@ -127,7 +127,7 @@ test.describe("writing a review", () => {
 
   test("Esc closes only the composer and focus returns to the Write a review pill", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
-    await gotoHydrated(page, perfumePath("/en", 3));
+    await gotoHydrated(page, perfumePath("/en", 3), { fresh: true });
     await page.locator("[data-slot='review-sign-in']").click();
     await signInThroughDialog(page);
     await expect(composer(page)).toBeVisible();
@@ -142,7 +142,7 @@ test.describe("writing a review", () => {
 
   test("the arrow keys move and choose the ranking", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
-    await gotoHydrated(page, perfumePath("/en", 3));
+    await gotoHydrated(page, perfumePath("/en", 3), { fresh: true });
     await page.locator("[data-slot='review-sign-in']").click();
     await signInThroughDialog(page);
     await stars(page).first().focus();
@@ -161,7 +161,7 @@ for (const [locale, prefix] of [["fa", ""], ["en", "/en"]] as const) {
       test(`axe: ${locale}, ${device}, ${scheme}: the card for a guest and the open composer have no violations`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize(viewport);
-        await gotoHydrated(page, perfumePath(prefix));
+        await gotoHydrated(page, perfumePath(prefix), { fresh: true });
         await expect(page.locator("[data-slot='review-sign-in']")).toBeVisible();
         expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
         await page.locator("[data-slot='review-sign-in']").click();

@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { randomUUID } from "node:crypto";
 import dotenv from "dotenv";
 import pg from "pg";
 import { expect, test } from "./support/test";
@@ -69,7 +70,7 @@ test.describe("the dedicated perfume page", () => {
   });
 
   test("marks an unavailable perfume OutOfStock and shows the disabled Unavailable button", async ({ page }) => {
-    await gotoHydrated(page, `/en/perfume/${seed.slugs[4]}`);
+    await gotoHydrated(page, `/en/perfume/${seed.slugs[4]}`, { fresh: true });
     await expect(page.locator("[data-slot='perfume-unavailable-button']")).toBeDisabled();
     await expect(page.locator("[data-slot='perfume-size'] input").first()).toBeDisabled();
     const ld = await productLd(page);
@@ -106,7 +107,7 @@ test.describe("the dedicated perfume page", () => {
   });
 
   test("the slider has bullets for three photos, mirrors arrow keys in RTL and has no autoplay", async ({ page }) => {
-    await gotoHydrated(page, `/perfume/${seed.slugs[0]}`);
+    await gotoHydrated(page, `/perfume/${seed.slugs[0]}`, { fresh: true });
     const bullets = page.locator("[data-slot='gallery-bullet']");
     await expect(bullets).toHaveCount(3);
     await expect(bullets.nth(0)).toHaveAttribute("aria-current", "true");
@@ -122,12 +123,12 @@ test.describe("the dedicated perfume page", () => {
   test("'< Shop' goes back to the shop it came from, else opens a fresh /shop", async ({ page }) => {
     // On a phone a card tap navigates to this page (from lg it opens the product dialog instead).
     await page.setViewportSize({ width: 390, height: 844 });
-    await gotoHydrated(page, `/en/shop?available=1`);
+    await gotoHydrated(page, `/en/shop?available=1&occasion=${randomUUID()}`);
     await page.locator("[data-slot='shop-product'] h2 a").first().click();
     await expect(page).toHaveURL(/\/en\/perfume\//);
     await page.locator("[data-slot='perfume-back']").click();
     await expect(page).toHaveURL(/\/en\/shop\?available=1/);
-    await gotoHydrated(page, `/en/perfume/${seed.slugs[0]}`);
+    await gotoHydrated(page, `/en/perfume/${seed.slugs[0]}`, { fresh: true });
     await page.locator("[data-slot='perfume-back']").click();
     await expect(page).toHaveURL(/\/en\/shop$/);
   });
@@ -138,7 +139,7 @@ test.describe("the dedicated perfume page", () => {
         test(`has no axe violations: ${locale}, ${scheme}, ${device}`, async ({ page }) => {
           await page.emulateMedia({ colorScheme: scheme });
           await page.setViewportSize(size);
-          await gotoHydrated(page, `${prefix}/perfume/${seed.slugs[0]}`);
+          await gotoHydrated(page, `${prefix}/perfume/${seed.slugs[0]}`, { fresh: true });
           await expect(page.locator("h1")).toBeVisible();
           const results = await new AxeBuilder({ page }).analyze();
           expect(results.violations).toEqual([]);

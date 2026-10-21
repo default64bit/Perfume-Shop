@@ -30,7 +30,8 @@ export function useMyReview(perfumeId: Ref<string>, slug: Ref<string>) {
   const session = useAuthSession();
   const queryClient = useQueryClient();
   const dialog = useSignInDialogStore();
-  const route = useRoute();
+  // The router's current route, not `useRoute()`: behind the product dialog `useRoute()` is still the shop.
+  const currentRoute = useRouter().currentRoute;
 
   const query = useQuery({
     queryKey: computed(() => myReviewKey(perfumeId.value)),
@@ -73,7 +74,7 @@ export function useMyReview(perfumeId: Ref<string>, slug: Ref<string>) {
         return "exists";
       }
       if (code === 401) {
-        dialog.open({ intent: { kind: "review", payload: { perfumeId: perfumeId.value, slug: slug.value }, returnPath: route.fullPath } });
+        dialog.open({ intent: { kind: "review", payload: { perfumeId: perfumeId.value, slug: slug.value }, returnPath: currentRoute.value.fullPath } });
         return "failed";
       }
       toast.error(t(code === 429 ? "shop.perfume.reviews.composer.rateLimited" : "shop.perfume.reviews.composer.failed"));

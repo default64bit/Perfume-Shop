@@ -68,7 +68,7 @@ const bodyChange = (event: Event) => (body.value = (event.target as HTMLTextArea
       @open-auto-focus="onOpenAutoFocus"
       @close-auto-focus="onCloseAutoFocus"
     >
-      <header class="flex shrink-0 items-center justify-between px-5 pt-5 pb-3">
+      <div class="flex shrink-0 items-center justify-between px-5 pt-5 pb-3">
         <component :is="isDesktop ? DialogTitle : SheetTitle" class="text-shop-ink text-lg font-semibold">{{ t("shop.perfume.reviews.composer.title") }}</component>
         <button
           type="button"
@@ -79,7 +79,7 @@ const bodyChange = (event: Event) => (body.value = (event.target as HTMLTextArea
         >
           <IconX aria-hidden="true" class="size-5" />
         </button>
-      </header>
+      </div>
       <component :is="isDesktop ? DialogDescription : SheetDescription" class="sr-only">{{ t("shop.perfume.reviews.composer.help") }}</component>
 
       <form class="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pb-5" novalidate @submit.prevent="onSubmit">

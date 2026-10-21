@@ -13,7 +13,8 @@ import { useSignInDialogStore } from "~/stores/sign-in-dialog";
 const props = defineProps<{ perfumeId: string; slug: string }>();
 
 const { t } = useI18n();
-const route = useRoute();
+// The router's current route, not `useRoute()`: behind the product dialog `useRoute()` is still the shop.
+const currentRoute = useRouter().currentRoute;
 const signIn = useSignInDialogStore();
 const composerStore = useReviewComposerStore();
 const perfumeId = toRef(props, "perfumeId");
@@ -28,7 +29,7 @@ const mounted = ref(false);
 onMounted(() => (mounted.value = true));
 
 function signInToWrite() {
-  signIn.open({ intent: { kind: "review", payload: { perfumeId: props.perfumeId, slug: props.slug }, returnPath: route.fullPath } });
+  signIn.open({ intent: { kind: "review", payload: { perfumeId: props.perfumeId, slug: props.slug }, returnPath: currentRoute.value.fullPath } });
 }
 
 // The guest intent resumes into an empty, focused composer once the account's state is known.

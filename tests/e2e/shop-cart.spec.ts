@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { randomUUID } from "node:crypto";
 import dotenv from "dotenv";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/test";
@@ -158,7 +159,7 @@ test.describe("phone cart drawer", () => {
 
   test("the Cart tab opens a drawer with the same content and no navigation", async ({ page }) => {
     await seedCart(page, [cartLine(0, 2)]);
-    await gotoHydrated(page, "/en/shop");
+    await gotoHydrated(page, `/en/shop?occasion=${randomUUID()}`);
     const tab = page.locator("[data-slot='cart-tab']");
     await expect(tab.locator("[data-slot='cart-badge']")).toHaveText("2");
     await openCart(page, "phone");
@@ -179,7 +180,7 @@ for (const [locale, prefix] of [["fa", ""], ["en", "/en"]] as const) {
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize(viewport);
         await seedCart(page, [cartLine(0, 1, 120_000), cartLine(1, 5), cartLine(4, 1)]);
-        await gotoHydrated(page, `${prefix}/shop`);
+        await gotoHydrated(page, `${prefix}/shop?occasion=${randomUUID()}`);
         await openCart(page, device);
         await expect(page.locator("[data-slot='cart-line']")).toHaveCount(3);
         await expect(page.locator("[data-slot='cart-price-changed']")).toBeVisible();

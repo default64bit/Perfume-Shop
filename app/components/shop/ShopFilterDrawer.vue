@@ -58,7 +58,7 @@ const countText = computed(() => toLocaleDigits(String(count.value), locale.valu
       class="bg-shop-surface text-shop-ink border-shop-line rounded-t-shop-panel max-h-[90dvh] gap-0 p-0 data-[side=bottom]:h-152"
     >
       <div aria-hidden="true" class="bg-shop-line mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full" />
-      <header class="flex shrink-0 items-center justify-between px-4 pt-3 pb-3">
+      <div class="flex shrink-0 items-center justify-between px-4 pt-3 pb-3">
         <SheetTitle class="text-shop-ink text-lg font-semibold">{{ t("shop.catalog.filters.label") }}</SheetTitle>
         <SheetClose as-child>
           <button
@@ -70,7 +70,7 @@ const countText = computed(() => toLocaleDigits(String(count.value), locale.valu
             <IconX aria-hidden="true" class="size-5" />
           </button>
         </SheetClose>
-      </header>
+      </div>
       <SheetDescription class="sr-only">{{ t("shop.catalog.mobile.filtersHelp") }}</SheetDescription>
 
       <div data-slot="shop-drawer-body" class="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
