@@ -47,7 +47,8 @@ const documentShape = {
 type DocumentFields = { noteIds: string[]; occasionIds: string[]; images: { mediaObjectId: string }[]; primaryMediaObjectId?: string | null };
 
 /** Rules that look across fields: no repeated ids, and the primary image being one of the images. */
-function withDocumentRules<T extends z.ZodType<DocumentFields, z.ZodTypeDef, unknown>>(schema: T) {
+// Generic over the parsed output (not the schema type) so the full output type survives `superRefine`.
+function withDocumentRules<Out extends DocumentFields, In>(schema: z.ZodType<Out, z.ZodTypeDef, In>) {
   return schema.superRefine((document, ctx) => {
     const issue = (path: string, message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
     if (new Set(document.noteIds).size !== document.noteIds.length) issue("noteIds", "duplicate");

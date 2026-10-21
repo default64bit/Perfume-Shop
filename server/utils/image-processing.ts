@@ -1,4 +1,4 @@
-import sharp from "sharp";
+import sharp, { type Metadata } from "sharp";
 import { notDecodable, tooLarge, tooManyPixels, unsupportedType } from "./domain-errors";
 
 export type ImageMime = "image/jpeg" | "image/png" | "image/webp";
@@ -38,7 +38,7 @@ export async function processImage(input: Buffer): Promise<ProcessedImage> {
   const mimeType = sniffImageType(input);
   if (!mimeType) throw unsupportedType();
 
-  let metadata: sharp.Metadata;
+  let metadata: Metadata;
   try {
     metadata = await sharp(input, { animated: true, limitInputPixels: false }).metadata();
   } catch {

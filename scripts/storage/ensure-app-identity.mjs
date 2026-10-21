@@ -73,6 +73,15 @@ const policy = {
 };
 
 try {
+  // A key made in the RustFS console is a service account that inherits the root user's permissions, so it can
+  // neither be reused nor made least-privilege here. Say so before changing anything.
+  const { accounts = [] } = JSON.parse((await admin("GET", `${ADMIN}/list-service-accounts`)) || "{}");
+  if (accounts.some((account) => account.accessKey === appAccessKey)) {
+    throw new Error(
+      `NUXT_S3_ACCESS_KEY (${appAccessKey}) is a RustFS service account (for example one created in the console), which inherits root permissions. ` +
+        "Delete it in RustFS and set a new NUXT_S3_ACCESS_KEY/NUXT_S3_SECRET_KEY pair in .env; this job creates the restricted user itself.",
+    );
+  }
   await admin("PUT", `${ADMIN}/add-canned-policy`, { name: POLICY_NAME }, JSON.stringify(policy));
   await admin("PUT", `${ADMIN}/add-user`, { accessKey: appAccessKey }, JSON.stringify({ secretKey: appSecretKey, status: "enabled" }));
   await admin("PUT", `${ADMIN}/set-user-or-group-policy`, { policyName: POLICY_NAME, userOrGroup: appAccessKey, isGroup: "false" });

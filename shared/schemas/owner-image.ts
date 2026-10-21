@@ -20,7 +20,8 @@ export const ownerImageShape = {
 type WithImage = { imageMediaObjectId?: string | null; imageAltFa?: string | null; imageAltEn?: string | null };
 
 /** Adds the rule "both alt texts are required once an image is set" to a schema that includes `ownerImageShape`. */
-export function withOwnerImageRule<T extends z.ZodType<WithImage, z.ZodTypeDef, unknown>>(schema: T) {
+// Generic over the parsed output (not the schema type) so the full output type survives `superRefine`.
+export function withOwnerImageRule<Out extends WithImage, In>(schema: z.ZodType<Out, z.ZodTypeDef, In>) {
   return schema.superRefine((input, ctx) => {
     if (!input.imageMediaObjectId) return;
     if (!input.imageAltFa) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["imageAltFa"], message: "required" });
