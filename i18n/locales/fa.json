@@ -49,7 +49,8 @@
       "card": {
         "fromPrice": "از {price} تومان",
         "sizePrice": "{size} میلی‌لیتر · {price} تومان",
-        "unavailable": "ناموجود"
+        "unavailable": "ناموجود",
+        "favorite": "علاقه‌مندی {name}"
       },
       "list": {
         "label": "عطرها",

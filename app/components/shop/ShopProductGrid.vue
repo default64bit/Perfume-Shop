@@ -29,6 +29,9 @@ const SKELETON_COUNT = 6;
 /** The first cards sit above the fold: their images load eagerly (the largest one is the page's LCP). */
 const PRIORITY_CARDS = 2;
 
+// Hearts: one lookup per loaded batch (never the whole grid), merged into one set.
+const { isFavorite, toggle } = useFavorites(computed(() => props.items.map((item) => item.id)));
+
 const sentinel = ref<HTMLElement | null>(null);
 // The observer's last report is only valid for the results it saw: it is stored with the `items`
 // array it was made for, so the moment the results change (a batch arrived, or a new search or filter
@@ -109,7 +112,12 @@ watchEffect(() => {
         class="grid grid-cols-2 gap-3 lg:gap-8"
       >
         <li v-for="(perfume, index) in items" :key="perfume.id">
-          <ShopProductCard :perfume="perfume" :priority="index < PRIORITY_CARDS" />
+          <ShopProductCard
+            :perfume="perfume"
+            :priority="index < PRIORITY_CARDS"
+            :favorited="isFavorite(perfume.id)"
+            @toggle="toggle(perfume.id)"
+          />
         </li>
       </ul>
 

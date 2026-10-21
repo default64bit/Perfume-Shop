@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import type { ShopPerfumeCard } from "~~/shared/schemas/catalog-list";
+import { IconHeart } from "@tabler/icons-vue";
 import { formatToman } from "~~/shared/utils/mega-menu";
 
 // One shop grid card (Figma `Shop product` 61:87): below `lg` the compact card (149 x 132 photo, no
 // notes line), from `lg` the desktop card (392 x 248 photo with the notes line). It is one component
 // with responsive classes, so the markup never differs between the server and the client. The name
 // is the card's link (stretched over the whole card), so the accessible name is the perfume's name
-// and the dialog opener can later intercept a plain click on it. The favorite heart is added by the
-// grid's favorites slice; nothing here reserves a placeholder for it.
-const props = defineProps<{ perfume: ShopPerfumeCard; priority?: boolean }>();
+// and the dialog opener can later intercept a plain click on it. The favorite heart sits above the stretched link and reports its
+// toggle to the grid, which owns the favorites state (filled when favorited).
+const props = defineProps<{ perfume: ShopPerfumeCard; priority?: boolean; favorited?: boolean }>();
+defineEmits<{ toggle: [] }>();
 
 const { t, locale } = useI18n();
 const routes = useShopRoutes();
@@ -66,5 +68,15 @@ const price = computed(() => {
         <template v-else>{{ price }}</template>
       </p>
     </div>
+    <button
+      data-slot="favorite"
+      type="button"
+      :aria-pressed="favorited ? 'true' : 'false'"
+      :aria-label="t('shop.catalog.card.favorite', { name })"
+      class="bg-shop-surface/90 text-shop-ink rounded-shop-pill focus-visible:ring-shop-ring absolute end-4 top-4 z-10 grid size-8 cursor-pointer place-items-center outline-none focus-visible:ring-2 lg:end-6 lg:top-6 lg:size-9"
+      @click="$emit('toggle')"
+    >
+      <IconHeart aria-hidden="true" class="size-4 lg:size-5" :class="favorited ? 'fill-current' : ''" />
+    </button>
   </article>
 </template>

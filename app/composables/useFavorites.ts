@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { useMutation, useQueries, useQueryClient } from "@tanstack/vue-query";
 import { toast } from "vue-sonner";
 import { FAVORITE_LOOKUP_MAX, type FavoriteLookupResult } from "~~/shared/schemas/favorites";
 import { useSignInDialogStore } from "~/stores/sign-in-dialog";
@@ -13,9 +13,11 @@ export const saveFavorite = (perfumeId: string) => request(favoriteUrl(perfumeId
 
 /**
  * Favorite state for the perfumes on screen. The shared-cached HTML carries no heart state: only
- * after the client's session read does a signed-in visitor make one private lookup for the visible
- * ids; a guest makes none, and tapping a heart opens the sign-in dialog with a favorite intent that
- * completes once after sign-in. Toggling updates the heart at once and rolls back on failure.
+ * after the client's session read does a signed-in visitor look favorites up; a guest makes no
+ * call, and tapping a heart opens the sign-in dialog with a favorite intent that completes once
+ * after sign-in. The ids are looked up one batch at a time (the lookup cap, in the order given: a
+ * growing grid appends batches and never re-sorts or truncates the earlier ones), and the answers
+ * merge into one set. Toggling updates the heart at once and rolls back on failure.
  */
 export function useFavorites(perfumeIds: Ref<string[]>) {
   const { t } = useI18n();
@@ -24,20 +26,28 @@ export function useFavorites(perfumeIds: Ref<string[]>) {
   const queryClient = useQueryClient();
   const dialog = useSignInDialogStore();
 
-  const ids = computed(() => [...new Set(perfumeIds.value)].sort().slice(0, FAVORITE_LOOKUP_MAX));
-  const key = computed(() => [...FAVORITES_KEY, ids.value.join(",")] as const);
+  const batches = computed(() => {
+    const unique = [...new Set(perfumeIds.value)];
+    const out: string[][] = [];
+    for (let i = 0; i < unique.length; i += FAVORITE_LOOKUP_MAX) out.push(unique.slice(i, i + FAVORITE_LOOKUP_MAX));
+    return out;
+  });
+  const keyOf = (batch: string[]) => [...FAVORITES_KEY, [...batch].sort().join(",")] as const;
 
-  const lookup = useQuery({
-    queryKey: key,
-    queryFn: () =>
-      request("/api/v1/me/favorites", { query: { ids: ids.value.join(",") }, headers: { accept: "application/json" } }) as Promise<FavoriteLookupResult>,
-    enabled: computed(() => session.isSignedIn.value && ids.value.length > 0),
-    staleTime: 30_000,
-    retry: false,
-    refetchOnWindowFocus: false,
+  const lookups = useQueries({
+    queries: computed(() =>
+      batches.value.map((batch) => ({
+        queryKey: keyOf(batch),
+        queryFn: () => request("/api/v1/me/favorites", { query: { ids: batch.join(",") }, headers: { accept: "application/json" } }) as Promise<FavoriteLookupResult>,
+        enabled: session.isSignedIn.value,
+        staleTime: 30_000,
+        retry: false,
+        refetchOnWindowFocus: false,
+      })),
+    ),
   });
 
-  const favorited = computed(() => new Set(lookup.data.value?.favoriteIds ?? []));
+  const favorited = computed(() => new Set(lookups.value.flatMap((lookup) => lookup.data?.favoriteIds ?? [])));
   const isFavorite = (perfumeId: string) => favorited.value.has(perfumeId);
 
   const mutation = useMutation({
@@ -57,7 +67,9 @@ export function useFavorites(perfumeIds: Ref<string[]>) {
       return;
     }
     // Optimistic and synchronous, so the heart flips on the tap; a failed write restores the snapshot.
-    const snapshotKey = key.value;
+    const batch = batches.value.find((candidate) => candidate.includes(perfumeId));
+    if (!batch) return;
+    const snapshotKey = keyOf(batch);
     const previous = queryClient.getQueryData<FavoriteLookupResult>(snapshotKey);
     const favorite = !isFavorite(perfumeId);
     const next = new Set(previous?.favoriteIds ?? []);
