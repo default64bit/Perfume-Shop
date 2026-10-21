@@ -53,17 +53,22 @@ export default defineNuxtConfig({
     // The admin image upload sends one raw body of up to 10 MiB. The module's default 2 MB body cap
     // would answer first, so it is raised here; the handler's own streaming cap (10 MiB, refused
     // before reading when declared) stays the effective limit and answers with `too_large`.
-    "/api/v1/admin/media": { security: { requestSizeLimiter: { maxRequestSizeInBytes: 64 * 1024 * 1024, maxUploadFileRequestInBytes: 64 * 1024 * 1024 } } },
+    // The module's XSS validator is off here: it reads the body as text and rejects image bytes that
+    // happen to look like HTML with a bare 400, and it drains the stream before the handler reads it.
+    // The bytes are never rendered; the handler sniffs and re-encodes the image.
+    "/api/v1/admin/media": {
+      security: { xssValidator: false, requestSizeLimiter: { maxRequestSizeInBytes: 64 * 1024 * 1024, maxUploadFileRequestInBytes: 64 * 1024 * 1024 } },
+    },
     "/api/v1/auth/otp/**": { security: { rateLimiter: { tokensPerInterval: 20, interval: 60_000 } } },
     // Suggestions are read as the shopper types (one request per debounced pause), so the per-IP
     // limit is generous but bounded.
+    // The cart check runs when the cart opens (cached 30 s on the client): a modest per-IP limit.
+    "/api/v1/catalog/cart-check": { security: { rateLimiter: { tokensPerInterval: 60, interval: 60_000 } } },
     "/api/v1/catalog/search-suggestions": { security: { rateLimiter: { tokensPerInterval: 120, interval: 60_000 } } },
   },
 
   hooks: {
     // Put the standard `/api/v1` error body (ADR-0015) in front of Nuxt's own error renderer, which
-    // The cart check runs when the cart opens (cached 30 s on the client): a modest per-IP limit.
-    "/api/v1/catalog/cart-check": { security: { rateLimiter: { tokensPerInterval: 60, interval: 60_000 } } },
     // keeps answering every non-API request. Setting `nitro.errorHandler` directly would replace it.
     "nitro:config"(nitroConfig) {
       // Drop nuxt-auth-utils' own session routes; `server/api/_auth/session.*` answers 404 instead.

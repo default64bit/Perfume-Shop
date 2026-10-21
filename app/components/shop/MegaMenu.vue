@@ -101,6 +101,7 @@ const panelState = computed(() => {
     :class="WRAPPER_CLASS"
     data-slot="mega-menu"
   >
+    <ScrollLock :locked="isOpen" />
     <NavigationMenuList>
       <NavigationMenuItem value="shop" class="static">
         <NavigationMenuTrigger

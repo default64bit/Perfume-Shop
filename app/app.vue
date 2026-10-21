@@ -26,7 +26,7 @@ const toastPosition = computed(() =>
 </script>
 
 <template>
-  <ConfigProvider :dir="direction">
+  <ConfigProvider :dir="direction" :scroll-body="false">
     <NuxtLayout>
       <NuxtPage :route="backgroundRoute" />
     </NuxtLayout>

@@ -13,12 +13,12 @@ useShopSeo();
 </script>
 
 <template>
-  <div data-page="shop" class="px-shop-page mx-auto flex max-w-[calc(1312px+2*var(--spacing-shop-page))] flex-col gap-8 pt-3 pb-16 lg:gap-10">
+  <div data-page="shop" class="px-shop-page mx-auto flex max-w-[calc(1312px+2*var(--spacing-shop-page))] flex-col gap-4 pt-3 pb-10">
     <ShopSearchBox :q="catalog.state.value.q" @search="catalog.search" />
 
     <div class="flex flex-col gap-8 lg:flex-row lg:items-start">
       <!-- The rail stays in view while the grid scrolls; it scrolls inside itself when taller than the window. -->
-      <div class="hidden lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:shrink-0 lg:overflow-y-auto lg:rounded-shop-panel">
+      <div class="hidden lg:sticky lg:top-30 lg:block lg:max-h-[calc(100dvh-7rem)] lg:shrink-0 lg:overflow-y-auto lg:rounded-shop-panel">
         <ShopFilterRail
           :state="filters.state.value"
           :options="filterOptions.options.value"

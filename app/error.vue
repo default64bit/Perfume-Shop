@@ -16,7 +16,7 @@ const kind = computed(() => (isNotFound.value ? "notFound" : "generic"));
 </script>
 
 <template>
-  <ConfigProvider :dir="direction">
+  <ConfigProvider :dir="direction" :scroll-body="false">
     <NuxtLayout name="default">
       <section class="grid min-h-[60dvh] place-items-center p-6 text-center">
         <div class="flex max-w-md flex-col items-center gap-4">

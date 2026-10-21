@@ -27,7 +27,7 @@ const chrome = computed(() => chromeSets(hydrated.value, isDesktop.value));
     <main
       id="main"
       tabindex="-1"
-      class="flex-1 scroll-mt-21.75 pb-[calc(95px+env(safe-area-inset-bottom))] lg:mt-4 outline-none lg:pb-0"
+      class="flex-1 scroll-mt-21.75 pb-[calc(95px+env(safe-area-inset-bottom))] lg:mt-6 outline-none lg:pb-0"
     >
       <slot />
     </main>
