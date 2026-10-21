@@ -557,3 +557,9 @@ Spec: `.specs/shop-page/spec.md` (add-to-cart motion). Prototype (throwaway, not
 - **Gaps filled:** accessibility of the mobile filter drawer and sort sheet; grid loading, error, end-of-results and "Load more" states; the shop-page status line.
 - **Test matrix confirmed:** unit, component, real-PostgreSQL integration and Playwright with axe at 1440 and 390 px, `fa` and `en`, light and dark for the shop, dialog and cart dropdown; a tagged `@cross-browser` subset in Firefox and WebKit (requires adding those Playwright projects and browser installs in CI).
 - **Slicing confirmed:** 18 slices in `.specs/shop-page/plan.md`, created as GitHub issues labelled `ready-for-agent`.
+
+### Shop page: shared cache and indexing implementation (slice 6; owner-confirmed behavior, implementation note)
+
+- **Cache mechanism:** the shop catalog is cached by its own bounded in-process LRU in front of the renderer, not by Nitro `swr`, because route rules cannot take a key function or a bypass. Keyed by the canonical state; search, price, size and more-than-10-facet-value states are rendered live and answered `no-store`; `X-Shop-Cache` reports hit, stale, miss or bypass. See `.specs/seo-and-performance/spec.md`.
+- **Known limit:** ids are not validated before keying, so distinct unknown ids still create distinct entries (bounded by the 200-entry LRU, not unbounded).
+- **Indexing:** plain `/shop` and `/en/shop` are indexable and carry the `fa-IR` / `en` / `x-default` alternates; any URL with a query is `noindex,follow` (meta from the page, header per request). The existing sitemap already lists the two plain pages and robots.txt disallows nothing.

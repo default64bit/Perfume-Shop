@@ -18,6 +18,11 @@ export interface PageRule {
   name: string;
   /** Unprefixed path; `/path/**` also covers `/path` itself. */
   path: string;
+  /**
+   * The page is shared-cached by its own layer in front of the renderer (the shop catalog's bounded,
+   * state-keyed cache) instead of Nitro's `swr`, whose key is a hash of the full URL.
+   */
+  ownCache?: boolean;
 }
 
 /** Server-rendered, shared-cached, identical bytes for every visitor. */
@@ -25,7 +30,7 @@ export const SEO_PAGES: readonly PageRule[] = [
   { name: "landing", path: "/" },
   { name: "about", path: "/about" },
   { name: "policy", path: "/policies/**" },
-  { name: "shop", path: "/shop/**" },
+  { name: "shop", path: "/shop/**", ownCache: true },
   { name: "perfume", path: "/perfume/**" },
 ];
 
@@ -76,6 +81,7 @@ export function pathsForPrefix(path: string, prefix: string): string[] {
 }
 
 const SEO_RULE: RouteRule = { ssr: true, swr: SEO_SWR_SECONDS };
+const OWN_CACHE_RULE: RouteRule = { ssr: true };
 
 const PRIVATE_RULE: RouteRule = {
   ssr: true,
@@ -99,7 +105,7 @@ export function buildRouteRules(): Record<string, RouteRule> {
   const rules: Record<string, RouteRule> = {};
   for (const prefix of ROUTE_LOCALE_PREFIXES) {
     for (const page of SEO_PAGES) {
-      for (const path of pathsForPrefix(page.path, prefix)) rules[path] = { ...SEO_RULE };
+      for (const path of pathsForPrefix(page.path, prefix)) rules[path] = { ...(page.ownCache ? OWN_CACHE_RULE : SEO_RULE) };
     }
     for (const page of PRIVATE_PAGES) {
       for (const path of pathsForPrefix(page.path, prefix)) {
@@ -217,4 +223,27 @@ export function shopPageSeo(pathname: string, rawQuery: Record<string, unknown>)
   const path = trimTrailingSlash(pathname);
   if (!SHOP_PATHS.has(path)) return null;
   return { robots: Object.keys(rawQuery).length === 0 ? "index,follow" : "noindex,follow", canonical: path };
+}
+
+/** The two plain catalog pages and the `hreflang` (the i18n locales' language tags) each answers to. */
+const SHOP_HREFLANGS = [
+  { hreflang: "fa-IR", path: "/shop" },
+  { hreflang: "en", path: "/en/shop" },
+] as const;
+
+/**
+ * The `hreflang` alternates for the catalog page: the reciprocal Persian and English pair plus
+ * `x-default` (the Persian page), only on the plain pages. A URL that carries a query is not
+ * indexable and so declares none; any other path has none either. `origin` is the site origin.
+ */
+export function shopPageAlternates(
+  pathname: string,
+  rawQuery: Record<string, unknown>,
+  origin: string,
+): { hreflang: string; href: string }[] {
+  const seo = shopPageSeo(pathname, rawQuery);
+  if (!seo || seo.robots !== "index,follow") return [];
+  const base = origin.replace(/\/+$/, "");
+  const pair = SHOP_HREFLANGS.map(({ hreflang, path }) => ({ hreflang, href: `${base}${path}` }));
+  return [...pair, { hreflang: "x-default", href: pair[0]!.href }];
 }

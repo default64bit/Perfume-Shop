@@ -6,6 +6,7 @@
 const { t } = useI18n();
 const catalog = useShopCatalog();
 useSeoMeta({ title: () => t("shop.catalog.page.title") });
+useShopSeo();
 </script>
 
 <template>

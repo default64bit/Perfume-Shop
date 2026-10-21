@@ -30,6 +30,12 @@ test.beforeEach(async ({ context }) => {
   await context.route(`${SHOP_MEDIA_ORIGIN}/**`, (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
 });
 
+/**
+ * A state of its own, so a test never reads another test's (or an earlier run's) cached page: the shop
+ * pages are cached for 60 s by their canonical state, which ignores a junk `cb` parameter. An occasion id
+ * that exists nowhere keys a separate entry; the API ignores it and the page removes it from the URL.
+ */
+const own = (path: string, extra = "") => `${path}?${extra ? `${extra}&` : ""}occasion=${randomUUID()}`;
 const cards = (page: import("@playwright/test").Page) => page.locator("[data-slot='shop-product']");
 const apiCalls = (page: import("@playwright/test").Page) => {
   const urls: string[] = [];
@@ -45,7 +51,7 @@ test.describe("the shop page", () => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     await context.route(`${SHOP_MEDIA_ORIGIN}/**`, (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
     const page = await context.newPage();
-    await page.goto(`/shop?cb=${Date.now()}`);
+    await page.goto(own("/shop"));
     await expect(page.getByRole("heading", { level: 1, name: "همه عطرها" })).toBeVisible();
     await expect(cards(page)).toHaveCount(BATCH);
     await expect(page.getByRole("heading", { level: 2, name: seed.names[0]!.fa, exact: true })).toBeVisible();
@@ -54,7 +60,7 @@ test.describe("the shop page", () => {
 
   test("loads the next batch as the end of the grid nears, then shows the end row and stops asking", async ({ page }) => {
     const calls = apiCalls(page);
-    await gotoHydrated(page, "/en/shop", { fresh: true });
+    await gotoHydrated(page, own("/en/shop"));
     await expect(page.getByRole("heading", { level: 1, name: "All perfumes" })).toBeVisible();
     await expect(cards(page)).toHaveCount(BATCH);
     await scrollToEnd(page);
@@ -78,7 +84,7 @@ test.describe("the shop page", () => {
       }
       return route.continue();
     });
-    await gotoHydrated(page, "/en/shop", { fresh: true });
+    await gotoHydrated(page, own("/en/shop"));
     await expect(cards(page)).toHaveCount(BATCH);
     await scrollToEnd(page);
     await expect(page.locator("[data-slot='shop-more-error']")).toContainText("We couldn't load more perfumes.");
@@ -91,14 +97,14 @@ test.describe("the shop page", () => {
   });
 
   test("restores a copied URL's filters and shows only what matches", async ({ page }) => {
-    await gotoHydrated(page, "/shop?gender=unisex&available=1", { fresh: true });
+    await gotoHydrated(page, own("/shop", "gender=unisex&available=1"));
     const expected = Array.from({ length: COUNT }, (_, i) => i).filter((i) => i % 3 === 2 && i % 5 !== 4).length;
     await expect(cards(page)).toHaveCount(expected);
     await expect(page.getByText("ناموجود")).toHaveCount(0);
   });
 
   test("searches from the box, keeps the URL in sync and clears with the clear button", async ({ page }) => {
-    await gotoHydrated(page, "/en/shop", { fresh: true });
+    await gotoHydrated(page, own("/en/shop"));
     const box = page.getByRole("searchbox", { name: "Search the shop" });
     await box.fill("Scent 03");
     await box.press("Enter");
@@ -111,7 +117,7 @@ test.describe("the shop page", () => {
   });
 
   test("shows the empty state and clears the search from it", async ({ page }) => {
-    await gotoHydrated(page, "/shop?q=zzzzqqqq", { fresh: true });
+    await gotoHydrated(page, "/shop?q=zzzzqqqq");
     await expect(page.locator("[data-slot='empty-state']")).toContainText("عطری پیدا نشد");
     await expect(cards(page)).toHaveCount(0);
     await page.locator("[data-slot='shop-clear-search']").click();
@@ -120,14 +126,14 @@ test.describe("the shop page", () => {
   });
 
   test("silently removes an id that matches no brand from the URL and shows the unfiltered results", async ({ page }) => {
-    await gotoHydrated(page, `/shop?brand=${randomUUID()}`, { fresh: true });
+    await gotoHydrated(page, `/shop?brand=${randomUUID()}`);
     await expect(page).toHaveURL((url) => !url.search.includes("brand"));
     await expect(cards(page)).toHaveCount(BATCH);
   });
 
   test("shows the compact card on a phone and the desktop card with its notes line on a laptop", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 900 });
-    await gotoHydrated(page, "/en/shop", { fresh: true });
+    await gotoHydrated(page, own("/en/shop"));
     await expect(cards(page).first().locator("[data-slot='shop-product-notes']")).toBeHidden();
     await expect(cards(page).first().locator("[data-slot='shop-product-price']")).toContainText("From");
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -139,7 +145,7 @@ test.describe("the shop page", () => {
     for (const scheme of ["light", "dark"] as const) {
       test(`has no automated accessibility violations (${locale}, ${scheme})`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
-        await gotoHydrated(page, path, { fresh: true });
+        await gotoHydrated(page, own(path));
         await expect(cards(page)).toHaveCount(BATCH);
         await expect(page.locator("html")).toHaveAttribute("dir", locale === "fa" ? "rtl" : "ltr");
         const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();

@@ -13,6 +13,7 @@ import {
   PUBLIC_API_PATTERN_RULES,
   SHOP_CACHEABLE_MAX_FACET_VALUES,
   shopApiCacheControl,
+  shopPageAlternates,
   shopPageCacheKey,
   shopPageSeo,
   isShopStateSharedCacheable,
@@ -50,12 +51,20 @@ describe("route rules", () => {
         for (const path of pathsForPrefix(page.path, prefix)) {
           const rule = rules[path]!;
           expect(rule.ssr).toBe(true);
-          expect(rule.swr).toBeGreaterThan(0);
+          if (page.ownCache) expect(rule.swr, `${page.name} is cached by its own layer`).toBeUndefined();
+          else expect(rule.swr).toBeGreaterThan(0);
           expect(rule.headers).toBeUndefined();
           expect(JSON.stringify(rule).toLowerCase()).not.toContain("cookie");
         }
       }
     }
+  });
+
+  it("leaves the shop pages to the shop page cache: Nitro's URL-hash key would store every query variant", () => {
+    const shop = SEO_PAGES.find((page) => page.name === "shop");
+    expect(shop?.ownCache).toBe(true);
+    for (const path of ["/shop", "/shop/**", "/en/shop", "/en/shop/**"]) expect(rules[path]).toEqual({ ssr: true });
+    for (const page of SEO_PAGES.filter((entry) => entry.name !== "shop")) expect(page.ownCache).toBeFalsy();
   });
 
   it("serves private pages uncached, private and noindex", () => {
@@ -215,5 +224,29 @@ describe("shopPageSeo", () => {
     expect(shopPageSeo("/perfume/oud-royal", {})).toBeNull();
     expect(shopPageSeo("/shopping", {})).toBeNull();
     expect(shopPageSeo("/shop/women", {})).toBeNull();
+  });
+});
+
+describe("shopPageAlternates", () => {
+  const origin = "https://shop.example";
+
+  it("declares the reciprocal Persian and English pair, and x-default, on both plain catalog pages", () => {
+    const expected = [
+      { hreflang: "fa-IR", href: "https://shop.example/shop" },
+      { hreflang: "en", href: "https://shop.example/en/shop" },
+      { hreflang: "x-default", href: "https://shop.example/shop" },
+    ];
+    expect(shopPageAlternates("/shop", {}, origin)).toEqual(expected);
+    expect(shopPageAlternates("/en/shop/", {}, origin)).toEqual(expected);
+  });
+
+  it("declares none on a URL that carries a query, and none off the catalog page", () => {
+    expect(shopPageAlternates("/shop", { gender: "women" }, origin)).toEqual([]);
+    expect(shopPageAlternates("/en/shop", { utm_source: "x" }, origin)).toEqual([]);
+    expect(shopPageAlternates("/perfume/oud", {}, origin)).toEqual([]);
+  });
+
+  it("tolerates a trailing slash on the origin", () => {
+    expect(shopPageAlternates("/shop", {}, "https://shop.example/")[0]).toEqual({ hreflang: "fa-IR", href: "https://shop.example/shop" });
   });
 });
