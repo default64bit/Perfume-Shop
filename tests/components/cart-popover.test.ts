@@ -48,7 +48,7 @@ describe("cart popover shell", () => {
 
   it("shows a badge with the count and renders the slot for a filled cart", async () => {
     const wrapper = await mount({ count: 3, status: "ready" }, { default: '<p id="filled">Three lines</p>' });
-    expect(wrapper.find('[data-slot="cart-badge"]').text()).toContain("3");
+    expect(wrapper.find('[data-slot="cart-badge"]').text()).toContain("۳"); // Persian digits in the default locale
     await trigger(wrapper).trigger("click");
     await settle();
     expect(panel()?.querySelector("#filled")?.textContent).toBe("Three lines");

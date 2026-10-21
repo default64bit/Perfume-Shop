@@ -4,7 +4,9 @@
  * panel, loading placeholder and empty state; it builds no cart logic.
  *
  * Contract for the cart effort:
- * - prop `count`: number (default 0). No badge at 0; any cap such as "99+" is the cart's call.
+ * - prop `count`: number. When omitted it is the browser cart's total bottles (cart store); the
+ *   cart is empty until the client has hydrated, so server HTML never shows a badge. No badge at 0;
+ *   the badge reads "99+" above 99. A polite live region announces "Cart: N bottles".
  * - prop `status`: `'loading' | 'ready'` (default `'ready'`). `loading` shows a skeleton.
  * - default slot: the filled-cart content.
  * - No slot content, or `count` 0, with `status='ready'` shows the empty state.
@@ -14,33 +16,52 @@ import { IconShoppingBag } from "@tabler/icons-vue";
 import IconButton from "~/components/design-system/IconButton.vue";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
+import { toLocaleDigits } from "~~/shared/utils/locale-digits";
+import { badgeValue } from "~~/shared/utils/cart";
+import { useCartStore } from "~/stores/cart";
 
 const props = withDefaults(defineProps<{ count?: number; status?: "loading" | "ready" }>(), {
-  count: 0,
+  count: undefined,
   status: "ready",
 });
+const { t, locale } = useI18n();
+const cart = useCartStore();
+const total = computed(() => props.count ?? cart.totalBottles);
+const lang = computed(() => (locale.value === "en" ? "en" : "fa"));
+// The live region speaks only when the count changes after the cart has loaded, never on page load.
+const announcement = ref("");
+watch(
+  () => (props.count !== undefined || cart.hydrated ? total.value : null),
+  (now, before) => {
+    if (now === null || before === null || before === undefined || now === before) return;
+    announcement.value = t("cart.counter", { count: toLocaleDigits(String(now), lang.value) }, now);
+  },
+);
+const badge = computed(() => badgeValue(total.value));
+const badgeText = computed(() => (badge.value ? `${toLocaleDigits(String(badge.value.count), lang.value)}${badge.value.capped ? "+" : ""}` : ""));
 const slots = useSlots();
-const { t } = useI18n();
 const route = useRoute();
 const { isOpen, close } = useCartPopover();
 
-const hasContent = computed(() => props.count > 0 && !!slots.default);
+const hasContent = computed(() => total.value > 0 && !!slots.default);
 
 // Any navigation closes the popover (including re-visiting the cart page).
 watch(() => route.fullPath, close);
 </script>
 
 <template>
+  <!-- Announces changes of the count; absent from the server HTML because the cart is still empty there. -->
+  <span data-slot="cart-live" role="status" aria-live="polite" class="sr-only">{{ announcement }}</span>
   <DropdownMenu v-model:open="isOpen">
     <DropdownMenuTrigger as-child>
       <IconButton :label="t('nav.cart')" class="border-[3px] transition-all hover:border-foreground" :class="isOpen && 'z-20'">
         <IconShoppingBag aria-hidden="true" :size="20" />
         <span
-          v-if="count > 0"
+          v-if="badge"
           data-slot="cart-badge"
           class="bg-shop-inverse text-shop-inverse-ink rounded-shop-pill absolute -top-1 -end-1 grid min-w-5 place-items-center px-1 text-[11px] font-medium"
         >
-          {{ count }}
+          {{ badgeText }}
         </span>
       </IconButton>
     </DropdownMenuTrigger>

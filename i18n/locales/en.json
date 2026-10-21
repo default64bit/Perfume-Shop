@@ -273,7 +273,15 @@
   "cart": {
     "title": "Your cart",
     "emptyTitle": "The cart is empty",
-    "emptyBody": "Perfumes you add will appear here."
+    "emptyBody": "Perfumes you add will appear here.",
+    "errors": {
+      "unavailable": "This perfume can't be bought right now",
+      "max": "Maximum 5 per bottle size",
+      "full": "Your cart is full",
+      "storage": "We couldn't save your cart in this browser.",
+      "sizeMissing": "This bottle size isn't available anymore"
+    },
+    "counter": "Cart: no bottles | Cart: 1 bottle | Cart: {count} bottles"
   },
   "footer": {
     "label": "Site footer",
