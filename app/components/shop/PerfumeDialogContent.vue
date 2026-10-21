@@ -43,7 +43,11 @@ useHead({ title: () => (detail.value ? detail.value.name[lang.value] || detail.v
         <IconX aria-hidden="true" class="size-4" />
       </DialogClose>
     </template>
-    <template #reviews><PerfumeReviews :slug="detail.slug" :rating="detail.rating" heading-tag="h3" /></template>
+    <template #reviews>
+        <PerfumeReviews :slug="detail.slug" :rating="detail.rating" heading-tag="h3" >
+          <template #footer><ReviewViewerState :perfume-id="detail.id" :slug="detail.slug" /></template>
+        </PerfumeReviews>
+      </template>
   </PerfumeDetailView>
   <div v-else class="flex flex-col gap-3">
     <DialogTitle class="sr-only">{{ t("shop.perfume.dialog.label") }}</DialogTitle>

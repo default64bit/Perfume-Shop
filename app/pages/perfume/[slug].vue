@@ -78,7 +78,11 @@ function onBack(event: MouseEvent) {
     </NuxtLink>
 
     <PerfumeDetailView v-if="detail" :detail="detail" heading-tag="h1">
-      <template #reviews><PerfumeReviews :slug="detail.slug" :rating="detail.rating" /></template>
+      <template #reviews>
+        <PerfumeReviews :slug="detail.slug" :rating="detail.rating" >
+          <template #footer><ReviewViewerState :perfume-id="detail.id" :slug="detail.slug" /></template>
+        </PerfumeReviews>
+      </template>
     </PerfumeDetailView>
     <div v-else-if="query.isError.value && !notFound" data-slot="perfume-error" class="flex min-h-52 flex-col items-center justify-center gap-4 text-sm">
       <p role="status">{{ t("shop.perfume.error") }}</p>

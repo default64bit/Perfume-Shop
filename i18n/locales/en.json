@@ -164,6 +164,26 @@
         "empty": {
           "title": "No reviews yet",
           "body": "The stars stay empty until an admin verifies one."
+        },
+        "signIn": "Sign in to write a review",
+        "write": "Write a review",
+        "waiting": "Waiting for verification. It stays hidden until an admin verifies it.",
+        "reviewed": "You have reviewed this perfume.",
+        "composer": {
+          "title": "Write a review",
+          "close": "Close",
+          "help": "Choose a ranking and write your review. An admin verifies it before it is shown.",
+          "ranking": "Your ranking",
+          "star": "{n} of 5 stars",
+          "rankingError": "Choose a ranking",
+          "text": "Your review",
+          "placeholder": "What did you think of this perfume?",
+          "textError": "Write a few words",
+          "submit": "Send review",
+          "sentTitle": "Review sent",
+          "sentBody": "An admin verifies it before it is shown.",
+          "failed": "We couldn't send your review. Please try again.",
+          "rateLimited": "You've sent too many reviews. Please try again later."
         }
       },
       "dialog": {
