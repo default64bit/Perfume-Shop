@@ -563,3 +563,11 @@ Spec: `.specs/shop-page/spec.md` (add-to-cart motion). Prototype (throwaway, not
 - **Cache mechanism:** the shop catalog is cached by its own bounded in-process LRU in front of the renderer, not by Nitro `swr`, because route rules cannot take a key function or a bypass. Keyed by the canonical state; search, price, size and more-than-10-facet-value states are rendered live and answered `no-store`; `X-Shop-Cache` reports hit, stale, miss or bypass. See `.specs/seo-and-performance/spec.md`.
 - **Known limit:** ids are not validated before keying, so distinct unknown ids still create distinct entries (bounded by the 200-entry LRU, not unbounded).
 - **Indexing:** plain `/shop` and `/en/shop` are indexable and carry the `fa-IR` / `en` / `x-default` alternates; any URL with a query is `noindex,follow` (meta from the page, header per request). The existing sitemap already lists the two plain pages and robots.txt disallows nothing.
+
+### Shop page: desktop filter rail implementation notes (slice 7; implementation assumptions, not new product behavior)
+
+- The price slider's range is the published price bounds rounded outward to the 10,000 step (150,000 to 295,000 shows 150,000 to 300,000), so the high knob can reach the highest price; a knob resting at a bound omits its parameter. With no published perfume, or every price inside one step, the price control is not shown.
+- The sort and filter controls are desktop-only (`lg` and up) in this slice; below `lg` the drawer and sort sheet of slice 8 replace them, so a phone has no sort or filters until then.
+- The sort menu is non-modal (focus is managed, Esc and outside click close it) so the rest of the page is not hidden from assistive technology while it is open.
+- Filter changes made before the previous navigation settled build on it, and a grid scrolled away from the top returns to its first card after a change. A polite live region announces "Results updated" after a change; the silent removal of an unknown id is not announced.
+- Persian copy for the new controls (Filters, Clear all, the group names, the seven sorts, the price labels) is the implementer's draft and is not yet owner-approved.

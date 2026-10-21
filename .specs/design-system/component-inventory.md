@@ -85,7 +85,11 @@ evidenced through explicit frame modes on the Landing canvas. Behavior comes fro
 | Checkout checkbox `105:209`, Address option `110:209` | as drawn | storefront | `components/design-system/` / `components/shop/` | discovered |
 | Favorite row `116:398`, Profile nav `116:404`, Wallet transaction `116:406` | as drawn | storefront | `components/shop/` | discovered |
 | Order product `127:197`, Order status `127:276`, Order card `127:405`, Order filter `143:440` | 8 states / 9 statuses | storefront | `components/shop/` | discovered; Figma shows `Refunded` after shipping, which the order spec forbids: resolve with the orders effort |
-| Active filter `150:350`, Price range `150:355`, Availability switch `150:372`, Shop filters `152:7931` | as drawn | storefront | `components/shop/` | discovered |
+| Shop filters `152:7931` (300 px, radius 28, padding 16 x 20, gap 16), Filter chip `61:85`, Note pill `61:86`, Brand chip `61:5` | chips: resting `card` + `line` border / selected `primary` (inverse) fill; note pill 28 px disc; brand card 96 x 36 logo + 12 px name, radius 16 | storefront | `components/shop/ShopFilterRail.vue` (presentational; hidden below `lg`), `ShopPriceRange.vue` | implemented (shop-page slice 7); Category gains Unisex, Occasion chips and the text-only brand card are added (not drawn); selected brand card, the note without an image (initial on a `soft` disc) and the clear-all link are inferred |
+| Price range `150:355` | track `soft` 4 px, fill `primary`, 16 px ring knobs, ends row 13 px | storefront | `components/design-system/ShopSlider.vue` over Reka UI `Slider` (two knobs, `dir` mirrors, aria-label and aria-valuetext per knob) | implemented (slice 7); the end labels show the current low and high amounts with the unit, not the fixed bounds |
+| Availability switch `150:372` | 40 x 26 track; Off `soft` + `line` border, On `primary` | storefront | `components/design-system/ShopSwitch.vue` over `ui/switch` | implemented (slice 7); the thumb is resized to 18 px through a child selector, its dark-mode colors stay the primitive's |
+| Sort control `153:7861`, Sort menu `153:7865` | pill with chevron; menu radius 16, row 14 px with `soft` selected row in semibold | storefront | `components/shop/ShopSortControl.vue` over `ui/dropdown-menu` (radio group, non-modal) | implemented (slice 7, desktop only; the phone sheet is slice 8); the menu adds Popular and calls Most seller "Best seller" (spec), default Newest (spec) instead of Figma's Suggested |
+| Active filter `150:350` | as drawn | storefront | `components/shop/` | discovered (phone chips, slice 8) |
 
 ### Shell-implementation set
 
@@ -188,6 +192,8 @@ Figma defects or omissions the shell resolves by inference; ids refer to the Fig
 | L2 | Landing: Figma "Why pick us" is three plain numbered cards | Replaced by the owner-chosen "Arches" panels |
 | L3 | Landing: Figma shows the hero "From" pill on one arch only | Always visible on every slide |
 | L4 | Reka Tabs generated ids differed between server and client, leaving aria-labelledby/aria-controls dangling | Landing uses `ShopTabs` with fixed ids. Root cause (server-only `onServerPrefetch` registration) is fixed in the shell, so Reka Tabs are usable again if wanted |
+| S1 | Shop filters: the brand logo can be dark on a dark card (selected brand card, dark mode) | The logo sits on a white 96 x 36 plate; invisible on a light resting card, legible everywhere else (inferred) |
+| S2 | Shop filters: Figma's slider ends are fixed bounds (100,000 to 400,000) | Bounds come from published prices rounded outward to the 10,000 step; the end labels show the current knob amounts with the unit |
 | L5 | Unavailable dimming (opacity on the whole row/card) failed WCAG contrast in the search panel | Dim only the picture; text keeps full contrast (hero, Popular, search) |
 
 Open design items for the owner (recorded, not blocking): Figma `line` borders give 1.17:1

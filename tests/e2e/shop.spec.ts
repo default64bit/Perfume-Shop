@@ -100,7 +100,7 @@ test.describe("the shop page", () => {
     await gotoHydrated(page, own("/shop", "gender=unisex&available=1"));
     const expected = Array.from({ length: COUNT }, (_, i) => i).filter((i) => i % 3 === 2 && i % 5 !== 4).length;
     await expect(cards(page)).toHaveCount(expected);
-    await expect(page.getByText("ناموجود")).toHaveCount(0);
+    await expect(page.locator("[data-slot='shop-product'][data-unavailable='true']")).toHaveCount(0);
   });
 
   test("searches from the box, keeps the URL in sync and clears with the clear button", async ({ page }) => {

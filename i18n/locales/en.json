@@ -60,13 +60,54 @@
         "end": "You've seen every perfume.",
         "error": "We couldn't load the perfumes.",
         "moreError": "We couldn't load more perfumes.",
-        "retry": "Retry"
+        "retry": "Retry",
+        "updated": "Results updated"
       },
       "empty": {
         "title": "No perfumes found",
         "body": "Nothing matches this search. Try a perfume, a brand, or a note.",
         "clearFilters": "Clear filters",
         "clearSearch": "Clear search"
+      },
+      "filters": {
+        "label": "Filters",
+        "clearAll": "Clear all",
+        "category": {
+          "title": "Category",
+          "women": "Women",
+          "men": "Men",
+          "unisex": "Unisex"
+        },
+        "temperature": {
+          "title": "Temperature",
+          "cold": "Cold",
+          "warm": "Warm"
+        },
+        "occasion": "Occasion",
+        "notes": "Notes",
+        "brands": "Brands",
+        "price": {
+          "title": "Price",
+          "min": "Minimum price",
+          "max": "Maximum price",
+          "amount": "{amount} Toman"
+        },
+        "available": {
+          "title": "Available only",
+          "off": "Unavailable perfumes stay listed.",
+          "on": "Unavailable perfumes are hidden."
+        },
+        "error": "We couldn't load the filters."
+      },
+      "sort": {
+        "label": "Sort",
+        "suggested": "Suggested",
+        "popular": "Popular",
+        "bestseller": "Best seller",
+        "cheapest": "Cheapest",
+        "expensive": "Most expensive",
+        "newest": "Newest",
+        "oldest": "Oldest"
       }
     },
     "perfume": {

@@ -84,7 +84,16 @@ export function useShopCatalog() {
       }
     },
   );
-  watch(() => normalized.value.queryString, () => (announcement.value = ""));
+  // "Results updated" once the results of a changed state are in; not on the first load.
+  let announcedFor = normalized.value.queryString;
+  watch([() => normalized.value.queryString, status], ([queryString, now]) => {
+    if (queryString === announcedFor) return;
+    announcement.value = "";
+    if (now !== "ready") return;
+    announcedFor = queryString;
+    // Emptied first so the same text announced again is still a change for a screen reader.
+    void nextTick(() => (announcement.value = t("shop.catalog.list.updated")));
+  });
 
   function fetchNextPage() {
     if (query.hasNextPage.value && !query.isFetchingNextPage.value) void query.fetchNextPage();
@@ -104,8 +113,10 @@ export function useShopCatalog() {
     const known = (id: string) => !unknown.has(id);
     const cleaned: ShopState = { ...current, brand: current.brand.filter(known), note: current.note.filter(known), occasion: current.occasion.filter(known) };
     if (cleaned.brand.length + cleaned.note.length + cleaned.occasion.length === current.brand.length + current.note.length + current.occasion.length) return;
-    // The results do not depend on an ignored id: reuse them under the cleaned URL's key.
+    // The results do not depend on an ignored id: reuse them under the cleaned URL's key. This is a
+    // correction of the address, not a change of results, so it is not announced.
     queryClient.setQueryData(keyFor(shopQueryString(cleaned)), query.data.value);
+    announcedFor = shopQueryString(cleaned);
     void go(cleaned, true);
   }
   if (import.meta.client) {
