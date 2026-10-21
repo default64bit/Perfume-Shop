@@ -62,6 +62,8 @@ export default defineNuxtConfig({
 
   hooks: {
     // Put the standard `/api/v1` error body (ADR-0015) in front of Nuxt's own error renderer, which
+    // The cart check runs when the cart opens (cached 30 s on the client): a modest per-IP limit.
+    "/api/v1/catalog/cart-check": { security: { rateLimiter: { tokensPerInterval: 60, interval: 60_000 } } },
     // keeps answering every non-API request. Setting `nitro.errorHandler` directly would replace it.
     "nitro:config"(nitroConfig) {
       // Drop nuxt-auth-utils' own session routes; `server/api/_auth/session.*` answers 404 instead.

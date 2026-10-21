@@ -179,24 +179,28 @@ describe("mobile tab bar", () => {
     return wrapper;
   }
   const tabs = (wrapper: Awaited<ReturnType<typeof mountBar>>) =>
-    wrapper.findAll("nav > a, nav > button, nav > span").map((tab) => `${tab.element.tagName.toLowerCase()}:${tab.text()}`);
+    wrapper.findAll("nav > a, nav > button, nav > span:not([data-slot='cart-live'])").map((tab) => `${tab.element.tagName.toLowerCase()}:${tab.text()}`);
+
+  // Until the cart page ships, the Cart tab is a button that opens the cart drawer (shop-page slice 16).
+  const loginButton = (wrapper: Awaited<ReturnType<typeof mountBar>>) => wrapper.findAll("nav > button").find((button) => button.attributes("data-slot") !== "cart-tab");
 
   it("shows Home, Shop, Cart and a Login button for a guest; Login opens the dialog", async () => {
     payload = guest;
     const wrapper = await mountBar();
-    expect(tabs(wrapper).map((tab) => tab.split(":")[0])).toEqual(["a", "a", "a", "button"]);
+    expect(tabs(wrapper).map((tab) => tab.split(":")[0])).toEqual(["a", "a", "button", "button"]);
     expect(wrapper.find("nav").attributes("aria-label")).toBeTruthy();
-    await wrapper.find("nav > button").trigger("click");
+    expect(wrapper.find("nav > button[data-slot='cart-tab']").exists()).toBe(true);
+    await loginButton(wrapper)!.trigger("click");
     expect(useSignInDialogStore().isOpen).toBe(true);
   });
 
   it("swaps Login for a Profile link when signed in, without a reload", async () => {
     payload = guest;
     const wrapper = await mountBar();
-    expect(wrapper.find("nav > button").exists()).toBe(true);
+    expect(loginButton(wrapper)).toBeDefined();
     useNuxtApp().$queryClient.setQueryData(["auth", "session"], user());
     await settle();
-    expect(wrapper.find("nav > button").exists()).toBe(false);
+    expect(loginButton(wrapper)).toBeUndefined();
     expect(wrapper.findAll("nav > a").at(-1)!.attributes("href")).toMatch(/\/profile$/);
   });
 
@@ -204,7 +208,7 @@ describe("mobile tab bar", () => {
     payload = guest;
     const wrapper = await mountBar();
     const links = wrapper.findAll("nav > a");
-    expect(links.map((link) => link.attributes("href"))).toEqual([expect.stringMatching(/^\/(en)?$/), expect.stringMatching(/\/shop$/), expect.stringMatching(/\/cart$/)]);
+    expect(links.map((link) => link.attributes("href"))).toEqual([expect.stringMatching(/^\/(en)?$/), expect.stringMatching(/\/shop$/)]);
     expect(links[0]!.attributes("aria-current")).toBe("page");
     expect(links.slice(1).every((link) => link.attributes("aria-current") === undefined)).toBe(true);
   });

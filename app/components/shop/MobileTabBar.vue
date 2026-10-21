@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { IconHome, IconLogin, IconShoppingBag, IconUser, IconBuildingStore } from "@tabler/icons-vue";
+import { IconHome, IconLogin, IconUser, IconBuildingStore } from "@tabler/icons-vue";
 import { activeTab } from "~~/shared/utils/nav";
 
 const { t } = useI18n();
@@ -30,10 +30,8 @@ const tabClass = (isActive: boolean) => [
       <IconBuildingStore aria-hidden="true" :size="22" />
       <span>{{ t("nav.shop") }}</span>
     </NuxtLink>
-    <NuxtLink :to="routes.cart()" :aria-current="active === 'cart' ? 'page' : undefined" :class="tabClass(active === 'cart')">
-      <IconShoppingBag aria-hidden="true" :size="22" />
-      <span>{{ t("nav.cart") }}</span>
-    </NuxtLink>
+    <!-- Interim: until the cart page ships the Cart tab opens the cart drawer instead of navigating to /cart. -->
+    <CartDrawer :tab-class="tabClass(active === 'cart')" />
     <!-- Fourth tab: skeleton until the session is known, then Profile (link) or Login (button). -->
     <span v-if="state === 'loading'" aria-hidden="true" data-slot="tab-skeleton" :class="tabClass(false)">
       <IconUser :size="22" />

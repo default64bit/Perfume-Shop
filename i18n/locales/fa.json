@@ -281,7 +281,27 @@
       "storage": "ذخیره سبد خرید در این مرورگر ممکن نبود.",
       "sizeMissing": "این حجم دیگر موجود نیست"
     },
-    "counter": "سبد خرید: {count} بطری"
+    "counter": "سبد خرید: {count} بطری",
+    "dropdown": {
+      "price": "{price} تومان",
+      "count": "بدون بطری | ۱ بطری | {count} بطری",
+      "size": "{ml} میلی‌لیتر",
+      "priceChanged": "قیمت تغییر کرده",
+      "reason": {
+        "unavailable": "ناموجود",
+        "archived": "دیگر موجود نیست",
+        "sizeDisabled": "حجم موجود نیست"
+      },
+      "remove": "حذف {name}",
+      "decrease": "کاهش تعداد {name}",
+      "increase": "افزایش تعداد {name}",
+      "quantity": "تعداد {count}",
+      "maxHint": "حداکثر ۵",
+      "subtotal": "جمع تقریبی",
+      "checkFailed": "بررسی موجودی ممکن نبود.",
+      "retry": "تلاش دوباره",
+      "help": "سبد خرید شما. تعداد را تغییر دهید یا بطری‌ها را حذف کنید."
+    }
   },
   "footer": {
     "label": "پاورقی سایت",

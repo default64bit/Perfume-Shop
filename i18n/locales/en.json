@@ -281,7 +281,27 @@
       "storage": "We couldn't save your cart in this browser.",
       "sizeMissing": "This bottle size isn't available anymore"
     },
-    "counter": "Cart: no bottles | Cart: 1 bottle | Cart: {count} bottles"
+    "counter": "Cart: no bottles | Cart: 1 bottle | Cart: {count} bottles",
+    "dropdown": {
+      "price": "{price} Toman",
+      "count": "no bottles | 1 bottle | {count} bottles",
+      "size": "{ml} ml",
+      "priceChanged": "Price changed",
+      "reason": {
+        "unavailable": "Unavailable",
+        "archived": "No longer available",
+        "sizeDisabled": "Size unavailable"
+      },
+      "remove": "Remove {name}",
+      "decrease": "Decrease quantity of {name}",
+      "increase": "Increase quantity of {name}",
+      "quantity": "Quantity {count}",
+      "maxHint": "Maximum 5",
+      "subtotal": "Estimated subtotal",
+      "checkFailed": "Couldn't check availability.",
+      "retry": "Retry",
+      "help": "Your cart. Change quantities or remove bottles."
+    }
   },
   "footer": {
     "label": "Site footer",

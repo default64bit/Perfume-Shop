@@ -8,3 +8,8 @@ key from this list when it is approved.
 - `cart.errors.unavailable`, `cart.errors.max`, `cart.errors.full`, `cart.errors.storage`,
   `cart.errors.sizeMissing`
 - `cart.counter`
+
+## Cart dropdown and drawer (shop-page slice 16)
+
+- every key under `cart.dropdown` (`price`, `count`, `size`, `priceChanged`, `reason.*`, `remove`,
+  `decrease`, `increase`, `quantity`, `maxHint`, `subtotal`, `checkFailed`, `retry`, `help`)
