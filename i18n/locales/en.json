@@ -1240,6 +1240,21 @@
         "unavailable": "We couldn't check the result of your payment. Your balance below shows what has been added.",
         "dismiss": "Dismiss this message"
       }
+    },
+    "favorites": {
+      "loading": "Loading your favorites",
+      "ariaList": "Your favorite perfumes",
+      "empty": {
+        "title": "No favorites yet",
+        "description": "Tap the heart on a perfume to keep it here."
+      },
+      "browse": "Browse the shop",
+      "remove": "Remove",
+      "removeLabel": "Remove {name} from favorites",
+      "noLongerListed": "No longer listed",
+      "removeFailed": "We couldn't remove that favorite. It's back in your list.",
+      "showMore": "Show more",
+      "moreFailed": "We couldn't load more favorites."
     }
   }
 }

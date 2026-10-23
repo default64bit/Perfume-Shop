@@ -13,6 +13,7 @@ export async function removeTestAccount(phone: string) {
   const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
   try {
+    await client.query("DELETE FROM favorites WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
     await client.query("DELETE FROM addresses WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
     await client.query("DELETE FROM auth_sessions WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
     await client.query("DELETE FROM otp_send_events WHERE phone_e164 = $1 OR user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
