@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { activeNavItem, activeTab, isPrivateUserOrAdminPath } from "~~/shared/utils/nav";
+import { activeNavItem, activeProfileSection, activeTab, isPrivateUserOrAdminPath } from "~~/shared/utils/nav";
 
 describe("activeNavItem", () => {
   it.each([
@@ -88,5 +88,35 @@ describe("isPrivateUserOrAdminPath", () => {
 
   it("does not match lookalike prefixes", () => {
     for (const path of ["/profile-x", "/profiles", "/en/profilex/wallet"]) expect(isPrivateUserOrAdminPath(path), path).toBe(false);
+  });
+});
+
+describe("activeProfileSection", () => {
+  it("maps each profile path to its section, in both locales and with a trailing slash", () => {
+    const cases: Array<[string, string | null]> = [
+      ["/profile", "account"],
+      ["/profile/", "account"],
+      ["/profile/addresses", "addresses"],
+      ["/profile/wallet", "wallet"],
+      ["/profile/orders", "orders"],
+      ["/profile/favorites", "favorites"],
+      ["/en/profile", "account"],
+      ["/en/profile/wallet/", "wallet"],
+      ["/en/profile/favorites?x=1", "favorites"],
+    ];
+    for (const [path, section] of cases) expect(activeProfileSection(path), path).toBe(section);
+  });
+
+  it("is null outside the profile and for unknown sub-paths", () => {
+    for (const path of ["/", "/shop", "/en/cart", "/profile-x", "/profile/unknown", "/en/profile/wallet/extra"]) {
+      expect(activeProfileSection(path), path).toBeNull();
+    }
+  });
+
+  it("keeps Home inactive and the mobile Profile tab active on every profile path", () => {
+    for (const path of ["/profile", "/profile/orders", "/en/profile/wallet"]) {
+      expect(activeNavItem(path), path).toBeNull();
+      expect(activeTab(path), path).toBe("profile");
+    }
   });
 });

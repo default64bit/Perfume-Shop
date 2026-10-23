@@ -1043,5 +1043,27 @@
       "fromPrice": "From {price} Toman",
       "unavailable": "Unavailable"
     }
+  },
+  "profile": {
+    "nav": {
+      "label": "Profile sections"
+    },
+    "sections": {
+      "account": "Account",
+      "addresses": "Addresses",
+      "wallet": "Wallet",
+      "orders": "Orders",
+      "favorites": "Favorites"
+    },
+    "helper": {
+      "addresses": "Checkout selects one of these. One address is the default.",
+      "wallet": "The balance changes only after a payment is verified.",
+      "favorites": "A favorite is the perfume, not a bottle size."
+    },
+    "error": {
+      "message": "We couldn't load this section.",
+      "retry": "Try again"
+    },
+    "loading": "Loading"
   }
 }

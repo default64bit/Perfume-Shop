@@ -6,6 +6,8 @@ const FILES = [
   "app/components/design-system/ShopButton.vue",
   "app/components/design-system/EmptyState.vue",
   "app/components/design-system/ResponsiveDialog.vue",
+  "app/components/shop/ProfileNav.vue",
+  "app/components/shop/ProfileSection.vue",
 ];
 
 // Storefront primitives style themselves only through shared tokens (ADR-0024): no colour literals

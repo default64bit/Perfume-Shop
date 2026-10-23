@@ -17,3 +17,7 @@ key from this list when it is approved.
 ## Add to cart (shop-page slice 17)
 
 - `shop.perfume.addToCart`
+
+## Profile shell (profile slice 3)
+
+- every key under `profile` (`nav.label`, `sections.*`, `helper.*`, `error.*`, `loading`)
