@@ -50,6 +50,9 @@ export function useCatalogFixtures() {
     await admin.connect();
     await admin.query(`CREATE DATABASE "${dbName}"`);
     pool = new pg.Pool({ connectionString: urlFor(dbName) });
+    // Dropping the database at the end terminates any connection the pool is still closing; that is
+    // expected, so it must not surface as an unhandled error (it did after concurrency tests).
+    pool.on("error", () => undefined);
     db = drizzle(pool, { schema, casing: "snake_case" });
     await migrate(db, { migrationsFolder: "server/database/migrations" });
   }, 60_000);

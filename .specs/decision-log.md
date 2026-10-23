@@ -661,3 +661,11 @@ C1 Telephone field dropped. C2 phone is read-only with a Change action (local `0
 - **Number in use:** shown only after a correct code (`409 phone_in_use`), as its own state with "Use a different number"; the request step is indistinguishable for any number.
 - **Other devices:** the code step says other devices are signed out and this one stays signed in (the server revokes the user's other sessions on success).
 - **Closing:** Esc or the close button discards the local state (the next opening starts at the phone step) and changes nothing on the server; focus returns to the Change button. A `401` closes the dialog and reopens sign-in with the `account` intent.
+
+### User profile: addresses API implementation notes (slice 9, unapproved)
+
+- **Endpoints and codes:** `GET`, `POST /api/v1/me/addresses`, `PATCH` and `DELETE /api/v1/me/addresses/{id}`, `PUT /api/v1/me/addresses/{id}/default`. `POST` answers 201 with the address, `DELETE` 204, `PUT .../default` 200 with the address (idempotent). A malformed id and another user's id both answer `404 address_not_found`. The tenth-plus address answers `409 address_limit_reached`. Validation uses the standard `validation_failed` body with field keys `required`, `too_long`, `control_characters`, `invalid_postal_code` and `invalid_phone`.
+- **Bodies:** `POST` takes exactly the six form fields (the default flag, an owner or any other key is refused); `PATCH` takes any non-empty subset of them (`label: null` clears the label). The first address a user saves becomes the default; there is no way to unset it, and deleting the default promotes nothing (a later address does not become the default by itself either).
+- **Cleaning (inferred, unapproved):** all text is trimmed and measured in characters; province, city and label reject control characters, the address text may contain line breaks (CRLF becomes LF); the postal code accepts Persian and Arabic-Indic digits and ignores spaces and dashes; the phone uses the shared Iranian mobile normalizer.
+- **Concurrency:** every change to a user's addresses runs under a per-user advisory lock, so the cap and the default swap hold under concurrent requests; the unique index on the default stays as the database backstop.
+- **Migration:** `0009_addresses-recipient-phone-check` adds `addresses_recipient_phone_format` (`^\+989[0-9]{9}$`).

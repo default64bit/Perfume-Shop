@@ -134,6 +134,8 @@ export const addresses = pgTable(
       .on(t.userId)
       .where(sql`${t.isDefault}`),
     check("addresses_postal_code_format", sql`${t.postalCode} ~ '^[0-9]{10}$'`),
+    // The recipient phone is an Iranian mobile in its canonical form; landlines are not accepted in v1.
+    check("addresses_recipient_phone_format", sql`${t.recipientPhone} ~ '^\\+989[0-9]{9}$'`),
     check(
       "addresses_required_text",
       sql`btrim(${t.province}) <> '' AND btrim(${t.city}) <> '' AND btrim(${t.addressText}) <> '' AND btrim(${t.recipientPhone}) <> ''`,
