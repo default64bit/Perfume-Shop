@@ -1,5 +1,5 @@
 import { createError, defineEventHandler, getQuery, getRouterParams, setResponseHeader, setResponseStatus, type H3Event } from "h3";
-import { favoriteLookupQuerySchema, perfumeIdParamSchema, type FavoriteLookupResult } from "../../shared/schemas/favorites";
+import { favoriteItemsQuerySchema, favoriteLookupQuerySchema, perfumeIdParamSchema, type FavoriteItemsResponse, type FavoriteLookupResult } from "../../shared/schemas/favorites";
 import { authorizeUser } from "./authorization";
 import type { ResolvedSession } from "./session.service";
 
@@ -9,6 +9,7 @@ export interface FavoriteHandlerDeps {
     add: (userId: string, perfumeId: string) => Promise<void>;
     remove: (userId: string, perfumeId: string) => Promise<void>;
     among: (userId: string, perfumeIds: string[]) => Promise<string[]>;
+    items: (userId: string, cursor: string | undefined) => Promise<FavoriteItemsResponse>;
   };
 }
 
@@ -35,6 +36,12 @@ export function createFavoriteHandlers({ resolveSession, favorites }: FavoriteHa
       const query = favoriteLookupQuerySchema.safeParse(getQuery(event));
       if (!query.success) throw validation();
       return { favoriteIds: await favorites.among(userId, query.data.ids) };
+    }),
+    items: defineEventHandler(async (event): Promise<FavoriteItemsResponse> => {
+      const { userId } = await user(event);
+      const query = favoriteItemsQuerySchema.safeParse(getQuery(event));
+      if (!query.success) throw createError({ statusCode: 400, statusMessage: "Bad Request", data: { code: "validation_failed", fieldErrors: { cursor: ["invalid"] } } });
+      return favorites.items(userId, query.data.cursor);
     }),
     add: defineEventHandler(async (event) => {
       const { userId } = await user(event);

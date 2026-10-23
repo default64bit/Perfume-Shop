@@ -25,11 +25,13 @@ function setup(resolved: ResolvedSession | null = session()) {
     add: vi.fn(async (_userId: string, _perfumeId: string) => undefined),
     remove: vi.fn(async (_userId: string, _perfumeId: string) => undefined),
     among: vi.fn(async (_userId: string, ids: string[]) => ids.slice(0, 1)),
+    items: vi.fn(async (_userId: string, _cursor: string | undefined) => ({ items: [], nextCursor: null as string | null })),
   };
   const handlers = createFavoriteHandlers({ resolveSession: async () => resolved, favorites });
   const app = createApp({ onError: async (error, event) => void (await apiErrorHandler(error, event)) });
   const router = createRouter();
   router.get("/api/v1/me/favorites", handlers.lookup);
+  router.get("/api/v1/me/favorites/items", handlers.items);
   router.put("/api/v1/me/favorites/:perfumeId", handlers.add);
   router.delete("/api/v1/me/favorites/:perfumeId", handlers.remove);
   app.use(router);
@@ -41,6 +43,7 @@ function setup(resolved: ResolvedSession | null = session()) {
 describe("favorites endpoints", () => {
   it.each([
     ["GET", `/api/v1/me/favorites?ids=${P1}`],
+    ["GET", "/api/v1/me/favorites/items"],
     ["PUT", `/api/v1/me/favorites/${P1}`],
     ["DELETE", `/api/v1/me/favorites/${P1}`],
   ])("answer a guest %s with 401 and touch no data", async (method, path) => {
@@ -50,6 +53,7 @@ describe("favorites endpoints", () => {
     expect(favorites.add).not.toHaveBeenCalled();
     expect(favorites.remove).not.toHaveBeenCalled();
     expect(favorites.among).not.toHaveBeenCalled();
+    expect(favorites.items).not.toHaveBeenCalled();
   });
 
   it("looks up favorites for the signed-in user only, never cacheable", async () => {
@@ -98,5 +102,35 @@ describe("favorites endpoints", () => {
     const res = await call("PUT", `/api/v1/me/favorites/${P1}`);
     expect(res.status).toBe(404);
     expect(JSON.stringify(await res.json())).toContain("perfume_not_found");
+  });
+
+  it("reads the Favorites page for the session user only, passing nothing but the cursor, never cacheable", async () => {
+    const { favorites, call } = setup();
+    const res = await call("GET", "/api/v1/me/favorites/items?userId=someone-else&limit=999");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(await res.json()).toEqual({ items: [], nextCursor: null });
+    expect(favorites.items).toHaveBeenCalledWith(U, undefined);
+    await call("GET", "/api/v1/me/favorites/items?cursor=abc_DEF-123");
+    expect(favorites.items).toHaveBeenLastCalledWith(U, "abc_DEF-123");
+  });
+
+  it("answers a malformed items cursor with 400 naming the cursor, and passes the service's own rejection through", async () => {
+    const { favorites, call } = setup();
+    for (const cursor of ["has space", "a".repeat(2000)]) {
+      const res = await call("GET", `/api/v1/me/favorites/items?cursor=${cursor}`);
+      expect(res.status, cursor).toBe(400);
+      expect((await res.json()).data.fieldErrors.cursor).toBeDefined();
+    }
+    expect(favorites.items).not.toHaveBeenCalled();
+    favorites.items.mockRejectedValueOnce(new DomainError(400, "Bad Request", "validation_failed", { fieldErrors: { cursor: ["invalid"] } }));
+    expect((await call("GET", "/api/v1/me/favorites/items?cursor=bm9wZQ")).status).toBe(400);
+  });
+
+  it("keeps the ids lookup working beside the items route", async () => {
+    const { favorites, call } = setup();
+    expect((await call("GET", `/api/v1/me/favorites?ids=${P1}`)).status).toBe(200);
+    expect(favorites.among).toHaveBeenCalledWith(U, [P1]);
+    expect(favorites.items).not.toHaveBeenCalled();
   });
 });

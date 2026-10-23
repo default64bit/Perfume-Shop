@@ -1,5 +1,5 @@
 import { createFavoriteHandlers } from "../services/favorites.handlers";
-import { addFavorite, favoritedAmong, removeFavorite } from "../services/favorites.service";
+import { addFavorite, favoritedAmong, listFavoriteItems, removeFavorite } from "../services/favorites.service";
 import { resolveAuthSession } from "./auth-session";
 import { useDb } from "./db";
 
@@ -10,5 +10,6 @@ export const favoriteHandlers = createFavoriteHandlers({
     add: (userId, perfumeId) => addFavorite({ db: useDb(), userId, perfumeId }),
     remove: (userId, perfumeId) => removeFavorite({ db: useDb(), userId, perfumeId }),
     among: (userId, perfumeIds) => favoritedAmong({ db: useDb(), userId, perfumeIds }),
+    items: (userId, cursor) => listFavoriteItems({ db: useDb(), userId, cursor, mediaBaseUrl: useRuntimeConfig().public.mediaBaseUrl }),
   },
 });
