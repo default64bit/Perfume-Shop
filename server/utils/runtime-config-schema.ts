@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { effectivePaymentProvider, isSandboxFlag, MERCHANT_ID_PATTERN, parseZarinpalTimeout } from "../payments/config";
 
 // Startup validation of server runtime configuration (ADR-0014). Pure and side-effect free so it can
 // be unit tested; `server/plugins/validate-env.ts` decides whether issues are fatal. Issue messages
@@ -50,6 +51,7 @@ export function validateRuntimeConfig(config: unknown): RuntimeConfigIssue[] {
     : parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message }));
 
   const appEnv = (config as { appEnv?: unknown } | null)?.appEnv;
+  issues.push(...validatePaymentConfig(config, appEnv));
   if (appEnv === "production") {
     // OTP and order SMS are required in production, so the disabled and mock adapters are refused.
     const provider = String((config as { sms?: { provider?: unknown } }).sms?.provider || "disabled").trim() || "disabled";
@@ -64,6 +66,33 @@ export function validateRuntimeConfig(config: unknown): RuntimeConfigIssue[] {
         });
       }
     }
+  }
+  return issues;
+}
+
+/**
+ * Payment provider configuration (payments spec, ADR-0021). The timeout is checked everywhere it is
+ * set; everything else only in production, where the dev adapter, the sandbox and a missing or
+ * malformed merchant id are refused. Outside production nothing about Zarinpal is required, so
+ * startup, readiness and CI never depend on it. Messages name the key only.
+ */
+function validatePaymentConfig(config: unknown, appEnv: unknown): RuntimeConfigIssue[] {
+  const issues: RuntimeConfigIssue[] = [];
+  const { payment, zarinpal } = (config ?? {}) as { payment?: { provider?: unknown }; zarinpal?: { merchantId?: unknown; sandbox?: unknown; timeoutMs?: unknown } };
+
+  if (zarinpal && zarinpal.timeoutMs !== undefined && zarinpal.timeoutMs !== "" && parseZarinpalTimeout(zarinpal.timeoutMs) === null) {
+    issues.push({ path: "zarinpal.timeoutMs", message: "must be a whole number of milliseconds between 1000 and 60000" });
+  }
+  if (appEnv !== "production") return issues;
+
+  const provider = effectivePaymentProvider(typeof payment?.provider === "string" ? payment.provider : "", "production");
+  if (provider === "mock") issues.push({ path: "payment.provider", message: "the mock payment adapter is refused in production" });
+  else if (provider !== "zarinpal") issues.push({ path: "payment.provider", message: "must be a supported payment provider (zarinpal)" });
+  if (isSandboxFlag(zarinpal?.sandbox)) issues.push({ path: "zarinpal.sandbox", message: "the Zarinpal sandbox is refused in production" });
+  if (provider === "zarinpal") {
+    const merchantId = typeof zarinpal?.merchantId === "string" ? zarinpal.merchantId.trim() : "";
+    if (!merchantId) issues.push({ path: "zarinpal.merchantId", message: "is required in production" });
+    else if (!MERCHANT_ID_PATTERN.test(merchantId)) issues.push({ path: "zarinpal.merchantId", message: "must be a merchant id (a UUID)" });
   }
   return issues;
 }

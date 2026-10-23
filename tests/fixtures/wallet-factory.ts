@@ -27,6 +27,7 @@ export interface IntentOptions {
   /** Defaults to 15 minutes after creation. */
   deadlineAt?: Date;
   redirectCount?: number;
+  locale?: "fa" | "en";
   kind?: "wallet_topup" | "order";
   createdAt?: Date;
 }
@@ -73,8 +74,8 @@ export function createWalletFactory(q: Query) {
   async function intent(options: IntentOptions) {
     const createdAt = options.createdAt ?? new Date();
     const rows = await q(
-      `INSERT INTO payment_intents (kind, user_id, order_id, amount_toman, status, deadline_at, redirect_count, created_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+      `INSERT INTO payment_intents (kind, user_id, order_id, amount_toman, locale, status, deadline_at, redirect_count, created_at)
+       VALUES ($1,$2,$3,$4,$9,$5,$6,$7,$8) RETURNING id`,
       [
         options.kind ?? "wallet_topup",
         options.userId,
@@ -84,6 +85,7 @@ export function createWalletFactory(q: Query) {
         options.deadlineAt ?? new Date(createdAt.getTime() + 15 * 60_000),
         options.redirectCount ?? 0,
         createdAt,
+        options.locale ?? "fa",
       ],
     );
     return rows[0]!.id as string;

@@ -18,6 +18,8 @@ const valid = (overrides: Record<string, unknown> = {}) => ({
     publicBucket: "public",
   },
   sms: { provider: "real-vendor" },
+  payment: { provider: "zarinpal" },
+  zarinpal: { merchantId: "0190a000-0000-7000-8000-00000000abcd", sandbox: false, timeoutMs: 10_000 },
   public: { siteUrl: "https://shop.test.ir", mediaBaseUrl: "https://media.test.ir/public" },
   ...overrides,
 });
@@ -61,5 +63,61 @@ describe("validateRuntimeConfig", () => {
 
   it("flags an unknown environment flag", () => {
     expect(validateRuntimeConfig(valid({ appEnv: "prod" })).map((i) => i.path)).toEqual(["appEnv"]);
+  });
+});
+
+describe("validateRuntimeConfig payment provider (payments spec, ADR-0021)", () => {
+  const paths = (config: Record<string, unknown>) => validateRuntimeConfig(config).map((issue) => issue.path);
+
+  it.each(["mock", " mock "])("refuses the %j payment adapter in production only", (provider) => {
+    expect(paths(valid({ payment: { provider } }))).toEqual(["payment.provider"]);
+    for (const appEnv of ["local", "test", "staging"]) expect(paths(valid({ payment: { provider }, appEnv }))).toEqual([]);
+  });
+
+  it("treats a blank provider as zarinpal in production, so it then needs the merchant id", () => {
+    expect(paths(valid({ payment: { provider: "" } }))).toEqual([]);
+    expect(paths(valid({ payment: { provider: "" }, zarinpal: { merchantId: "", sandbox: false, timeoutMs: 10_000 } }))).toEqual(["zarinpal.merchantId"]);
+  });
+
+  it("refuses an unknown payment provider in production", () => {
+    expect(paths(valid({ payment: { provider: "stripe" } }))).toEqual(["payment.provider"]);
+  });
+
+  it.each([true, "true", "TRUE", "1", 1])("refuses the Zarinpal sandbox flag %j in production, and allows it elsewhere", (sandbox) => {
+    const zarinpal = { merchantId: "0190a000-0000-7000-8000-00000000abcd", sandbox, timeoutMs: 10_000 };
+    expect(paths(valid({ zarinpal }))).toEqual(["zarinpal.sandbox"]);
+    for (const appEnv of ["local", "test", "staging"]) expect(paths(valid({ zarinpal, appEnv }))).toEqual([]);
+  });
+
+  it.each([false, "false", "0", "", 0, undefined])("accepts the sandbox flag %j in production", (sandbox) => {
+    expect(paths(valid({ zarinpal: { merchantId: "0190a000-0000-7000-8000-00000000abcd", sandbox, timeoutMs: 10_000 } }))).toEqual([]);
+  });
+
+  it.each(["", "   ", "not-a-uuid", "0190a000-0000-7000-8000-00000000abc"])("requires a merchant id in production: refuses %j", (merchantId) => {
+    expect(paths(valid({ zarinpal: { merchantId, sandbox: false, timeoutMs: 10_000 } }))).toEqual(["zarinpal.merchantId"]);
+  });
+
+  it("never needs Zarinpal or a merchant id outside production", () => {
+    for (const appEnv of ["local", "test", "staging"]) {
+      expect(paths(valid({ appEnv, payment: { provider: "" }, zarinpal: undefined }))).toEqual([]);
+      expect(paths(valid({ appEnv, payment: undefined, zarinpal: { merchantId: "" } }))).toEqual([]);
+      expect(paths(valid({ appEnv, payment: { provider: "mock" }, zarinpal: { merchantId: "", sandbox: true, timeoutMs: 10_000 } }))).toEqual([]);
+    }
+  });
+
+  it("accepts a timeout between 1 and 60 seconds, as a number or numeric text, and reports others by key in every environment", () => {
+    for (const timeoutMs of [1_000, 10_000, 60_000, "10000"]) expect(paths(valid({ zarinpal: { merchantId: "0190a000-0000-7000-8000-00000000abcd", sandbox: false, timeoutMs } }))).toEqual([]);
+    for (const timeoutMs of [0, 999, 60_001, -5, 1.5, "soon", null]) {
+      expect(paths(valid({ zarinpal: { merchantId: "0190a000-0000-7000-8000-00000000abcd", sandbox: false, timeoutMs } })), String(timeoutMs)).toEqual(["zarinpal.timeoutMs"]);
+      expect(paths(valid({ appEnv: "local", zarinpal: { merchantId: "", sandbox: false, timeoutMs } })), String(timeoutMs)).toEqual(["zarinpal.timeoutMs"]);
+    }
+  });
+
+  it("never echoes the merchant id or any configured value in an issue message", () => {
+    const secret = "11111111-2222-3333-4444-555555555555";
+    const issues = validateRuntimeConfig(valid({ payment: { provider: "mock" }, zarinpal: { merchantId: secret, sandbox: true, timeoutMs: 10_000 } }));
+    expect(issues.length).toBeGreaterThan(0);
+    expect(JSON.stringify(issues)).not.toContain(secret);
+    expect(formatIssues(issues)).not.toContain(secret);
   });
 });

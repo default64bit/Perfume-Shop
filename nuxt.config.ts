@@ -123,6 +123,18 @@ export default defineNuxtConfig({
       // Blank = the dev adapter (mock) in local/test, disabled elsewhere; see effectiveSmsProvider.
       provider: "",
     },
+    payment: {
+      // Blank = the dev adapter (mock) in local/test, zarinpal elsewhere; see effectivePaymentProvider.
+      provider: "",
+    },
+    zarinpal: {
+      // Server-only secret, required in production only (NUXT_ZARINPAL_MERCHANT_ID); never logged.
+      merchantId: "",
+      // Explicit sandbox host switch (NUXT_ZARINPAL_SANDBOX); production configuration refuses it.
+      sandbox: false,
+      // Per-call HTTP timeout (NUXT_ZARINPAL_TIMEOUT_MS); calls are never retried automatically.
+      timeoutMs: 10000,
+    },
     public: {
       siteUrl: "",
       mediaBaseUrl: "",
