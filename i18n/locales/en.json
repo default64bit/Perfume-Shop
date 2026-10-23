@@ -1163,6 +1163,47 @@
         "invalidPostalCode": "Enter exactly 10 digits.",
         "invalidPhone": "Enter a valid Iranian mobile number."
       }
+    },
+    "wallet": {
+      "spendable": "Spendable",
+      "balance": "Balance",
+      "onHold": "On hold",
+      "heldNote": "Funds on hold are released if the order is cancelled or expires.",
+      "addBalance": "Add balance",
+      "amount": "{amount} Toman",
+      "pending": {
+        "title": "Pending payments",
+        "waiting": "Waiting for payment",
+        "until": "until {time}",
+        "review": "Under review",
+        "reviewNote": "We are confirming this payment. Nothing is added until it is verified.",
+        "deadline": "Deadline {time}"
+      },
+      "transactions": {
+        "title": "Transactions",
+        "showMore": "Show more",
+        "loadingMore": "Loading",
+        "moreFailed": "We couldn't load more transactions.",
+        "emptyTitle": "{amount}",
+        "emptyDescription": "No transactions yet",
+        "order": "Order {number}",
+        "increase": "Increase",
+        "decrease": "Decrease"
+      },
+      "types": {
+        "topupCredit": "Wallet top-up",
+        "lateTopupCredit": "Top-up credited after review",
+        "orderDebit": "Order payment",
+        "refundCredit": "Order refund",
+        "adjustment": "Shop adjustment"
+      },
+      "errors": {
+        "balance": "We couldn't load your wallet.",
+        "history": "We couldn't load your transactions."
+      },
+      "loadingBalance": "Loading your balance",
+      "loadingHistory": "Loading your transactions",
+      "unit": "Toman"
     }
   }
 }

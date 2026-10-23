@@ -59,6 +59,12 @@ export function createWalletFactory(q: Query) {
     return rows[0]!.id as string;
   }
 
+  /** The id of the user's existing wallet account, or null (the wallet is created lazily). */
+  async function accountOf(userId: string) {
+    const rows = await q("SELECT id FROM wallet_accounts WHERE user_id = $1", [userId]);
+    return (rows[0]?.id as string | undefined) ?? null;
+  }
+
   async function order(userId: string) {
     const rows = await q(
       `INSERT INTO orders (user_id, state, checkout_locale, purchaser_given_name, purchaser_family_name, purchaser_phone_snapshot, delivery_province, delivery_city,
@@ -164,5 +170,5 @@ export function createWalletFactory(q: Query) {
     return rows[0]!.id as string;
   }
 
-  return { user, account, order, intent, attempt, reconciliationCase, post, hold };
+  return { user, account, accountOf, order, intent, attempt, reconciliationCase, post, hold };
 }

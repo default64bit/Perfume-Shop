@@ -1163,6 +1163,47 @@
         "invalidPostalCode": "دقیقاً ۱۰ رقم وارد کنید.",
         "invalidPhone": "یک شمارهٔ موبایل معتبر ایرانی وارد کنید."
       }
+    },
+    "wallet": {
+      "spendable": "قابل خرج",
+      "balance": "موجودی",
+      "onHold": "در انتظار",
+      "heldNote": "مبلغ نگه‌داشته‌شده در صورت لغو یا انقضای سفارش آزاد می‌شود.",
+      "addBalance": "افزایش موجودی",
+      "amount": "{amount} تومان",
+      "pending": {
+        "title": "پرداخت‌های در انتظار",
+        "waiting": "در انتظار پرداخت",
+        "until": "تا {time}",
+        "review": "در حال بررسی",
+        "reviewNote": "در حال تأیید این پرداخت هستیم. تا تأیید، چیزی به موجودی اضافه نمی‌شود.",
+        "deadline": "مهلت {time}"
+      },
+      "transactions": {
+        "title": "تراکنش‌ها",
+        "showMore": "نمایش بیشتر",
+        "loadingMore": "در حال بارگذاری",
+        "moreFailed": "بارگذاری تراکنش‌های بیشتر انجام نشد.",
+        "emptyTitle": "{amount}",
+        "emptyDescription": "هنوز تراکنشی ندارید",
+        "order": "سفارش {number}",
+        "increase": "افزایش",
+        "decrease": "کاهش"
+      },
+      "types": {
+        "topupCredit": "شارژ کیف پول",
+        "lateTopupCredit": "شارژ تأییدشده پس از بررسی",
+        "orderDebit": "پرداخت سفارش",
+        "refundCredit": "بازپرداخت سفارش",
+        "adjustment": "اصلاح فروشگاه"
+      },
+      "errors": {
+        "balance": "بارگذاری کیف پول انجام نشد.",
+        "history": "بارگذاری تراکنش‌ها انجام نشد."
+      },
+      "loadingBalance": "در حال بارگذاری موجودی",
+      "loadingHistory": "در حال بارگذاری تراکنش‌ها",
+      "unit": "تومان"
     }
   }
 }

@@ -1,6 +1,7 @@
 import dotenv from "dotenv";
 import pg from "pg";
 import { expect, type Page } from "@playwright/test";
+import { createWalletFactory } from "../../fixtures/wallet-factory";
 import { gotoHydrated } from "./page";
 
 dotenv.config({ quiet: true });
@@ -8,6 +9,7 @@ dotenv.config({ quiet: true });
 /** Removes a test account and everything the sign-in flow left for it (sessions, challenges, sends). */
 export async function removeTestAccount(phone: string) {
   if (!process.env.DATABASE_URL) return;
+  await removeWalletData(phone);
   const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
   try {
@@ -82,5 +84,55 @@ export async function seedAddresses(page: Page, count: number, origin = new URL(
       data: { label: null, province: "Tehran", city: `City ${n}`, postalCode: String(1_000_000_000 + n), addressText: `Street ${n}`, recipientPhone: "09121112233" },
     });
     expect(response.status()).toBe(201);
+  }
+}
+
+/** A connection allowed to switch triggers off (the ledger and order history are append-only by trigger). */
+async function adminClient() {
+  const appUrl = process.env.DATABASE_URL;
+  if (!appUrl) throw new Error("DATABASE_URL is required for wallet data");
+  // The admin URL names the maintenance database; the app's database name is the one to use.
+  const url = new URL(process.env.DATABASE_ADMIN_URL ?? appUrl);
+  url.pathname = new URL(appUrl).pathname;
+  const client = new pg.Client({ connectionString: url.toString() });
+  await client.connect();
+  return client;
+}
+
+/** Removes everything the wallet and payment factories created for a test account. */
+export async function removeWalletData(phone: string) {
+  if (!process.env.DATABASE_URL) return;
+  const client = await adminClient();
+  try {
+    const user = "(SELECT id FROM users WHERE phone_e164 = $1)";
+    const account = `(SELECT id FROM wallet_accounts WHERE user_id IN ${user})`;
+    const intent = `(SELECT id FROM payment_intents WHERE user_id IN ${user})`;
+    const order = `(SELECT id FROM orders WHERE user_id IN ${user})`;
+    const tables = ["payment_reconciliation_cases", "wallet_holds", "wallet_ledger_entries", "payment_attempts", "payment_intents", "wallet_accounts", "order_state_history", "order_items", "orders"];
+    for (const table of tables) await client.query(`ALTER TABLE ${table} DISABLE TRIGGER ALL`);
+    await client.query(`DELETE FROM payment_reconciliation_cases WHERE payment_intent_id IN ${intent}`, [phone]);
+    await client.query(`DELETE FROM wallet_holds WHERE wallet_account_id IN ${account}`, [phone]);
+    await client.query(`DELETE FROM wallet_ledger_entries WHERE wallet_account_id IN ${account}`, [phone]);
+    await client.query(`DELETE FROM payment_attempts WHERE intent_id IN ${intent}`, [phone]);
+    await client.query(`DELETE FROM payment_intents WHERE user_id IN ${user}`, [phone]);
+    await client.query(`DELETE FROM wallet_accounts WHERE user_id IN ${user}`, [phone]);
+    await client.query(`DELETE FROM order_state_history WHERE order_id IN ${order}`, [phone]);
+    await client.query(`DELETE FROM order_items WHERE order_id IN ${order}`, [phone]);
+    await client.query(`DELETE FROM orders WHERE user_id IN ${user}`, [phone]);
+    for (const table of tables) await client.query(`ALTER TABLE ${table} ENABLE TRIGGER ALL`);
+  } finally {
+    await client.end();
+  }
+}
+
+/** Runs wallet seeding for the test account (it must have signed in, so its user row exists). */
+export async function seedWallet<T>(phone: string, run: (factory: ReturnType<typeof createWalletFactory>, userId: string) => Promise<T>): Promise<T> {
+  const client = await adminClient();
+  try {
+    const userId = (await client.query("SELECT id FROM users WHERE phone_e164 = $1", [phone])).rows[0]?.id as string | undefined;
+    if (!userId) throw new Error("sign the test account in before seeding its wallet");
+    return await run(createWalletFactory(async (sql, params = []) => (await client.query(sql, params)).rows as Record<string, unknown>[]), userId);
+  } finally {
+    await client.end();
   }
 }

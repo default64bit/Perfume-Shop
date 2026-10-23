@@ -38,3 +38,7 @@ key from this list when it is approved.
 ## Addresses page and form (profile slice 10)
 
 - every key under `profile.addresses` (the list, the Edit and Remove actions and confirmation, the empty state, the address form, its limit and failure lines, and the field errors)
+
+## Wallet page (profile slice 12)
+
+- every key under `profile.wallet` (balance card, pending payments, transactions and their type labels, load errors)
