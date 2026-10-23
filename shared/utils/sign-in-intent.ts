@@ -1,4 +1,4 @@
-export type SignInIntentKind = "favorite" | "review" | "checkout";
+export type SignInIntentKind = "favorite" | "review" | "checkout" | "account";
 
 /** A guest-gated action carried through sign-in and executed once afterwards. */
 export interface SignInIntent {
@@ -12,7 +12,7 @@ export interface SignInIntent {
 export const INTENT_TTL_MS = 30 * 60 * 1000;
 export const INTENT_STORAGE_KEY = "sign-in-intent";
 
-const KINDS: readonly string[] = ["favorite", "review", "checkout"];
+const KINDS: readonly string[] = ["favorite", "review", "checkout", "account"];
 
 export const isIntentStale = (intent: Pick<SignInIntent, "createdAt">, now: number): boolean =>
   now - intent.createdAt >= INTENT_TTL_MS;

@@ -1,36 +1,20 @@
 import AxeBuilder from "@axe-core/playwright";
-import dotenv from "dotenv";
-import pg from "pg";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/test";
 import { gotoHydrated } from "./support/page";
+import { openSignedIn, removeTestAccount } from "./support/profile-session";
 
 // Profile slice 3: the shell, its section navigation and the phone-width pill carousel. Needs the
-// dev server with NUXT_SMS_PROVIDER=mock (test mode fills the code); the spec signs in through the
-// guest redirect and removes its own user.
-dotenv.config({ quiet: true });
+// dev server with NUXT_SMS_PROVIDER=mock (test mode returns the code); the spec signs in through the
+// API (`support/profile-session.ts`) and removes its own user.
 
-const PHONE_INPUT = "۰۹۱۲۵۵۵۰۲۳۰";
 const PHONE = "+989125550230";
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE_VIEW = { width: 390, height: 844 };
 
-async function cleanup() {
-  if (!process.env.DATABASE_URL) return;
-  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
-  await client.connect();
-  try {
-    await client.query("DELETE FROM auth_sessions WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [PHONE]);
-    for (const table of ["otp_send_events", "otp_challenges"]) await client.query(`DELETE FROM ${table} WHERE phone_e164 = $1`, [PHONE]);
-    await client.query("DELETE FROM users WHERE phone_e164 = $1", [PHONE]);
-  } finally {
-    await client.end();
-  }
-}
-
 test.describe.configure({ mode: "serial" });
-test.beforeEach(cleanup);
-test.afterAll(cleanup);
+test.beforeEach(() => removeTestAccount(PHONE));
+test.afterAll(() => removeTestAccount(PHONE));
 
 const prefixOf = (locale: "fa" | "en") => (locale === "en" ? "/en" : "");
 const LABELS = {
@@ -39,16 +23,10 @@ const LABELS = {
 };
 const SLUGS = ["", "/addresses", "/wallet", "/orders", "/favorites"];
 
-/** Signs in through the guest redirect (the server 302), then opens the wanted profile path. */
+/** Signs in through the API (the form has its own spec), then opens the wanted profile path. */
 async function openProfile(page: Page, locale: "fa" | "en", suffix = "") {
   const prefix = prefixOf(locale);
-  await gotoHydrated(page, `${prefix}/profile${suffix}`);
-  await expect(page).toHaveURL(/\/sign-in\?redirect=/);
-  const form = page.locator("main form");
-  await form.locator("input[type=tel]").fill(PHONE_INPUT);
-  await form.locator("input[type=tel]").press("Enter");
-  await expect(form.locator('[data-slot="otp-box"]')).toHaveCount(5);
-  await form.getByRole("button", { name: /Continue|ادامه/ }).click();
+  await openSignedIn(page, PHONE, `${prefix}/profile${suffix}`);
   await expect(page).toHaveURL(new RegExp(`${prefix}/profile${suffix}$`));
   await expect(page.locator('[data-page="profile"]')).toBeVisible();
 }
@@ -60,6 +38,13 @@ const inView = async (page: Page, index: number) => {
   return box.x >= 0 && box.x + box.width <= width;
 };
 const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+
+test("a guest opening the profile is sent to sign-in and lands back on it afterwards", async ({ page }) => {
+  await page.setViewportSize(DESKTOP);
+  await gotoHydrated(page, "/en/profile/wallet");
+  await expect(page).toHaveURL(/\/en\/sign-in\?redirect=(%2F|\/)en(%2F|\/)profile(%2F|\/)wallet$/);
+  await expect(page.locator('[data-page="profile"]')).toHaveCount(0);
+});
 
 for (const locale of ["en", "fa"] as const) {
   const prefix = prefixOf(locale);
@@ -133,10 +118,10 @@ for (const locale of ["en", "fa"] as const) {
     });
 
     test("has no axe violations on any section", async ({ page }) => {
+      await openProfile(page, locale);
       for (const slug of ["", "/addresses", "/wallet", "/favorites"]) {
-        await openProfile(page, locale, slug).catch(async () => {
-          await gotoHydrated(page, `${prefix}/profile${slug}`);
-        });
+        await gotoHydrated(page, `${prefix}/profile${slug}`);
+        await expect(page.locator("h1")).toBeVisible();
         expect((await axe(page)).violations.map((violation) => violation.id), slug).toEqual([]);
       }
     });
@@ -222,6 +207,8 @@ for (const locale of ["en", "fa"] as const) {
 
 async function openProfileFromClient(page: Page, prefix: string) {
   await gotoHydrated(page, `${prefix}/profile`);
+  // Until the viewport is known both navigation sets are in the DOM; one remains afterwards.
+  await expect(nav(page)).toHaveCount(1);
   await page.locator('[data-slot="profile-nav"] a[data-section="orders"]').click();
   await expect(page.locator('[data-page="profile"]')).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);

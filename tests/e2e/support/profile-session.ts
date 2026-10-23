@@ -1,0 +1,49 @@
+import dotenv from "dotenv";
+import pg from "pg";
+import { expect, type Page } from "@playwright/test";
+import { gotoHydrated } from "./page";
+
+dotenv.config({ quiet: true });
+
+/** Removes a test account and everything the sign-in flow left for it (sessions, challenges, sends). */
+export async function removeTestAccount(phone: string) {
+  if (!process.env.DATABASE_URL) return;
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query("DELETE FROM auth_sessions WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
+    await client.query("DELETE FROM otp_send_events WHERE phone_e164 = $1 OR user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
+    await client.query("DELETE FROM otp_challenges WHERE phone_e164 = $1", [phone]);
+    await client.query("DELETE FROM users WHERE phone_e164 = $1", [phone]);
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Signs the page's browser context in through the real endpoints (needs the mock SMS adapter in test
+ * mode, which returns the code), so a test does not depend on the sign-in form's hydration timing.
+ * The form itself is covered by `sign-in.spec.ts`.
+ */
+export async function signInThroughApi(page: Page, phone: string) {
+  const origin = new URL(page.url() === "about:blank" ? (process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000") : page.url()).origin;
+  const headers = { origin, "content-type": "application/json" };
+  const requested = await page.request.post(`${origin}/api/v1/auth/otp/request`, { headers, data: { phone, locale: "en" } });
+  expect(requested.status()).toBe(200);
+  const { testCode } = (await requested.json()) as { testCode?: string };
+  expect(testCode, "the dev server must run with NUXT_SMS_PROVIDER=mock").toMatch(/^\d{5}$/);
+  const verified = await page.request.post(`${origin}/api/v1/auth/otp/verify`, { headers, data: { phone, code: testCode } });
+  expect(verified.status()).toBe(200);
+}
+
+/** Opens a private page as the signed-in test account. */
+export async function openSignedIn(page: Page, phone: string, path: string) {
+  const base = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000";
+  await signInThroughApi(await ensureOrigin(page, base), phone);
+  await gotoHydrated(page, path);
+}
+
+async function ensureOrigin(page: Page, base: string) {
+  if (page.url() === "about:blank") await page.goto(`${base}/api/health/live`);
+  return page;
+}

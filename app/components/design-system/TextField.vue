@@ -5,7 +5,9 @@
 // `disabled`, `inputmode`, ...) falls through to the `<input>`, so native behaviour is unchanged.
 // States: filled, focus, `error` (message + `aria-invalid`, shown in place of the helper), `helper`
 // text, disabled, read-only, a `numeric` mode (always left-to-right digits, also inside an RTL page)
-// and a trailing `action` slot (for example the phone's "Change" button).
+// and a trailing `action` slot (for example the phone's "Change" button). The action sits at the
+// page's inline-end; a numeric input is always LTR, so on an RTL page its digits right-align and the
+// action's room moves to the left, keeping the two apart.
 import type { HTMLAttributes } from "vue";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -57,7 +59,8 @@ const value = computed({
         :aria-invalid="error ? 'true' : undefined"
         :aria-describedby="describedBy"
         :data-has-action="hasAction || undefined"
-        class="border-shop-line bg-shop-surface text-shop-ink placeholder:text-shop-muted focus-visible:border-shop-ring focus-visible:ring-shop-ring/30 aria-invalid:border-shop-destructive aria-invalid:ring-shop-destructive/20 read-only:bg-shop-soft dark:bg-shop-surface dark:read-only:bg-shop-soft dark:aria-invalid:border-shop-destructive dark:aria-invalid:ring-shop-destructive/30 h-12 rounded-shop-card px-4 shadow-none focus-visible:ring-2 data-has-action:pe-24"
+        :data-numeric="numeric || undefined"
+        class="border-shop-line bg-shop-surface text-shop-ink placeholder:text-shop-muted focus-visible:border-shop-ring focus-visible:ring-shop-ring/30 aria-invalid:border-shop-destructive aria-invalid:ring-shop-destructive/20 read-only:bg-shop-soft dark:bg-shop-surface dark:read-only:bg-shop-soft dark:aria-invalid:border-shop-destructive dark:aria-invalid:ring-shop-destructive/30 h-12 rounded-shop-card px-4 shadow-none focus-visible:ring-2 data-has-action:pe-24 data-numeric:rtl:data-has-action:text-right data-numeric:rtl:data-has-action:ps-24 data-numeric:rtl:data-has-action:pe-4"
       />
       <div v-if="hasAction" data-slot="text-field-action" class="absolute inset-y-0 end-3 flex items-center">
         <slot name="action" />

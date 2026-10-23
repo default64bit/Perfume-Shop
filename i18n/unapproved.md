@@ -25,3 +25,8 @@ key from this list when it is approved.
 ## Shell links (profile slice 4)
 
 - `nav.addresses`
+
+## Account page (profile slice 6)
+
+- every key under `profile.account` (`givenName.*`, `familyName.*`, `phone.*`, `save`, `saved`, `saveFailed`, `errors.*`)
+- `auth.signIn.context.account`

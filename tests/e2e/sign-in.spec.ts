@@ -35,7 +35,7 @@ async function openDialog(page: Page, path: string, mobile: boolean) {
   await page.setViewportSize(mobile ? { width: 375, height: 800 } : { width: 1280, height: 800 });
   await gotoHydrated(page, path);
   await page.evaluate((cart) => localStorage.setItem("cart", cart), CART);
-  const opener = mobile ? page.locator('[data-slot="mobile-tab-bar"] button') : page.locator('[data-slot="auth-slot"] button');
+  const opener = mobile ? page.locator('[data-slot="mobile-tab-bar"] button').last() : page.locator('[data-slot="auth-slot"] button');
   await expect(opener).toBeVisible();
   await opener.click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -106,8 +106,8 @@ test("an invalid number shows an error and sends no request", async ({ page }) =
 
 test("the dialog fits a 320px viewport", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/en");
-  await page.locator('[data-slot="mobile-tab-bar"] button').click();
+  await gotoHydrated(page, "/en");
+  await page.locator('[data-slot="mobile-tab-bar"] button').last().click(); // the Login tab; the Cart tab is a button too
   const box = await page.getByRole("dialog").boundingBox();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(320);

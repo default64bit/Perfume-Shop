@@ -221,7 +221,8 @@
       "context": {
         "checkout": "Sign in to continue to checkout. Your cart stays as it is.",
         "favorite": "Sign in to save this to your favorites.",
-        "review": "Sign in to write a review."
+        "review": "Sign in to write a review.",
+        "account": "Sign in again to save your changes."
       },
       "phone": {
         "label": "Phone number",
@@ -1065,6 +1066,30 @@
       "message": "We couldn't load this section.",
       "retry": "Try again"
     },
-    "loading": "Loading"
+    "loading": "Loading",
+    "account": {
+      "givenName": {
+        "label": "Given name",
+        "placeholder": "Given name"
+      },
+      "familyName": {
+        "label": "Family name",
+        "placeholder": "Family name"
+      },
+      "phone": {
+        "label": "Phone",
+        "change": "Change",
+        "changeLabel": "Change phone number"
+      },
+      "save": "Save",
+      "saved": "Your name was saved.",
+      "saveFailed": "We couldn't save your changes. Please try again.",
+      "errors": {
+        "required": "This field is required.",
+        "tooLong": "Use at most 50 characters.",
+        "controlCharacters": "Remove characters that can't be shown.",
+        "invalid": "Enter a valid name."
+      }
+    }
   }
 }
