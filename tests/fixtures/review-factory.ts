@@ -14,6 +14,10 @@ export interface ReviewOptions {
   author?: { givenName?: string | null; familyName?: string | null };
   /** Defaults to `createdAt` for a verified review (the schema requires one). */
   verifiedAt?: Date;
+  /** The moderator of a verified, rejected or hidden review; defaults to a new factory user. */
+  moderatedBy?: string;
+  /** Defaults to `verifiedAt` for a verified review, otherwise `createdAt`. */
+  moderatedAt?: Date;
   createdAt?: Date;
 }
 
@@ -50,9 +54,12 @@ export function createReviewFactory(q: Query) {
     const userId = options.userId ?? (await user(options.author));
     const createdAt = options.createdAt ?? new Date();
     const verifiedAt = status === "verified" ? (options.verifiedAt ?? createdAt) : (options.verifiedAt ?? null);
+    const moderated = status !== "pending";
+    const moderatedBy = moderated ? (options.moderatedBy ?? (await user({ givenName: "Moderator" }))) : null;
+    const moderatedAt = moderated ? (options.moderatedAt ?? verifiedAt ?? createdAt) : null;
     const rows = await q(
-      "INSERT INTO reviews (user_id, perfume_id, ranking, body, status, verified_at, moderation_reason, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
-      [userId, options.perfumeId, options.ranking ?? 5, options.body ?? "A quiet scent that stays close.", status, verifiedAt, status === "rejected" || status === "hidden" ? "test reason" : null, createdAt],
+      "INSERT INTO reviews (user_id, perfume_id, ranking, body, status, verified_at, moderation_reason, moderated_by, moderated_at, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
+      [userId, options.perfumeId, options.ranking ?? 5, options.body ?? "A quiet scent that stays close.", status, verifiedAt, status === "rejected" || status === "hidden" ? "test reason" : null, moderatedBy, moderatedAt, createdAt],
     );
     return { id: rows[0]!.id as string, userId };
   }

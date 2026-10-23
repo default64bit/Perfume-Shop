@@ -78,6 +78,13 @@
       "when": 1792770085148,
       "tag": "0010_payment-intents-locale",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1792794843305,
+      "tag": "0011_admin-reviews-wallets",
+      "breakpoints": true
     }
   ]
 }

@@ -68,6 +68,12 @@ export const reviews = pgTable(
     index("reviews_moderation_queue_idx")
       .on(t.createdAt)
       .where(sql`${t.status} = 'pending'`),
+    index("reviews_verified_admin_idx")
+      .on(t.verifiedAt.desc(), t.id.desc())
+      .where(sql`${t.status} = 'verified'`),
+    index("reviews_moderated_admin_idx")
+      .on(t.status, t.moderatedAt.desc(), t.id.desc())
+      .where(sql`${t.status} IN ('rejected', 'hidden')`),
     check("reviews_ranking_range", sql`${t.ranking} BETWEEN 1 AND 5`),
     check("reviews_body_length", sql`btrim(${t.body}) <> '' AND char_length(${t.body}) <= 1000`),
     check(

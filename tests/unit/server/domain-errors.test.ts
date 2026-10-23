@@ -3,9 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   duplicateName,
   forbiddenSection,
+  idempotencyConflict,
   inUse,
+  insufficientFunds,
   invalidTransition,
   mediaInvalid,
+  ownReview,
+  ownWallet,
   publicationInvalid,
   slugTaken,
   staleVersion,
@@ -22,6 +26,10 @@ describe("admin business errors", () => {
     ["stale_version", staleVersion({ id: "p1" }), 409, "stale_version"],
     ["publication_invalid", publicationInvalid(["prices"], { prices: ["required"] }), 422, "publication_invalid"],
     ["media_invalid", mediaInvalid(), 422, "media_invalid"],
+    ["own_review", ownReview(), 403, "own_review"],
+    ["own_wallet", ownWallet(), 403, "own_wallet"],
+    ["insufficient_funds", insufficientFunds(300000), 422, "insufficient_funds"],
+    ["idempotency_conflict", idempotencyConflict(), 409, "idempotency_conflict"],
   ];
 
   for (const [name, error, status, code] of cases) {
@@ -48,5 +56,10 @@ describe("admin business errors", () => {
 
   it("stale_version returns the current document", () => {
     expect(toApiErrorBody(staleVersion({ id: "p1", updatedAt: "t" })).data.current).toEqual({ id: "p1", updatedAt: "t" });
+  });
+
+  it("insufficient_funds carries the available Toman in the body", () => {
+    expect(toApiErrorBody(insufficientFunds(300000)).data.availableToman).toBe(300000);
+    expect(toApiErrorBody(insufficientFunds(0)).data.availableToman).toBe(0);
   });
 });

@@ -13,6 +13,8 @@ export interface DomainErrorData {
   missing?: string[];
   /** `prices_incomplete`: published perfumes that lack the size's price. */
   missingCount?: number;
+  /** `insufficient_funds`: the wallet's current available-to-spend amount. */
+  availableToman?: number;
   /** `stale_version`: the document as it is now. */
   current?: Record<string, unknown>;
 }
@@ -54,6 +56,12 @@ export const staleVersion = (current: Record<string, unknown>) => new DomainErro
 export const publicationInvalid = (missing: string[], fieldErrors: Record<string, string[]> = {}) =>
   new DomainError(422, "Unprocessable Entity", "publication_invalid", { missing, fieldErrors });
 export const mediaInvalid = () => new DomainError(422, "Unprocessable Entity", "media_invalid");
+
+// Business errors of admin review moderation and wallet adjustments (admin-reviews, admin-wallets specs).
+export const ownReview = () => new DomainError(403, "Forbidden", "own_review");
+export const ownWallet = () => new DomainError(403, "Forbidden", "own_wallet");
+export const insufficientFunds = (availableToman: number) => new DomainError(422, "Unprocessable Entity", "insufficient_funds", { availableToman });
+export const idempotencyConflict = () => new DomainError(409, "Conflict", "idempotency_conflict");
 
 // Upload errors (admin-media spec). `rate_limited` is `tooManyRequests`.
 export const unsupportedType = () => new DomainError(415, "Unsupported Media Type", "unsupported_type");

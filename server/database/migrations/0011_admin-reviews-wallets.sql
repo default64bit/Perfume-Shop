@@ -1,0 +1,3 @@
+CREATE INDEX "reviews_verified_admin_idx" ON "reviews" USING btree ("verified_at" DESC NULLS LAST,"id" DESC NULLS LAST) WHERE "reviews"."status" = 'verified';--> statement-breakpoint
+CREATE INDEX "reviews_moderated_admin_idx" ON "reviews" USING btree ("status","moderated_at" DESC NULLS LAST,"id" DESC NULLS LAST) WHERE "reviews"."status" IN ('rejected', 'hidden');--> statement-breakpoint
+CREATE INDEX "wallet_accounts_updated_idx" ON "wallet_accounts" USING btree ("updated_at" DESC NULLS LAST,"id" DESC NULLS LAST);

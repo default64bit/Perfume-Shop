@@ -12,6 +12,7 @@ export interface ApiErrorBody {
     fieldErrors?: Record<string, string[]>;
     sections?: string[];
     missing?: string[];
+    availableToman?: number;
     current?: Record<string, unknown>;
   };
 }
@@ -90,6 +91,10 @@ export function toApiErrorBody(error: unknown): ApiErrorBody {
       : undefined;
   const sections = readStrings(data.sections);
   const missing = readStrings(data.missing);
+  const availableToman =
+    statusCode < 500 && typeof data.availableToman === "number" && Number.isInteger(data.availableToman) && data.availableToman >= 0
+      ? data.availableToman
+      : undefined;
   // Only a client error explains itself with a document; a server error never does.
   const current = statusCode < 500 && isRecord(data.current) ? data.current : undefined;
   return {
@@ -101,6 +106,7 @@ export function toApiErrorBody(error: unknown): ApiErrorBody {
       ...(fieldErrors ? { fieldErrors } : {}),
       ...(sections ? { sections } : {}),
       ...(missing ? { missing } : {}),
+      ...(availableToman !== undefined ? { availableToman } : {}),
       ...(current ? { current } : {}),
     },
   };
