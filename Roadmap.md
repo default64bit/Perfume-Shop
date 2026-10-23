@@ -1,13 +1,4 @@
 ```
-User Profile Account
-User Profile Addresses
-User Profile Wallet
-User Profile Favorites
-```
-
-**2 work days**
-
-```
 Review Submition
 Admin Review Page
 Admin Wallet Page

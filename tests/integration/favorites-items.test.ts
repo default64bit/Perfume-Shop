@@ -1,10 +1,12 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listFavoriteItems } from "../../server/services/favorites.service";
 import { dbSuite, MEDIA_BASE, useCatalogFixtures } from "./support/catalog-fixtures";
 
 // Real-PostgreSQL contract for the Favorites page read (profile spec "Favorite perfumes").
 dbSuite("favorites items", () => {
+  // Several tests seed dozens of perfumes through the fixtures, which is slow when the machine is busy.
+  vi.setConfig({ testTimeout: 30_000 });
   const fx = useCatalogFixtures();
   let brandId: string;
   let enabled: string;

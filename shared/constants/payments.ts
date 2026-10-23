@@ -4,3 +4,14 @@
  * settings; the adapter reads these two values so there is one source.
  */
 export const TOPUP_LIMITS = { minToman: 1_000, maxToman: 100_000_000 } as const;
+
+/** A payment's first deadline, in minutes after it was created (payments spec: the single shared rule for orders and top-ups). */
+export const PAYMENT_BASE_MINUTES = 15;
+/** Every shopper-initiated redirect, the first included, extends the deadline by this many minutes. */
+export const PAYMENT_REDIRECT_EXTENSION_MINUTES = 10;
+/** The most shopper-initiated redirects one order payment or top-up may use. */
+export const PAYMENT_MAX_REDIRECTS = 3;
+/** A user may have at most this many open top-ups at once (wallet spec; inferred default, unapproved). */
+export const TOPUP_OPEN_LIMIT = 3;
+/** A user may create at most this many top-ups per rolling hour (wallet spec; inferred default, unapproved). */
+export const TOPUP_CREATIONS_PER_HOUR = 10;
