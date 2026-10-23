@@ -22,6 +22,8 @@ export type PaymentDiagnostic =
   | "unreadable_response"
   | "unmatched"
   | "invalid_request"
+  /** The provider refused or failed in a way that proves nothing about the payment (terminal, rate limit, unexpected error). */
+  | "provider_error"
   | "unsupported_operation";
 
 /** What an adapter declares about itself. */

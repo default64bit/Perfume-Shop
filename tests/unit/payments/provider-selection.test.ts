@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { effectivePaymentProvider, isSandboxFlag, parseZarinpalTimeout, zarinpalSettings } from "../../../server/payments/config";
 import { resolvePaymentProvider } from "../../../server/payments";
 
+const MERCHANT = "0190a000-0000-7000-8000-00000000abcd";
+
 describe("effectivePaymentProvider", () => {
   it.each([
     [undefined, "local", "mock"],
@@ -36,9 +38,43 @@ describe("resolvePaymentProvider", () => {
     expect(() => resolvePaymentProvider("stripe", "local")).toThrow(/Unknown NUXT_PAYMENT_PROVIDER "stripe"/);
   });
 
-  it("does not build Zarinpal until its adapter exists, and says so, without touching the merchant id", () => {
-    expect(() => resolvePaymentProvider("zarinpal", "staging")).toThrow(/Zarinpal adapter is not available/i);
-    expect(() => resolvePaymentProvider("", "staging")).toThrow(/Zarinpal adapter is not available/i);
+  it("builds the Zarinpal adapter when it has a merchant id, in every environment that selects it", () => {
+    const config = { zarinpal: { merchantId: MERCHANT, sandbox: false, timeoutMs: 10_000 } };
+    for (const appEnv of ["local", "test", "staging", "production"]) expect(resolvePaymentProvider("zarinpal", appEnv, config).name).toBe("zarinpal");
+    expect(resolvePaymentProvider("", "staging", config).name).toBe("zarinpal");
+    expect(resolvePaymentProvider("zarinpal", "staging", { zarinpal: { ...config.zarinpal, sandbox: true } }).name).toBe("zarinpal");
+  });
+
+  it("refuses to start Zarinpal without a merchant id, saying which setting is missing but never a value", () => {
+    for (const config of [undefined, {}, { zarinpal: {} }, { zarinpal: { merchantId: "  " } }]) {
+      expect(() => resolvePaymentProvider("zarinpal", "staging", config)).toThrow(/NUXT_ZARINPAL_MERCHANT_ID is not configured/);
+    }
+  });
+
+  it("refuses the sandbox in production, without echoing the merchant id", () => {
+    let message = "";
+    try {
+      resolvePaymentProvider("zarinpal", "production", { zarinpal: { merchantId: MERCHANT, sandbox: "true" } });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toMatch(/sandbox is not allowed in production/);
+    expect(message).not.toContain(MERCHANT);
+  });
+
+  it("uses the configured timeout and sandbox flag for the adapter's calls", async () => {
+    const calls: string[] = [];
+    const fetchSpy = (async (url: string | URL | Request) => {
+      calls.push(String(url));
+      return new Response(JSON.stringify({ data: { code: 100, authority: `S${"0".repeat(35)}` }, errors: [] }), { status: 200 });
+    }) as typeof fetch;
+    const provider = resolvePaymentProvider("zarinpal", "staging", { zarinpal: { merchantId: MERCHANT, sandbox: "true", timeoutMs: "15000" } }, { fetch: fetchSpy });
+    await provider.initiate({ intentId: "i", attemptId: "a", amountToman: 5_000, callbackUrl: "https://shop.test/cb" });
+    expect(calls).toEqual(["https://sandbox.zarinpal.com/pg/v4/payment/request.json"]);
+  });
+
+  it("treats a blank provider in staging as Zarinpal, which then needs its merchant id", () => {
+    expect(() => resolvePaymentProvider("", "staging")).toThrow(/NUXT_ZARINPAL_MERCHANT_ID/);
   });
 
   it("is a single object per call that only shares the process-wide scripted state", () => {

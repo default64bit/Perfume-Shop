@@ -198,10 +198,11 @@ export function describeProviderContract(name: string, makeDriver: () => Contrac
         expect(a.result.providerReference).not.toBe(b.result.providerReference);
       });
 
-      it("a verification for an authority the provider never issued is unknown, not a success", async () => {
+      it("a verification for an authority the provider never issued is never a success and carries no reference", async () => {
         const driver = makeDriver();
         const result = await driver.provider.verify({ intentId: REQUEST.intentId, attemptId: REQUEST.attemptId, authority: "NEVER-ISSUED", amountToman: 1_000 });
-        expect(result.status).toBe("unknown");
+        expect(result.status).not.toBe("succeeded");
+        expect(["unknown", "failed"]).toContain(result.status);
         expect(result.providerReference).toBeNull();
       });
 

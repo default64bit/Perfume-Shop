@@ -10,6 +10,7 @@ let provider: PaymentProvider | undefined;
  * (production configuration is validated at startup instead; see `validateRuntimeConfig`).
  */
 export function usePaymentProvider(): PaymentProvider {
-  provider ??= resolvePaymentProvider(useRuntimeConfig().payment.provider, useRuntimeConfig().appEnv);
+  const config = useRuntimeConfig();
+  provider ??= resolvePaymentProvider(config.payment.provider, config.appEnv, config);
   return provider;
 }
