@@ -132,7 +132,11 @@ test-e2e:
 playwright-install:
     corepack pnpm exec playwright install chromium
 
-# The `@cross-browser` subset (product dialog open/close, focus return, Back/Forward) in Firefox and WebKit.
+# The profile acceptance walkthrough on a freshly created, migrated and seeded throwaway database with its own production build (needs `just services-up`).
+test-e2e-walkthrough:
+    bash scripts/e2e/profile-walkthrough.sh
+
+# The `@cross-browser` subset (product dialog open/close, focus return, Back/Forward, the profile navigation, dialogs and drawers, the pill row and a top-up through the mock gateway) in Firefox and WebKit.
 test-e2e-cross-browser:
     corepack pnpm exec playwright install firefox webkit
     CROSS_BROWSER=1 corepack pnpm exec playwright test --grep @cross-browser

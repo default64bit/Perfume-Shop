@@ -4,6 +4,9 @@ import { buildRouteRules } from "./shared/utils/route-rules";
 
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
+  // A second server on the same checkout (the profile walkthrough's throwaway database) must not
+  // share the first one's build directory, build output or persisted page cache, so it names its own.
+  ...(process.env.E2E_BUILD_DIR ? { buildDir: process.env.E2E_BUILD_DIR, nitro: { output: { dir: `${process.env.E2E_BUILD_DIR}/output` } } } : {}),
   devtools: { enabled: false },
 
   // Storefront compositions and design-system wrappers are used by their bare file name (no

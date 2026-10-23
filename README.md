@@ -53,7 +53,7 @@ The first run builds the dev image and installs dependencies, so allow a couple 
 | Remove abandoned uploads and replaced images (older than 24 h; never one that is still used) | `just media-gc` (`--dry-run` to preview, `--older-than-hours=N` to change the grace period) |
 | Wipe all local data and volumes (**destructive**, needs `APP_ENV=local` and a typed confirmation) | `just dev-reset` |
 
-Quality gates run on the host (they need Node 24 + Corepack): `just ci-install`, `just lint`, `just typecheck`, `just test`, `just test-integration` (set `TEST_DATABASE_ADMIN_URL` to a disposable PostgreSQL superuser URL, otherwise the database tests are skipped), `just build`, `just test-e2e`, and `just compose-check`. `just predeploy-check` runs them all together and refuses to run with `APP_ENV=production`.
+Quality gates run on the host (they need Node 24 + Corepack): `just ci-install`, `just lint`, `just typecheck`, `just test`, `just test-integration` (set `TEST_DATABASE_ADMIN_URL` to a disposable PostgreSQL superuser URL, otherwise the database tests are skipped), `just build`, `just test-e2e`, `just test-e2e-cross-browser` (the `@cross-browser` subset in Firefox and WebKit), `just test-e2e-walkthrough` (the profile acceptance walkthrough on a throwaway database and its own production build; needs `just services-up`), and `just compose-check`. `just predeploy-check` runs them all together and refuses to run with `APP_ENV=production`.
 
 ---
 
