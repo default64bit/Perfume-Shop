@@ -15,3 +15,10 @@ export const PAYMENT_MAX_REDIRECTS = 3;
 export const TOPUP_OPEN_LIMIT = 3;
 /** A user may create at most this many top-ups per rolling hour (wallet spec; inferred default, unapproved). */
 export const TOPUP_CREATIONS_PER_HOUR = 10;
+/**
+ * An intent is not expired while its current attempt's verification was taken less than this long ago
+ * and has no recorded outcome: the single verification is still in flight (the adapter's own timeout
+ * is 10 seconds), and expiring under it would turn an on-time payment into a late one (inferred
+ * default, unapproved).
+ */
+export const VERIFICATION_GRACE_SECONDS = 120;

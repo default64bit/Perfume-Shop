@@ -4,10 +4,12 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "../database/schema";
 import { purgeExpiredPayloads, processDue } from "../notifications/outbox";
+import { createExpiryTick } from "./expiry-tick";
 import { disabledTelegramSender, effectiveSmsProvider, resolveSmsProvider, smsStartupWarning } from "../notifications/providers";
 
 // Notification outbox worker (separate Compose process). Delivers queued SMS/Telegram rows after the business
-// transaction committed; a transport failure never changes order/payment/refund state.
+// transaction committed; a transport failure never changes order/payment/refund state. Its second duty is the
+// one-minute payment-intent expiry tick (ADR-0027); one heartbeat covers both.
 const HEARTBEAT_FILE = process.env.WORKER_HEARTBEAT_FILE || "/tmp/worker-heartbeat";
 const POLL_MS = Number(process.env.WORKER_POLL_MS || 2_000);
 const PURGE_EVERY_MS = 60 * 60 * 1_000;
@@ -50,10 +52,13 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
   });
 }
 
+const expiryTick = createExpiryTick({ db, now: () => new Date(), log });
+
 log({ level: "info", event: "started", workerId });
 let lastPurge = 0;
 while (!stopping) {
   heartbeat();
+  await expiryTick(); // never throws: a failure is logged and the notification loop carries on
   try {
     const summary = await processDue({ db, sms, telegram: disabledTelegramSender, workerId });
     if (summary.claimed) log({ level: "info", event: "batch", ...summary });

@@ -129,7 +129,8 @@ export async function settleIntent(db: Executor, intentId: string) {
 
 /**
  * Opens the one reconciliation case an attempt can have. An attempt the expiry service already
- * gave a `no_callback` case is upgraded to the more specific reason while the case is still open;
+ * gave a `no_callback` or `unknown` case is upgraded to the more specific reason while the case is
+ * still open (a verification that finishes after the expiry's crash-window case, for instance);
  * any other existing case is left exactly as it is (a case is never reopened or overwritten).
  */
 export async function openCase(
@@ -142,7 +143,7 @@ export async function openCase(
     .onConflictDoUpdate({
       target: paymentReconciliationCases.paymentAttemptId,
       set: { reason: values.reason },
-      setWhere: sql`${paymentReconciliationCases.status} = 'open' AND ${paymentReconciliationCases.reason} = 'no_callback'`,
+      setWhere: sql`${paymentReconciliationCases.status} = 'open' AND ${paymentReconciliationCases.reason} IN ('no_callback', 'unknown')`,
     });
 }
 

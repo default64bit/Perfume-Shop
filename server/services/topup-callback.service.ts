@@ -2,6 +2,7 @@ import { localizedPath } from "../../shared/utils/locale-path";
 import type { Db, Executor } from "../database/types";
 import type { PaymentProvider, PaymentResult } from "../payments/types";
 import * as repository from "../repositories/payment-callbacks.repository";
+import { expireDueIntents } from "./payment-expiry.service";
 
 // The server-owned payment callback for wallet top-ups (payments spec "Zarinpal uses hosted redirect,
 // callback, then server verification"; wallet spec "The top-up lifecycle"). The query string is only a
@@ -148,11 +149,19 @@ async function settle(tx: Executor, deps: TopupCallbackDeps, claim: Extract<Clai
  * outcome. Safe to deliver any number of times, even concurrently.
  */
 export async function handleTopupCallback(query: Record<string, unknown>, deps: TopupCallbackDeps): Promise<CallbackRedirect> {
+  const redirect = await processCallback(query, deps);
+  // Lazily, after the callback was recorded (so a NOK or a taken verification never gets a no_callback
+  // case): a top-up that is now due is expired before the shopper reads it.
+  if (redirect.intentId) await expireDueIntents(deps, { intentId: redirect.intentId }).catch(() => undefined);
+  return { location: redirect.location };
+}
+
+async function processCallback(query: Record<string, unknown>, deps: TopupCallbackDeps): Promise<CallbackRedirect & { intentId: string | null }> {
   const callback = deps.provider.parseCallback(query);
-  if (!callback) return { location: locationFor(null, "fa") };
+  if (!callback) return { location: locationFor(null, "fa"), intentId: null };
 
   const claim = await deps.db.transaction((tx) => classify(tx, deps, callback));
-  if (claim.kind === "done") return { location: locationFor(claim.intentId, claim.locale) };
+  if (claim.kind === "done") return { location: locationFor(claim.intentId, claim.locale), intentId: claim.intentId };
 
   // The one verification: outside any transaction, never retried. An adapter never throws, but if one
   // does the answer is simply unknown.
@@ -170,5 +179,5 @@ export async function handleTopupCallback(query: Record<string, unknown>, deps: 
     // `unknown` case when the intent expires.
     deps.onSettlementError?.(error, { intentId: claim.intent.id, attemptId: claim.attempt.id });
   }
-  return { location: locationFor(claim.intent.id, claim.intent.locale) };
+  return { location: locationFor(claim.intent.id, claim.intent.locale), intentId: claim.intent.id };
 }

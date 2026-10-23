@@ -5,6 +5,7 @@ import type { Db, Executor } from "../database/types";
 import type { PaymentDiagnostic, PaymentProvider } from "../payments/types";
 import * as repository from "../repositories/topups.repository";
 import { DomainError, tooManyRequests, validationFailed } from "../utils/domain-errors";
+import { expireDueIntents } from "./payment-expiry.service";
 
 // Starting and continuing a wallet top-up (wallet spec "The top-up lifecycle"; payments spec). The
 // service owns the rules: the amount limits come from the provider's declared capabilities, the caps
@@ -116,6 +117,7 @@ export async function createTopup(args: { userId: string; amountToman: number; l
  * stays current, so the shopper keeps the remaining redirects.
  */
 export async function continueTopup(args: { userId: string; intentId: string }, deps: TopupDeps): Promise<TopupRedirectResponse> {
+  await expireDueIntents(deps, { userId: args.userId, intentId: args.intentId }); // lazily: a due top-up is expired before it is touched
   const outcome = await deps.db.transaction(async (tx): Promise<Started> => {
     const intent = await repository.lockOwnedTopup(tx, args.userId, args.intentId);
     if (!intent) throw notFound();
@@ -148,6 +150,7 @@ export function topupOutcome(state: repository.TopupState, now: Date): TopupOutc
 
 /** The owner's top-up outcome (`GET /api/v1/me/wallet/topups/{id}`); another user's id reads as 404. */
 export async function getTopupResult(args: { userId: string; intentId: string }, deps: Pick<TopupDeps, "db" | "now">): Promise<TopupResultResponse> {
+  await expireDueIntents(deps, { userId: args.userId, intentId: args.intentId }); // lazily: a due top-up is expired before it is read
   const state = await repository.readOwnedTopup(deps.db, args.userId, args.intentId);
   if (!state) throw notFound();
   return { id: state.id, amountToman: state.amountToman, outcome: topupOutcome(state, deps.now()) };

@@ -1,3 +1,4 @@
+import { expireDueIntents } from "./payment-expiry.service";
 import type { PendingTopup, WalletResponse, WalletTransaction, WalletTransactionsResponse } from "../../shared/schemas/wallet";
 import type { Db } from "../database/types";
 import * as repository from "../repositories/wallet.repository";
@@ -18,6 +19,8 @@ interface Base {
  * with no wallet row reads as zeros, and a read never creates the row.
  */
 export async function getWallet({ db, userId, now, topupLimits }: Base & { now: () => Date; topupLimits: { minToman: number; maxToman: number } }): Promise<WalletResponse> {
+  // Lazily: a top-up past its deadline is expired (and its case opened) before it is shown as pending.
+  await expireDueIntents({ db, now }, { userId });
   const [counters, pending] = await Promise.all([repository.findCounters(db, userId), repository.pendingTopups(db, userId, now())]);
   const posted = counters?.postedBalanceToman ?? 0;
   const held = counters?.heldTotalToman ?? 0;
