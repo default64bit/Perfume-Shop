@@ -12,6 +12,7 @@ const state = (change: Partial<TopupState> = {}): TopupState => ({
   currentAttemptStatus: "redirected",
   currentAttemptClaimed: false,
   underReview: false,
+  late: false,
   replaced: false,
   ...change,
 });
@@ -24,6 +25,8 @@ describe("topupOutcome", () => {
     ["settled", { status: "settled", currentAttemptStatus: "succeeded", currentAttemptClaimed: true }, "succeeded"],
     ["settled beats everything else", { status: "settled", underReview: true, replaced: true }, "succeeded"],
     ["an open case that leaves it unknown", { underReview: true, currentAttemptStatus: "unknown", currentAttemptClaimed: true }, "under_review"],
+    ["a payment verified after the time limit", { late: true, currentAttemptStatus: "succeeded", currentAttemptClaimed: true }, "late"],
+    ["late beats review and a replaced link", { late: true, underReview: true, replaced: true }, "late"],
     ["review beats a replaced link", { underReview: true, replaced: true }, "under_review"],
     ["paid on a replaced link", { replaced: true }, "replaced"],
     ["cancelled", { status: "cancelled", currentAttemptStatus: "failed" }, "not_completed"],

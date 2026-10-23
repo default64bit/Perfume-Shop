@@ -165,8 +165,10 @@ export interface TopupState {
   currentAttemptStatus: string | null;
   /** Whether the current attempt's single verification has been taken. */
   currentAttemptClaimed: boolean;
-  /** An open case leaves the outcome unknown (unknown, amount mismatch, late success). */
+  /** An open case leaves the outcome unknown (unknown, amount mismatch). */
   underReview: boolean;
+  /** An open case records a payment verified after the time limit. */
+  late: boolean;
   /** An open case records a success on a link a newer redirect replaced. */
   replaced: boolean;
 }
@@ -191,7 +193,8 @@ export async function readOwnedTopup(db: Executor, userId: string, id: string): 
       amountToman: paymentIntents.amountToman,
       status: paymentIntents.status,
       deadlineAt: paymentIntents.deadlineAt,
-      underReview: sql<boolean>`${exists(openCase(db, paymentIntents.id, UNDER_REVIEW_REASONS))}`,
+      underReview: sql<boolean>`${exists(openCase(db, paymentIntents.id, UNDER_REVIEW_REASONS.filter((reason) => reason !== "late_success")))}`,
+      late: sql<boolean>`${exists(openCase(db, paymentIntents.id, ["late_success"]))}`,
       replaced: sql<boolean>`${exists(openCase(db, paymentIntents.id, ["superseded_success"]))}`,
     })
     .from(paymentIntents)

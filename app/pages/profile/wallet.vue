@@ -2,15 +2,17 @@
 // Wallet (`/profile/wallet`): the balance card, the pending top-ups (read-only here) and the
 // transaction history. The balance and the history are separate queries, each with its own skeleton
 // and inline Retry, so one failing never blanks the other or the shell (profile spec, wallet spec).
-// Both refetch when the page opens and when the window regains focus, and neither polls.
+// Both refetch when the page opens and when the window regains focus, and neither polls. Add balance
+// opens the top-up dialog; coming back from the bank (`?topup=<id>`) shows the server's outcome once.
 import { formatToman } from "~~/shared/utils/mega-menu";
 
 const { t, locale } = useI18n();
 const digits = computed(() => (locale.value === "en" ? "en" : "fa"));
 const balance = useWallet();
 const history = useWalletTransactions();
-// Opened by the balance card's Add balance button; the top-up dialog (its own slice) listens to it.
 const addBalanceOpen = ref(false);
+const topupReturn = useTopupReturn();
+const limits = computed(() => balance.wallet.value?.topupLimits ?? { minToman: 1000, maxToman: 100_000_000 });
 const historyId = useId();
 const zero = computed(() => t("profile.wallet.amount", { amount: formatToman(0, digits.value) }));
 </script>
@@ -18,6 +20,7 @@ const zero = computed(() => t("profile.wallet.amount", { amount: formatToman(0, 
 <template>
   <ProfileSection section="wallet">
     <div class="flex flex-col gap-8">
+      <WalletTopupNotice v-if="topupReturn.notice.value" :notice="topupReturn.notice.value" @dismiss="topupReturn.dismiss()" />
       <div data-slot="wallet-balance-region">
         <template v-if="balance.isPending.value">
           <p class="sr-only" role="status">{{ t("profile.wallet.loadingBalance") }}</p>
@@ -54,5 +57,6 @@ const zero = computed(() => t("profile.wallet.amount", { amount: formatToman(0, 
         </template>
       </section>
     </div>
+    <WalletTopupDialog v-model:open="addBalanceOpen" :limits="limits" />
   </ProfileSection>
 </template>

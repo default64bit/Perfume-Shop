@@ -42,3 +42,7 @@ key from this list when it is approved.
 ## Wallet page (profile slice 12)
 
 - every key under `profile.wallet` (balance card, pending payments, transactions and their type labels, load errors)
+
+## Top-up flow (profile slice 18)
+
+- every key under `profile.wallet.topup` (the Add balance dialog and its limit, rate-limit, start-failed and network messages), `profile.wallet.continue` (Continue payment on a pending row) and `profile.wallet.result` (the message shown once after the bank returns: paid, not completed, under review, received after the time limit, link replaced, still pending, could not check)

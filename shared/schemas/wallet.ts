@@ -9,6 +9,8 @@ export interface PendingTopup {
   amountToman: number;
   state: PendingTopupState;
   deadlineAt: string;
+  /** Continue payment is allowed: waiting, fewer than three redirects used, no unresolved payment in flight. */
+  canContinue: boolean;
 }
 
 /** `GET /api/v1/me/wallet`: integer Toman; available-to-spend is the posted balance minus active holds. */

@@ -134,11 +134,12 @@ export async function continueTopup(args: { userId: string; intentId: string }, 
 
 /**
  * The outcome the wallet page shows, from the top-up's state alone (it never calls the provider).
- * A settled top-up succeeded; an open case that leaves it unknown is under review; a success on a
+ * A settled top-up succeeded; a payment verified after the time limit is late; an open case that leaves it unknown is under review; a success on a
  * replaced link says so; an ended or failed one did not complete; the rest is still waiting.
  */
 export function topupOutcome(state: repository.TopupState, now: Date): TopupOutcome {
   if (state.status === "settled") return "succeeded";
+  if (state.late) return "late";
   if (state.underReview) return "under_review";
   if (state.replaced) return "replaced";
   if (state.status === "cancelled" || state.status === "expired") return "not_completed";

@@ -1,3 +1,4 @@
+import { PAYMENT_MAX_REDIRECTS } from "../../shared/constants/payments";
 import { expireDueIntents } from "./payment-expiry.service";
 import type { PendingTopup, WalletResponse, WalletTransaction, WalletTransactionsResponse } from "../../shared/schemas/wallet";
 import type { Db } from "../database/types";
@@ -29,7 +30,14 @@ export async function getWallet({ db, userId, now, topupLimits }: Base & { now: 
     heldToman: held,
     availableToman: posted - held,
     pendingTopups: pending.map(
-      (row): PendingTopup => ({ id: row.id, amountToman: row.amountToman, state: row.underReview ? "under_review" : "waiting", deadlineAt: row.deadlineAt.toISOString() }),
+      (row): PendingTopup => ({
+        id: row.id,
+        amountToman: row.amountToman,
+        state: row.underReview ? "under_review" : "waiting",
+        deadlineAt: row.deadlineAt.toISOString(),
+        // The same rule the continue endpoint enforces: a redirect is left, and no unresolved payment is in flight.
+        canContinue: !row.underReview && row.redirectCount < PAYMENT_MAX_REDIRECTS && !row.verifying,
+      }),
     ),
     topupLimits: { minToman: topupLimits.minToman, maxToman: topupLimits.maxToman },
   };

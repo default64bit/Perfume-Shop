@@ -29,7 +29,7 @@ export interface TopupRedirectResponse {
  * `replaced` (the shopper paid on a link a newer redirect replaced; any charge is returned) and
  * `pending` (still waiting for the gateway or for the single verification).
  */
-export const TOPUP_OUTCOMES = ["succeeded", "not_completed", "under_review", "replaced", "pending"] as const;
+export const TOPUP_OUTCOMES = ["succeeded", "not_completed", "under_review", "late", "replaced", "pending"] as const;
 export type TopupOutcome = (typeof TOPUP_OUTCOMES)[number];
 
 /** `GET /api/v1/me/wallet/topups/{id}`: the top-up's outcome, for its owner only. */

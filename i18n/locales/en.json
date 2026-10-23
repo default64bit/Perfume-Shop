@@ -1203,7 +1203,43 @@
       },
       "loadingBalance": "Loading your balance",
       "loadingHistory": "Loading your transactions",
-      "unit": "Toman"
+      "unit": "Toman",
+      "topup": {
+        "title": "Add balance",
+        "description": "Enter the amount to add. You pay on the bank's secure page, and your balance changes only after the payment is verified.",
+        "close": "Close",
+        "amountLabel": "Amount in Toman",
+        "amountPlaceholder": "500,000",
+        "helper": "From {min} to {max} Toman.",
+        "continue": "Continue to payment",
+        "redirecting": "Taking you to the bank",
+        "errors": {
+          "required": "Enter an amount.",
+          "tooSmall": "The smallest amount is {min} Toman.",
+          "tooLarge": "The largest amount is {max} Toman.",
+          "openLimit": "You already have {count} payments waiting. Finish one, or wait for it to expire, before adding more.",
+          "rateLimited": "Too many top-ups started. Try again in about {minutes} minutes.",
+          "startFailed": "Couldn't start the payment. Nothing was charged. Try again.",
+          "network": "We couldn't reach the server. Please try again.",
+          "failed": "Something went wrong. Please try again."
+        }
+      },
+      "continue": {
+        "action": "Continue payment",
+        "label": "Continue payment of {amount} Toman",
+        "starting": "Taking you to the bank",
+        "notOpen": "This payment can no longer be continued."
+      },
+      "result": {
+        "succeeded": "Payment received. {amount} Toman was added to your wallet.",
+        "notCompleted": "The payment wasn't completed. Nothing was added to your wallet.",
+        "underReview": "We couldn't confirm your payment yet. Nothing is added until it is verified; it is listed under Pending payments.",
+        "late": "Your payment reached us after the time limit. It wasn't added automatically; the shop will review it.",
+        "replaced": "That payment link was replaced by a newer one. If you were charged for it, the amount is returned to you automatically.",
+        "pending": "We're still waiting for the bank's answer. Check back in a few minutes.",
+        "unavailable": "We couldn't check the result of your payment. Your balance below shows what has been added.",
+        "dismiss": "Dismiss this message"
+      }
     }
   }
 }

@@ -86,9 +86,44 @@ dbSuite("wallet reads", () => {
       const newer = await f.intent({ userId, amountToman: 250_000, createdAt: minutes(-2), deadlineAt: minutes(13) });
       const read = await wallet(userId);
       expect(read.pendingTopups).toEqual([
-        { id: newer, amountToman: 250_000, state: "waiting", deadlineAt: minutes(13).toISOString() },
-        { id: older, amountToman: 100_000, state: "waiting", deadlineAt: minutes(5).toISOString() },
+        { id: newer, amountToman: 250_000, state: "waiting", deadlineAt: minutes(13).toISOString(), canContinue: true },
+        { id: older, amountToman: 100_000, state: "waiting", deadlineAt: minutes(5).toISOString(), canContinue: true },
       ]);
+    });
+
+    describe("Continue payment", () => {
+      const stateOf = async (userId: string, id: string) => (await wallet(userId)).pendingTopups.find((row) => row.id === id);
+
+      it.each([
+        [0, true],
+        [1, true],
+        [2, true],
+        [3, false],
+      ])("is %s redirects used: allowed %s", async (redirectCount, allowed) => {
+        const f = factory();
+        const userId = await f.user();
+        const id = await f.intent({ userId, createdAt: minutes(-10), deadlineAt: minutes(5), redirectCount });
+        expect((await stateOf(userId, id))?.canContinue).toBe(allowed);
+      });
+
+      it("is refused while the current attempt's verification is taken and not failed, and allowed again once that payment failed", async () => {
+        const f = factory();
+        const userId = await f.user();
+        const id = await f.intent({ userId, createdAt: minutes(-10), deadlineAt: minutes(5), redirectCount: 1 });
+        const attemptId = await f.attempt({ intentId: id });
+        await fx.q("UPDATE payment_attempts SET callback_received_at = $2, verification_started_at = $2 WHERE id = $1", [attemptId, minutes(-1)]);
+        expect((await stateOf(userId, id))?.canContinue).toBe(false);
+        await fx.q("UPDATE payment_attempts SET status = 'failed' WHERE id = $1", [attemptId]);
+        expect((await stateOf(userId, id))?.canContinue).toBe(true);
+      });
+
+      it("is refused for a top-up under review", async () => {
+        const f = factory();
+        const userId = await f.user();
+        const id = await f.intent({ userId, createdAt: minutes(-10), deadlineAt: minutes(5), redirectCount: 1 });
+        await f.reconciliationCase({ intentId: id, reason: "unknown" });
+        expect(await stateOf(userId, id)).toMatchObject({ state: "under_review", canContinue: false });
+      });
     });
 
     it("does not list an open intent past its deadline, nor failed, cancelled, expired or settled ones", async () => {
@@ -123,7 +158,7 @@ dbSuite("wallet reads", () => {
       const userId = await f.user();
       const id = await f.intent({ userId, status: "expired", amountToman: 300_000, createdAt: minutes(-60), deadlineAt: minutes(-30) });
       await f.reconciliationCase({ intentId: id, reason, amountToman: 300_000 });
-      expect((await wallet(userId)).pendingTopups).toEqual([{ id, amountToman: 300_000, state: "under_review", deadlineAt: minutes(-30).toISOString() }]);
+      expect((await wallet(userId)).pendingTopups).toEqual([{ id, amountToman: 300_000, state: "under_review", deadlineAt: minutes(-30).toISOString(), canContinue: false }]);
     });
 
     it("shows under review rather than waiting for an open intent whose outcome is unknown", async () => {

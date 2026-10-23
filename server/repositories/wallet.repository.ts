@@ -1,7 +1,8 @@
-import { and, desc, eq, exists, gt, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gt, inArray, isNotNull, notInArray, or, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
 import {
   orders,
+  paymentAttempts,
   paymentIntents,
   paymentReconciliationCases,
   walletAccounts,
@@ -33,6 +34,9 @@ export interface PendingTopupRow {
   amountToman: number;
   deadlineAt: Date;
   underReview: boolean;
+  redirectCount: number;
+  /** The current attempt's single verification is taken and its payment has not definitively failed. */
+  verifying: boolean;
 }
 
 // Few rows can qualify (three open top-ups at most plus those under review); the bound is a guard.
@@ -53,12 +57,25 @@ export async function pendingTopups(db: Executor, userId: string, now: Date): Pr
         inArray(paymentReconciliationCases.reason, [...UNDER_REVIEW_REASONS]),
       ),
     );
+  const verifying = db
+    .select({ one: sql`1` })
+    .from(paymentAttempts)
+    .where(
+      and(
+        eq(paymentAttempts.intentId, paymentIntents.id),
+        eq(paymentAttempts.isCurrent, true),
+        isNotNull(paymentAttempts.verificationStartedAt),
+        notInArray(paymentAttempts.status, ["failed", "cancelled"]),
+      ),
+    );
   const rows = await db
     .select({
       id: paymentIntents.id,
       amountToman: paymentIntents.amountToman,
       deadlineAt: paymentIntents.deadlineAt,
       underReview: sql<boolean>`${exists(openCase)}`,
+      redirectCount: paymentIntents.redirectCount,
+      verifying: sql<boolean>`${exists(verifying)}`,
     })
     .from(paymentIntents)
     .where(

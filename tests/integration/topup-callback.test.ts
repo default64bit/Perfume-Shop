@@ -441,7 +441,7 @@ dbSuite("top-up callback and settlement", () => {
       expect(await totalLedgerEntries()).toBe(0);
       expect(await fx.q("SELECT 1 FROM wallet_accounts")).toEqual([]);
       expect((await intentRow(id)).status).not.toBe("settled");
-      expect((await result(userId, id)).outcome).toBe("under_review");
+      expect((await result(userId, id)).outcome).toBe("late");
       await returnFromGateway(authority);
       expect(verifyCalls).toHaveLength(1);
       expect(await cases(id)).toHaveLength(1);
