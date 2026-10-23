@@ -21,3 +21,7 @@ key from this list when it is approved.
 ## Profile shell (profile slice 3)
 
 - every key under `profile` (`nav.label`, `sections.*`, `helper.*`, `error.*`, `loading`)
+
+## Shell links (profile slice 4)
+
+- `nav.addresses`

@@ -2,22 +2,12 @@
 import {
   IconHeart,
   IconLogout,
+  IconMapPin,
   IconPackage,
   IconShieldLock,
   IconUser,
   IconWallet,
 } from "@tabler/icons-vue";
-import { toast } from "vue-sonner";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -26,14 +16,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { isPrivateUserOrAdminPath } from "~~/shared/utils/nav";
 
 const props = defineProps<{ givenName: string | null; isAdmin: boolean }>();
 
 const { t } = useI18n();
-const route = useRoute();
 const routes = useShopRoutes();
-const signOut = useSignOut();
 const menuOpen = useHeaderOverlay("avatar");
 const confirmOpen = ref(false);
 
@@ -42,19 +29,6 @@ const ITEM =
   "min-h-11 gap-3 rounded-[calc(var(--radius-shop-panel)-0.5rem)] px-3 text-[15px] [&_svg]:size-5";
 
 const initial = computed(() => props.givenName?.trim().charAt(0) || null);
-
-async function onSignOut() {
-  confirmOpen.value = false;
-  try {
-    await signOut.mutateAsync();
-  } catch {
-    toast.error(t("auth.signOutFailed"));
-    return;
-  }
-  toast.success(t("auth.signedOut"));
-  // Stay on the page unless it is a private user route or the admin panel.
-  if (isPrivateUserOrAdminPath(route.path)) await navigateTo(routes.home());
-}
 </script>
 
 <template>
@@ -85,6 +59,11 @@ async function onSignOut() {
       <DropdownMenuItem as-child :class="ITEM">
         <NuxtLink :to="routes.profile()">
           <IconUser aria-hidden="true" />{{ t("nav.profile") }}
+        </NuxtLink>
+      </DropdownMenuItem>
+      <DropdownMenuItem as-child :class="ITEM">
+        <NuxtLink :to="routes.addresses()">
+          <IconMapPin aria-hidden="true" />{{ t("nav.addresses") }}
         </NuxtLink>
       </DropdownMenuItem>
       <DropdownMenuItem as-child :class="ITEM">
@@ -119,27 +98,5 @@ async function onSignOut() {
     </DropdownMenuContent>
   </DropdownMenu>
 
-  <AlertDialog v-model:open="confirmOpen">
-    <AlertDialogContent
-      class="rounded-shop-panel bg-shop-popover text-shop-ink border-shop-line shadow-shop-xl border"
-    >
-      <AlertDialogHeader>
-        <AlertDialogTitle>{{ t("auth.signOutTitle") }}</AlertDialogTitle>
-        <AlertDialogDescription>
-          {{ t("auth.signOutBody") }}
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-      <AlertDialogFooter>
-        <AlertDialogCancel class="rounded-shop-pill">
-          {{ t("auth.cancel") }}
-        </AlertDialogCancel>
-        <AlertDialogAction
-          class="bg-shop-destructive text-shop-inverse-ink rounded-shop-pill hover:bg-shop-destructive hover:opacity-90"
-          @click="onSignOut"
-        >
-          {{ t("nav.signOut") }}
-        </AlertDialogAction>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
+  <SignOutConfirm v-model:open="confirmOpen" />
 </template>

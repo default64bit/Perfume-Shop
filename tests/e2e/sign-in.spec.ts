@@ -155,7 +155,9 @@ test("sign in, open the avatar menu from the keyboard, then sign out without a r
   await page.keyboard.press("Enter");
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("menuitem")).toHaveCount(5);
+  // Profile, Addresses, Orders, Wallet, Favorites, Sign out
+  await expect(menu.getByRole("menuitem")).toHaveCount(6);
+  await expect(menu.getByRole("menuitem", { name: "Addresses" })).toHaveAttribute("href", "/en/profile/addresses");
   await expect(menu.getByText(/Admin panel/)).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
@@ -184,6 +186,37 @@ test("sign in, open the avatar menu from the keyboard, then sign out without a r
   // the session is really gone
   const session = await page.evaluate(() => fetch("/api/v1/auth/session").then((r) => r.json()));
   expect(session).toEqual({ loggedIn: false });
+});
+
+test("on a phone the footer is the way to sign out: Cancel keeps the session, confirming ends it", async ({ page }) => {
+  await openDialog(page, "/en", true);
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("input[type=tel]").fill(PHONE_INPUT);
+  await dialog.locator("input[type=tel]").press("Enter");
+  await expect(dialog.locator('[data-slot="otp-box"]')).toHaveCount(5);
+  await dialog.getByRole("button", { name: /Continue|ادامه/ }).click();
+  await expect(page.locator('[data-slot="mobile-tab-bar"] a[href$="/profile"]')).toBeVisible();
+  // there is no avatar menu below lg
+  await expect(page.getByRole("button", { name: /Account menu/ })).toHaveCount(0);
+
+  const account = page.locator('[data-slot="site-footer"] nav[aria-label="Account"]');
+  await expect(account.locator("li")).toHaveText(["Profile", "Orders", "Wallet", "Sign out"]);
+  const signOut = account.getByRole("button", { name: "Sign out" });
+  await signOut.scrollIntoViewIfNeeded();
+  await signOut.click();
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm.getByText("Sign out?")).toBeVisible();
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(signOut).toBeFocused();
+  expect(await page.evaluate(() => fetch("/api/v1/auth/session").then((r) => r.json()))).toMatchObject({ loggedIn: true });
+
+  await signOut.click();
+  await confirm.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: /signed out/i })).toBeVisible();
+  await expect(page.locator('[data-slot="mobile-tab-bar"] button').last()).toBeVisible();
+  expect(await page.evaluate(() => fetch("/api/v1/auth/session").then((r) => r.json()))).toEqual({ loggedIn: false });
+  await expect(account.getByRole("button", { name: "Sign in" })).toBeVisible();
 });
 
 test("the menu mirrors in RTL and still opens", async ({ page }) => {

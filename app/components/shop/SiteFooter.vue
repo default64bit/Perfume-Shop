@@ -7,6 +7,7 @@ const routes = useShopRoutes();
 const dialog = useSignInDialog();
 const siteInfo = useSiteInfo();
 const contactOpen = ref(false);
+const signOutOpen = ref(false);
 
 const visibility = siteInfo.visibility;
 const loading = siteInfo.isLoading;
@@ -64,6 +65,8 @@ const linkClass = "hover:text-shop-ink underline-offset-4 hover:underline";
                 <li><NuxtLink :to="routes.profile()" :class="linkClass">{{ t("nav.profile") }}</NuxtLink></li>
                 <li><NuxtLink :to="routes.orders()" :class="linkClass">{{ t("nav.orders") }}</NuxtLink></li>
                 <li><NuxtLink :to="routes.wallet()" :class="linkClass">{{ t("nav.wallet") }}</NuxtLink></li>
+                <!-- The only Sign out on phones (their top bar has no avatar menu); same confirmation as the avatar menu. -->
+                <li><button type="button" data-slot="footer-sign-out" :class="[linkClass, 'text-start']" @click="signOutOpen = true">{{ t("nav.signOut") }}</button></li>
               </ul>
             </template>
           </AuthState>
@@ -82,6 +85,7 @@ const linkClass = "hover:text-shop-ink underline-offset-4 hover:underline";
         </div>
       </div>
     </div>
+    <SignOutConfirm v-model:open="signOutOpen" />
     <FooterContactDialog v-model:open="contactOpen" :info="siteInfo.info.value" />
   </footer>
 </template>
