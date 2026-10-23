@@ -116,6 +116,7 @@ The schema lives in `server/database/schema/` (one module per feature, re-export
 - Store each review submission as a history-preserving row with ranking (1-5), text/comment, moderation state (`pending`, `verified`, `rejected`, `hidden`), moderation reason, `verified_at`, and created/updated/moderated timestamps. Enforce at most one currently active `pending`/`verified` review per user/perfume with a PostgreSQL partial unique index. Rejected and hidden rows remain in history but do not block resubmission; do not use an unconditional unique `(user_id, perfume_id)` constraint.
 - Any signed-in user may review. Buyer badge is derived from trusted paid-order history with a matching perfume and not-fully-refunded order; it must not be a client-editable flag.
 - Hidden/removed reviews remain stored for moderation/audit and no longer contribute to the public list/average ranking.
+- The row keeps only the latest moderation (`moderation_reason`, `moderated_by`, `moderated_at`, plus `verified_at`); the moderation history is the append-only audit log (`review.verify|reject|hide`). Transitions are `pending` → `verified`, `pending` → `rejected`, `verified` → `hidden`; rejected and hidden are final. Admin queue indexes: `reviews_moderation_queue_idx` (pending, `created_at`), `reviews_verified_admin_idx` on `(verified_at DESC, id DESC) WHERE status = 'verified'`, and `reviews_moderated_admin_idx` on `(status, moderated_at DESC, id DESC) WHERE status IN ('rejected','hidden')` (`.specs/admin-reviews/spec.md`).
 
 ## Orders and checkout snapshots
 
@@ -162,7 +163,7 @@ The schema lives in `server/database/schema/` (one module per feature, re-export
 - Posted balance is derived from ledger entries (a cached balance may be used only if updated atomically and verifiable against the ledger). Active holds are separate records and do not change posted balance.
 - Available-to-spend = posted balance − active holds. It must never be negative. Each order may hold its wallet contribution at most once; further redirects reuse the same hold. A pending order's hold is consumed on timely successful settlement; it is released atomically on shopper cancellation or expiry even when the provider result is unknown. Reconciliation does not extend a hold beyond the order's pending lifecycle.
 - Wallet refunds create one credit ledger entry; the entry and order transition to `refunded` commit atomically.
-- Admin adjustments create a compensating immutable entry with mandatory reason, actor, timestamp, and audit event. They cannot edit ledger history or consume held funds.
+- Admin adjustments create a compensating immutable entry with mandatory reason, actor, timestamp, and audit event. They cannot edit ledger history or consume held funds. The idempotency key is `adjustment:<requestId>` (client-generated per dialog); the entry is written by the shared generic ledger writer under the wallet row lock, which top-up settlement and the future hold writer also take (`.specs/admin-wallets/spec.md`). The admin Wallets list orders by `wallet_accounts_updated_idx` on `(updated_at DESC, id DESC)`.
 
 ## Discounts
 

@@ -70,6 +70,10 @@ _Avoid_: out of stock
 A logged-in user's ranking and text about one perfume. It stays hidden until an admin user verifies it.
 _Avoid_: rating, comment, testimonial
 
+**Moderation queue**:
+The pending reviews waiting for an admin to verify or reject them, oldest first. Verifying, rejecting and hiding are the only moderation decisions; rejected and hidden reviews are final.
+_Avoid_: inbox, review backlog
+
 **Ranking**:
 A whole number from 1 to 5 on a review.
 _Avoid_: score, stars, rating
@@ -91,6 +95,10 @@ _Avoid_: credit, account balance
 **Wallet transaction**:
 A recorded increase or decrease of a wallet, with a direction and a reason.
 _Avoid_: split payment, partial payment
+
+**Wallet adjustment**:
+A wallet transaction an authorized admin posts by hand to add to or deduct from a wallet, always with a reason the shopper can read. It never changes an earlier transaction, never sets a balance directly, and never spends held funds.
+_Avoid_: balance edit, manual top-up, correction
 
 **Payment**:
 The settlement of an order's full payable amount in one moment. It may use the wallet, the active provider adapter (Zarinpal in v1), or both together. Provider outcomes are normalized by the internal payment-provider contract; only verified, matched success settles an order.

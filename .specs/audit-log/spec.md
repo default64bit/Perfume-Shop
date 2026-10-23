@@ -14,7 +14,7 @@ Provide an append-only, privacy-aware application audit trail for administrative
 
 Every administrative mutation MUST create an audit event in the same transaction as the mutation where practical. When the main mutation and audit write cannot share one transaction, the implementation MUST define a durable fail-safe that prevents silently unaudited high-risk actions. Audit events include actor account ID, action/permission key, affected entity type and ID, timestamp (stored in UTC), outcome, safe changed-field summary, mandatory reason where specified, and request/correlation ID where available.
 
-Audit at minimum: product/catalog changes (including brand/scent-note/occasion deletion, which only succeeds while unreferenced); pricing and availability changes; publication/archive actions; order fulfillment and cancellation decisions, including the pre-shipment delivery destination/contact correction defined in `.specs/orders/spec.md`; refund approval/completion; wallet adjustments; discount changes/redemptions where administratively changed; role/permission changes; account disable/promote/demote; shop setting changes; and changes to FAQ entries/order, About and policy content, and public contact/social settings. The homepage product slider is automatic in V1, so it has no admin selection/order mutation to audit.
+Audit at minimum: product/catalog changes (including brand/scent-note/occasion deletion, which only succeeds while unreferenced); pricing and availability changes; publication/archive actions; order fulfillment and cancellation decisions, including the pre-shipment delivery destination/contact correction defined in `.specs/orders/spec.md`; refund approval/completion; wallet adjustments; discount changes/redemptions where administratively changed; review moderation (`review.verify`, `review.reject`, `review.hide`, with the reason; these events are the review's moderation history, see `.specs/admin-reviews/spec.md`); role/permission changes; account disable/promote/demote; shop setting changes; and changes to FAQ entries/order, About and policy content, and public contact/social settings. The homepage product slider is automatic in V1, so it has no admin selection/order mutation to audit.
 
 ### Requirement: Audit sensitive reads
 
@@ -30,7 +30,7 @@ Audit events, general application logs, error telemetry, and notification outbox
 
 ### Requirement: Audit wallet adjustments
 
-Every wallet adjustment MUST include a mandatory reason and record the signed integer-Toman amount, acting admin, target wallet/user, timestamp, outcome, and transaction/ledger reference. The audit event does not replace the immutable wallet ledger entry.
+Every wallet adjustment MUST include a mandatory reason and record the signed integer-Toman amount, acting admin, target wallet/user, timestamp, outcome, and transaction/ledger reference. The audit event does not replace the immutable wallet ledger entry. The action is `wallet.adjust` with the reason in the event's reason column and a summary of user, signed amount, balance before and after, and ledger entry id (`.specs/admin-wallets/spec.md`).
 
 ### Requirement: Failed attempts are recorded safely
 

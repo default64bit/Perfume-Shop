@@ -66,7 +66,7 @@ A logged-in user MUST NOT have more than one pending or verified review for the 
 
 ### Requirement: An admin verifies each review
 
-Review statuses are `pending`, `verified`, `rejected`, and `hidden`. A review MUST stay hidden until an admin verifies it. An admin who has the `moderate-reviews` permission MUST be able to verify a pending review or reject it. Verifying MUST show the review and include it in the average ranking. Rejecting MUST keep the review hidden and require a recorded reason. An admin with `moderate-reviews` MUST also be able to hide a previously verified review when moderation requires it; hiding requires a reason, removes the review from public lists and the rating average, and preserves the review and moderation history for audit/history. A hidden review is not publicly visible, does not contribute to the average, and does not block its author from submitting a new review for the same perfume. Only one active `pending` or `verified` review per user/perfume may exist at a time; rejected and hidden records remain in history and do not block a new submission. Shoppers MUST NOT be able to edit or delete pending or verified reviews. An admin without `moderate-reviews` MUST NOT verify, reject, or hide reviews. The author of a pending review MUST see that it is waiting for verification, and MUST NOT be offered a second submission for that perfume while it is pending. The `moderate-reviews` permission follows the seeded-permission rules in the admin-accounts spec, including membership in the super role.
+Review statuses are `pending`, `verified`, `rejected`, and `hidden`. A review MUST stay hidden until an admin verifies it. An admin who has the `moderate-reviews` permission MUST be able to verify a pending review or reject it. Verifying MUST show the review and include it in the average ranking. Rejecting MUST keep the review hidden and require a recorded reason. An admin with `moderate-reviews` MUST also be able to hide a previously verified review when moderation requires it; hiding requires a reason, removes the review from public lists and the rating average, and preserves the review. The review row keeps only its latest moderation (status, reason, moderator and time); the moderation history is the append-only audit log, which records every verify, reject and hide with its actor, time and reason. The only transitions are `pending` → `verified`, `pending` → `rejected` and `verified` → `hidden`; `rejected` and `hidden` are final (no restore or re-verify). Reasons are internal and never shown to the author. An admin MUST NOT moderate a review they wrote. The admin surface, the reason rules and the API are specified in `.specs/admin-reviews/spec.md`. A hidden review is not publicly visible, does not contribute to the average, and does not block its author from submitting a new review for the same perfume. Only one active `pending` or `verified` review per user/perfume may exist at a time; rejected and hidden records remain in history and do not block a new submission. Shoppers MUST NOT be able to edit or delete pending or verified reviews. An admin without `moderate-reviews` MUST NOT verify, reject, or hide reviews. The author of a pending review MUST see that it is waiting for verification, and MUST NOT be offered a second submission for that perfume while it is pending. The `moderate-reviews` permission follows the seeded-permission rules in the admin-accounts spec, including membership in the super role.
 
 #### Scenario: Admin verifies a review
 
@@ -129,7 +129,12 @@ Disabling a user's or admin's account affects sign-in and new actions only. It M
 #### Scenario: Admin hides a verified review
 
 - **WHEN** an admin with `moderate-reviews` hides a verified review and records a reason
-- **THEN** the review remains stored for history, is removed from public results and the average, and the moderation action is audited
+- **THEN** the review remains stored for history, is removed from public results and the average, and the moderation action is audited with its reason
+
+#### Scenario: A hidden review cannot be restored
+
+- **WHEN** an admin tries to verify or unhide a hidden or rejected review
+- **THEN** the request is refused and the review keeps its status; the author may submit a new review instead
 
 #### Scenario: Shopper tries to edit or delete a review
 

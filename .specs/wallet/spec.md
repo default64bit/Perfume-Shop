@@ -127,6 +127,8 @@ An idempotent `expireDueIntents()` service MUST move an `open` intent past its d
 
 An admin MUST NOT directly overwrite a wallet balance. An admin with a dedicated wallet-adjustment permission MAY create an immutable positive or negative adjustment only with a mandatory reason. Each adjustment MUST record the admin identity, timestamp, signed amount, reason, and resulting posted balance or equivalent auditable ledger context. Adjustments MUST create ledger entries and MUST be audit logged. An adjustment MUST NOT reduce available-to-spend below zero or consume funds represented by active holds. Admin adjustment MUST NOT bypass order-payment settlement rules.
 
+The dedicated permission is `adjust-wallets`. The reason is shown to the shopper under "Shop adjustment" (never the admin's identity), so it is written for the customer: 5 to 200 characters. Each adjustment is 1 to 100,000,000 Toman in one direction, is posted once per client `requestId` (idempotency key `adjustment:<requestId>`), takes the same wallet row lock as top-up settlement and holds, creates the wallet row lazily for a first credit, and is refused on the admin's own wallet. No notification is sent. The admin Wallets pages (list, detail, history with the adjusting admin's name, and the adjustment dialog) and their API are specified in `.specs/admin-wallets/spec.md`.
+
 #### Scenario: Permitted adjustment is recorded
 
 - **WHEN** an authorized admin submits an adjustment with a valid amount and reason

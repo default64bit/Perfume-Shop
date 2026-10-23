@@ -351,7 +351,7 @@ The top-bar breadcrumb MUST default to `Group › Item` from the nav config (the
 
 ### Requirement: Navigation is a typed config filtered by permission and availability
 
-`app/components/admin/admin-nav.ts` (or equivalent path decided at implementation, one file) MUST export a typed list that pre-declares every admin destination with: `group`, `order`, `labelKey`, tabler `icon`, `routeName`, `permission: PermissionKey | null`. `permission` is the one existing key that lets an admin enter the page (null only for the Dashboard). No permission is added by this spec: only eight resources have a `view-*` key in the seeded catalog, so most entries use their `manage-*`/`review-*` key.
+`app/components/admin/admin-nav.ts` (or equivalent path decided at implementation, one file) MUST export a typed list that pre-declares every admin destination with: `group`, `order`, `labelKey`, tabler `icon`, `routeName`, `permission: PermissionKey | null`, and an optional `countKey` (see "Nav items may show a queue count"). `permission` is the one existing key that lets an admin enter the page (null only for the Dashboard). No permission is added by this spec: only eight resources have a `view-*` key in the seeded catalog, so most entries use their `manage-*`/`review-*` key.
 
 | Group | Item | `permission` |
 |---|---|---|
@@ -421,6 +421,37 @@ Groups with no visible item MUST NOT render (no empty headings). Every declared 
 
 - **WHEN** an admin is on the Roles page
 - **THEN** the "Roles" item has `aria-current="page"` and the breadcrumb shows "People › Roles"
+
+### Requirement: Nav items may show a queue count
+
+A nav item MAY declare an optional `countKey` (a member of a typed `AdminNavCountKey` union in `shared/`). The sidebar MUST render the shadcn `SidebarMenuBadge` for an item whose count is above zero: the number in the active locale's digits, capped at "99+", hidden while the sidebar is collapsed to icons (the shadcn default; no custom dot), and exposed to screen readers as part of the item's accessible name (for example "Reviews, 12 waiting for verification"). A count of zero, a missing key or a failed request shows no badge and never blocks the menu.
+
+Counts come from one endpoint, `GET /api/v1/admin/nav-counts`, never from the shared session read (`GET /api/v1/auth/session` also serves the storefront). It returns an object of the counts the actor may see; each key is computed and included only when the actor holds that queue's permission. The handler uses `requireAnyPermission` over the permissions that own a count (so an admin with none gets 403), and the client calls it only while at least one visible nav item has a `countKey`. It is `private, no-store` and Zod-validated. The client keeps it in one Vue Query query: fetched when the admin layout mounts, refetched on window focus and on admin navigation when older than 30 seconds, and invalidated by the feature mutations that change a count. It never polls.
+
+Registered counts:
+
+| `countKey` | Item | Permission | Meaning | Spec |
+|---|---|---|---|---|
+| `pendingReviews` | Reviews | `moderate-reviews` | reviews in `pending` | `.specs/admin-reviews/spec.md` |
+
+Adding a queue later needs one union member, one endpoint field computed under its permission, and its item's `countKey`. The Dashboard does not show counts (see "Placeholder Dashboard"); queue highlights on the Dashboard are deferred to a future Dashboard effort (`.specs/decision-log.md`).
+
+#### Scenario: Badge capped and localized
+
+- **GIVEN** 120 pending reviews and an admin with `moderate-reviews` on `/admin`
+- **WHEN** the menu renders
+- **THEN** the Reviews item shows "۹۹+" in `fa` and "99+" in `en`
+
+#### Scenario: Count without its permission
+
+- **GIVEN** an admin who holds none of the permissions that own a count (today: no `moderate-reviews`)
+- **WHEN** they load the panel
+- **THEN** the menu shows no Reviews item and makes no nav-counts request, and a direct request answers 403
+
+#### Scenario: Count request fails
+
+- **WHEN** `GET /api/v1/admin/nav-counts` fails
+- **THEN** no badge shows, the menu works normally, and no error is shown
 
 ### Requirement: Placeholder pages for every declared destination
 
