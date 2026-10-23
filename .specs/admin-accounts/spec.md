@@ -46,7 +46,7 @@ Permissions MUST be seeded into the permissions table at startup. The admin pane
 
 ### Requirement: Roles can be created, edited, and deleted
 
-An admin who has the corresponding permission MUST be able to create a role, assign permissions to it, edit it, and delete it. Deleting or editing the super role MUST still obey the super-role rules: it cannot be deleted, and its permission set cannot be reduced. Deleting a role MUST NOT leave an admin with no roles. Assigning the `super` role to an account is more restricted than ordinary role assignment: the acting admin MUST already hold the `super` role as well as pass the normal `manage-roles` and account-promotion checks. Possessing `manage-roles` through a custom role alone MUST NOT permit assigning `super`.
+An admin who has the corresponding permission MUST be able to create a role, assign permissions to it, edit it, and delete it. Deleting or editing the super role MUST still obey the super-role rules: it cannot be deleted, renamed, or have its permission set reduced, enforced in the service and by a database trigger. Deleting a role MUST NOT leave an admin with no roles; v1 enforces this strictly by refusing to delete a role while **any** account holds it. A role's permissions MUST satisfy the permission prerequisite map in `.specs/admin-roles/spec.md`. The admin surfaces are specified in `.specs/admin-roles/spec.md` and `.specs/admin-users/spec.md`. Assigning the `super` role to an account is more restricted than ordinary role assignment: the acting admin MUST already hold the `super` role as well as pass the normal `manage-roles` and account-promotion checks. Possessing `manage-roles` through a custom role alone MUST NOT permit assigning `super`.
 
 #### Scenario: Permitted admin creates a role
 
@@ -67,6 +67,11 @@ An admin who has the corresponding permission MUST be able to create a role, ass
 
 - **WHEN** deleting a role would leave an admin with no roles
 - **THEN** the delete is rejected and that admin still has at least one role
+
+#### Scenario: Role still has members
+
+- **WHEN** an admin deletes a role that any account still holds, even if every holder has another role
+- **THEN** the delete is rejected with `in_use` and the member count
 
 #### Scenario: A custom-role admin attempts to grant super
 
@@ -231,6 +236,31 @@ A normal user MUST be disableable by an admin who has the corresponding permissi
 
 - **WHEN** an admin with the corresponding permission disables a normal user
 - **THEN** that user can no longer sign in
+
+### Requirement: A disabled account can be re-enabled
+
+An admin with `disable-users` MUST be able to re-enable a disabled account with a recorded reason. Re-enabling sets the status to `active`, restores no session (the person signs in again), keeps any admin Telegram binding invalidated until it is verified again, and keeps the account's roles, so a re-enabled admin is an admin again. It is audited as `user.enable`.
+
+#### Scenario: Disabled admin is re-enabled
+
+- **GIVEN** a disabled admin who still holds a role
+- **WHEN** an authorized admin re-enables the account
+- **THEN** the person can sign in again and regains admin access through the kept role
+
+### Requirement: Account actions are never on oneself and super is protected
+
+An admin MUST NOT disable, re-enable, promote, demote or change the roles of their **own** account (`own_account`). Disabling, re-enabling, demoting or changing the roles of an account that holds the `super` role MUST require the acting admin to hold `super` as well (`super_required`), the same rule as granting `super`. The default admin's `super` membership MUST NOT be removed, so at least one super admin always exists. A disabled account MUST NOT be promoted; a disabled admin MAY be demoted. An admin with `manage-roles` MAY assign another admin any role other than `super`, even one with permissions the actor does not hold; such assignments are audited. Removing an admin's last role is not a role edit: it MUST go through demotion.
+
+#### Scenario: Custom-role admin acts on a super admin
+
+- **GIVEN** an acting admin who does not hold `super`
+- **WHEN** they disable, demote or change the roles of an account that holds `super`
+- **THEN** the request is denied and nothing changes
+
+#### Scenario: Admin edits their own roles
+
+- **WHEN** an admin with `manage-roles` changes the roles of their own account
+- **THEN** the request is denied, which also prevents self-escalation
 
 ### Requirement: Account records are retained; disabling is the only account deactivation action
 

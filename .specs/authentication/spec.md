@@ -242,6 +242,12 @@ The policy applied is decided by the account's **current** state: whenever the u
 - **WHEN** the account is granted a role and the session was idle for 31 minutes
 - **THEN** the next request finds the session expired under the admin policy
 
+#### Scenario: Admin is demoted while signed in
+
+- **GIVEN** an admin with an active session
+- **WHEN** another admin demotes the account through the demotion workflow (`.specs/admin-users/spec.md`)
+- **THEN** every session of the account is revoked, the next request answers 401 `unauthenticated`, and after signing in again the person is a shopper; a role edit that leaves at least one role revokes nothing and applies on the next request
+
 #### Scenario: Activity writes are throttled
 
 - **WHEN** a session makes ten valid authenticated requests within one minute

@@ -54,6 +54,7 @@ The schema lives in `server/database/schema/` (one module per feature, re-export
 - `id`, canonical `phone_e164` (unique), `phone_verified_at`, optional `given_name`/`family_name`, account status (`active` or `disabled`; account deletion is out of scope for v1), created/updated timestamps.
 - Public OTP request responses never reveal account existence.
 - Phone is unique by canonical E.164-normalized value; normalized variants cannot create duplicate accounts.
+- An admin-created account has `phone_verified_at` null until the person's first sign-in. The admin Users list orders by `users_created_idx` on `(created_at DESC, id DESC)`; names have no index in v1 (`.specs/admin-users/spec.md`).
 
 ### OTP challenges/rate limits
 
@@ -69,6 +70,7 @@ The schema lives in `server/database/schema/` (one module per feature, re-export
 
 - Seeded roles and granular permission definitions use stable code-defined keys. Role-permission and user-role join tables have unique composite constraints.
 - `super` receives every seeded permission; the seed must not erase admin-managed role assignments. No account may be deleted in v1. The bootstrap super admin cannot be disabled or demoted through normal admin APIs. Only an actor who already holds `super`, and also passes normal account-promotion and `manage-roles` checks, may assign `super` to another account.
+- Role names are unique case-insensitively after trimming (`roles_name_normalized_unique` on `lower(btrim(name))`). A trigger refuses deleting the `is_super` role, renaming it, and deleting any `role_permissions` row of it; the seed only inserts, so it keeps working. `user_roles.role_id` is `ON DELETE RESTRICT`, and the service refuses deleting any role that still has members. The default admin's `super` membership cannot be removed. Authorization reads the actor's `isSuper` per request from `user_roles` joined to `roles.is_super` (`.specs/admin-roles/spec.md`, `.specs/admin-users/spec.md`).
 
 ## Catalog and media
 
@@ -172,6 +174,7 @@ The schema lives in `server/database/schema/` (one module per feature, re-export
 - Codes have normalized/case-insensitive unique code, 1–99 integer percentage, start/end, active flag, optional pre-discount merchandise minimum, optional global maximum redemptions and timestamps. Pending order reservations and immutable order discount snapshots remain valid if the code is later edited, disabled, or reaches the end of its validity window; such changes govern new quotes/orders only.
 - Redemptions/reservations use unique constraints on `(discount_code_id, user_id)` for the one-successful-use rule and one active reservation per relevant order/code. Global capacity and per-user eligibility are reserved atomically when a pending order is created.
 - Discount is applied only to merchandise subtotal, excludes delivery/gift wrap, floors to whole Toman, and cannot stack. Successful payment consumes redemption permanently even after later refund. An unconsumed reservation is released atomically when the pending order is cancelled or expires, regardless of an unresolved provider result; reconciliation is separate from redemption reservation lifecycle.
+- Admin management (`.specs/admin-discounts/spec.md`): a code with any reservation row is "used"; its code text and percentage are then locked, its limit cannot go below `used_count`, and it cannot be deleted (a never-used code can). An index on `discount_reservations (discount_code_id, status)` backs the usage counts.
 
 ## Content and settings
 

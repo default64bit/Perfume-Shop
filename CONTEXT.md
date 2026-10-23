@@ -13,8 +13,16 @@ A person with a session. An admin user is a logged-in user.
 _Avoid_: shopper, customer, normal user, buyer
 
 **Admin user**:
-A logged-in user who can open the admin panel.
+A logged-in user who can open the admin panel: an enabled account holding at least one role. In the admin Users list, an account holding no role is labelled "Shopper" (a UI label only, by owner decision for map #191; in prose keep "logged-in user").
 _Avoid_: staff
+
+**Super admin**:
+An admin user holding the super role, which always has every permission and can never be renamed, reduced or deleted. Only a super admin may grant or remove the super role or act on another super admin's account. The default admin is always a super admin.
+_Avoid_: owner, root
+
+**Permission prerequisite**:
+A permission another permission cannot be held without (for example "Edit products" needs "View products"). Distinct from a setup-checklist **Prerequisite**.
+_Avoid_: permission dependency, implied permission
 
 ## Catalog
 

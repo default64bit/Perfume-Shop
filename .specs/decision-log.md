@@ -787,3 +787,54 @@ Specs: `.specs/admin-reviews/spec.md`, `.specs/admin-wallets/spec.md`; amended `
 - **Detail:** a page `/admin/wallets/[userId]` keyed by user (works without a wallet row): header with the three balances and an Adjust balance button (`adjust-wallets`); active holds; read-only pending payments showing **all** open cases (more than the shopper sees), with a link to Payment reconciliation for `view-payment-reconciliation`; history gated by `view-wallet-transactions` (otherwise a muted note), with Balance after and the adjusting admin's name, 20 per page with Previous/Next (offset, not the shopper's keyset). Reads write nothing (no wallet row, no `expireDueIntents()`) and are not audited.
 - **Adjustment:** direction plus a positive amount of 1 to 100,000,000 Toman (deductions capped by Spendable); a customer-visible reason of 5 to 200 characters; a confirm step with balances before and after; one transaction under the wallet row lock through a new generic ledger writer, creating the wallet row only for a credit; `422 insufficient_funds`; `adjustment:<requestId>` idempotency (replay returns the original, different values `409 idempotency_conflict`); self-adjustment forbidden (`403 own_wallet`); disabled users may be adjusted; audit `wallet.adjust`; no shopper notification in v1.
 - **Inferred, not separately confirmed:** the nav-counts handler uses `requireAnyPermission` over the permissions that own a count (an admin with none gets 403) and the client calls it only while a counted item is visible; no database CHECK is added for moderator fields on moderated reviews (the factory is fixed instead); Persian copy for `admin.reviews.*` and `admin.wallets.*` is drafted and unapproved.
+
+### Admin Discounts, Users and Roles: scope (wayfinder map "admin Discounts, Users and Roles pages", GitHub #191; confirmed by the owner 2026-10-24)
+
+Specs: `.specs/admin-discounts/spec.md`, `.specs/admin-roles/spec.md`, `.specs/admin-users/spec.md`; amended `discounts`, `admin-accounts`, `authentication`, `audit-log`, `docs/architecture/data-model.md` and `CONTEXT.md`; build plan `.specs/admin-discounts-users-roles/plan.md`. Code facts: branch `research/admin-discounts-users-roles-readiness`; editor prototype: branch `prototype/role-permission-editor`.
+
+- **Destination:** specs and one build plan for the admin Discounts, Roles and Users pages; the build is a separate step.
+- **Not in this effort:** applying and redeeming codes at checkout (Checkout/Orders effort); account deletion and creating permissions (forbidden in v1); a user's order history and reviews tab; managing other admins' Telegram subscriptions; Dashboard queue highlights (deferred).
+
+### Admin Discounts (confirmed by the owner 2026-10-24)
+
+- **Status** derived in order: Disabled, Used up, Scheduled, Ended, Active (server time, shown in `Asia/Tehran`).
+- **List:** code, percentage, window (Jalali in `fa`), minimum, usage ("12 / 50", "3 pending"), status; newest first; code search and a Status filter; 20 rows, Previous/Next.
+- **Dialog:** code 3–32 characters (Latin letters, digits, `-`, `_`; unique case-insensitively), percentage 1–99, Tehran date and time for both window ends, optional minimum and redemption limit, Enabled.
+- **Used codes** (any reservation row): code text and percentage locked (`field_locked`); limit never below `used_count` (`limit_below_usage`); delete only when never used (`in_use` otherwise); disable confirm.
+- **Usage:** counts only (Paid, Pending, Remaining); no per-customer list.
+- **Wording fixed in the discounts spec:** the cap is the "redemption limit" counting pending and paid; both window ends are required.
+- **Concurrency and audit:** `expectedUpdatedAt`, row lock, `discount.*` events.
+
+### Admin Roles (confirmed by the owner 2026-10-24; editor chosen after trying the prototype)
+
+- **List and page:** super first then alphabetical; dedicated page with name, editor and read-only members; `view-roles` read-only, `manage-roles` to change.
+- **Names:** trimmed, 2–40 characters, unique case-insensitively (new index); the super role's name is fixed and shown as "Super admin" / «مدیر کل».
+- **Super protection:** in the service (`super_role_protected`) and by a database trigger.
+- **Delete:** refused while any account holds the role (stricter than the earlier "must not leave an admin with no roles"; admin-accounts amended).
+- **Editor: variant B** (group list with counts, switch rows per group, "Allow all in group", "Can't turn off: needed by", super and read-only locked, self-edit confirm).
+- **Permission prerequisite map** accepted as proposed (every rule within its group; prices and images need `edit-products`; refund destinations need `view-orders`), enforced by the editor and the server (`permission_prerequisites`).
+- **Effect:** role edits apply on the holder's next request without revocation. The actor gains `isSuper`.
+- **Labels:** fa and en labels and hints for all 37 keys and 8 groups are draft copy, unapproved.
+
+### Admin Users (confirmed by the owner 2026-10-24)
+
+- **List:** every account, Type/Status/Role filters, "You", default-admin badge, roles, last active ("Never signed in"); phone-exact or name search; newest first (new index).
+- **User page:** account card, access card, links to the wallet and to the Reviews queue by phone.
+- **Names only** are editable by `edit-users`; the phone stays owner-verified.
+- **Disable and re-enable** (`disable-users`): required internal reason; disable revokes sessions and invalidates the admin Telegram binding; re-enable restores no session, keeps roles and keeps Telegram invalidated. Re-enable fills a gap in admin-accounts.
+- **Create:** a shopper by phone (no SMS; `phone_in_use` links to the existing account), or an admin in one step for an actor holding `create-users`, `promote-admins` and `manage-roles` (new `requireAllPermissions`).
+- **Promote and edit roles:** at least one role (`last_role`); super only by a super actor; no promotion of disabled accounts.
+- **Demote:** required reason; removes every role, revokes every session (the next call is a 401, as the auth spec says) and invalidates Telegram.
+- **Rules:** never on oneself (`own_account`); super accounts need a super actor (`super_required`); the default admin's super membership is protected; roles above the actor's own permissions may be assigned, except super; no notification for any account action.
+
+### Admin Discounts, Users and Roles: conflicts and inferred details (not separately confirmed)
+
+- **Glossary conflict, recorded rather than silently resolved:** `CONTEXT.md` lists "shopper" and "normal user" under _Avoid_ for "Logged-in user", but the Users list needs a label for accounts without a role. The owner-confirmed Type filter uses "Shopper"/«خریدار»; it is recorded in the glossary as a UI-label exception (like "Products"). The owner may pick another label.
+- **Glossary collision avoided:** "Prerequisite" already names a setup-checklist item, so the roles concept is named "Permission prerequisite".
+- **Specs that already matched:** the notifications spec already invalidates a Telegram binding on disablement or demotion, and the authentication spec already says demotion revokes sessions; the code and one integration test disagree and are fixed by the build plan.
+- **Inferred:**
+  - enable/disable of a code in its current state is `409 invalid_transition`, and delete also sends `expectedUpdatedAt`;
+  - the super-role trigger also refuses renaming it;
+  - a catalog test requires every permission key to have a group, labels in both locales and a prerequisite decision;
+  - the role page's members list shows names and phones;
+  - the raw role-removal test is kept for raw role edits, and a new test covers demotion's 401.
