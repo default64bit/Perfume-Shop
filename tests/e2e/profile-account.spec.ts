@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/test";
 import { gotoHydrated } from "./support/page";
-import { openSignedIn, removeTestAccount } from "./support/profile-session";
+import { insertTestUser, openSignedIn, phoneInDatabase, removeTestAccount } from "./support/profile-session";
 
 // Profile slice 6: the Account page (names form, read-only phone). Needs the dev server with
 // NUXT_SMS_PROVIDER=mock; the spec signs in through the API and removes its own user.
@@ -11,8 +11,14 @@ const DESKTOP = { width: 1440, height: 900 };
 const PHONE_VIEW = { width: 390, height: 844 };
 
 test.describe.configure({ mode: "serial" });
-test.beforeEach(() => removeTestAccount(PHONE));
-test.afterAll(() => removeTestAccount(PHONE));
+// A phone change leaves the account under NEW_PHONE; HOLDER_PHONE is a second, registered account.
+const NEW_PHONE = "+989125550232";
+const HOLDER_PHONE = "+989125550233";
+const removeAll = async () => {
+  for (const phone of [PHONE, NEW_PHONE, HOLDER_PHONE]) await removeTestAccount(phone);
+};
+test.beforeEach(removeAll);
+test.afterAll(removeAll);
 
 const prefixOf = (locale: "fa" | "en") => (locale === "en" ? "/en" : "");
 const COPY = {
@@ -147,6 +153,94 @@ for (const locale of ["en", "fa"] as const) {
           document.documentElement.classList.add("dark");
         });
         expect((await axe(page)).violations.map((violation) => violation.id)).toEqual([]);
+      });
+    });
+  }
+
+  for (const [name, viewport] of [["1440 px", DESKTOP], ["390 px", PHONE_VIEW]] as const) {
+    test.describe(`Phone change at ${name} (${locale})`, () => {
+      test.beforeEach(async ({ page }) => {
+        await page.setViewportSize(viewport);
+      });
+      const change = (page: Page) => page.locator('button[data-slot="change-phone"]');
+      const dialog = (page: Page) => page.locator('[data-slot="responsive-dialog"]');
+      const newPhoneField = (page: Page) => dialog(page).locator('input[name="phone"]');
+
+      async function openChange(page: Page) {
+        await openAccount(page, locale);
+        await change(page).click();
+        await expect(dialog(page)).toBeVisible();
+        await expect(dialog(page)).toHaveAttribute("data-mode", viewport.width > 1023 ? "dialog" : "drawer");
+        await expect(newPhoneField(page)).toBeFocused();
+      }
+
+      test("changes the number with the mock SMS code, closes, shows the new number, thanks the person and returns focus to Change", async ({ page }) => {
+        await openChange(page);
+        // The account's own number is refused as soon as it is typed.
+        await newPhoneField(page).fill("0912 555 0231");
+        await expect(dialog(page).locator('[data-slot="text-field-error"]')).toBeVisible();
+        await expect(dialog(page).locator('button[data-slot="phone-change-send"]')).toBeDisabled();
+        await newPhoneField(page).fill("0912 555 0232");
+        await expect(dialog(page).locator('[data-slot="text-field-error"]')).toHaveCount(0);
+        await dialog(page).locator('button[data-slot="phone-change-send"]').click();
+        // Test mode fills the five boxes; nothing is submitted until the person confirms.
+        await expect(dialog(page).locator('[data-slot="otp-box"]')).toHaveCount(5);
+        await expect(dialog(page).locator('[data-slot="test-mode-notice"]')).toBeVisible();
+        expect(await phoneInDatabase([PHONE, NEW_PHONE])).toBe(PHONE);
+        await dialog(page).locator('button[data-slot="phone-change-verify"]').click();
+        await expect(dialog(page)).toHaveCount(0);
+        await expect(page.locator("[data-sonner-toast]").filter({ hasText: locale === "en" ? "Your phone number was changed." : "شمارهٔ تلفن شما تغییر کرد." })).toBeVisible();
+        await expect(field(page, "phone")).toHaveValue(locale === "en" ? "0912 555 0232" : "۰۹۱۲ ۵۵۵ ۰۲۳۲");
+        await expect(change(page)).toBeFocused();
+        expect(await phoneInDatabase([PHONE, NEW_PHONE])).toBe(NEW_PHONE);
+        // This session survives the change.
+        expect(await sessionOf(page)).toMatchObject({ loggedIn: true });
+      });
+
+      test("Escape closes the dialog without changing anything and the next opening starts again", async ({ page }) => {
+        await openChange(page);
+        await newPhoneField(page).fill("0912 555 0232");
+        await dialog(page).locator('button[data-slot="phone-change-send"]').click();
+        await expect(dialog(page).locator('[data-slot="otp-box"]')).toHaveCount(5);
+        await page.keyboard.press("Escape");
+        await expect(dialog(page)).toHaveCount(0);
+        await expect(change(page)).toBeFocused();
+        expect(await phoneInDatabase([PHONE, NEW_PHONE])).toBe(PHONE);
+        await expect(field(page, "phone")).toHaveValue(COPY[locale].digits);
+        await change(page).click();
+        await expect(newPhoneField(page)).toHaveValue("");
+      });
+
+      test("says a number is taken only after the right code, and changes nothing", async ({ page }) => {
+        await insertTestUser(HOLDER_PHONE);
+        await openChange(page);
+        await newPhoneField(page).fill("0912 555 0233");
+        await dialog(page).locator('button[data-slot="phone-change-send"]').click();
+        // Nothing was said before: the request step answered like for any other number.
+        await expect(dialog(page).locator('[data-slot="otp-box"]')).toHaveCount(5);
+        await expect(dialog(page).locator('[data-slot="phone-change-state"]')).toHaveCount(0);
+        await dialog(page).locator('button[data-slot="phone-change-verify"]').click();
+        await expect(dialog(page).locator('[data-slot="phone-change-state"]')).toHaveAttribute("data-state", "in_use");
+        expect(await phoneInDatabase([PHONE])).toBe(PHONE); // the account keeps its own number
+        await expect(dialog(page).locator('button[data-slot="phone-change-different"]')).toBeVisible();
+      });
+
+      test("has no axe violations in the steps of the dialog", async ({ page }) => {
+        await openChange(page);
+        const violations = async () => (await new AxeBuilder({ page }).include('[data-slot="responsive-dialog"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((violation) => violation.id);
+        expect(await violations()).toEqual([]);
+        await newPhoneField(page).fill("0912 555 0231");
+        await expect(dialog(page).locator('[data-slot="text-field-error"]')).toBeVisible();
+        expect(await violations()).toEqual([]);
+        await newPhoneField(page).fill("0912 555 0232");
+        await dialog(page).locator('button[data-slot="phone-change-send"]').click();
+        await expect(dialog(page).locator('[data-slot="otp-box"]')).toHaveCount(5);
+        expect(await violations()).toEqual([]);
+        await page.evaluate(() => {
+          localStorage.setItem("color-mode", "dark");
+          document.documentElement.classList.add("dark");
+        });
+        expect(await violations()).toEqual([]);
       });
     });
   }

@@ -13,7 +13,7 @@ export async function removeTestAccount(phone: string) {
   try {
     await client.query("DELETE FROM auth_sessions WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
     await client.query("DELETE FROM otp_send_events WHERE phone_e164 = $1 OR user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
-    await client.query("DELETE FROM otp_challenges WHERE phone_e164 = $1", [phone]);
+    await client.query("DELETE FROM otp_challenges WHERE phone_e164 = $1 OR user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
     await client.query("DELETE FROM users WHERE phone_e164 = $1", [phone]);
   } finally {
     await client.end();
@@ -46,4 +46,29 @@ export async function openSignedIn(page: Page, phone: string, path: string) {
 async function ensureOrigin(page: Page, base: string) {
   if (page.url() === "about:blank") await page.goto(`${base}/api/health/live`);
   return page;
+}
+
+/** Inserts a second, already registered account (for the "number belongs to another account" case). */
+export async function insertTestUser(phone: string) {
+  if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is required to seed a second account");
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    await client.query("INSERT INTO users (phone_e164, phone_verified_at) VALUES ($1, now()) ON CONFLICT DO NOTHING", [phone]);
+  } finally {
+    await client.end();
+  }
+}
+
+/** The sign-in phone the database holds for a user, found by the phone it had or has. */
+export async function phoneInDatabase(candidates: string[]): Promise<string | null> {
+  if (!process.env.DATABASE_URL) return null;
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    const { rows } = await client.query("SELECT phone_e164 FROM users WHERE phone_e164 = ANY($1)", [candidates]);
+    return (rows[0]?.phone_e164 as string | undefined) ?? null;
+  } finally {
+    await client.end();
+  }
 }

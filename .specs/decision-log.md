@@ -650,5 +650,14 @@ C1 Telephone field dropped. C2 phone is read-only with a Change action (local `0
 
 - **401 mid-save:** a `401 unauthenticated` on the names save flips the session cache to guest and reopens the sign-in dialog with a new `account` intent (context line "Sign in again to save your changes."). The intent resumes the profile and refreshes the account; it does **not** save the typed names, because the account that signs in again may be a different user. Recorded in the authentication spec's intent contract.
 - **Validation display:** a field's error shows after the field is left (or when the server names it) and clears when the field is edited; Save is disabled until both names are valid and differ from what is saved. There is no leave-page guard.
-- **Phone row:** the read-only sign-in phone uses the `numeric` text field (always LTR). On an RTL page its digits right-align and the Change action sits at the left (inline-end of the page); `TextField` gained that pairing. The Change button only raises `change-phone`; the phone-change dialog (slice 8) listens to it, so the button has no visible effect until slice 8 lands.
+- **Phone row:** the read-only sign-in phone uses the `numeric` text field (always LTR). On an RTL page its digits right-align and the Change action sits at the left (inline-end of the page); `TextField` gained that pairing. The Change button raises `change-phone`, which opens the phone-change dialog (slice 8).
 - **Server rendering:** the page fetches the account during SSR (private, uncached page), so a signed-in visitor sees the form without a skeleton flash; the skeleton and inline Retry appear on client navigation.
+
+### User profile: phone-change dialog implementation notes (slice 8, unapproved)
+
+- **Steps and states:** phone, code, expired, too many attempts and number in use, each inline. The code, resend countdown, wrong-code, expired, locked and transport copy is the sign-in dialog's; only the title, field label, Send code, Change number, the current-number line, the admin Telegram notice, the in-use state, the other-devices line and the success toast are new (all `unapproved`).
+- **Current number:** the account's own number is refused while it is typed (any format or digit script), with Send code off; the server's own `current_phone` answer is a backstop.
+- **Expiry:** besides the server's `otp_expired`, the code step moves to the expired state by itself when the two minutes pass.
+- **Number in use:** shown only after a correct code (`409 phone_in_use`), as its own state with "Use a different number"; the request step is indistinguishable for any number.
+- **Other devices:** the code step says other devices are signed out and this one stays signed in (the server revokes the user's other sessions on success).
+- **Closing:** Esc or the close button discards the local state (the next opening starts at the phone step) and changes nothing on the server; focus returns to the Change button. A `401` closes the dialog and reopens sign-in with the `account` intent.

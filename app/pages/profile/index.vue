@@ -6,7 +6,7 @@ import type { NameErrors } from "~~/shared/utils/account-form";
 const { t } = useI18n();
 const account = useAccount();
 const serverErrors = ref<NameErrors>({});
-// Opened by the phone row's Change action; the phone-change dialog (slice 8) listens to it.
+// Opened by the phone row's Change action.
 const phoneChangeOpen = ref(false);
 
 async function onSubmit(values: Parameters<typeof account.save>[0]) {
@@ -28,5 +28,6 @@ async function onSubmit(values: Parameters<typeof account.save>[0]) {
       @submit="onSubmit"
       @change-phone="phoneChangeOpen = true"
     />
+    <PhoneChangeDialog v-if="account.account.value" v-model:open="phoneChangeOpen" :current-phone="account.account.value.phone" />
   </ProfileSection>
 </template>

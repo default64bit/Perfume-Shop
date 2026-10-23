@@ -1089,6 +1089,23 @@
         "tooLong": "Use at most 50 characters.",
         "controlCharacters": "Remove characters that can't be shown.",
         "invalid": "Enter a valid name."
+      },
+      "phoneChange": {
+        "title": "Change phone number",
+        "description": "We'll send a code to the new number. Your number changes only after you enter it.",
+        "codeTitle": "Enter the code",
+        "label": "New phone number",
+        "send": "Send code",
+        "current": "This is already your number",
+        "telegramNotice": "Changing your number disconnects your Telegram subscription until you verify it again.",
+        "verify": "Change number",
+        "otherDevices": "You stay signed in here. Other devices are signed out.",
+        "inUse": {
+          "title": "This number belongs to another account",
+          "body": "Use a different number."
+        },
+        "success": "Your phone number was changed.",
+        "close": "Close"
       }
     }
   }

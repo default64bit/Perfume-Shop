@@ -36,6 +36,19 @@ registerEndpoint("/api/v1/me/account", {
     return patchAccount(body);
   },
 });
+let verifyPhone: (body: Record<string, unknown>) => unknown;
+const phoneRequests: Record<string, unknown>[] = [];
+registerEndpoint("/api/v1/me/phone-change/request", {
+  method: "POST",
+  handler: async (event) => {
+    phoneRequests.push((await readBody(event)) as Record<string, unknown>);
+    return { phone: "+989121112233", expiresIn: 120, resendIn: 30 };
+  },
+});
+registerEndpoint("/api/v1/me/phone-change/verify", {
+  method: "POST",
+  handler: async (event) => verifyPhone((await readBody(event)) as Record<string, unknown>),
+});
 const fail = (statusCode: number, code: string, extra: Record<string, unknown> = {}) => createError({ statusCode, statusMessage: "x", data: { code, ...extra } });
 
 function setDesktop(matches: boolean) {
@@ -75,6 +88,8 @@ beforeEach(() => {
   patchAccount = (body) => ({ ...account, ...body });
   gets.length = 0;
   patches.length = 0;
+  phoneRequests.length = 0;
+  verifyPhone = (body) => ({ phone: body.phone });
 });
 afterEach(() => {
   mounted.splice(0).forEach((wrapper) => wrapper.unmount());
@@ -226,5 +241,52 @@ describe("Account page on a phone", () => {
     const wrapper = await openAccount("en", false);
     expect(wrapper.find('[data-slot="profile-nav"]').attributes("data-variant")).toBe("pills");
     expect(wrapper.find("form").exists()).toBe(true);
+  });
+});
+
+describe("Account page phone change", () => {
+  const dialog = () => document.querySelector<HTMLElement>('[data-slot="responsive-dialog"]');
+  async function typeInto(selector: string, value: string) {
+    const input = dialog()!.querySelector<HTMLInputElement>(selector)!;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+  }
+  async function submit() {
+    dialog()!.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    await settle();
+  }
+
+  it("opens from Change, shows the new number in the phone row after a verified code, and returns focus to Change", async () => {
+    const wrapper = await openAccount("en");
+    const change = wrapper.find('button[data-slot="change-phone"]');
+    expect(dialog()).toBeNull();
+    (change.element as HTMLElement).focus();
+    await change.trigger("click");
+    await settle();
+    expect(dialog()).not.toBeNull();
+    // Nothing changes while the dialog is open.
+    expect((input(wrapper, "phone").element as HTMLInputElement).value).toBe("0912 000 0000");
+    await typeInto('input[name="phone"]', "0912 111 2233");
+    await submit();
+    expect(phoneRequests).toEqual([{ phone: "+989121112233", locale: "en" }]);
+    await typeInto("input[autocomplete=one-time-code]", "01234");
+    await submit();
+    expect(dialog()).toBeNull();
+    expect((input(wrapper, "phone").element as HTMLInputElement).value).toBe("0912 111 2233");
+    expect(toast.success).toHaveBeenCalledWith("Your phone number was changed.");
+    expect(document.activeElement).toBe(change.element);
+  });
+
+  it("leaves the phone row alone when the dialog is dismissed", async () => {
+    const wrapper = await openAccount("fa");
+    await wrapper.find('button[data-slot="change-phone"]').trigger("click");
+    await settle();
+    await typeInto('input[name="phone"]', "0912 111 2233");
+    await submit();
+    dialog()!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await settle();
+    expect(dialog()).toBeNull();
+    expect((input(wrapper, "phone").element as HTMLInputElement).value).toBe("۰۹۱۲ ۰۰۰ ۰۰۰۰");
   });
 });
