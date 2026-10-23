@@ -34,3 +34,7 @@ key from this list when it is approved.
 ## Phone-change dialog (profile slice 8)
 
 - every key under `profile.account.phoneChange` (the dialog reuses the sign-in copy under `auth.signIn` for the code, expired, too-many-attempts and transport states)
+
+## Addresses page and form (profile slice 10)
+
+- every key under `profile.addresses` (the list, the Edit and Remove actions and confirmation, the empty state, the address form, its limit and failure lines, and the field errors)

@@ -1107,6 +1107,62 @@
         "success": "Your phone number was changed.",
         "close": "Close"
       }
+    },
+    "addresses": {
+      "ariaList": "Saved addresses",
+      "add": "Add address",
+      "edit": "Edit",
+      "remove": "Remove",
+      "defaultBadge": "Default",
+      "editLabel": "Edit {title}",
+      "removeLabel": "Remove {title}",
+      "defaultSet": "Default address changed.",
+      "defaultFailed": "We couldn't change the default address. Please try again.",
+      "removed": "Address removed.",
+      "removeFailed": "We couldn't remove the address. Please try again.",
+      "saved": "Address saved.",
+      "removeConfirm": {
+        "title": "Remove this address?",
+        "body": "Orders you already placed keep their delivery details.",
+        "cancel": "Cancel",
+        "confirm": "Remove"
+      },
+      "empty": {
+        "title": "No addresses yet",
+        "description": "Add one and choose it at checkout."
+      },
+      "loading": "Loading your addresses",
+      "form": {
+        "titleNew": "New address",
+        "titleEdit": "Edit address",
+        "descriptionNew": "Add a delivery address in Iran.",
+        "descriptionEdit": "Change this saved address. Orders you already placed are not affected.",
+        "label": "Label (optional)",
+        "labelPlaceholder": "Home, Office",
+        "province": "Province",
+        "provincePlaceholder": "Province",
+        "city": "City",
+        "cityPlaceholder": "City",
+        "postalCode": "Postal code",
+        "postalCodePlaceholder": "10 digits",
+        "addressText": "Address",
+        "addressTextPlaceholder": "Street, number, unit",
+        "recipientPhone": "Recipient phone",
+        "recipientPhoneHelper": "An Iranian mobile number, for the courier.",
+        "save": "Save address",
+        "close": "Close",
+        "limit": "You can keep up to 10 saved addresses. Remove one to add another.",
+        "missing": "This address was removed. Your list has been refreshed.",
+        "failed": "We couldn't save the address. Please try again."
+      },
+      "errors": {
+        "required": "This field is required.",
+        "tooLong": "This is too long.",
+        "controlCharacters": "Remove characters that can't be shown.",
+        "invalid": "Enter a valid value.",
+        "invalidPostalCode": "Enter exactly 10 digits.",
+        "invalidPhone": "Enter a valid Iranian mobile number."
+      }
     }
   }
 }

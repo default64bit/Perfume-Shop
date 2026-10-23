@@ -24,9 +24,12 @@ const props = withDefaults(
     error?: string;
     helper?: string;
     numeric?: boolean;
+    /** A native `<textarea>` with the same look (the address text); `rows` defaults to 3. */
+    multiline?: boolean;
+    rows?: number;
     class?: HTMLAttributes["class"];
   }>(),
-  { modelValue: "", id: undefined, type: "text", error: undefined, helper: undefined, numeric: false, class: undefined },
+  { modelValue: "", id: undefined, type: "text", error: undefined, helper: undefined, numeric: false, multiline: false, rows: 3, class: undefined },
 );
 const emit = defineEmits<{ "update:modelValue": [value: string] }>();
 const slots = useSlots();
@@ -39,6 +42,9 @@ const describedBy = computed(() => [attrs["aria-describedby"], messageId.value].
 const hasAction = computed(() => Boolean(slots.action));
 const inputMode = computed(() => (attrs.inputmode as string | undefined) ?? (props.numeric ? "numeric" : undefined));
 
+const fieldClass =
+  "border-shop-line bg-shop-surface text-shop-ink placeholder:text-shop-muted focus-visible:border-shop-ring focus-visible:ring-shop-ring/30 aria-invalid:border-shop-destructive aria-invalid:ring-shop-destructive/20 read-only:bg-shop-soft dark:bg-shop-surface dark:read-only:bg-shop-soft dark:aria-invalid:border-shop-destructive dark:aria-invalid:ring-shop-destructive/30 rounded-shop-card px-4 shadow-none focus-visible:ring-2";
+
 const value = computed({
   get: () => props.modelValue,
   set: (next: string | number) => emit("update:modelValue", String(next)),
@@ -49,7 +55,20 @@ const value = computed({
   <div data-slot="text-field" :class="cn('flex min-w-0 flex-col gap-2', props.class)">
     <Label :for="inputId" class="text-shop-muted text-[13px] leading-none font-normal">{{ label }}</Label>
     <div data-slot="text-field-control" class="relative">
+      <textarea
+        v-if="multiline"
+        v-bind="attrs"
+        :id="inputId"
+        :value="modelValue"
+        :rows="rows"
+        dir="auto"
+        :aria-invalid="error ? 'true' : undefined"
+        :aria-describedby="describedBy"
+        :class="[fieldClass, 'block min-h-24 w-full resize-y py-3 text-sm leading-snug outline-none']"
+        @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
+      />
       <Input
+        v-else
         v-bind="attrs"
         :id="inputId"
         v-model="value"
@@ -60,7 +79,7 @@ const value = computed({
         :aria-describedby="describedBy"
         :data-has-action="hasAction || undefined"
         :data-numeric="numeric || undefined"
-        class="border-shop-line bg-shop-surface text-shop-ink placeholder:text-shop-muted focus-visible:border-shop-ring focus-visible:ring-shop-ring/30 aria-invalid:border-shop-destructive aria-invalid:ring-shop-destructive/20 read-only:bg-shop-soft dark:bg-shop-surface dark:read-only:bg-shop-soft dark:aria-invalid:border-shop-destructive dark:aria-invalid:ring-shop-destructive/30 h-12 rounded-shop-card px-4 shadow-none focus-visible:ring-2 data-has-action:pe-24 data-numeric:rtl:data-has-action:text-right data-numeric:rtl:data-has-action:ps-24 data-numeric:rtl:data-has-action:pe-4"
+        :class="[fieldClass, 'h-12 data-has-action:pe-24 data-numeric:rtl:data-has-action:text-right data-numeric:rtl:data-has-action:ps-24 data-numeric:rtl:data-has-action:pe-4']"
       />
       <div v-if="hasAction" data-slot="text-field-action" class="absolute inset-y-0 end-3 flex items-center">
         <slot name="action" />

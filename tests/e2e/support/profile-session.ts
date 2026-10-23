@@ -11,6 +11,7 @@ export async function removeTestAccount(phone: string) {
   const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
   try {
+    await client.query("DELETE FROM addresses WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
     await client.query("DELETE FROM auth_sessions WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
     await client.query("DELETE FROM otp_send_events WHERE phone_e164 = $1 OR user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
     await client.query("DELETE FROM otp_challenges WHERE phone_e164 = $1 OR user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
@@ -70,5 +71,16 @@ export async function phoneInDatabase(candidates: string[]): Promise<string | nu
     return (rows[0]?.phone_e164 as string | undefined) ?? null;
   } finally {
     await client.end();
+  }
+}
+
+/** Saves addresses for the signed-in page's user through the real API (for tests that need a list or the cap). */
+export async function seedAddresses(page: Page, count: number, origin = new URL(page.url()).origin) {
+  for (let n = 1; n <= count; n += 1) {
+    const response = await page.request.post(`${origin}/api/v1/me/addresses`, {
+      headers: { origin, "content-type": "application/json" },
+      data: { label: null, province: "Tehran", city: `City ${n}`, postalCode: String(1_000_000_000 + n), addressText: `Street ${n}`, recipientPhone: "09121112233" },
+    });
+    expect(response.status()).toBe(201);
   }
 }
