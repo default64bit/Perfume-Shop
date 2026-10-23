@@ -1,5 +1,5 @@
 import { createTopupHandlers } from "../services/topups.handlers";
-import { continueTopup, createTopup, type TopupDeps } from "../services/topups.service";
+import { continueTopup, createTopup, getTopupResult, type TopupDeps } from "../services/topups.service";
 import { DomainError } from "./domain-errors";
 import { resolveAuthSession } from "./auth-session";
 import { useDb } from "./db";
@@ -24,5 +24,6 @@ export const topupHandlers = createTopupHandlers({
   topups: {
     create: (userId, input) => createTopup({ userId, amountToman: input.amountToman, locale: input.locale }, deps()),
     continuePayment: (userId, intentId) => continueTopup({ userId, intentId }, deps()),
+    result: (userId, intentId) => getTopupResult({ userId, intentId }, { db: useDb(), now: () => new Date() }),
   },
 });

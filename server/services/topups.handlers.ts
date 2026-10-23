@@ -1,6 +1,6 @@
 import { defineEventHandler, getRouterParam, setResponseHeader, setResponseStatus, type H3Event } from "h3";
 import { z } from "zod";
-import { topupCreateSchema, type TopupCreateInput, type TopupCreatedResponse, type TopupRedirectResponse } from "../../shared/schemas/topup";
+import { topupCreateSchema, type TopupCreateInput, type TopupCreatedResponse, type TopupRedirectResponse, type TopupResultResponse } from "../../shared/schemas/topup";
 import { DomainError } from "../utils/domain-errors";
 import { parseBody } from "../utils/parse-body";
 import { authorizeUser } from "./authorization";
@@ -11,6 +11,7 @@ export interface TopupHandlerDeps {
   topups: {
     create: (userId: string, input: TopupCreateInput) => Promise<TopupCreatedResponse>;
     continuePayment: (userId: string, intentId: string) => Promise<TopupRedirectResponse>;
+    result: (userId: string, intentId: string) => Promise<TopupResultResponse>;
   };
 }
 
@@ -23,6 +24,11 @@ const idSchema = z.string().uuid();
  * or returned: the shopper is sent to the gateway's hosted page.
  */
 export function createTopupHandlers({ resolveSession, topups }: TopupHandlerDeps) {
+  const topupId = (event: H3Event) => {
+    const id = idSchema.safeParse(getRouterParam(event, "id"));
+    if (!id.success) throw new DomainError(404, "Not Found", "topup_not_found");
+    return id.data;
+  };
   const user = async (event: H3Event) => {
     setResponseHeader(event, "cache-control", "private, no-store");
     return authorizeUser(await resolveSession(event));
@@ -37,9 +43,11 @@ export function createTopupHandlers({ resolveSession, topups }: TopupHandlerDeps
     }),
     continuePayment: defineEventHandler(async (event): Promise<TopupRedirectResponse> => {
       const { userId } = await user(event);
-      const id = idSchema.safeParse(getRouterParam(event, "id"));
-      if (!id.success) throw new DomainError(404, "Not Found", "topup_not_found");
-      return topups.continuePayment(userId, id.data);
+      return topups.continuePayment(userId, topupId(event));
+    }),
+    result: defineEventHandler(async (event): Promise<TopupResultResponse> => {
+      const { userId } = await user(event);
+      return topups.result(userId, topupId(event));
     }),
   };
 }

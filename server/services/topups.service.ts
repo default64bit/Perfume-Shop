@@ -1,5 +1,5 @@
 import { PAYMENT_MAX_REDIRECTS, TOPUP_CREATIONS_PER_HOUR, TOPUP_OPEN_LIMIT } from "../../shared/constants/payments";
-import type { TopupCreatedResponse, TopupRedirectResponse } from "../../shared/schemas/topup";
+import type { TopupCreatedResponse, TopupOutcome, TopupRedirectResponse, TopupResultResponse } from "../../shared/schemas/topup";
 import { paymentDeadline } from "../../shared/utils/payment-deadline";
 import type { Db, Executor } from "../database/types";
 import type { PaymentDiagnostic, PaymentProvider } from "../payments/types";
@@ -121,8 +121,34 @@ export async function continueTopup(args: { userId: string; intentId: string }, 
     if (!intent) throw notFound();
     if (intent.status !== "open" || intent.deadlineAt <= deps.now()) throw new DomainError(409, "Conflict", "topup_not_open");
     if (intent.redirectCount >= PAYMENT_MAX_REDIRECTS) throw new DomainError(409, "Conflict", "topup_redirect_limit");
+    // Once the current attempt's verification is taken and its payment has not definitively failed, a
+    // new redirect could pay twice: the shopper waits for the outcome (or an admin resolves it).
+    if (await repository.hasVerificationInProgress(tx, intent.id)) throw new DomainError(409, "Conflict", "topup_not_open");
     return redirect(tx, deps, intent);
   });
   if (!outcome.ok) throw startFailed();
   return { redirectUrl: outcome.redirectUrl };
+}
+
+/**
+ * The outcome the wallet page shows, from the top-up's state alone (it never calls the provider).
+ * A settled top-up succeeded; an open case that leaves it unknown is under review; a success on a
+ * replaced link says so; an ended or failed one did not complete; the rest is still waiting.
+ */
+export function topupOutcome(state: repository.TopupState, now: Date): TopupOutcome {
+  if (state.status === "settled") return "succeeded";
+  if (state.underReview) return "under_review";
+  if (state.replaced) return "replaced";
+  if (state.status === "cancelled" || state.status === "expired") return "not_completed";
+  const failed = state.currentAttemptStatus === "failed" || state.currentAttemptStatus === "cancelled";
+  // Past the deadline an open top-up that was never verified is over; one whose verification is taken but unrecorded waits for the expiry service to open its case.
+  if (failed || (state.deadlineAt <= now && !state.currentAttemptClaimed)) return "not_completed";
+  return "pending";
+}
+
+/** The owner's top-up outcome (`GET /api/v1/me/wallet/topups/{id}`); another user's id reads as 404. */
+export async function getTopupResult(args: { userId: string; intentId: string }, deps: Pick<TopupDeps, "db" | "now">): Promise<TopupResultResponse> {
+  const state = await repository.readOwnedTopup(deps.db, args.userId, args.intentId);
+  if (!state) throw notFound();
+  return { id: state.id, amountToman: state.amountToman, outcome: topupOutcome(state, deps.now()) };
 }

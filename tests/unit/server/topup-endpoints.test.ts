@@ -14,16 +14,19 @@ function setup(resolved: ResolvedSession | null = session()) {
   const topups = {
     create: vi.fn(async (_userId: string, _input: { amountToman: number; locale: "fa" | "en" }) => ({ id: T, redirectUrl: "https://gateway.test/pay/1" })),
     continuePayment: vi.fn(async (_userId: string, _id: string) => ({ redirectUrl: "https://gateway.test/pay/2" })),
+    result: vi.fn(async (_userId: string, id: string) => ({ id, amountToman: 150_000, outcome: "succeeded" as const })),
   };
   const handlers = createTopupHandlers({ resolveSession: async () => resolved, topups });
   const app = createApp({ onError: async (error, event) => void (await apiErrorHandler(error, event)) });
   const router = createRouter();
   router.post("/api/v1/me/wallet/topups", handlers.create);
   router.post("/api/v1/me/wallet/topups/:id/redirect", handlers.continuePayment);
+  router.get("/api/v1/me/wallet/topups/:id", handlers.result);
   app.use(router);
   const web = toWebHandler(app);
+  const get = (path: string) => web(new Request(`http://x${path}`));
   const post = (path: string, body?: unknown) => web(new Request(`http://x${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }));
-  return { topups, post };
+  return { topups, post, get };
 }
 const CREATE = "/api/v1/me/wallet/topups";
 const CONTINUE = `/api/v1/me/wallet/topups/${T}/redirect`;
@@ -108,5 +111,37 @@ describe("top-up endpoints", () => {
     const res = await post(CONTINUE);
     expect(res.status).toBe(status);
     expect((await res.json()).data.code).toBe(code);
+  });
+
+  describe("the result endpoint", () => {
+    const RESULT = `/api/v1/me/wallet/topups/${T}`;
+
+    it("answers a guest with 401, private and no-store, reading nothing", async () => {
+      const { topups, get } = setup(null);
+      const res = await get(RESULT);
+      expect(res.status).toBe(401);
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
+      expect(topups.result).not.toHaveBeenCalled();
+    });
+
+    it("returns the owner's outcome for the session user and the id, private and no-store", async () => {
+      const { topups, get } = setup();
+      const res = await get(RESULT);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("cache-control")).toBe("private, no-store");
+      expect(await res.json()).toEqual({ id: T, amountToman: 150_000, outcome: "succeeded" });
+      expect(topups.result).toHaveBeenCalledWith(U, T);
+    });
+
+    it("answers 404 for an id that is not an id, and passes another user's top-up (404) through", async () => {
+      const { topups, get } = setup();
+      const bad = await get("/api/v1/me/wallet/topups/not-an-id");
+      expect(bad.status).toBe(404);
+      expect(topups.result).not.toHaveBeenCalled();
+      topups.result.mockRejectedValueOnce(new DomainError(404, "Not Found", "topup_not_found"));
+      const other = await get(RESULT);
+      expect(other.status).toBe(404);
+      expect((await other.json()).data.code).toBe("topup_not_found");
+    });
   });
 });

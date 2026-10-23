@@ -1,6 +1,7 @@
-import { and, asc, count, eq, gt, gte, sql } from "drizzle-orm";
+import { and, asc, count, eq, exists, gt, gte, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
+import { UNDER_REVIEW_REASONS } from "./wallet.repository";
 import type { Executor } from "../database/types";
-import { paymentAttempts, paymentIntents } from "../database/schema";
+import { paymentAttempts, paymentIntents, paymentReconciliationCases } from "../database/schema";
 
 export interface IntentRow {
   id: string;
@@ -114,12 +115,36 @@ export async function reopenFailedAttempt(db: Executor, id: string) {
   await db.update(paymentAttempts).set({ status: "created", safeResponseCode: null }).where(eq(paymentAttempts.id, id));
 }
 
-/** The previous current attempt stops being current first (the unique index allows one), marked superseded. */
+/**
+ * The previous current attempt stops being current first (the unique index allows one). A redirected
+ * one is marked superseded; one that already ended (a NOK or a definitive failure) keeps its own
+ * status, and a late OK on either is handled as a stale success.
+ */
 export async function supersedeCurrent(db: Executor, intentId: string) {
   await db
     .update(paymentAttempts)
-    .set({ status: "superseded", isCurrent: false })
+    .set({ status: sql`CASE WHEN ${paymentAttempts.status} = 'redirected' THEN 'superseded'::payment_attempt_status ELSE ${paymentAttempts.status} END`, isCurrent: false })
     .where(and(eq(paymentAttempts.intentId, intentId), eq(paymentAttempts.isCurrent, true)));
+}
+
+/**
+ * True while the current attempt's single verification is taken and its payment is not definitively
+ * failed: in flight, unknown or succeeded. A new redirect then could pay twice, so none is allowed.
+ */
+export async function hasVerificationInProgress(db: Executor, intentId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: paymentAttempts.id })
+    .from(paymentAttempts)
+    .where(
+      and(
+        eq(paymentAttempts.intentId, intentId),
+        eq(paymentAttempts.isCurrent, true),
+        isNotNull(paymentAttempts.verificationStartedAt),
+        notInArray(paymentAttempts.status, ["failed", "cancelled"]),
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
 }
 
 export async function markRedirected(db: Executor, id: string, values: { authority: string; at: Date }) {
@@ -129,4 +154,54 @@ export async function markRedirected(db: Executor, id: string, values: { authori
 /** The provider could not start the payment: no authority, no redirect consumed; only a safe diagnostic is kept. */
 export async function markFailed(db: Executor, id: string, diagnostic: string) {
   await db.update(paymentAttempts).set({ status: "failed", isCurrent: false, safeResponseCode: diagnostic }).where(eq(paymentAttempts.id, id));
+}
+
+export interface TopupState {
+  id: string;
+  amountToman: number;
+  status: IntentRow["status"];
+  deadlineAt: Date;
+  /** The current attempt's status, or null when it has none. */
+  currentAttemptStatus: string | null;
+  /** Whether the current attempt's single verification has been taken. */
+  currentAttemptClaimed: boolean;
+  /** An open case leaves the outcome unknown (unknown, amount mismatch, late success). */
+  underReview: boolean;
+  /** An open case records a success on a link a newer redirect replaced. */
+  replaced: boolean;
+}
+
+const openCase = (db: Executor, intentColumn: typeof paymentIntents.id, reasons: readonly string[]) =>
+  db
+    .select({ one: sql`1` })
+    .from(paymentReconciliationCases)
+    .where(
+      and(
+        eq(paymentReconciliationCases.paymentIntentId, intentColumn),
+        eq(paymentReconciliationCases.status, "open"),
+        inArray(paymentReconciliationCases.reason, [...reasons] as (typeof paymentReconciliationCases.reason.enumValues)[number][]),
+      ),
+    );
+
+/** What the owner's top-up looks like right now; another user's id, or an order's, reads as absent. */
+export async function readOwnedTopup(db: Executor, userId: string, id: string): Promise<TopupState | null> {
+  const [row] = await db
+    .select({
+      id: paymentIntents.id,
+      amountToman: paymentIntents.amountToman,
+      status: paymentIntents.status,
+      deadlineAt: paymentIntents.deadlineAt,
+      underReview: sql<boolean>`${exists(openCase(db, paymentIntents.id, UNDER_REVIEW_REASONS))}`,
+      replaced: sql<boolean>`${exists(openCase(db, paymentIntents.id, ["superseded_success"]))}`,
+    })
+    .from(paymentIntents)
+    .where(and(eq(paymentIntents.id, id), eq(paymentIntents.userId, userId), eq(paymentIntents.kind, "wallet_topup")))
+    .limit(1);
+  if (!row) return null;
+  const [current] = await db
+    .select({ status: paymentAttempts.status, claimed: sql<boolean>`${paymentAttempts.verificationStartedAt} IS NOT NULL` })
+    .from(paymentAttempts)
+    .where(and(eq(paymentAttempts.intentId, id), eq(paymentAttempts.isCurrent, true)))
+    .limit(1);
+  return { ...row, currentAttemptStatus: current?.status ?? null, currentAttemptClaimed: current?.claimed ?? false };
 }
