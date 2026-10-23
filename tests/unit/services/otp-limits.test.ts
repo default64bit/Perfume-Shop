@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   IP_LIMITS,
+  PHONE_CHANGE_USER_LIMITS,
   PHONE_LIMITS,
   resendRetryAfter,
   rollingLimitRetryAfter,
@@ -58,5 +59,15 @@ describe("rollingLimitRetryAfter", () => {
     expect(rollingLimitRetryAfter(thirty, NOW, IP_LIMITS)).toBe(3600 - 39);
     const hundred = Array.from({ length: 100 }, (_, i) => ago(4000 + i * 100));
     expect(rollingLimitRetryAfter(hundred, NOW, IP_LIMITS)).toBe(86_400 - (4000 + 99 * 100));
+  });
+});
+
+describe("PHONE_CHANGE_USER_LIMITS", () => {
+  it("allows five phone-change sends per user per hour and lifts as the oldest ages out", () => {
+    expect(PHONE_CHANGE_USER_LIMITS).toEqual([{ windowSeconds: 3600, max: 5 }]);
+    expect(rollingLimitRetryAfter([ago(10), ago(70), ago(130), ago(190)], NOW, PHONE_CHANGE_USER_LIMITS)).toBeNull();
+    expect(rollingLimitRetryAfter([ago(10), ago(70), ago(130), ago(190), ago(250)], NOW, PHONE_CHANGE_USER_LIMITS)).toBe(3350);
+    // A send older than an hour no longer counts.
+    expect(rollingLimitRetryAfter([ago(10), ago(70), ago(130), ago(190), ago(3600)], NOW, PHONE_CHANGE_USER_LIMITS)).toBeNull();
   });
 });

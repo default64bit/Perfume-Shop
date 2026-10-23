@@ -98,18 +98,21 @@ export const otpChallenges = pgTable(
 );
 
 // One row per actual SMS send, used for the rolling per-phone / per-IP limits. Only an HMAC of the
-// IP is stored. Rows older than 24 hours are purged by a cleanup job.
+// IP is stored. `userId` is set only for authenticated sends (a phone change) so the per-user hourly
+// cap can be counted; sign-in sends leave it NULL. Rows older than 24 hours are purged by a cleanup job.
 export const otpSendEvents = pgTable(
   "otp_send_events",
   {
     id: uuidPk(),
     phoneE164: text("phone_e164").notNull(),
     ipHash: text().notNull(),
+    userId: uuid().references(() => users.id, { onDelete: "restrict" }),
     sentAt: timestamptz().notNull().defaultNow(),
   },
   (t) => [
     index("otp_send_events_phone_sent_idx").on(t.phoneE164, t.sentAt),
     index("otp_send_events_ip_sent_idx").on(t.ipHash, t.sentAt),
+    index("otp_send_events_user_sent_idx").on(t.userId, t.sentAt),
   ],
 );
 

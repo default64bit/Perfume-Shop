@@ -57,6 +57,13 @@
       "when": 1792488321386,
       "tag": "0007_admin-bottle-sizes",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1792755813559,
+      "tag": "0008_otp-send-events-user",
+      "breakpoints": true
     }
   ]
 }

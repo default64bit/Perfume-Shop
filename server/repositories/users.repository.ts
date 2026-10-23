@@ -45,3 +45,17 @@ export async function findAccessById(db: Executor, id: string) {
 export async function setStatus(db: Executor, id: string, status: "active" | "disabled") {
   await db.update(users).set({ status }).where(eq(users.id, id));
 }
+
+export async function findPhoneById(db: Executor, id: string) {
+  const [row] = await db
+    .select({ phoneE164: users.phoneE164, status: users.status })
+    .from(users)
+    .where(eq(users.id, id))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Replaces the sign-in phone. The unique index on `phone_e164` settles a race with another account. */
+export async function changePhone(db: Executor, id: string, phoneE164: string, verifiedAt: Date) {
+  await db.update(users).set({ phoneE164, phoneVerifiedAt: verifiedAt }).where(eq(users.id, id));
+}
