@@ -63,6 +63,7 @@ const ENDPOINTS: Endpoint[] = [
   { file: "products/[id]/restore.post.ts", method: "POST", url: `/products/${ID}/restore`, allowed: ["archive-products"] },
   { file: "products/[id]/availability.post.ts", method: "POST", url: `/products/${ID}/availability`, allowed: ["manage-product-availability"] },
   { file: "nav-counts.get.ts", method: "GET", url: "/nav-counts", allowed: ["moderate-reviews"] },
+  { file: "wallets/index.get.ts", method: "GET", url: "/wallets", allowed: ["view-wallets"] },
   { file: "reviews/index.get.ts", method: "GET", url: "/reviews", allowed: ["moderate-reviews"] },
   { file: "reviews/[id].get.ts", method: "GET", url: `/reviews/${ID}`, allowed: ["moderate-reviews"] },
   { file: "reviews/[id]/verify.post.ts", method: "POST", url: `/reviews/${ID}/verify`, allowed: ["moderate-reviews"] },
