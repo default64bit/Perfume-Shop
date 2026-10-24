@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import AdminRankingStars from "~/components/admin/AdminRankingStars.vue";
 import type { AdminReviewItem } from "~~/shared/schemas/admin-reviews";
+import { reviewActionsFor, type ReviewAction } from "~~/shared/utils/review-actions";
 import { formatDateTime } from "~~/shared/utils/format-date";
 import { formatPhoneForDisplay } from "~~/shared/utils/locale-digits";
 import { localizedPath } from "~~/shared/utils/locale-path";
@@ -19,8 +20,12 @@ const props = defineProps<{
   /** The deep-linked id has no review (404). */
   missing: boolean;
   failed: boolean;
+  /** A request for this review is in flight. */
+  busy: boolean;
 }>();
-const emit = defineEmits<{ close: []; retry: []; "close-auto-focus": [event: Event] }>();
+const emit = defineEmits<{ close: []; retry: []; action: [action: ReviewAction]; "close-auto-focus": [event: Event] }>();
+// The footer is absent when no action applies (rejected, hidden, or the admin's own review).
+const actions = computed(() => (props.review ? reviewActionsFor(props.review) : []));
 
 const { t, locale } = useI18n();
 const digits = computed(() => (locale.value === "en" ? "en" : "fa"));
@@ -100,6 +105,12 @@ const description = computed(() =>
           </div>
         </template>
       </dl>
+
+      <SheetFooter v-if="review && actions.length" data-slot="review-actions-footer" class="sm:flex-row">
+        <Button v-for="action in actions" :key="action" type="button" :variant="action === 'verify' ? 'default' : 'destructive'" :loading="busy" @click="emit('action', action)">
+          {{ t(`admin.reviews.actions.${action}`) }}
+        </Button>
+      </SheetFooter>
     </SheetContent>
   </Sheet>
 </template>

@@ -1,4 +1,7 @@
-import { keepPreviousData, useQuery } from "@tanstack/vue-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { useInvalidateNavCounts } from "~/composables/admin/useAdminNavCounts";
+import type { ReviewAction } from "~~/shared/utils/review-actions";
+import { parseApiError } from "~~/shared/utils/api-error-client";
 import type { AdminReviewItem, AdminReviewList } from "~~/shared/schemas/admin-reviews";
 import { reviewListApiQuery, type ReviewListState } from "~~/shared/utils/review-list-url";
 
@@ -27,5 +30,23 @@ export function useAdminReview(id: Ref<string | undefined>, enabled: Ref<boolean
     queryFn: () => request(`/api/v1/admin/reviews/${id.value}`, { headers: { accept: "application/json" } }) as Promise<AdminReviewItem>,
     enabled: computed(() => import.meta.client && Boolean(id.value) && enabled.value),
     retry: false,
+  });
+}
+
+/**
+ * Verify, reject and hide one review. A success refetches the lists (the tab and its Pending count)
+ * and the menu badge together; errors surface to the caller (the dialog or the page).
+ */
+export function useReviewModeration() {
+  const queryClient = useQueryClient();
+  const invalidateNavCounts = useInvalidateNavCounts();
+  return useMutation({
+    mutationFn: ({ id, action, reason }: { id: string; action: ReviewAction; reason?: string }) =>
+      request(`/api/v1/admin/reviews/${id}/${action}`, { method: "POST", body: action === "verify" ? {} : { reason } }) as Promise<AdminReviewItem>,
+    onSuccess: () => Promise.all([queryClient.invalidateQueries({ queryKey: ADMIN_REVIEWS_KEY }), invalidateNavCounts()]),
+    // A conflict means another moderator decided first: show the current state.
+    onError: (error) => {
+      if (parseApiError(error).status === 409) void queryClient.invalidateQueries({ queryKey: ADMIN_REVIEWS_KEY });
+    },
   });
 }

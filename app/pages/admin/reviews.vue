@@ -2,6 +2,7 @@
 import { useDebounceFn } from "@vueuse/core";
 import { h, resolveComponent } from "vue";
 import type { ColumnDef } from "@tanstack/vue-table";
+import { toast } from "vue-sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, DataTableEmpty, type DataTableFeatures } from "@/components/ui/data-table";
@@ -10,10 +11,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import AdminRankingStars from "~/components/admin/AdminRankingStars.vue";
+import AdminReviewReasonDialog from "~/components/admin/AdminReviewReasonDialog.vue";
 import AdminReviewRowActions from "~/components/admin/AdminReviewRowActions.vue";
 import AdminReviewSheet from "~/components/admin/AdminReviewSheet.vue";
 import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
-import { useAdminReview, useAdminReviewsList } from "~/composables/admin/useAdminReviews";
+import { useAdminReview, useAdminReviewsList, useReviewModeration } from "~/composables/admin/useAdminReviews";
 import { REVIEW_STATUSES } from "~~/shared/constants/database-enums";
 import { ADMIN_PAGE_SIZE } from "~~/shared/schemas/admin-list";
 import type { AdminReviewItem } from "~~/shared/schemas/admin-reviews";
@@ -21,6 +23,7 @@ import { parseApiError } from "~~/shared/utils/api-error-client";
 import { formatDate } from "~~/shared/utils/format-date";
 import { formatPhoneForDisplay, toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { localizedPath } from "~~/shared/utils/locale-path";
+import { reviewActionsFor, type ReviewAction } from "~~/shared/utils/review-actions";
 import { buildReviewListUrlQuery, parseReviewListUrl, type ReviewListState } from "~~/shared/utils/review-list-url";
 
 // The admin Reviews page (admin-reviews spec): the moderation queue with its status tabs, search and
@@ -86,11 +89,54 @@ const openReview = (id: string) => replaceState({ ...state.value, review: id });
 const closeReview = () => replaceState({ ...state.value, review: undefined });
 // Focus returns to the row's actions button that opened the Sheet.
 function returnFocus(event: Event) {
-  const target = shownId.value ? document.querySelector<HTMLElement>(`[data-review-actions="${shownId.value}"]`) : null;
+  if (!shownId.value) return;
+  // A row with no actions menu is focused itself.
+  let target = document.querySelector<HTMLElement>(`[data-review-actions="${shownId.value}"]`);
+  if (!target) {
+    target = document.querySelector<HTMLElement>(`[data-review-row="${shownId.value}"]`)?.closest("tr") ?? null;
+    target?.setAttribute("tabindex", "-1");
+  }
   if (!target) return;
   event.preventDefault();
   target.focus();
 }
+
+// --- moderation ------------------------------------------------------------------------------
+// Verify is one click. Reject and Hide ask for a reason in a dialog that is the confirmation. Every
+// success refetches the lists, the Pending count and the menu badge (see `useReviewModeration`).
+const moderation = useReviewModeration();
+const busyId = ref<string | null>(null);
+const reasonAction = ref<{ id: string; action: "reject" | "hide" } | null>(null);
+const reasonOpen = ref(false);
+const reasonDialogAction = computed(() => reasonAction.value?.action ?? "reject");
+
+function startAction(review: AdminReviewItem, action: ReviewAction) {
+  if (action === "verify") void runAction(review.id, "verify");
+  else {
+    reasonAction.value = { id: review.id, action };
+    reasonOpen.value = true;
+  }
+}
+async function runAction(id: string, action: ReviewAction, reason?: string) {
+  busyId.value = id;
+  try {
+    await moderation.mutateAsync({ id, action, reason });
+    toast.success(t(`admin.reviews.toast.${action}`), { description: t("admin.reviews.toast.publicNote") });
+    reasonOpen.value = false;
+    // The review has left the tab; close its Sheet when the action came from it.
+    if (state.value.review === id) closeReview();
+  } catch (error) {
+    const parsed = parseApiError(error);
+    if (parsed.status === 409) {
+      toast.error(t("admin.reviews.toast.alreadyModerated"));
+      reasonOpen.value = false;
+    } else if (parsed.status !== 401 && parsed.status !== 403) toast.error(t("admin.reviews.toast.failed"));
+  } finally {
+    busyId.value = null;
+  }
+}
+const confirmReason = (reason: string) => reasonAction.value && runAction(reasonAction.value.id, reasonAction.value.action, reason);
+const sheetBusy = computed(() => Boolean(busyId.value) && busyId.value === shownId.value);
 
 // --- the table -------------------------------------------------------------------------------
 const NuxtLink = resolveComponent("NuxtLink");
@@ -110,7 +156,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminReviewItem>[]>(() => 
       header: t("admin.reviews.columns.perfume"),
       cell: ({ row }) => {
         const review = row.original;
-        return h("div", { class: "flex flex-wrap items-center gap-2" }, [
+        return h("div", { class: "flex flex-wrap items-center gap-2", "data-review-row": review.id }, [
           h(NuxtLink, { to: localePath(`/admin/products/${review.perfume.id}`), class: "font-medium hover:underline", onClick: stop }, () => perfumeName(review)),
           review.perfume.status !== "published" ? h(Badge, { variant: "outline" }, () => t(`admin.reviews.perfume.${review.perfume.status}`)) : null,
         ]);
@@ -149,7 +195,20 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminReviewItem>[]>(() => 
   cols.push({
     id: "actions",
     header: () => h("span", { class: "sr-only" }, t("admin.reviews.columns.actions")),
-    cell: ({ row }) => h(AdminReviewRowActions, { reviewId: row.original.id, perfumeName: perfumeName(row.original), onOpen: () => openReview(row.original.id) }),
+    cell: ({ row }) => {
+      const review = row.original;
+      const actions = reviewActionsFor(review);
+      // No menu when no action applies; the row itself still opens the Sheet.
+      if (actions.length === 0) return null;
+      return h(AdminReviewRowActions, {
+        reviewId: review.id,
+        perfumeName: perfumeName(review),
+        actions,
+        busy: busyId.value === review.id,
+        onOpen: () => openReview(review.id),
+        onAction: (action: ReviewAction) => startAction(review, action),
+      });
+    },
   });
   return cols;
 });
@@ -214,9 +273,13 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminReviewItem>[]>(() => 
       :loading="sheetLoading"
       :missing="sheetMissing"
       :failed="sheetFailed"
+      :busy="sheetBusy"
+      @action="(action: ReviewAction) => sheetReview && startAction(sheetReview, action)"
       @close="closeReview"
       @retry="single.refetch()"
       @close-auto-focus="returnFocus"
     />
+
+    <AdminReviewReasonDialog v-model:open="reasonOpen" :action="reasonDialogAction" :pending="moderation.isPending.value" @confirm="confirmReason" />
   </div>
 </template>

@@ -759,7 +759,10 @@
       "buyer": "Buyer",
       "actions": {
         "label": "Actions for the review of {name}",
-        "open": "Open"
+        "open": "Open",
+        "verify": "Verify",
+        "reject": "Reject",
+        "hide": "Hide"
       },
       "empty": {
         "pending": "No reviews waiting for verification",
@@ -787,6 +790,33 @@
         "moderator": "Moderator",
         "reason": "Reason",
         "none": "—"
+      },
+      "toast": {
+        "verify": "Review verified",
+        "reject": "Review rejected",
+        "hide": "Review hidden",
+        "publicNote": "Public pages update within a few minutes",
+        "alreadyModerated": "This review was already moderated",
+        "failed": "The review could not be updated. Try again."
+      },
+      "dialog": {
+        "reasonLabel": "Reason (internal, never shown to the shopper)",
+        "counter": "{count} / {max}",
+        "cancel": "Cancel",
+        "reject": {
+          "title": "Reject this review?",
+          "description": "The review stays hidden and does not count toward the rating. This cannot be undone.",
+          "confirm": "Reject review"
+        },
+        "hide": {
+          "title": "Hide this review?",
+          "description": "The review leaves the public list and the rating. This cannot be undone.",
+          "confirm": "Hide review"
+        },
+        "errors": {
+          "tooShort": "Write a reason of at least {min} characters",
+          "tooLong": "The reason is too long"
+        }
       }
     },
     "products": {
