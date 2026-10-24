@@ -8,17 +8,26 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import type { AdminNavItem } from "~~/shared/constants/admin-nav";
+import { toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { useAdminNav } from "~/composables/admin/useAdminNav";
 import { ADMIN_NAV_ICONS } from "./admin-nav-icons";
 
 // The menu is the typed config filtered by the session's permissions and by which pages exist.
 // Groups with no visible item are not rendered (no empty headings), so the shell ships with the
 // Dashboard only.
-const { t } = useI18n();
-const { groups, current, hrefFor } = useAdminNav();
+const { t, locale } = useI18n();
+const { groups, current, hrefFor, countFor } = useAdminNav();
+// "Reviews, 12 waiting for verification": the link's accessible name carries the count the badge shows.
+const nameFor = (item: AdminNavItem) => {
+  const badge = countFor(item);
+  if (!badge || !item.countKey) return undefined;
+  return t(`admin.nav.counts.${item.countKey}`, { label: t(item.labelKey), count: toLocaleDigits(String(badge.count), locale.value === "en" ? "en" : "fa") });
+};
 const localePath = useLocalePath();
 const dashboardHref = computed(() => localePath("/admin"));
 </script>
@@ -51,6 +60,7 @@ const dashboardHref = computed(() => localePath("/admin"));
                   <NuxtLink
                     :to="hrefFor(item)"
                     :aria-current="current?.key === item.key ? 'page' : undefined"
+                    :aria-label="nameFor(item)"
                   >
                     <component
                       class="ms-0.5"
@@ -60,6 +70,7 @@ const dashboardHref = computed(() => localePath("/admin"));
                     <span>{{ t(item.labelKey) }}</span>
                   </NuxtLink>
                 </SidebarMenuButton>
+                <SidebarMenuBadge v-if="countFor(item)" data-slot="admin-nav-count" aria-hidden="true">{{ countFor(item)!.text }}</SidebarMenuBadge>
               </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>

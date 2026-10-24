@@ -1,0 +1,15 @@
+import type { Db } from "../database/types";
+import { ADMIN_NAV_COUNT_PERMISSIONS } from "../../shared/constants/admin-nav";
+import { adminNavCountsSchema, type AdminNavCounts } from "../../shared/schemas/admin-nav-counts";
+import { countPendingReviews } from "../repositories/admin-reviews.repository";
+import type { AdminActor } from "./authorization";
+
+/**
+ * The queue counts for the admin menu. Each count is computed, and included, only when the actor holds
+ * the permission that owns it; a new queue adds one entry here and one in `ADMIN_NAV_COUNT_PERMISSIONS`.
+ */
+export async function getNavCounts({ db }: { db: Db }, actor: AdminActor): Promise<AdminNavCounts> {
+  const counts: AdminNavCounts = {};
+  if (actor.has(ADMIN_NAV_COUNT_PERMISSIONS.pendingReviews)) counts.pendingReviews = await countPendingReviews(db);
+  return adminNavCountsSchema.parse(counts);
+}

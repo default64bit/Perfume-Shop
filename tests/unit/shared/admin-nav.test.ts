@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ADMIN_NAV, ADMIN_NAV_GROUPS } from "~~/shared/constants/admin-nav";
+import { ADMIN_NAV, ADMIN_NAV_COUNT_KEYS, ADMIN_NAV_COUNT_PERMISSIONS, ADMIN_NAV_GROUPS } from "~~/shared/constants/admin-nav";
 import { PERMISSION_KEYS } from "~~/shared/constants/permissions";
 import { currentNavItem, navCrumbKeys, visibleNavGroups } from "~~/shared/utils/admin-nav";
 
@@ -14,6 +14,16 @@ describe("admin nav config", () => {
   it("declares the Dashboard plus the 16 gated destinations", () => {
     expect(ADMIN_NAV).toHaveLength(17);
     expect(ADMIN_NAV.filter((item) => item.permission === null).map((item) => item.key)).toEqual(["dashboard"]);
+  });
+
+  it("registers each count key on exactly one item the count's permission opens; Reviews carries pendingReviews", () => {
+    expect(ADMIN_NAV.find((item) => item.key === "reviews")?.countKey).toBe("pendingReviews");
+    for (const key of ADMIN_NAV_COUNT_KEYS) {
+      const owners = ADMIN_NAV.filter((item) => item.countKey === key);
+      expect(owners, key).toHaveLength(1);
+      expect(owners[0]!.permission, key).toBe(ADMIN_NAV_COUNT_PERMISSIONS[key]);
+      for (const name of ["en", "fa"]) expect(lookup(locale(name), `admin.nav.counts.${key}`), `${name} ${key}`).toEqual(expect.any(String));
+    }
   });
 
   it("has unique keys, routes and paths", () => {

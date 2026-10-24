@@ -14,6 +14,17 @@ registerEndpoint("/api/v1/auth/session", () => ({
   user: { givenName: "Sara", familyName: null, isAdmin: true, permissions },
 }));
 
+let navCounts: { status: number; body: unknown } = { status: 200, body: {} };
+let navCountRequests = 0;
+registerEndpoint("/api/v1/admin/nav-counts", (event) => {
+  navCountRequests += 1;
+  if (navCounts.status !== 200) {
+    event.node.res.statusCode = navCounts.status;
+    return { statusCode: navCounts.status };
+  }
+  return navCounts.body;
+});
+
 const settle = async () => {
   await flushPromises();
   await new Promise((resolve) => setTimeout(resolve, 40));
@@ -38,6 +49,8 @@ describe("admin navigation", () => {
   beforeEach(() => {
     useNuxtApp().$queryClient.clear();
     permissions = [];
+    navCounts = { status: 200, body: {} };
+    navCountRequests = 0;
   });
   afterEach(() => {
     mounted.splice(0).forEach((w) => w.unmount());
@@ -99,5 +112,79 @@ describe("admin navigation", () => {
     const bar = await mountInProvider(AdminTopBar, "/admin");
     expect(bar.find('[aria-current="page"]').text()).toBe("داشبورد");
     expect(bar.findAll("li").filter((li) => li.text()).length).toBe(1);
+  });
+});
+
+describe("admin navigation queue counts", () => {
+  const badge = (wrapper: Awaited<ReturnType<typeof mountInProvider>>) => wrapper.find('[data-slot="admin-nav-count"]');
+  const reviewsLink = (wrapper: Awaited<ReturnType<typeof mountInProvider>>) => wrapper.find('a[href$="/admin/reviews"]');
+
+  beforeEach(async () => {
+    useNuxtApp().$queryClient.clear();
+    permissions = ["moderate-reviews"];
+    navCounts = { status: 200, body: { pendingReviews: 12 } };
+    navCountRequests = 0;
+  });
+  afterEach(() => {
+    mounted.splice(0).forEach((w) => w.unmount());
+    document.body.innerHTML = "";
+  });
+
+  it("shows the pending count in Persian digits, with the count in the link's accessible name", async () => {
+    const wrapper = await mountInProvider(AdminSidebar);
+    expect(badge(wrapper).text()).toBe("۱۲");
+    expect(badge(wrapper).attributes("data-slot")).toBe("admin-nav-count");
+    expect(reviewsLink(wrapper).attributes("aria-label")).toBe("نظرات، ۱۲ مورد در انتظار تأیید");
+  });
+
+  it("shows Western digits and the English name in en", async () => {
+    const wrapper = await mountInProvider(AdminSidebar, "/en/admin");
+    expect(badge(wrapper).text()).toBe("12");
+    expect(reviewsLink(wrapper).attributes("aria-label")).toBe("Reviews, 12 waiting for verification");
+  });
+
+  it("caps the badge at 99+ in both locales, but names the real count", async () => {
+    navCounts = { status: 200, body: { pendingReviews: 120 } };
+    const fa = await mountInProvider(AdminSidebar);
+    expect(badge(fa).text()).toBe("۹۹+");
+    expect(reviewsLink(fa).attributes("aria-label")).toContain("۱۲۰");
+    fa.unmount();
+    useNuxtApp().$queryClient.clear();
+    const en = await mountInProvider(AdminSidebar, "/en/admin");
+    expect(badge(en).text()).toBe("99+");
+  });
+
+  it("shows no badge and no extra name at zero", async () => {
+    navCounts = { status: 200, body: { pendingReviews: 0 } };
+    const wrapper = await mountInProvider(AdminSidebar);
+    expect(badge(wrapper).exists()).toBe(false);
+    expect(reviewsLink(wrapper).attributes("aria-label")).toBeUndefined();
+  });
+
+  it("makes no request and shows no item for an admin without the permission", async () => {
+    permissions = ["view-users"];
+    const wrapper = await mountInProvider(AdminSidebar);
+    expect(reviewsLink(wrapper).exists()).toBe(false);
+    expect(badge(wrapper).exists()).toBe(false);
+    expect(navCountRequests).toBe(0);
+  });
+
+  it("keeps the menu working with no badge when the request fails", async () => {
+    navCounts = { status: 500, body: null };
+    const wrapper = await mountInProvider(AdminSidebar);
+    expect(badge(wrapper).exists()).toBe(false);
+    expect(reviewsLink(wrapper).exists()).toBe(true);
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+  });
+
+  it("is hidden while the sidebar is collapsed to icons (the shadcn default)", async () => {
+    const wrapper = await mountInProvider(AdminSidebar);
+    expect(badge(wrapper).classes().join(" ")).toContain("group-data-[collapsible=icon]:hidden");
+  });
+
+  it("fetches once on mount and is never polled", async () => {
+    await mountInProvider(AdminSidebar);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(navCountRequests).toBe(1);
   });
 });

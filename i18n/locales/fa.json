@@ -357,6 +357,9 @@
         "people": "افراد",
         "system": "سیستم"
       },
+      "counts": {
+        "pendingReviews": "{label}، {count} مورد در انتظار تأیید"
+      },
       "items": {
         "dashboard": "داشبورد",
         "products": "محصولات",

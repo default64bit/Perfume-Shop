@@ -357,6 +357,9 @@
         "people": "People",
         "system": "System"
       },
+      "counts": {
+        "pendingReviews": "{label}, {count} waiting for verification"
+      },
       "items": {
         "dashboard": "Dashboard",
         "products": "Products",
