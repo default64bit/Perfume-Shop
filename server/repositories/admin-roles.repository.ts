@@ -80,3 +80,13 @@ export async function removePermissions(tx: Executor, roleId: string, keys: stri
 export async function deleteRoleRow(tx: Executor, id: string) {
   await tx.delete(roles).where(eq(roles.id, id));
 }
+
+/** Whether the account holds the role, and the permission keys it holds through its other roles. */
+export async function actorRoleAccess(db: Executor, actorId: string, roleId: string): Promise<{ holds: boolean; viaOtherRoles: string[] }> {
+  const held = await db.select({ roleId: userRoles.roleId }).from(userRoles).where(eq(userRoles.userId, actorId));
+  const holds = held.some((row) => row.roleId === roleId);
+  const others = held.map((row) => row.roleId).filter((id) => id !== roleId);
+  if (!holds || others.length === 0) return { holds, viaOtherRoles: [] };
+  const rows = await db.selectDistinct({ key: rolePermissions.permissionKey }).from(rolePermissions).where(inArray(rolePermissions.roleId, others));
+  return { holds, viaOtherRoles: rows.map((row) => row.key) };
+}

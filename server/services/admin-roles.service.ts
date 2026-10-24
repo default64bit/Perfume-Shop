@@ -42,15 +42,31 @@ export async function listAdminRoles({ db }: RoleDeps, query: RoleListQuery): Pr
   return { items: rows.map(toRow), total, page: query.page, pageSize: ADMIN_PAGE_SIZE };
 }
 
-async function detailOf(db: Db | Tx, id: string): Promise<AdminRoleDetail> {
+async function detailOf(db: Db | Tx, id: string, actorId?: string): Promise<AdminRoleDetail> {
   const record = await repository.findRole(db, id);
   if (!record) throw notFound();
-  const [keys, members] = await Promise.all([repository.permissionKeysOf(db, id), repository.membersOf(db, id)]);
-  return { ...toRow(record), permissions: inCatalogOrder(keys), members: members.map((member) => ({ id: member.id, name: fullName(member.givenName, member.familyName), phoneE164: member.phoneE164 })) };
+  const [keys, members, access] = await Promise.all([
+    repository.permissionKeysOf(db, id),
+    repository.membersOf(db, id),
+    actorId ? repository.actorRoleAccess(db, actorId, id) : Promise.resolve({ holds: false, viaOtherRoles: [] as string[] }),
+  ]);
+  const permissions = inCatalogOrder(keys);
+  const elsewhere = new Set(access.viaOtherRoles);
+  return {
+    ...toRow(record),
+    permissions,
+    members: members.map((member) => ({ id: member.id, name: fullName(member.givenName, member.familyName), phoneE164: member.phoneE164 })),
+    heldByYou: access.holds,
+    exclusiveToYou: access.holds ? permissions.filter((key) => !elsewhere.has(key)) : [],
+  };
 }
 
-/** One role with its permissions (catalog order) and its members (name and phone). */
-export const getAdminRole = ({ db }: RoleDeps, id: string): Promise<AdminRoleDetail> => detailOf(db, id);
+/**
+ * One role with its permissions (catalog order) and its members (name and phone). With the requesting
+ * admin's id it also says whether they hold the role and which of its permissions they hold only
+ * through it, which the editor needs for its "Remove your own access?" confirm.
+ */
+export const getAdminRole = ({ db }: RoleDeps, id: string, actorId?: string): Promise<AdminRoleDetail> => detailOf(db, id, actorId);
 
 /** A role must hold the prerequisites of everything it holds; the server never adds keys silently. */
 function assertPrerequisites(keys: readonly PermissionKey[]) {
@@ -75,7 +91,7 @@ export async function createRole(deps: RoleDeps, context: AuditContext, body: Ro
       await repository.addPermissions(tx, created, body.permissions);
       return { result: created, audit: { action: "role.create", entityType: "role", entityId: created, changeSummary: { name: body.name, permissions: inCatalogOrder(body.permissions) } } };
     });
-    return await detailOf(deps.db, id);
+    return await detailOf(deps.db, id, context.actorUserId);
   } catch (error) {
     return translate(error);
   }
@@ -117,7 +133,7 @@ export async function saveRole(deps: RoleDeps, context: AuditContext, id: string
   } catch (error) {
     return translate(error);
   }
-  return detailOf(deps.db, id);
+  return detailOf(deps.db, id, context.actorUserId);
 }
 
 /** Deletes a role that no account holds (`409 in_use` with the member count otherwise). Its permission rows go with it. */

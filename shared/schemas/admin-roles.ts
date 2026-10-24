@@ -61,4 +61,11 @@ export interface AdminRoleMember {
 export interface AdminRoleDetail extends AdminRoleRow {
   permissions: PermissionKey[];
   members: AdminRoleMember[];
+  /** The requesting admin holds this role. */
+  heldByYou: boolean;
+  /**
+   * Permissions of this role that the requesting admin holds through no other role: removing one would
+   * take it from them. Empty when they do not hold the role.
+   */
+  exclusiveToYou: PermissionKey[];
 }

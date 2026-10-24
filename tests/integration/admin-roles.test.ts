@@ -100,6 +100,22 @@ dbSuite("admin roles API", () => {
       ]);
     });
 
+    it("tells the requesting admin whether they hold the role and which of its permissions they hold only through it", async () => {
+      const catalog = await access.role({ name: "Catalog", permissions: ["view-users", "view-roles", "manage-roles", "view-products"] });
+      const support = await access.role({ name: "Support", permissions: ["view-users", "view-orders"] });
+      const nobody = await access.user();
+      const holder = await access.admin({ roles: [catalog.id] });
+      const both = await access.admin({ roles: [catalog.id, support.id] });
+      expect(await getAdminRole(deps(), catalog.id, nobody.id)).toMatchObject({ heldByYou: false, exclusiveToYou: [] });
+      expect(await getAdminRole(deps(), catalog.id, holder.id)).toMatchObject({ heldByYou: true, exclusiveToYou: ["view-users", "view-roles", "manage-roles", "view-products"] });
+      // View users also comes from Support, so only the rest would be lost.
+      expect(await getAdminRole(deps(), catalog.id, both.id)).toMatchObject({ heldByYou: true, exclusiveToYou: ["view-roles", "manage-roles", "view-products"] });
+      expect(await getAdminRole(deps(), catalog.id)).toMatchObject({ heldByYou: false, exclusiveToYou: [] });
+      const superRole = await access.superRole();
+      const owner = await access.admin({ roles: [catalog.id, superRole.id] });
+      expect((await getAdminRole(deps(), catalog.id, owner.id)).exclusiveToYou).toEqual([]); // super holds everything anyway
+    });
+
     it("answers 404 not_found for an unknown id, and describes the super role like any other", async () => {
       expect((await failure(getAdminRole(deps(), ZERO)))?.statusCode).toBe(404);
       const superRole = await access.superRole();

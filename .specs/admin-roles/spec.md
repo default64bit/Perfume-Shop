@@ -107,7 +107,7 @@ Handlers under `/api/v1/admin/roles`, `cache-control: private, no-store`, Zod-va
 | Endpoint | Permission | Purpose |
 |---|---|---|
 | `GET /api/v1/admin/roles?q=&page=` | `view-roles` | List: items `{ id, name, isSuper, permissionCount, memberCount, updatedAt }` |
-| `GET /api/v1/admin/roles/{id}` | `view-roles` | One role: adds `permissions[]`, `members[{ id, name, phoneE164 }]` |
+| `GET /api/v1/admin/roles/{id}` | `view-roles` | One role: adds `permissions[]`, `members[{ id, name, phoneE164 }]`, `heldByYou` (the requesting admin holds it) and `exclusiveToYou[]` (its permissions they hold through no other role, for the self-edit confirm); create and save answer the same document |
 | `POST /api/v1/admin/roles` | `manage-roles` | Create `{ name, permissions }` |
 | `PUT /api/v1/admin/roles/{id}` | `manage-roles` | Save `{ name, permissions, expectedUpdatedAt }` |
 | `DELETE /api/v1/admin/roles/{id}` | `manage-roles` | Delete (with `expectedUpdatedAt`) |

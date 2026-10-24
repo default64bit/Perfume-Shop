@@ -3,6 +3,6 @@ import { uuidParam } from "../../../../utils/admin-handlers";
 import { requirePermission } from "../../../../utils/require-auth";
 
 export default defineEventHandler(async (event) => {
-  await requirePermission(event, "view-roles");
-  return getAdminRole({ db: useDb() }, uuidParam(event));
+  const actor = await requirePermission(event, "view-roles");
+  return getAdminRole({ db: useDb() }, uuidParam(event), actor.userId);
 });
