@@ -20,7 +20,7 @@ const crumbs = computed(() =>
 </script>
 
 <template>
-  <header data-slot="admin-top-bar" class="bg-background flex h-14 shrink-0 items-center gap-2 border-b px-4">
+  <header data-slot="admin-top-bar" class="bg-background sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b px-4">
     <SidebarTrigger :aria-label="t('admin.shell.toggleSidebar')" />
     <Separator orientation="vertical" class="mx-1 my-auto h-5" />
     <Breadcrumb class="min-w-0 flex-1">
