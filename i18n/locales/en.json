@@ -1376,6 +1376,122 @@
           "hint": "See who changed what and when."
         }
       }
+    },
+    "discounts": {
+      "newButton": "New code",
+      "searchLabel": "Search codes",
+      "searchPlaceholder": "Search by code",
+      "clearFilters": "Clear filters",
+      "filters": {
+        "status": "Status",
+        "allStatuses": "All statuses"
+      },
+      "status": {
+        "active": "Active",
+        "scheduled": "Scheduled",
+        "ended": "Ended",
+        "disabled": "Disabled",
+        "usedUp": "Used up"
+      },
+      "columns": {
+        "code": "Code",
+        "percentage": "Percentage",
+        "window": "Window",
+        "minimum": "Minimum",
+        "usage": "Usage",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "percent": "{value}%",
+      "amount": "{amount} Toman",
+      "windowFrom": "From {time}",
+      "windowTo": "To {time}",
+      "pendingCount": "{count} pending",
+      "actions": {
+        "open": "Actions for {code}",
+        "edit": "Edit",
+        "enable": "Enable",
+        "disable": "Disable",
+        "delete": "Delete"
+      },
+      "usage": {
+        "paid": "Paid",
+        "pending": "Pending",
+        "remaining": "Remaining",
+        "noLimit": "No limit"
+      },
+      "fields": {
+        "code": "Code",
+        "percentage": "Percentage",
+        "startsAt": "Start",
+        "endsAt": "End",
+        "startDate": "Start date",
+        "startTime": "Start time",
+        "endDate": "End date",
+        "endTime": "End time",
+        "minSubtotal": "Minimum subtotal",
+        "maxRedemptions": "Redemption limit",
+        "enabled": "Enabled"
+      },
+      "dialog": {
+        "createTitle": "New discount code",
+        "createDescription": "Shoppers apply the code at checkout.",
+        "editTitle": "Edit discount code",
+        "editDescription": "Orders already placed keep their discount.",
+        "locked": "Locked because this code has been used",
+        "windowHint": "Dates and times are in Tehran time.",
+        "minHint": "Merchandise before discount; delivery and gift wrap don't count",
+        "limitHint": "Counts pending and paid orders",
+        "enabledHint": "A disabled code cannot be applied.",
+        "cancel": "Cancel",
+        "create": "Create code",
+        "save": "Save changes"
+      },
+      "confirmDisable": {
+        "title": "Disable {code}?",
+        "description": "Shoppers can no longer apply it. Orders already placed with it keep their discount.",
+        "confirm": "Disable"
+      },
+      "confirmDelete": {
+        "title": "Delete {code}?",
+        "description": "The code is removed. This cannot be undone.",
+        "confirm": "Delete"
+      },
+      "errors": {
+        "required": "This field is required",
+        "codeShort": "Use at least {min} characters",
+        "codeLong": "Use at most {max} characters",
+        "codeInvalid": "Use only letters, digits, - and _",
+        "duplicateCode": "This code already exists",
+        "percentageRange": "Enter a whole number from {low} to {high}",
+        "dateRequired": "Choose a date and a time",
+        "windowOrder": "The end must be after the start",
+        "positiveNumber": "Enter a whole number above zero",
+        "fieldLocked": "Locked because this code has been used",
+        "limitBelowUsage": "The limit can't be below the current usage ({count})"
+      },
+      "toast": {
+        "created": "Code created",
+        "saved": "Code saved",
+        "enabled": "Code enabled",
+        "disabled": "Code disabled",
+        "deleted": "Code deleted",
+        "stale": "This code was changed by someone else. The list was refreshed.",
+        "invalidTransition": "This code is already in that state. The list was refreshed.",
+        "inUse": "A used code can't be deleted. Disable it instead.",
+        "saveFailed": "The code could not be saved. Try again.",
+        "stateFailed": "The code could not be updated. Try again.",
+        "deleteFailed": "The code could not be deleted. Try again."
+      },
+      "empty": {
+        "title": "No discount codes yet",
+        "description": "Create a percentage code shoppers can apply to their merchandise."
+      },
+      "noResults": {
+        "title": "No codes match",
+        "description": "Try a different search or status."
+      },
+      "loadError": "Discount codes could not be loaded."
     }
   },
   "megaMenu": {
