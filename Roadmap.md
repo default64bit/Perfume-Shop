@@ -1,20 +1,4 @@
 ```
-Cart Checkout
-Discount Code
-User Profile Orders
-Admin Orders Page
-```
-
-**2 work days**
-
-```
-Admin Cancellation Request
-Admin Payment Reconciliation
-```
-
-**2 work days**
-
-```
 Admin Shop Setting
 Admin Audit Log
 Admin Dashboard Page
