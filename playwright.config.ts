@@ -1,6 +1,15 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const externalBaseUrl = process.env.PLAYWRIGHT_BASE_URL;
+// The server Playwright starts for itself is its own, never the developer's: it listens on its own port
+// and writes its own build directory (`.nuxt-e2e`, ignored by git). A `nuxt dev` already running on the
+// checkout (the Compose `app` service on port 3000) keeps its `.nuxt` and is neither reused nor
+// overwritten. Set PLAYWRIGHT_BASE_URL to test an already running server instead.
+const e2ePort = Number(process.env.E2E_PORT ?? 3100);
+const e2eBuildDir = process.env.E2E_BUILD_DIR ?? ".nuxt-e2e";
+const baseURL = externalBaseUrl || `http://127.0.0.1:${e2ePort}`;
+// Specs that build absolute URLs read this too (they fall back to port 3000 otherwise).
+process.env.PLAYWRIGHT_BASE_URL = baseURL;
 // Firefox and WebKit run only the tests tagged `@cross-browser` (the product dialog's open/close, focus
 // return and Back/Forward), and only when asked: `just e2e-cross-browser` installs them and sets this.
 const crossBrowser = Boolean(process.env.CROSS_BROWSER);
@@ -16,7 +25,7 @@ export default defineConfig({
   timeout: 30_000,
   expect: { timeout: 5_000 },
   use: {
-    baseURL: externalBaseUrl || "http://127.0.0.1:3000",
+    baseURL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     ...devices["Desktop Chrome"],
@@ -33,10 +42,11 @@ export default defineConfig({
   webServer: externalBaseUrl
     ? undefined
     : {
-        command: "corepack pnpm dev --host 127.0.0.1 --port 3000",
-        url: "http://127.0.0.1:3000/api/health/live",
-        // The sign-in flow is tested end to end with the mock SMS adapter (test mode fills the code).
-        env: { NUXT_SMS_PROVIDER: "mock" },
+        command: `corepack pnpm dev --host 127.0.0.1 --port ${e2ePort}`,
+        url: `${baseURL}/api/health/live`,
+        // The sign-in flow is tested end to end with the mock SMS adapter (test mode fills the code). The
+        // site URL is this server's own origin, which the request-origin (CSRF) guard compares against.
+        env: { NUXT_SMS_PROVIDER: "mock", E2E_BUILD_DIR: e2eBuildDir, NUXT_PUBLIC_SITE_URL: baseURL },
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
       },
