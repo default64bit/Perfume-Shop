@@ -97,3 +97,32 @@ export async function countActiveSessions(db: Executor, userId: string, now: Dat
     .where(and(eq(authSessions.userId, userId), isNull(authSessions.revokedAt), gt(authSessions.idleExpiresAt, now), gt(authSessions.absoluteExpiresAt, now)));
   return row?.total ?? 0;
 }
+
+export interface LockedUser {
+  givenName: string | null;
+  familyName: string | null;
+  status: "active" | "disabled";
+  isDefaultAdmin: boolean;
+  /** Holds at least one role. */
+  isAdmin: boolean;
+  /** Holds the super role. */
+  holdsSuper: boolean;
+}
+
+/** Locks the user row for the rest of the transaction and reads what the account actions decide on. */
+export async function lockUser(tx: Executor, id: string): Promise<LockedUser | undefined> {
+  const [row] = await tx
+    .select({
+      givenName: users.givenName,
+      familyName: users.familyName,
+      status: users.status,
+      isDefaultAdmin: users.isDefaultAdmin,
+      isAdmin: sql<boolean>`EXISTS (SELECT 1 FROM user_roles ur WHERE ur.user_id = users.id)`,
+      holdsSuper: sql<boolean>`EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = users.id AND r.is_super)`,
+    })
+    .from(users)
+    .where(eq(users.id, id))
+    .for("update", { of: users })
+    .limit(1);
+  return row;
+}

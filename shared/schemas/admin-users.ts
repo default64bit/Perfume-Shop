@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { USER_STATUSES } from "../constants/database-enums";
+import { accountUpdateSchema } from "./account";
 import { adminListQuerySchema } from "./admin-list";
 
 // Shared by the users API (Zod at the boundary) and the Users pages (admin-users spec).
@@ -50,3 +51,20 @@ export interface AdminUserList {
   page: number;
   pageSize: number;
 }
+
+/** `PATCH .../{id}`: both names with the profile's rules (1 to 50 characters, trimmed); nothing else, so a stray `phone` is refused. */
+export const userNamesSchema = accountUpdateSchema;
+export type UserNamesBody = z.output<typeof userNamesSchema>;
+
+export const USER_REASON_MIN = 3;
+export const USER_REASON_MAX = 500;
+
+/** Body of disable and enable: the admin's internal reason, trimmed plain text of 3 to 500 characters, never shown to the person. */
+export const userReasonBodySchema = z.object({
+  reason: z
+    .string({ required_error: "required", invalid_type_error: "invalid" })
+    .trim()
+    .min(USER_REASON_MIN, "too_short")
+    .max(USER_REASON_MAX, "too_long"),
+});
+export type UserReasonBody = z.output<typeof userReasonBodySchema>;

@@ -112,6 +112,10 @@ suite("POST otp/verify service", () => {
     await admin?.end();
   }, 30_000);
   beforeEach(async () => {
+    // The audit table is append-only by trigger; account actions write to it, so it is cleared the way the fixtures do.
+    await pool.query("ALTER TABLE admin_audit_events DISABLE TRIGGER ALL");
+    await pool.query("DELETE FROM admin_audit_events");
+    await pool.query("ALTER TABLE admin_audit_events ENABLE TRIGGER ALL");
     for (const table of [
       "auth_sessions",
       "otp_challenges",
@@ -460,12 +464,18 @@ suite("POST otp/verify service", () => {
       expect(await resolveSession(session.tokenHash, at())).not.toBeNull();
     });
 
+    // The acting admin of an account action: a row of its own, since the audit event references it.
+    const request = async () => {
+      const [actor] = await q("INSERT INTO users (phone_e164) VALUES ($1) RETURNING id", [`+9891${String(Math.floor(Math.random() * 1e8)).padStart(8, "0")}`]);
+      return { actor: { userId: actor.id as string, isSuper: false }, context: { actorUserId: actor.id as string }, reason: "Chargeback abuse" };
+    };
+
     it("disabling an account revokes every one of its sessions and nobody else's", async () => {
       const mine = await signIn();
       await pool.query("UPDATE otp_challenges SET consumed_at = now(), code = NULL WHERE consumed_at IS NULL");
       const mineToo = await signIn();
       const other = await signIn("+989121111111");
-      await disableAccount(mine.userId, at());
+      await disableAccount(mine.userId, at(), await request());
       expect(await resolveSession(mine.tokenHash, at())).toBeNull();
       expect(await resolveSession(mineToo.tokenHash, at())).toBeNull();
       expect(await resolveSession(other.tokenHash, at())).not.toBeNull();
@@ -475,7 +485,7 @@ suite("POST otp/verify service", () => {
 
     it("never disables the default admin", async () => {
       const id = (await q("INSERT INTO users (phone_e164, is_default_admin) VALUES ('+989129999999', true) RETURNING id"))[0].id;
-      await expect(disableAccount(id, at())).rejects.toMatchObject({ statusCode: 409, data: { code: "default_admin_protected" } });
+      await expect(disableAccount(id, at(), await request())).rejects.toMatchObject({ statusCode: 409, data: { code: "default_admin_protected" } });
       expect((await q("SELECT status FROM users WHERE id = $1", [id]))[0].status).toBe("active");
     });
 

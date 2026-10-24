@@ -1,11 +1,15 @@
 import type { Db } from "../database/types";
 import { ADMIN_PAGE_SIZE, pageOffset } from "../../shared/schemas/admin-list";
-import type { AdminUserDetail, AdminUserList, AdminUserRow, UserListQuery } from "../../shared/schemas/admin-users";
+import type { AdminUserDetail, AdminUserList, AdminUserRow, UserListQuery, UserNamesBody } from "../../shared/schemas/admin-users";
 import { normalizeIranianMobile } from "../../shared/utils/phone";
 import { normalizeSearchText } from "../../shared/utils/search-normalize";
 import * as repository from "../repositories/admin-users.repository";
+import * as accounts from "../repositories/users.repository";
 import { containsPattern } from "../repositories/search.repository";
 import { DomainError } from "../utils/domain-errors";
+import { disableAccount, enableAccount } from "./account-access.service";
+import { auditedTransaction, type AuditContext } from "./admin-audit.service";
+import type { AdminActor } from "./authorization";
 
 export interface AdminUserDeps {
   db: Db;
@@ -61,4 +65,35 @@ export async function getAdminUser({ db, now = () => new Date() }: AdminUserDeps
   if (!record) throw notFound();
   const [roles, activeSessionCount] = await Promise.all([repository.rolesOfUsers(db, [id]), repository.countActiveSessions(db, id, now())]);
   return { ...toRow(record, roles), activeSessionCount };
+}
+
+/**
+ * Edits the two names only (the phone belongs to its owner). A save that changes nothing writes no
+ * audit event; otherwise `user.update` records which fields changed, never their values. Works on
+ * any account, the default admin's and one's own included.
+ */
+export async function updateUserNames(deps: AdminUserDeps, context: AuditContext, id: string, names: UserNamesBody): Promise<AdminUserDetail> {
+  await auditedTransaction(deps.db, context, async (tx) => {
+    const current = await repository.lockUser(tx, id);
+    if (!current) throw notFound();
+    const fields = (["givenName", "familyName"] as const).filter((field) => current[field] !== names[field]);
+    if (fields.length === 0) return { result: undefined, audit: null };
+    await accounts.updateNames(tx, id, names);
+    return { result: undefined, audit: { action: "user.update", entityType: "user", entityId: id, changeSummary: { fields } } };
+  });
+  return getAdminUser(deps, context.actorUserId, id);
+}
+
+type StatusActor = Pick<AdminActor, "userId" | "isSuper">;
+
+/** Disables an account with an internal reason (admin-users spec); answers the account as it is now. */
+export async function disableUser(deps: AdminUserDeps, actor: StatusActor, context: AuditContext, id: string, reason: string): Promise<AdminUserDetail> {
+  await disableAccount(id, { db: deps.db, now: deps.now ?? (() => new Date()) }, { actor, context, reason });
+  return getAdminUser(deps, actor.userId, id);
+}
+
+/** Re-enables a disabled account with an internal reason; answers the account as it is now. */
+export async function enableUser(deps: AdminUserDeps, actor: StatusActor, context: AuditContext, id: string, reason: string): Promise<AdminUserDetail> {
+  await enableAccount(id, { db: deps.db }, { actor, context, reason });
+  return getAdminUser(deps, actor.userId, id);
 }
