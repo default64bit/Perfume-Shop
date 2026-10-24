@@ -1190,6 +1190,192 @@
           "failed": "The balance could not be adjusted. Try again."
         }
       }
+    },
+    "permissions": {
+      "groups": {
+        "users": {
+          "label": "Users and accounts",
+          "hint": "Accounts, sign-in access and admin status."
+        },
+        "roles": {
+          "label": "Roles",
+          "hint": "Roles and who holds them."
+        },
+        "products": {
+          "label": "Products",
+          "hint": "Perfumes: content, publishing, prices and images."
+        },
+        "taxonomy": {
+          "label": "Catalog",
+          "hint": "Brands, notes, occasions and bottle sizes."
+        },
+        "orders": {
+          "label": "Orders",
+          "hint": "Orders, fulfilment and cancellations."
+        },
+        "money": {
+          "label": "Payments and wallets",
+          "hint": "Refunds, wallets and gateway payments."
+        },
+        "merch": {
+          "label": "Merchandising and content",
+          "hint": "Discounts, reviews and public content."
+        },
+        "settings": {
+          "label": "Settings and audit",
+          "hint": "Delivery and gift-wrap settings, and the audit log."
+        }
+      },
+      "keys": {
+        "viewUsers": {
+          "label": "View users",
+          "hint": "Open the Users list and user pages."
+        },
+        "createUsers": {
+          "label": "Create users",
+          "hint": "Add a shopper account by phone number."
+        },
+        "editUsers": {
+          "label": "Edit users",
+          "hint": "Change a user's names."
+        },
+        "disableUsers": {
+          "label": "Disable and re-enable users",
+          "hint": "Block or restore sign-in; ends their sessions."
+        },
+        "promoteAdmins": {
+          "label": "Make users admins",
+          "hint": "Give a user admin roles."
+        },
+        "demoteAdmins": {
+          "label": "Remove admin access",
+          "hint": "Turn an admin back into a shopper."
+        },
+        "viewRoles": {
+          "label": "View roles",
+          "hint": "Open the Roles list and role pages."
+        },
+        "manageRoles": {
+          "label": "Manage roles",
+          "hint": "Create, edit and delete roles; assign roles to admins."
+        },
+        "viewProducts": {
+          "label": "View products",
+          "hint": "Open the Products list and product pages read-only."
+        },
+        "createProducts": {
+          "label": "Create products",
+          "hint": "Add new draft perfumes."
+        },
+        "editProducts": {
+          "label": "Edit products",
+          "hint": "Change names, descriptions, classification and detail rows."
+        },
+        "publishProducts": {
+          "label": "Publish products",
+          "hint": "Make a draft visible in the shop."
+        },
+        "archiveProducts": {
+          "label": "Archive and restore products",
+          "hint": "Take a perfume out of the shop, or bring it back as a draft."
+        },
+        "manageProductAvailability": {
+          "label": "Change availability",
+          "hint": "Mark a published perfume available or unavailable."
+        },
+        "manageProductPrices": {
+          "label": "Change prices",
+          "hint": "Set the Toman price of each bottle size."
+        },
+        "manageProductImages": {
+          "label": "Change images",
+          "hint": "Upload, order and remove product photos."
+        },
+        "manageBottleSizes": {
+          "label": "Manage bottle sizes",
+          "hint": "Add, enable, disable and price sizes."
+        },
+        "manageBrands": {
+          "label": "Manage brands",
+          "hint": "Create, edit and delete unused brands."
+        },
+        "manageScentNotes": {
+          "label": "Manage scent notes",
+          "hint": "Create, edit and delete unused notes."
+        },
+        "manageOccasions": {
+          "label": "Manage occasions",
+          "hint": "Create, edit and delete unused occasions."
+        },
+        "viewOrders": {
+          "label": "View orders",
+          "hint": "Open the Orders list and order pages."
+        },
+        "manageOrderFulfillment": {
+          "label": "Fulfil orders",
+          "hint": "Advance shipping states, add tracking codes, correct delivery details."
+        },
+        "reviewCancellationRequests": {
+          "label": "Review cancellation requests",
+          "hint": "Approve or reject a shopper's cancellation request."
+        },
+        "issueRefunds": {
+          "label": "Issue refunds",
+          "hint": "Refund a cancelled order to the wallet or by bank transfer."
+        },
+        "viewRefundDestinations": {
+          "label": "See refund card and IBAN",
+          "hint": "Reveal full refund destinations (each view is audited)."
+        },
+        "viewWallets": {
+          "label": "View wallets",
+          "hint": "Open the Wallets list and wallet balances."
+        },
+        "viewWalletTransactions": {
+          "label": "View wallet history",
+          "hint": "See every ledger entry and who adjusted it."
+        },
+        "adjustWallets": {
+          "label": "Adjust wallet balances",
+          "hint": "Add to or deduct from a wallet with a reason."
+        },
+        "viewPaymentReconciliation": {
+          "label": "View payment reviews",
+          "hint": "Open unresolved gateway payments."
+        },
+        "resolvePaymentReconciliation": {
+          "label": "Resolve payment reviews",
+          "hint": "Record the outcome of an unresolved payment."
+        },
+        "manageDiscounts": {
+          "label": "Manage discount codes",
+          "hint": "Create, edit, enable and disable codes."
+        },
+        "moderateReviews": {
+          "label": "Moderate reviews",
+          "hint": "Verify, reject or hide shopper reviews."
+        },
+        "manageShopContent": {
+          "label": "Manage shop content",
+          "hint": "About, policies, FAQ and contact details."
+        },
+        "viewShopSettings": {
+          "label": "View shop settings",
+          "hint": "Open delivery and gift-wrap settings read-only."
+        },
+        "manageDeliverySettings": {
+          "label": "Change delivery settings",
+          "hint": "Set the delivery fee and free-delivery threshold."
+        },
+        "manageGiftWrapSettings": {
+          "label": "Change gift-wrap settings",
+          "hint": "Set the gift-wrap fee."
+        },
+        "viewAuditLog": {
+          "label": "View audit log",
+          "hint": "See who changed what and when."
+        }
+      }
     }
   },
   "megaMenu": {

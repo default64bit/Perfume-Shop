@@ -64,7 +64,7 @@ The map lives in `shared/` beside the permission catalog and is enforced by both
 | `resolve-payment-reconciliation` | `view-payment-reconciliation` |
 | `manage-delivery-settings`, `manage-gift-wrap-settings` | `view-shop-settings` |
 
-The catalog permissions (`manage-bottle-sizes`, `manage-brands`, `manage-scent-notes`, `manage-occasions`), `manage-discounts`, `moderate-reviews`, `manage-shop-content` and `view-audit-log` have none. Every rule stays inside its group. A test MUST fail if a new catalog key is added without a group, a label in both locales and an entry decision for the map. Action-level rules that need several keys at once (for example creating an admin) are enforced by the endpoints, not by this map.
+The catalog permissions (`manage-bottle-sizes`, `manage-brands`, `manage-scent-notes`, `manage-occasions`), `manage-discounts`, `moderate-reviews`, `manage-shop-content` and `view-audit-log` have none. Every rule stays inside its group except two: the refund permissions of "Payments and wallets" (`issue-refunds`, `view-refund-destinations`) need `view-orders` from "Orders", so "Allow all in group" on Payments and wallets also switches on View orders and "Clear group" on Orders keeps it while a refund permission is on. A test MUST fail if a new catalog key is added without a group, a label in both locales and an entry decision for the map. Action-level rules that need several keys at once (for example creating an admin) are enforced by the endpoints, not by this map.
 
 ### Requirement: Permission labels
 
