@@ -1734,6 +1734,64 @@
         "defaultAdminProtected": "The default admin can't be disabled or lose admin access.",
         "failed": "That didn't work. Try again."
       }
+    },
+    "shopSettings": {
+      "closedAlert": "Checkout is closed until the delivery fee and free-delivery threshold are set.",
+      "closedAlertLink": "Open Shop settings",
+      "loadError": "The shop settings could not be loaded.",
+      "retry": "Try again",
+      "save": "Save",
+      "saving": "Saving…",
+      "readOnly": "You can view these settings but not change them.",
+      "stale": "Someone else changed these settings. The values below are the current ones; check them and save again.",
+      "lastChanged": "Last changed by {name}, {time}",
+      "toast": {
+        "saved": "Settings saved",
+        "giftWrapOff": "Gift wrap turned off",
+        "trackingCleared": "Tracking link removed",
+        "failed": "The settings could not be saved. Try again."
+      },
+      "errors": {
+        "required": "Enter an amount.",
+        "invalid": "Enter a whole number of Toman.",
+        "tracking": {
+          "invalid": "Enter a full web address starting with http:// or https://, without spaces.",
+          "tooLong": "The address can be at most {max} characters."
+        },
+        "outOfRange": "Enter an amount from {min} to {max} Toman."
+      },
+      "delivery": {
+        "title": "Delivery",
+        "description": "Shoppers pay the fee below the free-delivery threshold. Both values are required to open checkout, and once set they can be changed but not cleared.",
+        "configured": "Configured",
+        "notConfigured": "Not configured: checkout is closed",
+        "fee": "Delivery fee",
+        "feeHelp": "Charged when the order is below the threshold. 0 means delivery is always free.",
+        "threshold": "Free-delivery threshold",
+        "thresholdHelp": "Delivery is free when the merchandise total after discount reaches this amount."
+      },
+      "giftWrap": {
+        "title": "Gift wrap",
+        "description": "An optional paid extra. Shoppers see the choice only while a fee is set.",
+        "on": "On",
+        "off": "Off",
+        "fee": "Gift wrap fee",
+        "feeHelp": "Clear the fee to turn gift wrap off.",
+        "offTitle": "Turn gift wrap off?",
+        "offBody": "Shoppers will no longer be offered gift wrap. Existing orders keep their fee.",
+        "offCancel": "Keep gift wrap on",
+        "offConfirm": "Turn off"
+      },
+      "tracking": {
+        "title": "Order tracking",
+        "description": "Orders with a tracking code link to the Iran Post tracking page. Nothing is checked or fetched from that site.",
+        "configured": "Configured",
+        "notConfigured": "Not configured: codes show without a link",
+        "prefix": "Iran Post tracking address",
+        "prefixHelp": "The tracking code is added to the end of this address. Leave empty to show codes without a link.",
+        "preview": "Preview for the code ABC123",
+        "noLink": "No link: tracking codes show without a link."
+      }
     }
   },
   "megaMenu": {

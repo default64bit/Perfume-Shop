@@ -57,8 +57,9 @@ Each save sends the `expectedUpdatedAt` it loaded; a changed row answers `409 st
 | `PUT /api/v1/admin/shop-settings/delivery` | `manage-delivery-settings` | `{ deliveryFeeToman, freeDeliveryThresholdToman, expectedUpdatedAt }` |
 | `PUT /api/v1/admin/shop-settings/gift-wrap` | `manage-gift-wrap-settings` | `{ giftWrapFeeToman: number \| null, expectedUpdatedAt }` |
 | `PUT /api/v1/admin/shop-settings/tracking` | `manage-delivery-settings` | `{ trackingUrlPrefix: string \| null, expectedUpdatedAt }` |
+| `GET /api/v1/admin/shop-settings/status` | `view-orders` or `view-shop-settings` | `{ deliveryConfigured }`, so the Orders page can show the checkout-closed warning without exposing the amounts |
 
-All `private, no-store`, Zod-validated; errors carry `fieldErrors`. The storefront reads the non-secret amounts through `GET /api/v1/public/checkout-settings` (`.specs/checkout/spec.md`).
+All `private, no-store`, Zod-validated; errors carry `fieldErrors`. The four settings share one row version (`updatedAt`): a save on any card makes every other open card stale, which reloads with the same `409 stale_settings` rule. A last editor without a name is shown by phone number. The warning links to Shop settings only for an admin holding `view-shop-settings`. The storefront reads the non-secret amounts through `GET /api/v1/public/checkout-settings` (`.specs/checkout/spec.md`).
 
 ## Out of scope
 

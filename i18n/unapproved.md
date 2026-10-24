@@ -64,3 +64,8 @@ key from this list when it is approved.
 - The Persian copy in `shared/constants/notification-catalog.ts`: the eight customer SMS drafts
   (`SMS_TEMPLATES.*.copy.fa`) and the six admin attention drafts (`ATTENTION_TYPES.*.copy.fa`). The English
   drafts follow `.specs/notifications/spec.md`; attention English copy is also awaiting approval.
+
+## Shop settings page (orders effort slice 3)
+
+- every key under `admin.shopSettings` in `fa` and `en` (page alert, the Delivery, Gift wrap and Order
+  tracking cards, errors, toasts).
