@@ -58,7 +58,8 @@ export const duplicateSize = () => new DomainError(409, "Conflict", "duplicate_s
 export const pricesIncomplete = (missingCount: number) => new DomainError(422, "Unprocessable Entity", "prices_incomplete", { missingCount });
 export const forbiddenSection = (sections: string[]) => new DomainError(403, "Forbidden", "forbidden_section", { sections });
 export const slugTaken = () => new DomainError(409, "Conflict", "slug_taken", { fieldErrors: { slug: ["slug_taken"] } });
-export const invalidTransition = () => new DomainError(409, "Conflict", "invalid_transition");
+/** `current` names where the record is now (an order's `{ state }`) when a second actor lost the race. */
+export const invalidTransition = (current?: Record<string, unknown>) => new DomainError(409, "Conflict", "invalid_transition", current ? { current } : {});
 export const staleVersion = (current: Record<string, unknown>) => new DomainError(409, "Conflict", "stale_version", { current });
 export const publicationInvalid = (missing: string[], fieldErrors: Record<string, string[]> = {}) =>
   new DomainError(422, "Unprocessable Entity", "publication_invalid", { missing, fieldErrors });
@@ -90,3 +91,26 @@ export const notDecodable = () => new DomainError(422, "Unprocessable Entity", "
 export const tooManyPixels = () => new DomainError(422, "Unprocessable Entity", "too_many_pixels");
 
 export const validationFailed = (fieldErrors: Record<string, string[]>) => new DomainError(400, "Bad Request", "validation_failed", { fieldErrors });
+
+// Business errors of checkout, orders, cancellations, refunds and reconciliation (orders effort; checkout,
+// admin-orders, admin-cancellation-requests, refunds, admin-payment-reconciliation and admin-shop-settings specs).
+/** `current` is the fresh quote the page swaps in; the client never resubmits automatically. */
+export const quoteExpired = (current: Record<string, unknown>) => new DomainError(409, "Conflict", "quote_expired", { current });
+export const quoteStale = (current: Record<string, unknown>) => new DomainError(409, "Conflict", "quote_stale", { current });
+export const orderOpenLimit = () => new DomainError(409, "Conflict", "order_open_limit");
+export const orderRateLimited = (retryAfter: number) => tooManyRequests("order_rate_limited", retryAfter);
+export const orderNotPayable = () => new DomainError(409, "Conflict", "order_not_payable");
+export const orderRedirectLimit = () => new DomainError(409, "Conflict", "order_redirect_limit");
+export const orderNotCancellable = () => new DomainError(409, "Conflict", "order_not_cancellable");
+export const paymentInProgress = () => new DomainError(409, "Conflict", "payment_in_progress");
+/** A pending cancellation request blocks `paid -> processing` and `processing -> shipped`. */
+export const cancellationPending = () => new DomainError(409, "Conflict", "cancellation_pending");
+export const ownOrder = () => new DomainError(403, "Forbidden", "own_order");
+export const ownCase = () => new DomainError(403, "Forbidden", "own_case");
+export const requestAlreadyDecided = () => new DomainError(409, "Conflict", "request_already_decided");
+export const refundAlreadyCompleted = () => new DomainError(409, "Conflict", "refund_already_completed");
+export const refundDestinationMissing = () => new DomainError(409, "Conflict", "refund_destination_missing");
+export const refundDestinationNotNeeded = () => new DomainError(409, "Conflict", "refund_destination_not_needed");
+export const caseAlreadyResolved = () => new DomainError(409, "Conflict", "case_already_resolved");
+/** `current` holds the shop settings as they are now, so the card can reload them. */
+export const staleSettings = (current: Record<string, unknown>) => new DomainError(409, "Conflict", "stale_settings", { current });

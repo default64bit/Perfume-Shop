@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest";
 import {
   accountDisabled,
+  caseAlreadyResolved,
+  cancellationPending,
   duplicateCode,
   duplicateName,
   fieldLocked,
@@ -13,6 +15,21 @@ import {
   lastRole,
   limitBelowUsage,
   mediaInvalid,
+  orderNotCancellable,
+  orderNotPayable,
+  orderOpenLimit,
+  orderRateLimited,
+  orderRedirectLimit,
+  ownCase,
+  ownOrder,
+  paymentInProgress,
+  quoteExpired,
+  quoteStale,
+  refundAlreadyCompleted,
+  refundDestinationMissing,
+  refundDestinationNotNeeded,
+  requestAlreadyDecided,
+  staleSettings,
   ownAccount,
   ownReview,
   ownWallet,
@@ -52,6 +69,28 @@ describe("admin business errors", () => {
     ["account_disabled", accountDisabled(), 409, "account_disabled"],
   ];
 
+  // Orders effort (checkout, admin-orders, cancellation, refund and reconciliation specs).
+  const orderCases: Array<[string, ReturnType<typeof inUse>, number, string]> = [
+    ["quote_expired", quoteExpired({ total: 1 }), 409, "quote_expired"],
+    ["quote_stale", quoteStale({ total: 1 }), 409, "quote_stale"],
+    ["order_open_limit", orderOpenLimit(), 409, "order_open_limit"],
+    ["order_rate_limited", orderRateLimited(120), 429, "order_rate_limited"],
+    ["order_not_payable", orderNotPayable(), 409, "order_not_payable"],
+    ["order_redirect_limit", orderRedirectLimit(), 409, "order_redirect_limit"],
+    ["order_not_cancellable", orderNotCancellable(), 409, "order_not_cancellable"],
+    ["payment_in_progress", paymentInProgress(), 409, "payment_in_progress"],
+    ["cancellation_pending", cancellationPending(), 409, "cancellation_pending"],
+    ["own_order", ownOrder(), 403, "own_order"],
+    ["own_case", ownCase(), 403, "own_case"],
+    ["request_already_decided", requestAlreadyDecided(), 409, "request_already_decided"],
+    ["refund_already_completed", refundAlreadyCompleted(), 409, "refund_already_completed"],
+    ["refund_destination_missing", refundDestinationMissing(), 409, "refund_destination_missing"],
+    ["refund_destination_not_needed", refundDestinationNotNeeded(), 409, "refund_destination_not_needed"],
+    ["case_already_resolved", caseAlreadyResolved(), 409, "case_already_resolved"],
+    ["stale_settings", staleSettings({ revision: 3 }), 409, "stale_settings"],
+  ];
+  cases.push(...orderCases);
+
   for (const [name, error, status, code] of cases) {
     it(`${name} is ${status} with its stable code in the standard body`, () => {
       const body = toApiErrorBody(error);
@@ -59,6 +98,21 @@ describe("admin business errors", () => {
       expect(body.data.code).toBe(code);
     });
   }
+
+  it("quote and settings conflicts carry the fresh values the client swaps in", () => {
+    expect(toApiErrorBody(quoteStale({ total: 5 })).data.current).toEqual({ total: 5 });
+    expect(toApiErrorBody(quoteExpired({ total: 5 })).data.current).toEqual({ total: 5 });
+    expect(toApiErrorBody(staleSettings({ revision: 3 })).data.current).toEqual({ revision: 3 });
+  });
+
+  it("order_rate_limited says when to retry", () => {
+    expect(toApiErrorBody(orderRateLimited(90)).data.retryAfter).toBe(90);
+  });
+
+  it("invalid_transition can name the order's current state", () => {
+    expect(toApiErrorBody(invalidTransition({ state: "processing" })).data.current).toEqual({ state: "processing" });
+    expect(toApiErrorBody(invalidTransition()).data.current).toBeUndefined();
+  });
 
   it("duplicate_name identifies the field", () => {
     expect(toApiErrorBody(duplicateName("nameEn")).data.fieldErrors).toEqual({ nameEn: ["duplicate_name"] });

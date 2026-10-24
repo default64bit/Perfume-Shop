@@ -204,6 +204,7 @@ Exact column types, deletion policies and partial indexes must be implemented in
 
 One reviewed migration per build slice that needs it (`just db-generate <name>`, SQL inspected, tests); the build plan is `.specs/orders-effort/plan.md`.
 
+- **Slice 1 (`0013_orders-foundations`, done):** the `orders`, `order_delivery_corrections`, `order_refunds` and `payment_reconciliation_cases` changes below, except that the hourly order limit reuses the existing `orders_user_recent_idx (user_id, created_at DESC)` instead of a new creation-time index. `orders.state` is written only by `transitionOrder` (`server/services/order-transitions.service.ts`).
 - **`orders`:** nullable `recipient_given_name`, `recipient_family_name` (the Recipient snapshot; the recipient phone already exists). Indexes `orders(user_id, state)` and the creation time for the open-order and hourly limits; `orders(created_at, id)`; `orders(purchaser_phone_snapshot)`; `orders(recipient_phone)`; a partial index for `state = 'paid'`.
 - **`checkout_quotes`:** the fingerprint includes the wallet contribution (no column change).
 - **`order_delivery_corrections`:** recipient given and family name columns.
