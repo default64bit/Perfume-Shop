@@ -79,6 +79,8 @@ const ENDPOINTS: Endpoint[] = [
   { file: "roles/index.post.ts", method: "POST", url: "/roles", allowed: ["manage-roles"] },
   { file: "roles/[id].put.ts", method: "PUT", url: `/roles/${ID}`, allowed: ["manage-roles"] },
   { file: "roles/[id].delete.ts", method: "DELETE", url: `/roles/${ID}`, allowed: ["manage-roles"] },
+  { file: "users/index.get.ts", method: "GET", url: "/users", allowed: ["view-users"] },
+  { file: "users/[id].get.ts", method: "GET", url: `/users/${ID}`, allowed: ["view-users"] },
   { file: "reviews/index.get.ts", method: "GET", url: "/reviews", allowed: ["moderate-reviews"] },
   { file: "reviews/[id].get.ts", method: "GET", url: `/reviews/${ID}`, allowed: ["moderate-reviews"] },
   { file: "reviews/[id]/verify.post.ts", method: "POST", url: `/reviews/${ID}/verify`, allowed: ["moderate-reviews"] },
