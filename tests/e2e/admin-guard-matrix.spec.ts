@@ -53,6 +53,7 @@ const ENDPOINTS: Endpoint[] = [
   { file: "options/scent-notes.get.ts", method: "GET", url: "/options/scent-notes", allowed: ["view-products", "create-products", "edit-products", NOTES] },
   { file: "options/occasions.get.ts", method: "GET", url: "/options/occasions", allowed: ["view-products", "create-products", "edit-products", OCCASIONS] },
   { file: "options/bottle-sizes.get.ts", method: "GET", url: "/options/bottle-sizes", allowed: ["view-products", "create-products", "edit-products", "manage-product-prices", "manage-bottle-sizes"] },
+  { file: "options/roles.get.ts", method: "GET", url: "/options/roles", allowed: ["view-users", "view-roles"] },
   { file: "prerequisites.get.ts", method: "GET", url: "/prerequisites?record=products", allowed: ["view-products"] },
   { file: "products/index.get.ts", method: "GET", url: "/products", allowed: ["view-products"] },
   { file: "products/index.post.ts", method: "POST", url: "/products", allowed: ["create-products"] },

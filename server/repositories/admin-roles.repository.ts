@@ -34,6 +34,11 @@ export async function listRoles(db: Executor, filters: { pattern?: string }, pag
   return { rows: rows as RoleRecord[], total: counted?.total ?? 0 };
 }
 
+/** Every role, lean: for pickers and filters. The super role first, then names ignoring case. */
+export async function listRoleOptions(db: Executor): Promise<{ id: string; name: string; isSuper: boolean }[]> {
+  return db.select({ id: roles.id, name: roles.name, isSuper: roles.isSuper }).from(roles).orderBy(desc(roles.isSuper), sql`lower(${roles.name})`, asc(roles.id));
+}
+
 export async function findRole(db: Executor, id: string): Promise<RoleRecord | undefined> {
   const [row] = await db.select(columns).from(roles).where(eq(roles.id, id)).limit(1);
   return row as RoleRecord | undefined;

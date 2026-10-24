@@ -117,6 +117,7 @@ Handlers under `/api/v1/admin/users`, `cache-control: private, no-store`, Zod-va
 |---|---|---|
 | `GET /api/v1/admin/users?q=&type=&status=&role=&page=` | `view-users` | List: items `{ id, givenName, familyName, phoneE164, status, isAdmin, isDefaultAdmin, isSelf, roles[{ id, name, isSuper }], createdAt, lastActiveAt }` |
 | `GET /api/v1/admin/users/{id}` | `view-users` | One user: the item plus `activeSessionCount` |
+| `GET /api/v1/admin/options/roles` | `view-users` or `view-roles` | Every role `{ id, name, isSuper }` (not paged), for the list's Role filter, so a `view-users` admin without `view-roles` can still filter by role |
 | `POST /api/v1/admin/users` | `create-users` (+ `promote-admins`, `manage-roles` when `roleIds` is non-empty) | Create `{ phone, givenName?, familyName?, roleIds? }` |
 | `PATCH /api/v1/admin/users/{id}` | `edit-users` | Names `{ givenName, familyName }` |
 | `POST /api/v1/admin/users/{id}/disable` | `disable-users` | `{ reason }` |

@@ -69,3 +69,10 @@ export interface AdminRoleDetail extends AdminRoleRow {
    */
   exclusiveToYou: PermissionKey[];
 }
+
+/** One role in a picker or filter (`GET /api/v1/admin/options/roles`). */
+export interface RoleOption {
+  id: string;
+  name: string;
+  isSuper: boolean;
+}

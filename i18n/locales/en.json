@@ -1568,6 +1568,51 @@
         "saveFailed": "The role could not be saved. Try again.",
         "deleteFailed": "The role could not be deleted. Try again."
       }
+    },
+    "users": {
+      "searchLabel": "Search users",
+      "searchPlaceholder": "Phone number or name",
+      "newButton": "New user",
+      "clearFilters": "Clear filters",
+      "filters": {
+        "type": "Type",
+        "allTypes": "All types",
+        "types": {
+          "shopper": "Shoppers",
+          "admin": "Admins"
+        },
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "role": "Role",
+        "allRoles": "All roles"
+      },
+      "columns": {
+        "name": "Name",
+        "phone": "Phone",
+        "type": "Type",
+        "roles": "Roles",
+        "status": "Status",
+        "joined": "Joined",
+        "lastActive": "Last active"
+      },
+      "noName": "No name",
+      "you": "You",
+      "types": {
+        "shopper": "Shopper",
+        "admin": "Admin"
+      },
+      "defaultAdmin": "Default admin",
+      "rolesMore": "+{count}",
+      "statuses": {
+        "active": "Active",
+        "disabled": "Disabled"
+      },
+      "neverSignedIn": "Never signed in",
+      "noResults": {
+        "title": "No users match",
+        "description": "Try a different search or filter. A phone number finds any account."
+      },
+      "loadError": "Users could not be loaded."
     }
   },
   "megaMenu": {

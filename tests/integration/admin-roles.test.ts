@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type pg from "pg";
 import { PERMISSION_KEYS } from "../../shared/constants/permissions";
 import { roleCreateSchema, roleListQuerySchema, roleSaveSchema, type RoleCreateBody, type RoleSaveBody } from "../../shared/schemas/admin-roles";
-import { createRole, deleteRole, getAdminRole, listAdminRoles, saveRole } from "../../server/services/admin-roles.service";
+import { createRole, deleteRole, getAdminRole, listAdminRoles, listRoleOptions, saveRole } from "../../server/services/admin-roles.service";
 import { resolveSession } from "../../server/services/session.service";
 import { createAccessFactory } from "../fixtures/access-factory";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
@@ -46,6 +46,18 @@ dbSuite("admin roles API", () => {
     await fx.q("DELETE FROM roles");
     await fx.q("ALTER TABLE roles ENABLE TRIGGER roles_protect_super");
     await fx.q("ALTER TABLE role_permissions ENABLE TRIGGER role_permissions_protect_super");
+  });
+
+  describe("the options", () => {
+    it("lists every role past one page, lean, the super role first and then names ignoring case", async () => {
+      const superRole = await access.superRole();
+      for (let i = 0; i < 22; i += 1) await access.role({ name: `Role ${String(i).padStart(2, "0")}` });
+      const { items } = await listRoleOptions(deps());
+      expect(items).toHaveLength(23);
+      expect(items[0]).toEqual({ id: superRole.id, name: "super", isSuper: true });
+      expect(items.slice(1, 3).map((item) => item.name)).toEqual(["Role 00", "Role 01"]);
+      expect(Object.keys(items[1]!).sort()).toEqual(["id", "isSuper", "name"]);
+    });
   });
 
   describe("the list", () => {

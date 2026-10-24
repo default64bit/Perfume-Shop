@@ -50,3 +50,7 @@ key from this list when it is approved.
 ## Favorites page (profile slice 20)
 
 - every key under `profile.favorites` (loading, the list name, the empty state and its Browse the shop action, Remove and its per-row name, "No longer listed", the rollback toast, Show more and its failure line); the price line reuses `shop.catalog.card.fromPrice` and the red label `shop.catalog.card.unavailable`
+
+## Admin Users list (admin Discounts, Users and Roles slice 9)
+
+- every key under `admin.users` (search, filters, columns, badges, "Never signed in", the no-results and load-error copy); the Persian "خریدار" (Shopper) label is the glossary exception awaiting sign-off

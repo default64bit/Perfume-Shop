@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import type { AdminRoleDetail, AdminRoleList, RoleCreateBody, RoleSaveBody } from "~~/shared/schemas/admin-roles";
+import type { AdminRoleDetail, AdminRoleList, RoleCreateBody, RoleOption, RoleSaveBody } from "~~/shared/schemas/admin-roles";
 import { buildRoleListUrlQuery, type RoleListState } from "~~/shared/utils/role-list-url";
 
 export const ADMIN_ROLES_KEY = ["admin", "roles"] as const;
@@ -17,6 +17,17 @@ export function useAdminRolesList(state: Ref<RoleListState>) {
     // Client-only: a server-side run has no session cookie, so its 401 would flip the session-ended
     // dialog on in the server-rendered state. The page shows its loading skeleton until hydration.
     enabled: import.meta.client,
+    retry: false,
+  });
+}
+
+/** Every role, lean, for the Users list's Role filter (open to `view-users`). */
+export function useAdminRoleOptions() {
+  return useQuery({
+    queryKey: [...ADMIN_ROLES_KEY, "options"] as const,
+    queryFn: () => request("/api/v1/admin/options/roles", { headers: { accept: "application/json" } }) as Promise<{ items: RoleOption[] }>,
+    enabled: import.meta.client,
+    staleTime: 15_000,
     retry: false,
   });
 }

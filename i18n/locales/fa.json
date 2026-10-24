@@ -1568,6 +1568,51 @@
         "saveFailed": "ذخیره‌ی نقش ناموفق بود. دوباره تلاش کنید.",
         "deleteFailed": "حذف نقش ناموفق بود. دوباره تلاش کنید."
       }
+    },
+    "users": {
+      "searchLabel": "جستجوی کاربران",
+      "searchPlaceholder": "شماره تلفن یا نام",
+      "newButton": "کاربر جدید",
+      "clearFilters": "پاک‌کردن فیلترها",
+      "filters": {
+        "type": "نوع",
+        "allTypes": "همه نوع‌ها",
+        "types": {
+          "shopper": "خریداران",
+          "admin": "مدیران"
+        },
+        "status": "وضعیت",
+        "allStatuses": "همه وضعیت‌ها",
+        "role": "نقش",
+        "allRoles": "همه نقش‌ها"
+      },
+      "columns": {
+        "name": "نام",
+        "phone": "تلفن",
+        "type": "نوع",
+        "roles": "نقش‌ها",
+        "status": "وضعیت",
+        "joined": "تاریخ عضویت",
+        "lastActive": "آخرین فعالیت"
+      },
+      "noName": "بدون نام",
+      "you": "شما",
+      "types": {
+        "shopper": "خریدار",
+        "admin": "مدیر"
+      },
+      "defaultAdmin": "مدیر پیش‌فرض",
+      "rolesMore": "+{count}",
+      "statuses": {
+        "active": "فعال",
+        "disabled": "غیرفعال"
+      },
+      "neverSignedIn": "هرگز وارد نشده",
+      "noResults": {
+        "title": "کاربری پیدا نشد",
+        "description": "جستجو یا فیلتر دیگری را امتحان کنید. با شماره تلفن هر حسابی پیدا می‌شود."
+      },
+      "loadError": "بارگذاری کاربران انجام نشد."
     }
   },
   "megaMenu": {
