@@ -69,7 +69,7 @@ export function useCatalogFixtures() {
       await pool.query(`ALTER TABLE ${table} ENABLE TRIGGER ALL`);
     }
     await pool.query("ALTER TABLE perfumes DISABLE TRIGGER ALL");
-    for (const table of ["faqs", "favorites", "perfume_images", "perfume_occasions", "perfume_scent_notes", "perfume_size_prices", "perfumes"]) {
+    for (const table of ["reviews", "faqs", "favorites", "perfume_images", "perfume_occasions", "perfume_scent_notes", "perfume_size_prices", "perfumes"]) {
       await pool.query(`DELETE FROM ${table}`);
     }
     await pool.query("ALTER TABLE perfumes ENABLE TRIGGER ALL");

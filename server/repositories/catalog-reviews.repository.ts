@@ -17,18 +17,26 @@ export interface PublicReviewRow {
 const timestampText = (value: ReturnType<typeof sql>) => sql<string>`to_char(${value} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 /**
- * One keyset page of a perfume's verified reviews: `verified_at` descending, `created_at` descending,
- * then id. Buyer is true when the author has an order containing the perfume whose payment was
- * verified (`paid_at` set) and that is not fully refunded; it is computed here, never supplied.
+ * The Buyer badge, as one SQL expression over the `reviews` row: the author has an order containing
+ * the perfume whose payment was verified (`paid_at` set) and that is not fully refunded. The storefront
+ * list and the admin moderation queue both use it, so the two never disagree.
  */
-export async function listVerifiedReviews(db: Executor, perfumeId: string, cursor: ReviewCursorPosition | null, limit: number): Promise<PublicReviewRow[]> {
-  const buyer = exists(
+export const buyerBadge = (db: Executor) =>
+  exists(
     db
       .select({ one: sql`1` })
       .from(orders)
       .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
       .where(and(eq(orders.userId, reviews.userId), eq(orderItems.perfumeId, reviews.perfumeId), isNotNull(orders.paidAt), ne(orders.state, "refunded"))),
   );
+
+/**
+ * One keyset page of a perfume's verified reviews: `verified_at` descending, `created_at` descending,
+ * then id. Buyer is true when the author has an order containing the perfume whose payment was
+ * verified (`paid_at` set) and that is not fully refunded; it is computed here, never supplied.
+ */
+export async function listVerifiedReviews(db: Executor, perfumeId: string, cursor: ReviewCursorPosition | null, limit: number): Promise<PublicReviewRow[]> {
+  const buyer = buyerBadge(db);
   const after = cursor
     ? or(
         sql`${reviews.verifiedAt} < ${cursor.verifiedAt}::timestamptz`,
