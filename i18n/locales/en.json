@@ -1055,6 +1055,45 @@
       },
       "loadError": "The setup status could not be loaded.",
       "retry": "Retry"
+    },
+    "wallets": {
+      "searchLabel": "Search wallets",
+      "searchPlaceholder": "Phone number or name",
+      "clearFilters": "Clear filters",
+      "filters": {
+        "show": "Show",
+        "all": "All wallets",
+        "balance": "With balance",
+        "held": "With held funds",
+        "pending": "With pending payments"
+      },
+      "totals": {
+        "balance": "Total balance",
+        "held": "Total on hold"
+      },
+      "columns": {
+        "name": "Name",
+        "phone": "Phone",
+        "balance": "Balance",
+        "held": "On hold",
+        "spendable": "Spendable",
+        "pending": "Pending",
+        "lastActivity": "Last activity"
+      },
+      "amount": "{amount} Toman",
+      "noName": "No name",
+      "disabled": "Disabled",
+      "noActivity": "No wallet activity",
+      "pendingBadge": "{count} pending",
+      "empty": {
+        "title": "No wallets yet",
+        "description": "A wallet appears here after its first top-up, adjustment or hold."
+      },
+      "noResults": {
+        "title": "No wallets match",
+        "description": "Try a different search or filter. A phone number finds any customer, even one without a wallet."
+      },
+      "loadError": "Wallets could not be loaded."
     }
   },
   "megaMenu": {
