@@ -9,8 +9,12 @@ export interface DomainErrorData {
   fieldErrors?: Record<string, string[]>;
   /** `forbidden_section`: the form sections the actor may not change. */
   sections?: string[];
-  /** `publication_invalid`: stable keys of the unmet publication requirements. */
-  missing?: string[];
+  /** `publication_invalid`: stable keys of the unmet publication requirements; `permission_prerequisites`: the missing `{ key, needs }` pairs. */
+  missing?: string[] | { key: string; needs: string }[];
+  /** `limit_below_usage`: the redemptions the code already has. */
+  usedCount?: number;
+  /** `phone_in_use`: the account that already has the phone. */
+  userId?: string;
   /** `prices_incomplete`: published perfumes that lack the size's price. */
   missingCount?: number;
   /** `insufficient_funds`: the wallet's current available-to-spend amount. */
@@ -62,6 +66,19 @@ export const ownReview = () => new DomainError(403, "Forbidden", "own_review");
 export const ownWallet = () => new DomainError(403, "Forbidden", "own_wallet");
 export const insufficientFunds = (availableToman: number) => new DomainError(422, "Unprocessable Entity", "insufficient_funds", { availableToman });
 export const idempotencyConflict = () => new DomainError(409, "Conflict", "idempotency_conflict");
+
+// Business errors of admin discounts, roles and users (admin-discounts, admin-roles, admin-users specs).
+export const duplicateCode = () => new DomainError(409, "Conflict", "duplicate_code", { fieldErrors: { code: ["duplicate_code"] } });
+export const limitBelowUsage = (usedCount: number) => new DomainError(422, "Unprocessable Entity", "limit_below_usage", { usedCount, fieldErrors: { maxRedemptions: ["limit_below_usage"] } });
+/** A used code's code text and percentage cannot change; `fields` names the ones the request tried to change. */
+export const fieldLocked = (fields: string[]) => new DomainError(409, "Conflict", "field_locked", { fieldErrors: Object.fromEntries(fields.map((field) => [field, ["field_locked"]])) });
+export const superRoleProtected = () => new DomainError(409, "Conflict", "super_role_protected");
+export const permissionPrerequisites = (missing: { key: string; needs: string }[]) => new DomainError(422, "Unprocessable Entity", "permission_prerequisites", { missing });
+export const ownAccount = () => new DomainError(403, "Forbidden", "own_account");
+export const superRequired = () => new DomainError(403, "Forbidden", "super_required");
+export const phoneInUse = (userId: string) => new DomainError(409, "Conflict", "phone_in_use", { userId, fieldErrors: { phone: ["phone_in_use"] } });
+export const lastRole = () => new DomainError(422, "Unprocessable Entity", "last_role");
+export const accountDisabled = () => new DomainError(409, "Conflict", "account_disabled");
 
 // Upload errors (admin-media spec). `rate_limited` is `tooManyRequests`.
 export const unsupportedType = () => new DomainError(415, "Unsupported Media Type", "unsupported_type");

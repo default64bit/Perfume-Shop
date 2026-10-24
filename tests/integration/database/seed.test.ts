@@ -94,7 +94,11 @@ suite("seeds", () => {
   });
 
   it("grants a newly added permission to super without touching other role assignments", async () => {
+    // The state before the key existed: the super role's protection trigger is switched off only for this setup
+    // (it refuses removing a super permission), and is back on when the seed runs.
+    await pool.query("ALTER TABLE role_permissions DISABLE TRIGGER role_permissions_protect_super");
     await pool.query("DELETE FROM role_permissions WHERE permission_key = 'view-audit-log'");
+    await pool.query("ALTER TABLE role_permissions ENABLE TRIGGER role_permissions_protect_super");
     await pool.query("DELETE FROM permissions WHERE key = 'view-audit-log'");
     await pool.query("INSERT INTO role_permissions (role_id, permission_key) SELECT id, 'view-users' FROM roles WHERE name = 'support'");
     await runSeeds(db, {});

@@ -10,6 +10,7 @@ const session = (over: Partial<ResolvedSession> = {}): ResolvedSession => ({
   sessionId: "s",
   userId: U,
   isAdmin: false,
+  isSuper: false,
   permissions: [],
   givenName: null,
   familyName: null,

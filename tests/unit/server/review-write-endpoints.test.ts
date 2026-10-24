@@ -8,7 +8,7 @@ import { submitReviewSchema } from "../../../shared/schemas/review-write";
 
 const U = "0190a000-0000-7000-8000-000000000001";
 const P = "0190a000-0000-7000-8000-0000000000a1";
-const session: ResolvedSession = { sessionId: "s", userId: U, isAdmin: false, permissions: [], givenName: null, familyName: null };
+const session: ResolvedSession = { sessionId: "s", userId: U, isAdmin: false, isSuper: false, permissions: [], givenName: null, familyName: null };
 
 function setup(resolved: ResolvedSession | null = session) {
   const reviews = {

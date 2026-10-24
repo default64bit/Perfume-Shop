@@ -104,7 +104,7 @@ dbSuite("admin bottle sizes", () => {
   const NO_ID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   const ALL: PermissionKey[] = ["view-products", "create-products", "edit-products", "manage-product-prices", "manage-product-images", "publish-products", "archive-products", "manage-product-availability"];
-  const productActor = (): AdminActor => ({ userId: actorUserId, permissions: ALL, has: (key) => ALL.includes(key) });
+  const productActor = (): AdminActor => ({ userId: actorUserId, permissions: ALL, isSuper: false, has: (key) => ALL.includes(key) });
   const enabledOf = async (id: string) => (await fx.q("SELECT enabled FROM bottle_sizes WHERE id = $1", [id]))[0]!.enabled as boolean;
 
   describe("enable", () => {

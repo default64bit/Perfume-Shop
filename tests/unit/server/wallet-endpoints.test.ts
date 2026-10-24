@@ -7,7 +7,7 @@ import type { ResolvedSession } from "../../../server/services/session.service";
 import { DomainError } from "../../../server/utils/domain-errors";
 
 const U = "0190a000-0000-7000-8000-000000000001";
-const session = (): ResolvedSession => ({ sessionId: "s", userId: U, isAdmin: false, permissions: [], givenName: null, familyName: null });
+const session = (): ResolvedSession => ({ sessionId: "s", userId: U, isAdmin: false, isSuper: false, permissions: [], givenName: null, familyName: null });
 const wallet = { postedBalanceToman: 500_000, heldToman: 200_000, availableToman: 300_000, pendingTopups: [], topupLimits: { minToman: 1000, maxToman: 100_000_000 } };
 const page = { items: [], nextCursor: null };
 

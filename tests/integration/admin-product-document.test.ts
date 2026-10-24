@@ -18,7 +18,7 @@ dbSuite("admin product document", () => {
   const fx = useCatalogFixtures();
   let userId: string;
   const deps = () => ({ db: fx.db, mediaBaseUrl: BASE });
-  const actor = (permissions: PermissionKey[] = EDITOR): AdminActor => ({ userId, permissions, has: (key) => permissions.includes(key) });
+  const actor = (permissions: PermissionKey[] = EDITOR): AdminActor => ({ userId, permissions, isSuper: false, has: (key) => permissions.includes(key) });
   const ctx = () => ({ actorUserId: userId, correlationId: "req-1" });
   /** What the form sends for a draft: the parsed shape with defaults. */
   const doc = (over: Partial<ProductDocument> = {}): ProductDocument => ({ noteIds: [], occasionIds: [], detailRows: [], prices: {}, images: [], ...over });

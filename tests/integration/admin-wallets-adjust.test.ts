@@ -21,7 +21,7 @@ dbSuite("admin wallet adjustment", () => {
   const factory = () => shared;
   const NOBODY = "00000000-0000-4000-8000-000000000000";
   let adminId: string;
-  const actorOf = (userId: string): AdminActor => ({ userId, permissions: ["view-wallets", "adjust-wallets"], has: () => true });
+  const actorOf = (userId: string): AdminActor => ({ userId, permissions: ["view-wallets", "adjust-wallets"], isSuper: false, has: () => true });
   const body = (over: Partial<WalletAdjustmentBody> = {}): WalletAdjustmentBody => ({ direction: "credit", amountToman: 50_000, reason: "Welcome gift", requestId: randomUUID(), ...over });
   const adjust = (userId: string, input: WalletAdjustmentBody, actorId = adminId, context = { actorUserId: actorId }) =>
     adjustWallet({ db: fx.db }, actorOf(actorId), context, userId, input);

@@ -27,7 +27,7 @@ dbSuite("fresh-database walkthrough (admin catalog slice)", () => {
   it("takes an empty catalog to a published perfume the storefront can find", async () => {
     const userId = await fx.user();
     const storage = new MemoryStorage();
-    const actor: AdminActor = { userId, permissions: [...PERMISSION_KEYS], has: () => true };
+    const actor: AdminActor = { userId, permissions: [...PERMISSION_KEYS], isSuper: false, has: () => true };
     const ctx = { actorUserId: userId };
     const deps = { db: fx.db, storage, mediaBaseUrl: BASE };
 

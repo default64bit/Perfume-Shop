@@ -8,7 +8,7 @@ import { DomainError } from "../../../server/utils/domain-errors";
 
 const U = "0190a000-0000-7000-8000-000000000001";
 const A = "0190a000-0000-7000-8000-0000000000a1";
-const session = (): ResolvedSession => ({ sessionId: "s", userId: U, isAdmin: false, permissions: [], givenName: null, familyName: null });
+const session = (): ResolvedSession => ({ sessionId: "s", userId: U, isAdmin: false, isSuper: false, permissions: [], givenName: null, familyName: null });
 const stored = { id: A, label: null, province: "Tehran", city: "Tehran", postalCode: "1234567890", addressText: "Street 1", recipientPhone: "+989121112233", isDefault: true, createdAt: "2026-10-23T12:00:00.000Z" };
 const body = { province: "Tehran", city: "Tehran", postalCode: "۱۲۳۴۵۶۷۸۹۰", addressText: "Street 1", recipientPhone: "0912 111 2233" };
 

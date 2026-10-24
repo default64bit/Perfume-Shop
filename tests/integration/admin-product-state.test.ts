@@ -19,7 +19,7 @@ dbSuite("admin product state actions", () => {
   let userId: string;
   let storage: MemoryStorage;
   const deps = () => ({ db: fx.db, mediaBaseUrl: BASE, storage });
-  const actor = (permissions: PermissionKey[] = ALL): AdminActor => ({ userId, permissions, has: (key) => permissions.includes(key) });
+  const actor = (permissions: PermissionKey[] = ALL): AdminActor => ({ userId, permissions, isSuper: false, has: (key) => permissions.includes(key) });
   const ctx = () => ({ actorUserId: userId, correlationId: "req-1" });
   const rejection = async (promise: Promise<unknown>) => {
     try {

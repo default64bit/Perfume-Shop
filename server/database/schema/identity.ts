@@ -30,6 +30,8 @@ export const users = pgTable(
   },
   (t) => [
     uniqueIndex("users_phone_e164_unique").on(t.phoneE164),
+    // The admin Users list: newest accounts first, then id.
+    index("users_created_idx").on(t.createdAt.desc(), t.id.desc()),
     uniqueIndex("users_single_default_admin_unique")
       .on(t.isDefaultAdmin)
       .where(sql`${t.isDefaultAdmin}`),
@@ -127,6 +129,8 @@ export const roles = pgTable(
   },
   (t) => [
     uniqueIndex("roles_name_unique").on(t.name),
+    // Role names are unique ignoring case and surrounding spaces (admin-roles spec "Role names").
+    uniqueIndex("roles_name_normalized_unique").on(sql`lower(btrim(${t.name}))`),
     uniqueIndex("roles_single_super_unique")
       .on(t.isSuper)
       .where(sql`${t.isSuper}`),

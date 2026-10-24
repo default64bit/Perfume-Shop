@@ -30,7 +30,7 @@ dbSuite("fresh-database walkthrough (admin reviews and wallets)", () => {
     const walletAdminId = await fx.user(); // the default admin
     await fx.q("UPDATE users SET given_name = 'Mina', family_name = 'Moderator' WHERE id = $1", [moderatorId]);
     await fx.q("UPDATE users SET given_name = 'Dara', family_name = 'Admin' WHERE id = $1", [walletAdminId]);
-    const actor = (userId: string, permissions: string[]): AdminActor => ({ userId, permissions, has: (key) => permissions.includes(key) });
+    const actor = (userId: string, permissions: string[]): AdminActor => ({ userId, permissions, isSuper: false, has: (key) => permissions.includes(key) });
     const moderator = actor(moderatorId, ["moderate-reviews"]);
     const walletAdmin = actor(walletAdminId, ["view-wallets", "view-wallet-transactions", "adjust-wallets"]);
     const deps = { db: fx.db };

@@ -18,7 +18,7 @@ dbSuite("admin review moderation", () => {
   let brandId: string;
   let perfumeId: string;
   let moderatorId: string;
-  const actorOf = (userId: string): AdminActor => ({ userId, permissions: ["moderate-reviews"], has: () => true });
+  const actorOf = (userId: string): AdminActor => ({ userId, permissions: ["moderate-reviews"], isSuper: false, has: () => true });
   const run = (id: string, action: ReviewAction, reason?: string, actorId = moderatorId, context = { actorUserId: actorId }) =>
     moderateReview({ db: fx.db }, actorOf(actorId), context, id, action, reason);
   const row = async (id: string) => (await fx.q("SELECT * FROM reviews WHERE id = $1", [id]))[0]!;

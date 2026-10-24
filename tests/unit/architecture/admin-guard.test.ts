@@ -14,7 +14,7 @@ function walk(dir: string): string[] {
   });
 }
 
-const GUARD = /require(Any)?Permission\(/;
+const GUARD = /require(Any|All)?Permissions?\(/;
 
 // Admin API paths are intentionally not hidden: every handler must answer 401/403 itself.
 describe("admin API guard (admin-shell spec)", () => {
@@ -33,5 +33,9 @@ describe("admin API guard (admin-shell spec)", () => {
 
   it("accepts requireAnyPermission as a guard", () => {
     expect(GUARD.test('await requireAnyPermission(event, ["view-products", "manage-brands"])')).toBe(true);
+  });
+
+  it("accepts requireAllPermissions as a guard", () => {
+    expect(GUARD.test('await requireAllPermissions(event, ["promote-admins", "manage-roles"])')).toBe(true);
   });
 });

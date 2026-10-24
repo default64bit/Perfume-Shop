@@ -8,7 +8,7 @@ import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
 dbSuite("admin nav counts", () => {
   const fx = useCatalogFixtures();
   const factory = createReviewFactory((sql, params) => fx.q(sql, params));
-  const actor = (...permissions: string[]): AdminActor => ({ userId: "u", permissions, has: (key) => permissions.includes(key) });
+  const actor = (...permissions: string[]): AdminActor => ({ userId: "u", permissions, isSuper: false, has: (key) => permissions.includes(key) });
   let perfumeId: string;
 
   beforeEach(async () => {

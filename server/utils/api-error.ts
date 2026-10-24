@@ -11,8 +11,13 @@ export interface ApiErrorBody {
     retryAfter?: number;
     fieldErrors?: Record<string, string[]>;
     sections?: string[];
-    missing?: string[];
+    /** Stable keys of unmet publication requirements, or the `{ key, needs }` pairs a role lacks (`permission_prerequisites`). */
+    missing?: string[] | { key: string; needs: string }[];
     availableToman?: number;
+    /** `limit_below_usage`: how many redemptions the code already has. */
+    usedCount?: number;
+    /** `phone_in_use`: the account that already has the phone. */
+    userId?: string;
     current?: Record<string, unknown>;
   };
 }
@@ -61,6 +66,12 @@ function readStrings(value: unknown): string[] | undefined {
   return Array.isArray(value) && value.length > 0 && value.every((entry) => typeof entry === "string") ? (value as string[]) : undefined;
 }
 
+function readPairs(value: unknown): { key: string; needs: string }[] | undefined {
+  if (!Array.isArray(value) || value.length === 0) return undefined;
+  const pairs = value.filter((entry): entry is { key: string; needs: string } => isRecord(entry) && typeof entry.key === "string" && typeof entry.needs === "string");
+  return pairs.length === value.length ? pairs.map(({ key, needs }) => ({ key, needs })) : undefined;
+}
+
 function statusCodeOf(error: unknown): number {
   if (isRecord(error)) {
     const code = error.statusCode ?? error.status;
@@ -90,11 +101,13 @@ export function toApiErrorBody(error: unknown): ApiErrorBody {
       ? data.retryAfter
       : undefined;
   const sections = readStrings(data.sections);
-  const missing = readStrings(data.missing);
+  const missing = readStrings(data.missing) ?? readPairs(data.missing);
   const availableToman =
     statusCode < 500 && typeof data.availableToman === "number" && Number.isInteger(data.availableToman) && data.availableToman >= 0
       ? data.availableToman
       : undefined;
+  const usedCount = statusCode < 500 && typeof data.usedCount === "number" && Number.isInteger(data.usedCount) && data.usedCount >= 0 ? data.usedCount : undefined;
+  const userId = statusCode < 500 && typeof data.userId === "string" && /^[0-9a-f-]{36}$/i.test(data.userId) ? data.userId : undefined;
   // Only a client error explains itself with a document; a server error never does.
   const current = statusCode < 500 && isRecord(data.current) ? data.current : undefined;
   return {
@@ -107,6 +120,8 @@ export function toApiErrorBody(error: unknown): ApiErrorBody {
       ...(sections ? { sections } : {}),
       ...(missing ? { missing } : {}),
       ...(availableToman !== undefined ? { availableToman } : {}),
+      ...(usedCount !== undefined ? { usedCount } : {}),
+      ...(userId ? { userId } : {}),
       ...(current ? { current } : {}),
     },
   };

@@ -5,6 +5,8 @@ import type { ResolvedSession } from "./session.service";
 /** What a permission-guarded handler hands to services (admin-shell spec). */
 export interface AdminActor {
   userId: string;
+  /** Holds the super role (read per request); only a super actor may act on a super account. */
+  isSuper: boolean;
   permissions: readonly string[];
   has(key: PermissionKey): boolean;
 }
@@ -28,6 +30,7 @@ export function authorizePermission(session: ResolvedSession | null, key: Permis
   if (!valid.isAdmin || !valid.permissions.includes(key)) throw forbidden();
   return {
     userId: valid.userId,
+    isSuper: valid.isSuper,
     permissions: valid.permissions,
     has: (permission) => valid.permissions.includes(permission),
   };
@@ -39,6 +42,19 @@ export function authorizeAnyPermission(session: ResolvedSession | null, keys: re
   if (!valid.isAdmin || !keys.some((key) => valid.permissions.includes(key))) throw forbidden();
   return {
     userId: valid.userId,
+    isSuper: valid.isSuper,
+    permissions: valid.permissions,
+    has: (permission) => valid.permissions.includes(permission),
+  };
+}
+
+/** Like `authorizePermission`, but every one of several keys is required (an action that spans permissions, such as creating an admin). */
+export function authorizeAllPermissions(session: ResolvedSession | null, keys: readonly PermissionKey[]): AdminActor {
+  const valid = authorizeUser(session);
+  if (!valid.isAdmin || !keys.every((key) => valid.permissions.includes(key))) throw forbidden();
+  return {
+    userId: valid.userId,
+    isSuper: valid.isSuper,
     permissions: valid.permissions,
     has: (permission) => valid.permissions.includes(permission),
   };

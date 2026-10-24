@@ -1,17 +1,27 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import {
+  accountDisabled,
+  duplicateCode,
   duplicateName,
+  fieldLocked,
   forbiddenSection,
   idempotencyConflict,
   inUse,
   insufficientFunds,
   invalidTransition,
+  lastRole,
+  limitBelowUsage,
   mediaInvalid,
+  ownAccount,
   ownReview,
   ownWallet,
+  permissionPrerequisites,
+  phoneInUse,
   publicationInvalid,
   slugTaken,
+  superRequired,
+  superRoleProtected,
   staleVersion,
 } from "../../../server/utils/domain-errors";
 import { toApiErrorBody } from "../../../server/utils/api-error";
@@ -30,6 +40,16 @@ describe("admin business errors", () => {
     ["own_wallet", ownWallet(), 403, "own_wallet"],
     ["insufficient_funds", insufficientFunds(300000), 422, "insufficient_funds"],
     ["idempotency_conflict", idempotencyConflict(), 409, "idempotency_conflict"],
+    ["duplicate_code", duplicateCode(), 409, "duplicate_code"],
+    ["limit_below_usage", limitBelowUsage(12), 422, "limit_below_usage"],
+    ["field_locked", fieldLocked(["code"]), 409, "field_locked"],
+    ["super_role_protected", superRoleProtected(), 409, "super_role_protected"],
+    ["permission_prerequisites", permissionPrerequisites([{ key: "manage-roles", needs: "view-roles" }]), 422, "permission_prerequisites"],
+    ["own_account", ownAccount(), 403, "own_account"],
+    ["super_required", superRequired(), 403, "super_required"],
+    ["phone_in_use", phoneInUse("0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"), 409, "phone_in_use"],
+    ["last_role", lastRole(), 422, "last_role"],
+    ["account_disabled", accountDisabled(), 409, "account_disabled"],
   ];
 
   for (const [name, error, status, code] of cases) {
@@ -61,5 +81,29 @@ describe("admin business errors", () => {
   it("insufficient_funds carries the available Toman in the body", () => {
     expect(toApiErrorBody(insufficientFunds(300000)).data.availableToman).toBe(300000);
     expect(toApiErrorBody(insufficientFunds(0)).data.availableToman).toBe(0);
+  });
+
+  it("duplicate_code identifies the code field", () => {
+    expect(toApiErrorBody(duplicateCode()).data.fieldErrors).toEqual({ code: ["duplicate_code"] });
+  });
+
+  it("limit_below_usage carries the current usage", () => {
+    expect(toApiErrorBody(limitBelowUsage(12)).data.usedCount).toBe(12);
+    expect(toApiErrorBody(limitBelowUsage(0)).data.usedCount).toBe(0);
+  });
+
+  it("field_locked names each locked field", () => {
+    expect(toApiErrorBody(fieldLocked(["code", "percentage"])).data.fieldErrors).toEqual({ code: ["field_locked"], percentage: ["field_locked"] });
+  });
+
+  it("permission_prerequisites lists the missing key and need pairs", () => {
+    const missing = [{ key: "manage-product-prices", needs: "edit-products" }, { key: "edit-products", needs: "view-products" }];
+    expect(toApiErrorBody(permissionPrerequisites(missing)).data.missing).toEqual(missing);
+  });
+
+  it("phone_in_use carries the existing account's id, and only a real id", () => {
+    const id = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+    expect(toApiErrorBody(phoneInUse(id)).data.userId).toBe(id);
+    expect(toApiErrorBody(phoneInUse("not an id; DROP")).data.userId).toBeUndefined();
   });
 });
