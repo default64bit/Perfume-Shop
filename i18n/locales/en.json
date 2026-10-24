@@ -1093,7 +1093,66 @@
         "title": "No wallets match",
         "description": "Try a different search or filter. A phone number finds any customer, even one without a wallet."
       },
-      "loadError": "Wallets could not be loaded."
+      "loadError": "Wallets could not be loaded.",
+      "detail": {
+        "loadingName": "Wallet",
+        "loadError": "This wallet could not be loaded.",
+        "backToList": "Back to wallets",
+        "notFound": {
+          "title": "Customer not found",
+          "description": "There is no customer with this id."
+        },
+        "stats": {
+          "balance": "Balance",
+          "held": "On hold",
+          "spendable": "Spendable"
+        },
+        "holds": {
+          "title": "Funds on hold",
+          "empty": "No funds on hold",
+          "order": "Order",
+          "amount": "Amount",
+          "placed": "Placed"
+        },
+        "pending": {
+          "title": "Pending payments",
+          "waiting": "Waiting top-up",
+          "deadline": "Deadline",
+          "redirects": "Gateway redirects",
+          "redirectsUsed": "{used} of {max}",
+          "case": "Open case",
+          "expected": "Expected amount",
+          "opened": "Opened",
+          "link": "Link",
+          "openInReconciliation": "Open in Payment reconciliation",
+          "kinds": {
+            "walletTopup": "Top-up",
+            "order": "Order payment"
+          },
+          "reasons": {
+            "unknown": "Result unknown",
+            "lateSuccess": "Paid after the deadline",
+            "supersededSuccess": "Paid on an earlier attempt",
+            "duplicateSuccess": "Duplicate payment",
+            "amountMismatch": "Amount mismatch",
+            "noCallback": "No answer from the gateway"
+          }
+        },
+        "history": {
+          "title": "Transactions",
+          "empty": "No transactions yet",
+          "noPermission": "You don't have permission to see transactions",
+          "loadError": "Transactions could not be loaded.",
+          "by": "by {name}",
+          "columns": {
+            "date": "Date",
+            "type": "Type",
+            "amount": "Amount",
+            "balanceAfter": "Balance after",
+            "reference": "Reference"
+          }
+        }
+      }
     }
   },
   "megaMenu": {

@@ -1093,7 +1093,66 @@
         "title": "کیف پولی پیدا نشد",
         "description": "جستجو یا فیلتر دیگری را امتحان کنید. شماره تلفن هر مشتری را پیدا می‌کند، حتی بدون کیف پول."
       },
-      "loadError": "بارگذاری کیف پول‌ها ناموفق بود."
+      "loadError": "بارگذاری کیف پول‌ها ناموفق بود.",
+      "detail": {
+        "loadingName": "کیف پول",
+        "loadError": "بارگذاری این کیف پول ناموفق بود.",
+        "backToList": "بازگشت به کیف پول‌ها",
+        "notFound": {
+          "title": "مشتری پیدا نشد",
+          "description": "مشتری‌ای با این شناسه وجود ندارد."
+        },
+        "stats": {
+          "balance": "موجودی",
+          "held": "مسدودشده",
+          "spendable": "قابل خرج"
+        },
+        "holds": {
+          "title": "مبلغ مسدودشده",
+          "empty": "مبلغی مسدود نشده است",
+          "order": "سفارش",
+          "amount": "مبلغ",
+          "placed": "زمان مسدودسازی"
+        },
+        "pending": {
+          "title": "پرداخت‌های در انتظار",
+          "waiting": "شارژ در انتظار",
+          "deadline": "مهلت",
+          "redirects": "انتقال به درگاه",
+          "redirectsUsed": "{used} از {max}",
+          "case": "پرونده‌ی باز",
+          "expected": "مبلغ مورد انتظار",
+          "opened": "زمان بازشدن",
+          "link": "پیوند",
+          "openInReconciliation": "باز کردن در تطبیق پرداخت‌ها",
+          "kinds": {
+            "walletTopup": "شارژ کیف پول",
+            "order": "پرداخت سفارش"
+          },
+          "reasons": {
+            "unknown": "نتیجه نامشخص",
+            "lateSuccess": "پرداخت پس از مهلت",
+            "supersededSuccess": "پرداخت در تلاشی قبلی",
+            "duplicateSuccess": "پرداخت تکراری",
+            "amountMismatch": "مغایرت مبلغ",
+            "noCallback": "بدون پاسخ از درگاه"
+          }
+        },
+        "history": {
+          "title": "تراکنش‌ها",
+          "empty": "هنوز تراکنشی نیست",
+          "noPermission": "اجازه‌ی دیدن تراکنش‌ها را ندارید",
+          "loadError": "بارگذاری تراکنش‌ها ناموفق بود.",
+          "by": "توسط {name}",
+          "columns": {
+            "date": "تاریخ",
+            "type": "نوع",
+            "amount": "مبلغ",
+            "balanceAfter": "موجودی پس از آن",
+            "reference": "مرجع"
+          }
+        }
+      }
     }
   },
   "megaMenu": {

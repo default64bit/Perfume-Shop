@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/vue-query";
-import type { AdminWalletList } from "~~/shared/schemas/admin-wallets";
+import type { AdminWalletDetail, AdminWalletList, AdminWalletTransactionList } from "~~/shared/schemas/admin-wallets";
 import { buildWalletListUrlQuery, type WalletListState } from "~~/shared/utils/wallet-list-url";
 
 export const ADMIN_WALLETS_KEY = ["admin", "wallets"] as const;
@@ -19,5 +19,30 @@ export function useAdminWalletsList(state: Ref<WalletListState>) {
     // Refetched when the list is opened again (a balance may have changed); never polled.
     staleTime: 0,
     retry: false,
+  });
+}
+
+// The detail page's queries: each refetches on mount and on window focus, and nothing polls.
+const REFRESH = { staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: true, refetchInterval: false, retry: false } as const;
+
+/** One user's header, balances, holds and pending payments. Keyed by user id, so it works for a user with no wallet row. */
+export function useAdminWallet(userId: Ref<string>) {
+  return useQuery({
+    queryKey: computed(() => [...ADMIN_WALLETS_KEY, "detail", userId.value] as const),
+    queryFn: () => request(`/api/v1/admin/wallets/${userId.value}`, { headers: { accept: "application/json" } }) as Promise<AdminWalletDetail>,
+    enabled: import.meta.client,
+    ...REFRESH,
+  });
+}
+
+/** One page of the user's ledger; only asked for when the admin holds `view-wallet-transactions`. */
+export function useAdminWalletTransactions(userId: Ref<string>, page: Ref<number>, allowed: Ref<boolean>) {
+  return useQuery({
+    queryKey: computed(() => [...ADMIN_WALLETS_KEY, "history", userId.value, page.value] as const),
+    queryFn: () =>
+      request(`/api/v1/admin/wallets/${userId.value}/transactions`, { query: page.value > 1 ? { page: page.value } : {}, headers: { accept: "application/json" } }) as Promise<AdminWalletTransactionList>,
+    placeholderData: keepPreviousData,
+    enabled: computed(() => import.meta.client && allowed.value),
+    ...REFRESH,
   });
 }

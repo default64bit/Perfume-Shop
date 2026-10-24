@@ -140,9 +140,9 @@ test("a row opens the wallet detail by user id", async ({ page }) => {
   await admin.signIn(page);
   await gotoHydrated(page, `/en/admin/wallets?q=${TAG}`);
   const sara = (await pool.query("SELECT id FROM users WHERE phone_e164 = $1", [phones.sara])).rows[0].id as string;
-  await expect(page.getByRole("link", { name: `${TAG} Sara Rad` })).toHaveAttribute("href", `/en/admin/wallets/${sara}`);
+  await expect(page.getByRole("link", { name: `${TAG} Sara Rad` })).toHaveAttribute("href", `/en/admin/wallets/${sara}?q=${TAG}`);
   await rows(page).first().getByRole("cell").nth(2).click();
-  await expect(page).toHaveURL(new RegExp(`/en/admin/wallets/${sara}$`));
+  await expect(page).toHaveURL(new RegExp(`/en/admin/wallets/${sara}\\?q=${TAG}$`));
 });
 
 test("the states: loading, none yet, no results and the load error with Retry", async ({ page }) => {

@@ -25,7 +25,9 @@ const props = withDefaults(defineProps<{
   pageSize?: number
   /** Extra classes for a row, e.g. to dim archived rows. */
   rowClass?: (row: TData) => string | undefined
-}>(), { rowCount: undefined, pageSize: 20, rowClass: undefined })
+  /** Makes the horizontally scrolling table region keyboard-focusable and named (for tables with no links or buttons inside). */
+  scrollLabel?: string
+}>(), { rowCount: undefined, pageSize: 20, rowClass: undefined, scrollLabel: undefined })
 
 const page = defineModel<number>('page', { default: 1 })
 const serverDriven = computed(() => props.rowCount !== undefined)
@@ -56,7 +58,7 @@ const range = computed(() => {
 
 <template>
   <div class="rounded-md border">
-    <Table>
+    <Table :scroll-label="scrollLabel">
       <TableHeader class="bg-muted/40">
         <TableRow v-for="headerGroup in table.getHeaderGroups()" :key="headerGroup.id">
           <template v-for="header in headerGroup.headers" :key="header.id">

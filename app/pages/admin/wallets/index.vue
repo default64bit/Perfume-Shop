@@ -57,7 +57,11 @@ watch(
 
 const ALL = "all";
 const money = (amount: number) => t("admin.wallets.amount", { amount: formatToman(amount, digits.value) });
-const detailPath = (row: AdminWalletRow) => localePath(`/admin/wallets/${row.userId}`);
+// The list's own search, filter and page ride along, so the detail page's Wallets crumb returns here as it was left.
+const detailPath = (row: AdminWalletRow) => {
+  const query = new URLSearchParams(buildWalletListUrlQuery(state.value)).toString();
+  return localePath(`/admin/wallets/${row.userId}${query ? `?${query}` : ""}`);
+};
 const openWallet = (row: AdminWalletRow) => navigateTo(detailPath(row));
 
 const NuxtLink = resolveComponent("NuxtLink");
