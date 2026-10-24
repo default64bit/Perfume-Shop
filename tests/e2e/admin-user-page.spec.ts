@@ -298,11 +298,18 @@ test("a super actor can give Super admin; a changed account answers \"already ch
   await pool.query("UPDATE users SET status = 'active' WHERE id = $1", [ids.mina]);
 });
 
+/** Opens the list and, once its rows have loaded (the header is then final), the New user dialog. */
+async function openNewUser(page: Page) {
+  await gotoHydrated(page, "/en/admin/users");
+  await expect(page.locator("tbody tr").first()).toBeVisible();
+  await button(page, "New user").click();
+  await expect(dialog(page)).toBeVisible();
+}
+
 test("New user: a shopper, an existing phone with \"Open that account\", and Make admin only for the three keys", async ({ page }) => {
   test.setTimeout(90_000);
   await creator.signIn(page);
-  await gotoHydrated(page, "/en/admin/users");
-  await button(page, "New user").click();
+  await openNewUser(page);
   await expect(dialog(page).getByRole("switch", { name: "Make admin" })).toHaveCount(0);
   await dialog(page).getByRole("button", { name: "Create user" }).click();
   await expect(dialog(page).getByRole("alert")).toContainText("Enter a phone number.");
@@ -316,8 +323,7 @@ test("New user: a shopper, an existing phone with \"Open that account\", and Mak
   await inUse.getByRole("link", { name: "Open that account" }).click();
   await expect(page).toHaveURL(new RegExp(`/en/admin/users/${ids.sara}$`));
 
-  await gotoHydrated(page, "/en/admin/users");
-  await button(page, "New user").click();
+  await openNewUser(page);
   await dialog(page).getByLabel("Phone").fill(`0${PHONE_BASE + 500}`);
   await dialog(page).getByLabel("Given name").fill(`${TAG} Neo`);
   await dialog(page).getByRole("button", { name: "Create user" }).click();
@@ -332,8 +338,7 @@ test("New user: a shopper, an existing phone with \"Open that account\", and Mak
 
   // The three keys together unlock Make admin; Super admin is for a super actor only.
   await manager.signIn(page);
-  await gotoHydrated(page, "/en/admin/users");
-  await button(page, "New user").click();
+  await openNewUser(page);
   await dialog(page).getByRole("switch", { name: "Make admin" }).click();
   await expect(dialog(page).getByRole("switch", { name: `${TAG} Alpha` })).toBeVisible();
   await expect(dialog(page).getByRole("switch", { name: "Super admin" })).toHaveCount(0);
@@ -342,8 +347,7 @@ test("New user: a shopper, an existing phone with \"Open that account\", and Mak
   await page.keyboard.press("Escape");
 
   await superActor.signIn(page);
-  await gotoHydrated(page, "/en/admin/users");
-  await button(page, "New user").click();
+  await openNewUser(page);
   await expect(dialog(page)).toBeVisible();
   await dialog(page).getByRole("switch", { name: "Make admin" }).click();
   await expect(dialog(page).getByRole("switch", { name: "Super admin" })).toBeVisible();
