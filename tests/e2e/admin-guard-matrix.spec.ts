@@ -68,6 +68,12 @@ const ENDPOINTS: Endpoint[] = [
   // These need two keys, so no single permission qualifies (see the both-keys test below).
   { file: "wallets/[userId]/transactions.get.ts", method: "GET", url: `/wallets/${ID}/transactions`, allowed: [] },
   { file: "wallets/[userId]/adjustments.post.ts", method: "POST", url: `/wallets/${ID}/adjustments`, allowed: [] },
+  { file: "discounts/index.get.ts", method: "GET", url: "/discounts", allowed: ["manage-discounts"] },
+  { file: "discounts/index.post.ts", method: "POST", url: "/discounts", allowed: ["manage-discounts"] },
+  { file: "discounts/[id].put.ts", method: "PUT", url: `/discounts/${ID}`, allowed: ["manage-discounts"] },
+  { file: "discounts/[id].delete.ts", method: "DELETE", url: `/discounts/${ID}`, allowed: ["manage-discounts"] },
+  { file: "discounts/[id]/enable.post.ts", method: "POST", url: `/discounts/${ID}/enable`, allowed: ["manage-discounts"] },
+  { file: "discounts/[id]/disable.post.ts", method: "POST", url: `/discounts/${ID}/disable`, allowed: ["manage-discounts"] },
   { file: "reviews/index.get.ts", method: "GET", url: "/reviews", allowed: ["moderate-reviews"] },
   { file: "reviews/[id].get.ts", method: "GET", url: `/reviews/${ID}`, allowed: ["moderate-reviews"] },
   { file: "reviews/[id]/verify.post.ts", method: "POST", url: `/reviews/${ID}/verify`, allowed: ["moderate-reviews"] },
