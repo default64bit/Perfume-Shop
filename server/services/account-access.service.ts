@@ -15,18 +15,41 @@ export interface AccountActionRequest {
 }
 
 /**
- * Locks the account row and applies the rules every status change shares (admin-accounts spec), in
- * this order: unknown id, the default admin, one's own account, a super account for a non-super
- * actor, and an account already in the wanted state. The caller authorized the permission.
+ * Locks the account row and applies the rules every disable, enable and demote shares
+ * (admin-accounts spec), in this order: unknown id, the default admin, one's own account, and a super
+ * account for a non-super actor. The caller authorized the permission.
  */
-async function lockForStatusChange(tx: Tx, userId: string, request: AccountActionRequest, from: "active" | "disabled") {
+async function lockProtectedAccount(tx: Tx, userId: string, request: AccountActionRequest) {
   const account = await adminUsers.lockUser(tx, userId);
   if (!account) throw new DomainError(404, "Not Found", "not_found");
   if (account.isDefaultAdmin) throw new DomainError(409, "Conflict", "default_admin_protected");
   if (userId === request.actor.userId) throw ownAccount();
   if (account.holdsSuper && !request.actor.isSuper) throw superRequired();
+  return account;
+}
+
+async function lockForStatusChange(tx: Tx, userId: string, request: AccountActionRequest, from: "active" | "disabled") {
+  const account = await lockProtectedAccount(tx, userId, request);
   if (account.status !== from) throw invalidTransition();
   return account;
+}
+
+/**
+ * Ends the admin's active Telegram binding (it stays off until verified again) and audits it in the
+ * same transaction. The row names the binding and the reason only: no phone, no Telegram payload.
+ */
+async function invalidateTelegramBinding(tx: Tx, userId: string, reason: string, request: AccountActionRequest, at: Date) {
+  const bindingId = await telegramBindings.invalidateActiveForAdmin(tx, userId, reason, at);
+  if (!bindingId) return;
+  await insertAuditEvent(tx, {
+    actorUserId: request.actor.userId,
+    action: "telegram-binding.invalidate",
+    entityType: "admin_telegram_binding",
+    entityId: bindingId,
+    outcome: "success",
+    changeSummary: { reason },
+    correlationId: request.context.correlationId ?? null,
+  });
 }
 
 /**
@@ -40,19 +63,7 @@ export async function disableAccount(userId: string, deps: { db: Db; now: () => 
     const at = deps.now();
     await users.setStatus(tx, userId, "disabled");
     const sessionsRevoked = await revokeAllSessions(userId, "account_disabled", { db: tx, now: deps.now });
-    const bindingId = await telegramBindings.invalidateActiveForAdmin(tx, userId, "account_disabled", at);
-    if (bindingId) {
-      // The row names the binding and the reason only: no phone, no Telegram payload.
-      await insertAuditEvent(tx, {
-        actorUserId: request.actor.userId,
-        action: "telegram-binding.invalidate",
-        entityType: "admin_telegram_binding",
-        entityId: bindingId,
-        outcome: "success",
-        changeSummary: { reason: "account_disabled" },
-        correlationId: request.context.correlationId ?? null,
-      });
-    }
+    await invalidateTelegramBinding(tx, userId, "account_disabled", request, at);
     return {
       result: undefined,
       audit: {
@@ -76,5 +87,32 @@ export async function enableAccount(userId: string, deps: { db: Db }, request: A
     await lockForStatusChange(tx, userId, request, "disabled");
     await users.setStatus(tx, userId, "active");
     return { result: undefined, audit: { action: "user.enable", entityType: "user", entityId: userId, reason: request.reason, changeSummary: { userId } } };
+  });
+}
+
+/**
+ * Removes every role from an admin in one transaction: every session is revoked (so the person's next
+ * admin call is a 401 and the panel shows "session ended"), the Telegram binding is invalidated, and
+ * `user.demote` is audited. The account stays, as a shopper; a disabled admin may be demoted.
+ */
+export async function demoteAccount(userId: string, deps: { db: Db; now: () => Date }, request: AccountActionRequest): Promise<void> {
+  await auditedTransaction(deps.db, request.context, async (tx) => {
+    await lockProtectedAccount(tx, userId, request);
+    const held = await adminUsers.rolesOfUsers(tx, [userId]);
+    if (held.length === 0) throw invalidTransition();
+    const at = deps.now();
+    await adminUsers.removeUserRoles(tx, userId, held.map((role) => role.id));
+    const sessionsRevoked = await revokeAllSessions(userId, "admin_demoted", { db: tx, now: deps.now });
+    await invalidateTelegramBinding(tx, userId, "admin_demoted", request, at);
+    return {
+      result: undefined,
+      audit: {
+        action: "user.demote",
+        entityType: "user",
+        entityId: userId,
+        reason: request.reason,
+        changeSummary: { removedRoles: held.map((role) => role.id), sessionsRevoked },
+      },
+    };
   });
 }

@@ -126,3 +126,25 @@ export async function lockUser(tx: Executor, id: string): Promise<LockedUser | u
     .limit(1);
   return row;
 }
+
+/** Takes a shared lock on each role (in id order, so two assignments cannot deadlock) and returns the ones that exist. A concurrent role delete waits for it or finds a holder. */
+export async function lockRolesShared(tx: Executor, ids: string[]): Promise<{ id: string; isSuper: boolean }[]> {
+  if (ids.length === 0) return [];
+  return tx.select({ id: roles.id, isSuper: roles.isSuper }).from(roles).where(inArray(roles.id, ids)).orderBy(roles.id).for("share");
+}
+
+/** A new account: a verified phone comes with its owner's first sign-in, so none is recorded here. */
+export async function insertUser(tx: Executor, values: { phoneE164: string; givenName?: string; familyName?: string }): Promise<string> {
+  const [row] = await tx.insert(users).values(values).returning({ id: users.id });
+  return row!.id;
+}
+
+export async function addUserRoles(tx: Executor, userId: string, roleIds: string[], assignedBy: string) {
+  if (roleIds.length === 0) return;
+  await tx.insert(userRoles).values(roleIds.map((roleId) => ({ userId, roleId, assignedBy })));
+}
+
+export async function removeUserRoles(tx: Executor, userId: string, roleIds: string[]) {
+  if (roleIds.length === 0) return;
+  await tx.delete(userRoles).where(and(eq(userRoles.userId, userId), inArray(userRoles.roleId, roleIds)));
+}

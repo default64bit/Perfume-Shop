@@ -82,6 +82,10 @@ const ENDPOINTS: Endpoint[] = [
   { file: "roles/[id].delete.ts", method: "DELETE", url: `/roles/${ID}`, allowed: ["manage-roles"] },
   { file: "users/index.get.ts", method: "GET", url: "/users", allowed: ["view-users"] },
   { file: "users/[id].get.ts", method: "GET", url: `/users/${ID}`, allowed: ["view-users"] },
+  { file: "users/index.post.ts", method: "POST", url: "/users", allowed: ["create-users"] },
+  { file: "users/[id]/roles.put.ts", method: "PUT", url: `/users/${ID}/roles`, allowed: ["manage-roles"] },
+  // Demotion needs both keys, so no single permission qualifies (see the both-keys test below).
+  { file: "users/[id]/demote.post.ts", method: "POST", url: `/users/${ID}/demote`, allowed: [] },
   { file: "users/[id].patch.ts", method: "PATCH", url: `/users/${ID}`, allowed: ["edit-users"] },
   { file: "users/[id]/disable.post.ts", method: "POST", url: `/users/${ID}/disable`, allowed: ["disable-users"] },
   { file: "users/[id]/enable.post.ts", method: "POST", url: `/users/${ID}/enable`, allowed: ["disable-users"] },
@@ -202,5 +206,47 @@ test("the wallet history needs view-wallet-transactions and the adjustment adjus
     expect(await call(`/api/v1/admin/wallets/${ID}/transactions`)).toBe(403); // the page key is missing
   } finally {
     for (const account of [reads, adjusts, onlyTransactions]) await account.cleanup();
+  }
+});
+
+test("creating an admin needs create-users, promote-admins and manage-roles; demotion needs demote-admins and manage-roles", async ({ page }) => {
+  const combos: Record<string, string[]> = {
+    all: ["create-users", "promote-admins", "manage-roles", "demote-admins"],
+    noCreate: ["promote-admins", "manage-roles"],
+    noPromote: ["create-users", "manage-roles"],
+    noRoles: ["create-users", "promote-admins", "demote-admins"],
+    onlyCreate: ["create-users"],
+    noDemote: ["create-users", "promote-admins", "manage-roles"],
+  };
+  const accounts = new Map<string, AdminAccount>();
+  let index = 0;
+  for (const [name, permissions] of Object.entries(combos)) accounts.set(name, await createAdminAccount(`+98912555${String(5000 + index++)}`, { permissions }));
+  const call = (url: string, method: string, body: unknown) =>
+    page.evaluate(async ([target, verb, payload]) => (await fetch(target as string, { method: verb as string, headers: { "content-type": "application/json" }, body: JSON.stringify(payload) })).status, [url, method, body] as const);
+  // A role that does not exist: a key-holder passes every guard and is refused by validation, so nothing is ever created.
+  const createAdmin = { phone: "09125559999", roleIds: [ID] };
+  const statuses: Record<string, unknown> = {};
+  try {
+    for (const name of Object.keys(combos)) {
+      await accounts.get(name)!.signIn(page);
+      await gotoHydrated(page, "/en");
+      statuses[name] = {
+        createAdmin: await call("/api/v1/admin/users", "POST", createAdmin),
+        createShopper: await call("/api/v1/admin/users", "POST", { phone: "abc" }),
+        demote: await call(`/api/v1/admin/users/${ID}/demote`, "POST", { reason: "Left the team" }),
+        roles: await call(`/api/v1/admin/users/${ID}/roles`, "PUT", { roleIds: [ID] }),
+      };
+    }
+    // 400: past the guards (unknown role or invalid phone); 404: past the guards to an unknown account; 403: a missing key.
+    expect(statuses).toEqual({
+      all: { createAdmin: 400, createShopper: 400, demote: 404, roles: 404 },
+      noCreate: { createAdmin: 403, createShopper: 403, demote: 403, roles: 404 },
+      noPromote: { createAdmin: 403, createShopper: 400, demote: 403, roles: 404 },
+      noRoles: { createAdmin: 403, createShopper: 400, demote: 403, roles: 403 },
+      onlyCreate: { createAdmin: 403, createShopper: 400, demote: 403, roles: 403 },
+      noDemote: { createAdmin: 400, createShopper: 400, demote: 403, roles: 404 },
+    });
+  } finally {
+    for (const account of accounts.values()) await account.cleanup();
   }
 });

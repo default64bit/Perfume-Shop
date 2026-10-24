@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { USER_STATUSES } from "../constants/database-enums";
-import { accountUpdateSchema } from "./account";
+import { normalizeIranianMobile } from "../utils/phone";
+import { accountUpdateSchema, personNameSchema } from "./account";
 import { adminListQuerySchema } from "./admin-list";
 
 // Shared by the users API (Zod at the boundary) and the Users pages (admin-users spec).
@@ -68,3 +69,37 @@ export const userReasonBodySchema = z.object({
     .max(USER_REASON_MAX, "too_long"),
 });
 export type UserReasonBody = z.output<typeof userReasonBodySchema>;
+
+const roleIds = z
+  .array(z.string({ required_error: "required", invalid_type_error: "invalid" }).uuid("invalid"), { required_error: "required", invalid_type_error: "invalid" })
+  .max(50, "too_many")
+  .transform((ids) => [...new Set(ids)]);
+
+/**
+ * `POST` create: the phone (any Iranian mobile form, stored as `+989XXXXXXXXX`), both names or neither,
+ * and the roles for a new admin. No code or SMS is sent.
+ */
+export const userCreateSchema = z
+  .object({
+    phone: z
+      .string({ required_error: "required", invalid_type_error: "invalid" })
+      .transform((value, ctx) => {
+        const normalized = normalizeIranianMobile(value);
+        if (!normalized) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid" });
+        return normalized ?? z.NEVER;
+      }),
+    givenName: personNameSchema.optional(),
+    familyName: personNameSchema.optional(),
+    roleIds: roleIds.optional(),
+  })
+  .strict()
+  .superRefine((body, ctx) => {
+    // Both names or neither: the missing one is the one the form must fill.
+    if (body.givenName !== undefined && body.familyName === undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["familyName"], message: "required" });
+    if (body.familyName !== undefined && body.givenName === undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["givenName"], message: "required" });
+  });
+export type UserCreateBody = z.output<typeof userCreateSchema>;
+
+/** `PUT .../roles`: the whole set of roles the account should hold; an empty set is refused by the service (`last_role`, or a required role when promoting). */
+export const userRolesSchema = z.object({ roleIds }).strict();
+export type UserRolesBody = z.output<typeof userRolesSchema>;
