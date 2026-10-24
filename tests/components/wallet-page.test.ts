@@ -173,6 +173,10 @@ describe.each(["en", "fa"] as const)("Transaction history (%s)", (locale) => {
     expect(list[0]!.find('[data-slot="transaction-direction"]').classes()).toContain("text-shop-destructive");
     expect(list[0]!.find('[data-slot="transaction-amount"]').classes()).toContain("text-shop-destructive");
     expect(list[1]!.find('[data-slot="transaction-amount"]').classes()).not.toContain("text-shop-destructive");
+    expect(list[1]!.find('[data-slot="transaction-amount"]').classes()).toContain("text-shop-success");
+    expect(list[1]!.find('[data-slot="transaction-direction"]').classes()).toContain("text-shop-success");
+    expect(list[0]!.find('[data-slot="transaction-direction"] [data-slot="transaction-icon"]').exists()).toBe(true);
+    expect(list[1]!.find('[data-slot="transaction-direction"] [data-slot="transaction-icon"]').exists()).toBe(true);
     expect(list[0]!.find('[data-slot="transaction-reference"]').text()).toBe("Duplicate promo credit");
     expect(list[1]!.find('[data-slot="transaction-reference"]').text()).toBe(i18n().t("profile.wallet.transactions.order", { number: digitsOf("100007", locale) }));
     expect(list[3]!.find('[data-slot="transaction-reference"]').exists()).toBe(false);

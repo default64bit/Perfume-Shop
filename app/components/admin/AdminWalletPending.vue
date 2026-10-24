@@ -58,7 +58,7 @@ const camel = (value: string) => value.replace(/_(\w)/g, (_, char: string) => ch
             <TableCell>
               <div class="flex flex-wrap items-center gap-2">
                 <span class="font-medium">{{ t(`admin.wallets.detail.pending.reasons.${camel(item.reason)}`) }}</span>
-                <Badge variant="outline">{{ t(`admin.wallets.detail.pending.kinds.${camel(item.intentKind)}`) }}</Badge>
+                <Badge variant="outline" :class="item.intentKind === 'wallet_topup' ? 'bg-emerald-600/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400' : 'bg-destructive/10 text-destructive dark:bg-destructive/20'" :data-kind="item.intentKind">{{ t(`admin.wallets.detail.pending.kinds.${camel(item.intentKind)}`) }}</Badge>
                 <span v-if="item.orderNumber !== null" class="text-muted-foreground text-xs">{{ t("profile.wallet.transactions.order", { number: toLocaleDigits(String(item.orderNumber), digits) }) }}</span>
               </div>
             </TableCell>

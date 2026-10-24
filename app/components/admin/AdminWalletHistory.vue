@@ -42,7 +42,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminWalletTransaction>[]>
     cell: ({ row }) => {
       const amount = signedAmount(row.original.amountToman, digits.value);
       const decrease = amount.direction === "decrease";
-      return h("div", { class: ["grid gap-0.5", decrease ? "text-destructive" : ""], "data-direction": amount.direction }, [
+      return h("div", { class: ["grid gap-0.5", decrease ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"], "data-direction": amount.direction }, [
         h("span", { class: "tabular-nums whitespace-nowrap font-medium" }, [h("bdi", { dir: "ltr" }, `${amount.sign}${amount.digits}`), ` ${t("profile.wallet.unit")}`]),
         h("span", { class: "text-xs" }, t(`profile.wallet.transactions.${amount.direction}`)),
       ]);

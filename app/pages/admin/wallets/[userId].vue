@@ -118,7 +118,7 @@ const hasPending = computed(() => Boolean(wallet.value && (wallet.value.pendingT
           <Card v-for="stat in stats" :key="stat.key">
             <CardContent class="grid gap-1">
               <p class="text-muted-foreground text-sm">{{ t(`admin.wallets.detail.stats.${stat.key}`) }}</p>
-              <p class="text-2xl font-semibold tabular-nums" :data-slot="`stat-${stat.key}`">{{ money(stat.value) }}</p>
+              <p class="text-2xl font-semibold tabular-nums" :class="stat.key === 'held' ? 'text-orange-600 dark:text-orange-400' : undefined" :data-slot="`stat-${stat.key}`">{{ money(stat.value) }}</p>
             </CardContent>
           </Card>
         </div>

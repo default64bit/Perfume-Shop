@@ -46,13 +46,13 @@ const id = useId();
         class="bg-shop-surface border-shop-line rounded-shop-card flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border px-5 py-4"
       >
         <div class="flex min-w-0 flex-col gap-1">
-          <p class="text-shop-ink text-sm font-medium"><bdi>{{ t("profile.wallet.amount", { amount: formatToman(topup.amountToman, digits) }) }}</bdi></p>
+          <p class="text-shop-ink text-lg font-medium"><bdi>{{ t("profile.wallet.amount", { amount: formatToman(topup.amountToman, digits) }) }}</bdi></p>
           <p v-if="topup.state === 'under_review'" data-slot="pending-note" class="text-shop-muted text-xs leading-snug">{{ t("profile.wallet.pending.reviewNote") }}</p>
           <p v-if="rowError[topup.id]" data-slot="pending-error" :data-error="rowError[topup.id]" class="text-shop-destructive text-xs leading-snug" role="alert">
             {{ rowError[topup.id] === "notOpen" ? t("profile.wallet.continue.notOpen") : rowError[topup.id] === "startFailed" ? t("profile.wallet.topup.errors.startFailed") : t(`profile.wallet.topup.errors.${rowError[topup.id]}`) }}
           </p>
         </div>
-        <div class="flex flex-col items-end gap-1 text-end">
+        <div class="flex flex-col items-end gap-2 text-end">
           <p
             data-slot="pending-state"
             class="rounded-shop-pill px-3 py-1 text-xs font-medium"
@@ -60,7 +60,7 @@ const id = useId();
           >
             {{ topup.state === "waiting" ? t("profile.wallet.pending.waiting") : t("profile.wallet.pending.review") }}
           </p>
-          <p class="text-shop-muted text-xs">
+          <p class="text-shop-muted text-xs mb-1">
             <time data-slot="pending-time" :datetime="topup.deadlineAt">
               {{ topup.state === "waiting" ? t("profile.wallet.pending.until", { time: formatDateTime(topup.deadlineAt, digits) }) : t("profile.wallet.pending.deadline", { time: formatDateTime(topup.deadlineAt, digits) }) }}
             </time>
