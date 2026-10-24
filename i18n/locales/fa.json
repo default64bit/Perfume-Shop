@@ -1152,6 +1152,43 @@
             "reference": "مرجع"
           }
         }
+      },
+      "adjust": {
+        "button": "اصلاح موجودی",
+        "title": "اصلاح موجودی",
+        "description": "به کیف پول {name} مبلغی اضافه یا از آن کم کنید. تغییر در دفتر کل ثبت می‌شود و بعداً قابل ویرایش نیست.",
+        "confirmDescription": "نتیجه را بررسی کنید. تا تأیید نکنید چیزی ذخیره نمی‌شود.",
+        "direction": "جهت",
+        "credit": "افزودن به کیف پول",
+        "debit": "کسر از کیف پول",
+        "amountLabel": "مبلغ",
+        "reasonLabel": "دلیل",
+        "reasonHelp": "مشتری این دلیل را در تاریخچه‌ی کیف پولش می‌بیند",
+        "counter": "{count} / {max}",
+        "cancel": "انصراف",
+        "review": "بررسی",
+        "back": "بازگشت",
+        "confirm": "تأیید",
+        "summary": {
+          "credit": "افزودن {amount} تومان به {name} ({phone}).",
+          "debit": "کسر {amount} تومان از {name} ({phone})."
+        },
+        "rows": {
+          "balance": "موجودی",
+          "spendable": "قابل خرج",
+          "reason": "دلیل"
+        },
+        "change": "{before} ← {after}",
+        "errors": {
+          "amountRange": "مبلغی از ۱ تا {max} تومان وارد کنید",
+          "insufficient": "فقط {amount} تومان قابل کسر است",
+          "reasonTooShort": "دلیلی دست‌کم {min} نویسه‌ای بنویسید",
+          "reasonTooLong": "دلیل بیش از حد طولانی است"
+        },
+        "toast": {
+          "done": "موجودی اصلاح شد",
+          "failed": "اصلاح موجودی ناموفق بود. دوباره تلاش کنید."
+        }
       }
     }
   },

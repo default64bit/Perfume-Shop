@@ -1152,6 +1152,43 @@
             "reference": "Reference"
           }
         }
+      },
+      "adjust": {
+        "button": "Adjust balance",
+        "title": "Adjust balance",
+        "description": "Add to or deduct from {name}'s wallet. The change is posted to the ledger and cannot be edited afterwards.",
+        "confirmDescription": "Check the result. Nothing is saved until you confirm.",
+        "direction": "Direction",
+        "credit": "Add to wallet",
+        "debit": "Deduct from wallet",
+        "amountLabel": "Amount",
+        "reasonLabel": "Reason",
+        "reasonHelp": "The customer sees this reason in their wallet history",
+        "counter": "{count} / {max}",
+        "cancel": "Cancel",
+        "review": "Review",
+        "back": "Back",
+        "confirm": "Confirm",
+        "summary": {
+          "credit": "Add {amount} Toman to {name} ({phone}).",
+          "debit": "Deduct {amount} Toman from {name} ({phone})."
+        },
+        "rows": {
+          "balance": "Balance",
+          "spendable": "Spendable",
+          "reason": "Reason"
+        },
+        "change": "{before} → {after}",
+        "errors": {
+          "amountRange": "Enter an amount from 1 to {max} Toman",
+          "insufficient": "Only {amount} Toman can be deducted",
+          "reasonTooShort": "Write a reason of at least {min} characters",
+          "reasonTooLong": "The reason is too long"
+        },
+        "toast": {
+          "done": "Balance adjusted",
+          "failed": "The balance could not be adjusted. Try again."
+        }
       }
     }
   },

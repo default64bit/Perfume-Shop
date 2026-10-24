@@ -1,5 +1,5 @@
-import { keepPreviousData, useQuery } from "@tanstack/vue-query";
-import type { AdminWalletDetail, AdminWalletList, AdminWalletTransactionList } from "~~/shared/schemas/admin-wallets";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import type { AdminWalletDetail, AdminWalletList, AdminWalletTransactionList, WalletAdjustmentBody, WalletAdjustmentResult } from "~~/shared/schemas/admin-wallets";
 import { buildWalletListUrlQuery, type WalletListState } from "~~/shared/utils/wallet-list-url";
 
 export const ADMIN_WALLETS_KEY = ["admin", "wallets"] as const;
@@ -44,5 +44,24 @@ export function useAdminWalletTransactions(userId: Ref<string>, page: Ref<number
     placeholderData: keepPreviousData,
     enabled: computed(() => import.meta.client && allowed.value),
     ...REFRESH,
+  });
+}
+
+/** The `availableToman` of a `422 insufficient_funds` answer: what could be deducted right now. */
+export const availableTomanOf = (error: unknown): number | null => {
+  const value = (error as { data?: { data?: { availableToman?: unknown } } } | null)?.data?.data?.availableToman;
+  return typeof value === "number" ? value : null;
+};
+
+/**
+ * Posts one wallet adjustment. A success refreshes everything about wallets (the detail, the history
+ * and the list's balances); errors surface to the dialog, which keeps its input.
+ */
+export function useAdjustWallet() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, body }: { userId: string; body: WalletAdjustmentBody }) =>
+      request(`/api/v1/admin/wallets/${userId}/adjustments`, { method: "POST", body }) as Promise<WalletAdjustmentResult>,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ADMIN_WALLETS_KEY }),
   });
 }

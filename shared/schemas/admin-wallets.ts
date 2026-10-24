@@ -87,6 +87,8 @@ export interface AdminWalletBalances {
 /** One wallet's header, active holds and pending payments. Every open reconciliation case is listed, whatever its reason. */
 export interface AdminWalletDetail extends AdminWalletBalances {
   user: AdminWalletUser;
+  /** True when the requesting admin is this user, so the client offers no adjustment (the server answers `403 own_wallet`). */
+  ownWallet: boolean;
   holds: AdminWalletHold[];
   pendingTopups: AdminWalletPendingTopup[];
   openCases: AdminWalletOpenCase[];

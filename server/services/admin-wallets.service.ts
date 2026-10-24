@@ -68,7 +68,7 @@ const fullName = (givenName: string | null, familyName: string | null) => [given
  * wallet row (zeros). A read: no wallet row is created and no intent is expired; an open top-up past
  * its deadline is not listed as waiting. An unknown user is a 404.
  */
-export async function getAdminWallet({ db, now = () => new Date() }: AdminWalletDeps, userId: string): Promise<AdminWalletDetail> {
+export async function getAdminWallet({ db, now = () => new Date() }: AdminWalletDeps, actorId: string, userId: string): Promise<AdminWalletDetail> {
   const user = await repository.findUser(db, userId);
   if (!user) throw notFound();
   const [counters, holds, topups, cases] = await Promise.all([
@@ -81,6 +81,7 @@ export async function getAdminWallet({ db, now = () => new Date() }: AdminWallet
   const heldToman = counters?.heldTotalToman ?? 0;
   return {
     user,
+    ownWallet: user.id === actorId,
     postedBalanceToman,
     heldToman,
     availableToman: postedBalanceToman - heldToman,

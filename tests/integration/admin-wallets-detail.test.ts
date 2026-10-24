@@ -11,7 +11,8 @@ dbSuite("admin wallet detail reads", () => {
   const factory = () => createWalletFactory(fx.q);
   const NOW = new Date("2026-10-23T12:00:00.000Z");
   const minutes = (n: number) => new Date(NOW.getTime() + n * 60_000);
-  const detail = (userId: string) => getAdminWallet({ db: fx.db, now: () => NOW }, userId);
+  const ACTOR = "11111111-1111-4111-8111-111111111111";
+  const detail = (userId: string, actorId = ACTOR) => getAdminWallet({ db: fx.db, now: () => NOW }, actorId, userId);
   const history = (userId: string, page = 1) => listAdminWalletTransactions({ db: fx.db }, userId, { page });
   const failure = (promise: Promise<unknown>) => promise.then(() => null, (error: { statusCode: number; data: { code: string } }) => error);
   const count = async (sql: string) => Number((await fx.q(sql))[0]!.count);
@@ -42,6 +43,12 @@ dbSuite("admin wallet detail reads", () => {
       expect(await count("SELECT count(*) FROM wallet_accounts")).toBe(0);
       expect(await history(userId)).toEqual({ items: [], total: 0, page: 1, pageSize: 20 });
       expect(await count("SELECT count(*) FROM wallet_accounts")).toBe(0);
+    });
+
+    it("marks the admin's own wallet, and no other", async () => {
+      const userId = await fx.user();
+      expect((await detail(userId, userId)).ownWallet).toBe(true);
+      expect((await detail(userId)).ownWallet).toBe(false);
     });
 
     it("answers 404 not_found for an unknown user, in both reads", async () => {

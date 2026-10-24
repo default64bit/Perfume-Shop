@@ -173,7 +173,7 @@ All handlers live under `/api/v1/admin/wallets`, send `cache-control: private, n
 
 **List** response `{ items, total, page, pageSize, totals: { postedToman, heldToman } }`; page size 20, offset pagination; a page past the end answers 200 with empty `items`. Item: `{ userId, givenName, familyName, phoneE164, disabled, postedBalanceToman, heldToman, availableToman, pendingCount, lastActivityAt | null }`.
 
-**Detail** response `{ user { id, givenName, familyName, phoneE164, disabled }, postedBalanceToman, heldToman, availableToman, holds: [{ orderId, orderNumber, amountToman, createdAt }], pendingTopups: [{ intentId, amountToman, deadlineAt, redirectCount }], openCases: [{ id, intentKind, reason, expectedAmountToman, openedAt, orderNumber | null }] }`; an unknown user answers `404 not_found`.
+**Detail** response `{ user { id, givenName, familyName, phoneE164, disabled }, ownWallet, postedBalanceToman, heldToman, availableToman, holds: [{ orderId, orderNumber, amountToman, createdAt }], pendingTopups: [{ intentId, amountToman, deadlineAt, redirectCount }], openCases: [{ id, intentKind, reason, expectedAmountToman, openedAt, orderNumber | null }] }`; `ownWallet` is true when the requesting admin is that user, so the client shows no Adjust balance button (the server still answers `403 own_wallet`); an unknown user answers `404 not_found`.
 
 **Transactions** response `{ items, total, page, pageSize }`; item `{ id, type, amountToman, balanceAfterToman, createdAt, orderNumber | null, paymentIntentId | null, reason | null, actor: { id, name } | null }`.
 

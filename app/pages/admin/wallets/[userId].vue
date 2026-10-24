@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
+import AdminWalletAdjustDialog from "~/components/admin/AdminWalletAdjustDialog.vue";
 import AdminWalletHistory from "~/components/admin/AdminWalletHistory.vue";
 import AdminWalletHolds from "~/components/admin/AdminWalletHolds.vue";
 import AdminWalletPending from "~/components/admin/AdminWalletPending.vue";
@@ -30,6 +31,9 @@ const userId = computed(() => String(route.params.userId));
 const permissions = computed(() => (session.value?.loggedIn ? (session.value.user?.permissions ?? []) : []));
 const canSeeTransactions = computed(() => permissions.value.includes("view-wallet-transactions"));
 const canOpenReconciliation = computed(() => permissions.value.includes("view-payment-reconciliation"));
+// Adjust balance needs `adjust-wallets` and is never offered on the admin's own wallet.
+const canAdjust = computed(() => permissions.value.includes("adjust-wallets") && Boolean(wallet.value) && !wallet.value?.ownWallet);
+const adjustOpen = ref(false);
 
 const detail = useAdminWallet(userId);
 const wallet = computed(() => detail.data.value);
@@ -90,6 +94,9 @@ const hasPending = computed(() => Boolean(wallet.value && (wallet.value.pendingT
 
     <template v-else>
       <AdminPageHeader :title="displayName || t('admin.wallets.detail.loadingName')" :icon="ADMIN_NAV_ICONS.wallets">
+        <template v-if="canAdjust" #actions>
+          <Button type="button" data-slot="adjust-balance-button" @click="adjustOpen = true">{{ t("admin.wallets.adjust.button") }}</Button>
+        </template>
         <template v-if="wallet" #toolbar>
           <div class="flex flex-wrap items-center gap-2 text-sm" data-slot="wallet-user">
             <span dir="ltr">{{ formatPhoneForDisplay(wallet.user.phoneE164, digits) }}</span>
@@ -119,6 +126,7 @@ const hasPending = computed(() => Boolean(wallet.value && (wallet.value.pendingT
         <AdminWalletPending v-if="hasPending" :topups="wallet.pendingTopups" :cases="wallet.openCases" :can-open-reconciliation="canOpenReconciliation" />
       </template>
 
+      <AdminWalletAdjustDialog v-if="wallet && canAdjust" v-model:open="adjustOpen" :wallet="wallet" />
       <AdminWalletHistory v-model:page="historyPage" :allowed="canSeeTransactions" :history="history" />
     </template>
   </div>
