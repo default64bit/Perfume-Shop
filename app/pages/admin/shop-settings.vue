@@ -29,7 +29,7 @@ const lastChanged = computed(() => (settings.value?.updatedByName ? t("admin.sho
 
 <template>
   <AdminPageHeader :title="t('admin.nav.items.shopSettings')" :icon="ADMIN_NAV_ICONS['shop-settings']">
-    <div class="grid max-w-3xl gap-4">
+    <div class="grid max-w-3xl gap-4 mx-auto">
       <div v-if="query.isError.value && !settings" class="grid justify-items-start gap-2 rounded-lg border p-4 text-sm" role="alert">
         <p>{{ t("admin.shopSettings.loadError") }}</p>
         <Button type="button" variant="outline" size="sm" @click="query.refetch()">{{ t("admin.shopSettings.retry") }}</Button>
