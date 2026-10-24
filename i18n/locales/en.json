@@ -1612,7 +1612,128 @@
         "title": "No users match",
         "description": "Try a different search or filter. A phone number finds any account."
       },
-      "loadError": "Users could not be loaded."
+      "loadError": "Users could not be loaded.",
+      "fields": {
+        "givenName": "Given name",
+        "familyName": "Family name",
+        "phone": "Phone"
+      },
+      "errors": {
+        "required": "This field is required.",
+        "tooLong": "Use at most 50 characters.",
+        "controlCharacters": "Remove characters that can't be shown.",
+        "invalid": "Enter a valid name."
+      },
+      "actions": {
+        "editNames": "Edit names",
+        "disable": "Disable account",
+        "enable": "Enable account",
+        "makeAdmin": "Make admin",
+        "editRoles": "Edit roles",
+        "removeAccess": "Remove admin access"
+      },
+      "detail": {
+        "loadingName": "Loading…",
+        "loadError": "This account could not be loaded.",
+        "notFound": {
+          "title": "User not found",
+          "description": "This account doesn't exist.",
+          "back": "Back to users"
+        },
+        "account": {
+          "title": "Account",
+          "sessions": "Active sessions"
+        },
+        "access": {
+          "title": "Access",
+          "shopper": "No roles. This account is a shopper."
+        },
+        "links": {
+          "label": "Related pages",
+          "wallet": "Wallet",
+          "reviews": "Reviews by this user"
+        }
+      },
+      "dialogs": {
+        "cancel": "Cancel",
+        "names": {
+          "title": "Edit names",
+          "description": "Only the names can be changed here. The phone number is changed by its owner.",
+          "save": "Save names"
+        },
+        "reason": {
+          "label": "Reason (internal, never shown to the person)",
+          "counter": "{count} / {max}",
+          "errors": {
+            "tooShort": "Write a reason of at least {min} characters.",
+            "tooLong": "The reason is too long."
+          }
+        },
+        "disable": {
+          "title": "Disable {name}?",
+          "description": "They are signed out everywhere and can't sign in. An admin's roles are kept, and any Telegram connection is switched off.",
+          "confirm": "Disable account"
+        },
+        "enable": {
+          "title": "Enable {name}?",
+          "description": "They can sign in again; no session is restored. An admin gets their access back through the roles they kept.",
+          "confirm": "Enable account"
+        },
+        "demote": {
+          "title": "Remove admin access from {name}?",
+          "description": "All their roles are removed and they are signed out everywhere. They stay a shopper, and any Telegram connection is switched off.",
+          "confirm": "Remove admin access"
+        },
+        "roles": {
+          "groupLabel": "Roles",
+          "none": "No roles exist yet.",
+          "loadError": "Roles could not be loaded.",
+          "superLocked": "The default admin always keeps the Super admin role.",
+          "promote": {
+            "title": "Make admin",
+            "description": "Choose at least one role. The person keeps using the shop as a customer.",
+            "confirm": "Make admin"
+          },
+          "edit": {
+            "title": "Edit roles",
+            "description": "Changes apply on this admin's next request; nobody is signed out.",
+            "confirm": "Save roles"
+          },
+          "problems": {
+            "none": "Choose at least one role.",
+            "lastRole": "An admin must keep at least one role. To take all their roles away, use Remove admin access.",
+            "unknownRole": "A role was deleted while this dialog was open. The list was refreshed; check the roles and try again."
+          }
+        },
+        "create": {
+          "title": "New user",
+          "description": "No code or message is sent. The person signs in with their phone number.",
+          "namesHint": "Names (optional, both or neither)",
+          "makeAdmin": "Make admin",
+          "makeAdminHint": "Gives the account roles for the admin panel.",
+          "submit": "Create user",
+          "openAccount": "Open that account",
+          "errors": {
+            "phone": {
+              "required": "Enter a phone number.",
+              "invalid": "Enter an Iranian mobile number.",
+              "inUse": "An account with this phone number already exists."
+            }
+          }
+        }
+      },
+      "toast": {
+        "namesSaved": "Names saved",
+        "disabled": "Account disabled",
+        "enabled": "Account enabled",
+        "promoted": "Admin access granted",
+        "rolesSaved": "Roles saved",
+        "demoted": "Admin access removed",
+        "created": "User created",
+        "stale": "This account was already changed. It was reloaded.",
+        "defaultAdminProtected": "The default admin can't be disabled or lose admin access.",
+        "failed": "That didn't work. Try again."
+      }
     }
   },
   "megaMenu": {

@@ -54,3 +54,7 @@ key from this list when it is approved.
 ## Admin Users list (admin Discounts, Users and Roles slice 9)
 
 - every key under `admin.users` (search, filters, columns, badges, "Never signed in", the no-results and load-error copy); the Persian "خریدار" (Shopper) label is the glossary exception awaiting sign-off
+
+## Admin user page (admin Discounts, Users and Roles slice 12)
+
+- every new key under `admin.users`: `fields.*`, `errors.*`, `actions.*`, `detail.*` (user page, Account and Access cards, links, not-found and load-error copy), `dialogs.*` (Edit names, Disable, Enable and Remove admin access with the reason field, Make admin and Edit roles, New user and "Open that account") and `toast.*`

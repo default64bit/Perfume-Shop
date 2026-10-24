@@ -70,6 +70,12 @@ export interface AdminRoleDetail extends AdminRoleRow {
   exclusiveToYou: PermissionKey[];
 }
 
+/** The role pickers' lookup: every role, and whether the asking admin holds super (only they may grant it). */
+export interface RoleOptionList {
+  items: RoleOption[];
+  viewerIsSuper: boolean;
+}
+
 /** One role in a picker or filter (`GET /api/v1/admin/options/roles`). */
 export interface RoleOption {
   id: string;

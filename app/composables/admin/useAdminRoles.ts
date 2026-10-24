@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import type { AdminRoleDetail, AdminRoleList, RoleCreateBody, RoleOption, RoleSaveBody } from "~~/shared/schemas/admin-roles";
+import type { AdminRoleDetail, AdminRoleList, RoleCreateBody, RoleOptionList, RoleSaveBody } from "~~/shared/schemas/admin-roles";
 import { buildRoleListUrlQuery, type RoleListState } from "~~/shared/utils/role-list-url";
 
 export const ADMIN_ROLES_KEY = ["admin", "roles"] as const;
@@ -25,7 +25,7 @@ export function useAdminRolesList(state: Ref<RoleListState>) {
 export function useAdminRoleOptions() {
   return useQuery({
     queryKey: [...ADMIN_ROLES_KEY, "options"] as const,
-    queryFn: () => request("/api/v1/admin/options/roles", { headers: { accept: "application/json" } }) as Promise<{ items: RoleOption[] }>,
+    queryFn: () => request("/api/v1/admin/options/roles", { headers: { accept: "application/json" } }) as Promise<RoleOptionList>,
     enabled: import.meta.client,
     staleTime: 15_000,
     retry: false,

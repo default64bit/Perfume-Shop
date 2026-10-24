@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
+import AdminUserCreateDialog from "~/components/admin/AdminUserCreateDialog.vue";
 import { useAdminRoleOptions } from "~/composables/admin/useAdminRoles";
 import { useAdminUsersList } from "~/composables/admin/useAdminUsers";
 import { USER_STATUSES } from "~~/shared/constants/database-enums";
@@ -32,7 +33,10 @@ useHead({ title: () => t("admin.nav.items.users") });
 
 const digits = computed(() => (locale.value === "en" ? "en" : "fa"));
 const localePath = (path: string) => localizedPath(path, digits.value);
-const canCreate = computed(() => (session.value?.loggedIn ? (session.value.user?.permissions ?? []) : []).includes("create-users"));
+const permissions = computed(() => (session.value?.loggedIn ? (session.value.user?.permissions ?? []) : []));
+const canCreate = computed(() => permissions.value.includes("create-users"));
+// Make admin needs all three keys together (admin-users spec "Creating accounts").
+const canMakeAdmin = computed(() => ["create-users", "promote-admins", "manage-roles"].every((key) => permissions.value.includes(key)));
 
 // The URL is the single source of the list state; every change replaces the history entry.
 const state = computed(() => parseUserListUrl(route.query));
@@ -72,8 +76,11 @@ const setRole = (value: unknown) => {
 };
 
 const openUser = (row: AdminUserRow) => navigateTo(localePath(`/admin/users/${row.id}`));
-// The "New user" dialog arrives with the user page; this is the flag it will open from.
 const newUserOpen = ref(false);
+const userCreated = (userId: string) => {
+  newUserOpen.value = false;
+  return navigateTo(localePath(`/admin/users/${userId}`));
+};
 
 const NuxtLink = resolveComponent("NuxtLink");
 const nameOf = (row: AdminUserRow) => [row.givenName, row.familyName].filter(Boolean).join(" ") || t("admin.users.noName");
@@ -185,5 +192,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminUserRow>[]>(() => [
         </template>
       </DataTable>
     </div>
+
+    <AdminUserCreateDialog v-if="canCreate" v-model:open="newUserOpen" :can-make-admin="canMakeAdmin" @created="userCreated" />
   </div>
 </template>

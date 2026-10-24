@@ -1,7 +1,7 @@
 import type { Db, Tx } from "../database/types";
 import { PERMISSION_KEYS, type PermissionKey } from "../../shared/constants/permissions";
 import { ADMIN_PAGE_SIZE, pageOffset } from "../../shared/schemas/admin-list";
-import type { AdminRoleDetail, AdminRoleList, AdminRoleRow, RoleCreateBody, RoleListQuery, RoleOption, RoleSaveBody } from "../../shared/schemas/admin-roles";
+import type { AdminRoleDetail, AdminRoleList, AdminRoleRow, RoleCreateBody, RoleListQuery, RoleOptionList, RoleSaveBody } from "../../shared/schemas/admin-roles";
 import { missingPrerequisites } from "../../shared/utils/permission-prerequisites";
 import * as repository from "../repositories/admin-roles.repository";
 import { containsPattern } from "../repositories/search.repository";
@@ -43,7 +43,7 @@ export async function listAdminRoles({ db }: RoleDeps, query: RoleListQuery): Pr
 }
 
 /** Every role, for the Users list's Role filter: open to `view-users` as well as `view-roles`, since the list already names each person's roles. */
-export const listRoleOptions = async ({ db }: RoleDeps): Promise<{ items: RoleOption[] }> => ({ items: await repository.listRoleOptions(db) });
+export const listRoleOptions = async ({ db }: RoleDeps, viewerIsSuper: boolean): Promise<RoleOptionList> => ({ items: await repository.listRoleOptions(db), viewerIsSuper });
 
 async function detailOf(db: Db | Tx, id: string, actorId?: string): Promise<AdminRoleDetail> {
   const record = await repository.findRole(db, id);

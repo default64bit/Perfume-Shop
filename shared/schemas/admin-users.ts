@@ -46,6 +46,11 @@ export interface AdminUserDetail extends AdminUserRow {
   activeSessionCount: number;
 }
 
+/** `GET .../{id}`: the detail plus whether the viewing admin holds `super`, so the page hides the actions the rules refuse them. */
+export interface AdminUserPage extends AdminUserDetail {
+  viewerIsSuper: boolean;
+}
+
 export interface AdminUserList {
   items: AdminUserRow[];
   total: number;

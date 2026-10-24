@@ -1,6 +1,6 @@
 import type { Db } from "../database/types";
 import { ADMIN_PAGE_SIZE, pageOffset } from "../../shared/schemas/admin-list";
-import type { AdminUserDetail, AdminUserList, AdminUserRow, UserListQuery, UserNamesBody } from "../../shared/schemas/admin-users";
+import type { AdminUserDetail, AdminUserList, AdminUserPage, AdminUserRow, UserListQuery, UserNamesBody } from "../../shared/schemas/admin-users";
 import { normalizeIranianMobile } from "../../shared/utils/phone";
 import { normalizeSearchText } from "../../shared/utils/search-normalize";
 import * as repository from "../repositories/admin-users.repository";
@@ -65,6 +65,11 @@ export async function getAdminUser({ db, now = () => new Date() }: AdminUserDeps
   if (!record) throw notFound();
   const [roles, activeSessionCount] = await Promise.all([repository.rolesOfUsers(db, [id]), repository.countActiveSessions(db, id, now())]);
   return { ...toRow(record, roles), activeSessionCount };
+}
+
+/** The user page's read: the account plus whether the viewer holds super (their `isSuper` is read per request by the guard). */
+export async function getAdminUserPage(deps: AdminUserDeps, actor: Pick<AdminActor, "userId" | "isSuper">, id: string): Promise<AdminUserPage> {
+  return { ...(await getAdminUser(deps, actor.userId, id)), viewerIsSuper: actor.isSuper };
 }
 
 /**
