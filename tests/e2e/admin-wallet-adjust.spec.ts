@@ -241,7 +241,8 @@ test("a confirmed credit posts once: toast, dialog closes, balances and history 
   await expect(first).toContainText("Courier delay goodwill · by Sara Admin");
   expect(await adjustmentCount()).toBe(1);
   expect(await balanceNow()).toBe(150_000);
-  const audit = await q("SELECT action, reason FROM admin_audit_events WHERE entity_type = 'wallet' AND actor_user_id = $1 AND reason = 'Courier delay goodwill'", [adminUserId]);
+  // Audit events are append-only and outlive earlier runs, so the check is scoped to this run's wallet.
+  const audit = await q("SELECT action, reason FROM admin_audit_events WHERE entity_type = 'wallet' AND entity_id = $1 AND actor_user_id = $2", [target.accountId, adminUserId]);
   expect(audit).toEqual([{ action: "wallet.adjust", reason: "Courier delay goodwill" }]);
 });
 
