@@ -248,7 +248,7 @@ A signed-in shopper's favorite state for visible perfumes is read through one pr
 
 ### Requirement: Best seller ranking
 
-Best seller ranks perfumes by the sum of purchased bottle quantities in orders with verified successful payment, excluding orders that have been fully refunded. Each order line quantity is from 1 through 5; sum the actual quantity rather than counting lines or orders. V1 supports full refunds only. Ties are resolved by most recent qualifying paid order containing the perfume, then most recent publication timestamp, then slug ascending.
+Best seller ranks perfumes by the sum of purchased bottle quantities in orders with verified successful payment, excluding orders that have been cancelled or fully refunded (`paid_at IS NOT NULL AND state NOT IN ('cancelled', 'refunded')`, `.specs/orders/spec.md`). Each order line quantity is from 1 through 5; sum the actual quantity rather than counting lines or orders. V1 supports full refunds only. Ties are resolved by most recent qualifying paid order containing the perfume, then most recent publication timestamp, then slug ascending.
 
 ### Requirement: Suggested ranking
 

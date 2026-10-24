@@ -236,3 +236,20 @@ storefront gets the Figma toast (surface fill, 5 px side bar in `success`/`warni
 Figma's `line` border measures 1.17:1 (light) and 1.38:1 (dark) against `bg`, below WCAG 1.4.11
 for input boundaries. It is kept as drawn and listed in the component inventory for the
 owner's decision.
+
+## Admin status tokens (Orders effort, wayfinder map GitHub #213)
+
+Default shadcn has no status palette, so the admin order and payment badges
+(`.specs/admin-orders/spec.md`, "Status badges") add one, admin-scoped:
+
+- Defined once as CSS variables on the admin surface, with light values at `:root` and dark
+  values at `.dark` next to the stock shadcn tokens, and mapped through `@theme inline`
+  (for example `--status-paid`, `--status-paid-foreground`). They never reuse or override
+  storefront `--shop-*` tokens and never change a stock shadcn variable (ADR-0012, ADR-0024).
+- Roles: `pending` (amber), `paid` (blue), `processing` (violet), `shipped` (sky),
+  `delivered` (green), `cancelled` (red), `expired` (grey), `refunded` (teal); attempt badges
+  reuse `delivered` (succeeded), `cancelled` (failed), `pending` (redirected/waiting) and the
+  stock muted tokens (superseded).
+- Each badge pairs the colour with a lucide icon, so state never depends on colour alone.
+- Exact values are tuned in implementation to WCAG AA text contrast in both modes and recorded
+  here when chosen.

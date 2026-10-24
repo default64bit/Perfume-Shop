@@ -99,7 +99,7 @@ Opening a perfume MUST list only its verified reviews. Each listed review MUST s
 
 #### Scenario: Reviewer has a qualifying paid order
 
-- **WHEN** a verified review's author has at least one order containing that perfume whose payment succeeded and that has not been fully refunded
+- **WHEN** a verified review's author has at least one order containing that perfume whose payment succeeded and that has been neither cancelled nor fully refunded (`.specs/orders/spec.md`, "Paid-order counting stops at cancellation")
 - **THEN** the review displays a Buyer badge
 
 #### Scenario: Reviewer has no qualifying purchase

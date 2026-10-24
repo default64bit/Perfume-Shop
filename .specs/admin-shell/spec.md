@@ -207,7 +207,7 @@ When an admin API call returns 403 the shared client handler MUST show an error 
 `layouts/admin.vue` MUST provide, on the default shadcn look (`data-surface="admin"`):
 
 - A collapsible `Sidebar` with `collapsible="icon"` on desktop and an offcanvas `Sheet` on mobile, `side="start"` (inline-start: right in `fa`, left in `en`). Its open state persists in the existing `sidebar_state` cookie (safe because admin pages are uncached). Header: the shop name placeholder linking to the Dashboard; footer: empty.
-- A top bar with the sidebar trigger, the breadcrumb, the language switch, the theme switch and the user menu. No inbox bell, search or notification surface.
+- A top bar with the sidebar trigger, the breadcrumb, the notifications bell (`.specs/admin-notifications/spec.md`), the language switch, the theme switch and the user menu. No search.
 - A page region wrapping the page slot in `<NuxtErrorBoundary>`.
 
 The generated `SidebarProvider` MUST be patched, with the reason recorded in a code comment (ADR-0012 allows correctness edits to a base primitive): the keyboard shortcut MUST match `event.code === 'KeyB'` (so it works on a Persian layout) with Ctrl/Cmd, and MUST be ignored when the event target is an editable element (input, textarea, select, contenteditable), so rich-text editors keep Ctrl+B. `components.json` `rtl: true` MUST be set before any new primitive is added, and `dropdown-menu` and `avatar` (and `empty` if used) MUST be added through the shadcn CLI.
@@ -250,7 +250,7 @@ The shop name is a placeholder until the owner supplies it: it uses the single s
 
 ### Requirement: Top bar and user menu
 
-The user menu is a `DropdownMenu` on an `Avatar` trigger. It MUST show a name label from the session (`givenName`, `familyName`), falling back to a generic localized label when the given name is null, and two actions: **Back to shop** (a hard navigation to the localized `/`) and **Sign out**. Sign out posts `/api/v1/auth/logout` with an empty JSON body, then hard-navigates to the localized `/` and shows a sign-out confirmation toast there; on failure the admin stays signed in and an error toast is shown. There is no confirm dialog (sign-out is immediate, as in the storefront).
+The user menu is a `DropdownMenu` on an `Avatar` trigger. It MUST show a name label from the session (`givenName`, `familyName`), falling back to a generic localized label when the given name is null, and three actions: **Notification settings** (`/admin/account/notifications`, `.specs/admin-notifications/spec.md`), **Back to shop** (a hard navigation to the localized `/`) and **Sign out**. Sign out posts `/api/v1/auth/logout` with an empty JSON body, then hard-navigates to the localized `/` and shows a sign-out confirmation toast there; on failure the admin stays signed in and an error toast is shown. There is no confirm dialog (sign-out is immediate, as in the storefront).
 
 The language and theme switches are the shared `LanguageSwitch` and `AppearanceSwitch` with `variant="admin"` as decided in the switches ticket: language options are real links keeping path, query and hash, swapping only the `/en` prefix, as soft navigation within the admin surface; the theme switch is the shared two-state color-mode preference.
 
@@ -426,13 +426,18 @@ Groups with no visible item MUST NOT render (no empty headings). Every declared 
 
 A nav item MAY declare an optional `countKey` (a member of a typed `AdminNavCountKey` union in `shared/`). The sidebar MUST render the shadcn `SidebarMenuBadge` for an item whose count is above zero: the number in the active locale's digits, capped at "99+", hidden while the sidebar is collapsed to icons (the shadcn default; no custom dot), and exposed to screen readers as part of the item's accessible name (for example "Reviews, 12 waiting for verification"). A count of zero, a missing key or a failed request shows no badge and never blocks the menu.
 
-Counts come from one endpoint, `GET /api/v1/admin/nav-counts`, never from the shared session read (`GET /api/v1/auth/session` also serves the storefront). It returns an object of the counts the actor may see; each key is computed and included only when the actor holds that queue's permission. The handler uses `requireAnyPermission` over the permissions that own a count (so an admin with none gets 403), and the client calls it only while at least one visible nav item has a `countKey`. It is `private, no-store` and Zod-validated. The client keeps it in one Vue Query query: fetched when the admin layout mounts, refetched on window focus and on admin navigation when older than 30 seconds, and invalidated by the feature mutations that change a count. It never polls.
+Counts come from one endpoint, `GET /api/v1/admin/nav-counts`, never from the shared session read (`GET /api/v1/auth/session` also serves the storefront). It returns an object of the counts the actor may see; each queue key is computed and included only when the actor holds that queue's permission. Since the Orders effort it answers **any admin** and always includes `inboxUnread` (the bell's count, `.specs/admin-notifications/spec.md`), so the client calls it for every admin. It is `private, no-store` and Zod-validated. The client keeps it in one Vue Query query: fetched when the admin layout mounts, refetched on window focus and on admin navigation when older than 30 seconds, and invalidated by the feature mutations that change a count. It never polls.
 
 Registered counts:
 
 | `countKey` | Item | Permission | Meaning | Spec |
 |---|---|---|---|---|
 | `pendingReviews` | Reviews | `moderate-reviews` | reviews in `pending` | `.specs/admin-reviews/spec.md` |
+| `ordersNeedingAction` | Orders | `view-orders` | `paid` orders plus refund-pending orders (the Needs action tab) | `.specs/admin-orders/spec.md` |
+| `pendingCancellationRequests` | Cancellation requests | `review-cancellation-requests` | requests in `pending` | `.specs/admin-cancellation-requests/spec.md` |
+| `openReconciliationCases` | Payment reconciliation | `view-payment-reconciliation` | open needs-review cases (`unknown`, `late_success`, `amount_mismatch`, `duplicate_success`) | `.specs/admin-payment-reconciliation/spec.md` |
+
+`inboxUnread` (any admin) is returned by the same endpoint but drives the top-bar bell, not a nav item.
 
 Adding a queue later needs one union member, one endpoint field computed under its permission, and its item's `countKey`. The Dashboard does not show counts (see "Placeholder Dashboard"); queue highlights on the Dashboard are deferred to a future Dashboard effort (`.specs/decision-log.md`).
 
@@ -444,9 +449,9 @@ Adding a queue later needs one union member, one endpoint field computed under i
 
 #### Scenario: Count without its permission
 
-- **GIVEN** an admin who holds none of the permissions that own a count (today: no `moderate-reviews`)
+- **GIVEN** an admin who holds none of the permissions that own a queue count
 - **WHEN** they load the panel
-- **THEN** the menu shows no Reviews item and makes no nav-counts request, and a direct request answers 403
+- **THEN** the menu shows none of those items and the nav-counts answer holds only `inboxUnread`
 
 #### Scenario: Count request fails
 
@@ -547,7 +552,7 @@ Enforcement (both required):
 ## Out of scope
 
 - Any feature page beyond the placeholders and the Dashboard, and any admin editing UI (owned by the feature specs, e.g. `admin-products`, `admin-taxonomy`).
-- Notification inbox bell, global search, metrics, activity feeds.
+- Global search, metrics, activity feeds. (The notification inbox bell is now specified in `.specs/admin-notifications/spec.md`.)
 - A second admin sign-in surface or an in-panel sign-in form.
 - Admin-specific error pages; polling for session expiry; role-change realtime push.
 - Admin components for storefront-only concerns (cart popover, mega menu).

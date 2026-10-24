@@ -28,7 +28,7 @@ The schema lives in `server/database/schema/` (one module per feature, re-export
 - **Ledger uniqueness.** At most one `order_debit` and one `refund_credit` per order, and at most one `topup_credit`/`late_topup_credit` per top-up intent; idempotency keys are unique.
 - **Immutability.** `admin_audit_events`, `wallet_ledger_entries` and `order_state_history` reject UPDATE, DELETE and TRUNCATE through triggers (`forbid_row_mutation`).
 - **Search.** `perfumes`, `brands`, `scent_notes` and `occasions` have a `search_text` column holding app-normalized text (Yeh/Kaf variants, diacritics, whitespace, case via a shared normalizer) with a `pg_trgm` GIN index. A perfume's `search_text` includes its brand, note and occasion labels and is rebuilt transactionally when any of them change.
-- **Rankings** are computed live from indexed source data (`catalog_events`, `order_items` + `orders.paid_at`/state, `favorites`); there are no rollup tables in v1. `orders.paid_at` is set exactly when payment is verified, so "paid and not refunded" is `paid_at IS NOT NULL AND state <> 'refunded'`.
+- **Rankings** are computed live from indexed source data (`catalog_events`, `order_items` + `orders.paid_at`/state, `favorites`); there are no rollup tables in v1. `orders.paid_at` is set exactly when payment is verified, so "paid and still a sale" is `paid_at IS NOT NULL AND state NOT IN ('cancelled', 'refunded')` (Best seller and the Buyer badge stop counting at cancellation, Orders effort 2026-10-24).
 - **Refund records.** `refund_destinations` stores a card/IBAN only as a versioned AES-256-GCM envelope (`bytea`); it has no last-4 or masked column. `order_refunds` has one row per order (full refunds only) with `method` (`wallet|bank_transfer`); "pending" is `completed_at IS NULL`, and completion requires a ledger entry (wallet) or a destination plus external reference (bank). `payment_reconciliation_cases` has one case per payment attempt and records reason, resolution (`wallet_credit|manual_return|no_funds_received`), evidence, actor, confirmed amount, mismatch reason, and the linked ledger entry or return destination/reference. Composite foreign keys tie a case to an attempt of the same intent (copying the intent's kind and the attempt's amount as `intent_kind` / `expected_amount_toman`) and tie a wallet-credit resolution to a ledger entry for the same intent and exactly the confirmed amount. CHECKs allow `wallet_credit` only for `wallet_topup` intents and require `amount_mismatch_reason` whenever the confirmed amount differs from the expected amount.
 - **Checkout quotes.** `checkout_quotes` stores only a token hash, a fingerprint of the bound inputs, the total, the `shop_settings.revision` at issue time, and a unique nullable `order_id` that makes a quote single-use.
 - **Settings and content.** Singleton rows (`shop_settings`, `shop_contact`, `shop_about`, plus one `policy_pages` row per fixed key) are created by migration with no business values: fees are `NULL` (unconfigured, never `0`), policy pages are unpublished. `shop_settings.revision` is bumped on every delivery fee / threshold / gift-wrap change. Messaging and social links are rows in `shop_contact_links`, so no platform list is hard-coded. Rich-text bodies are server-sanitized HTML in `text` columns. FAQ rows are never created by migrations or seeds.
@@ -116,7 +116,7 @@ The schema lives in `server/database/schema/` (one module per feature, re-export
 ### `reviews`
 
 - Store each review submission as a history-preserving row with ranking (1-5), text/comment, moderation state (`pending`, `verified`, `rejected`, `hidden`), moderation reason, `verified_at`, and created/updated/moderated timestamps. Enforce at most one currently active `pending`/`verified` review per user/perfume with a PostgreSQL partial unique index. Rejected and hidden rows remain in history but do not block resubmission; do not use an unconditional unique `(user_id, perfume_id)` constraint.
-- Any signed-in user may review. Buyer badge is derived from trusted paid-order history with a matching perfume and not-fully-refunded order; it must not be a client-editable flag.
+- Any signed-in user may review. Buyer badge is derived from trusted paid-order history with a matching perfume and an order that is neither cancelled nor fully refunded; it must not be a client-editable flag.
 - Hidden/removed reviews remain stored for moderation/audit and no longer contribute to the public list/average ranking.
 - The row keeps only the latest moderation (`moderation_reason`, `moderated_by`, `moderated_at`, plus `verified_at`); the moderation history is the append-only audit log (`review.verify|reject|hide`). Transitions are `pending` → `verified`, `pending` → `rejected`, `verified` → `hidden`; rejected and hidden are final. Admin queue indexes: `reviews_moderation_queue_idx` (pending, `created_at`), `reviews_verified_admin_idx` on `(verified_at DESC, id DESC) WHERE status = 'verified'`, and `reviews_moderated_admin_idx` on `(status, moderated_at DESC, id DESC) WHERE status IN ('rejected','hidden')` (`.specs/admin-reviews/spec.md`).
 
@@ -199,6 +199,21 @@ The schema lives in `server/database/schema/` (one module per feature, re-export
 At minimum: unique user phone; session ID hash; role/permission keys and join pairs; perfume slug; one price per perfume/size; unique taxonomy joins; one favorite per user/perfume and one active review per user/perfume under the status-specific partial unique constraint; order number; provider authority/reference; unique idempotency and callback keys; order state history order/time; one wallet hold per relevant order contribution; immutable wallet ledger references; discount code normalized key and reservations/redemptions; FAQ order index; unique notification/outbox dedupe keys; unique `(notification_id, admin_user_id)` for per-admin notification read state; Popular event dedupe/index on visitor/time and perfume/time.
 
 Exact column types, deletion policies and partial indexes must be implemented in schema/migrations and verified with real PostgreSQL integration tests. A schema-only TypeScript type does not replace database constraints.
+
+## Orders effort schema changes (wayfinder map GitHub #213)
+
+One reviewed migration per build slice that needs it (`just db-generate <name>`, SQL inspected, tests); the build plan is `.specs/orders-effort/plan.md`.
+
+- **`orders`:** nullable `recipient_given_name`, `recipient_family_name` (the Recipient snapshot; the recipient phone already exists). Indexes `orders(user_id, state)` and the creation time for the open-order and hourly limits; `orders(created_at, id)`; `orders(purchaser_phone_snapshot)`; `orders(recipient_phone)`; a partial index for `state = 'paid'`.
+- **`checkout_quotes`:** the fingerprint includes the wallet contribution (no column change).
+- **`order_delivery_corrections`:** recipient given and family name columns.
+- **`order_refunds`:** a `transferred_on` date for a recorded bank transfer (the completion timestamp stays `completed_at`).
+- **`payment_reconciliation_cases`:** `return_details_requested_at` and a `transferred_on` date for manual returns.
+- **`notifications`:** `tokens text[]` with the same at-most-3 check as the outbox.
+- **`notification_outbox`:** status `skipped` with `skipped_at`, nullable `recipient_user_id` (set only on admin channel rows); the status/timestamp check covers `skipped`.
+- **New `admin_notification_channel_preferences`** `(admin_user_id, channel, enabled, updated_at)`, primary key `(admin_user_id, channel)`; a missing row means on. The per-admin message language is stored with the admin's notification settings.
+- **New `notification_channel_health`** `(channel, status, since, consecutive_failures, last_failure_category, next_probe_at)`.
+- **`admin_telegram_bindings`:** `ended_reason` gains `rebound` and `blocked_by_user` (text, no enum change).
 
 ## Refund eligibility invariant
 

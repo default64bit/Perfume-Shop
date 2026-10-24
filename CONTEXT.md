@@ -55,7 +55,7 @@ A perfume's standing based on a rolling 30-day score: each unique perfume-detail
 _Avoid_: trending, favorite
 
 **Best seller**:
-A perfume's standing from the all-time number of bottle lines in orders with verified successful payment that have not been fully refunded. This is a bottle-quantity metric, not merely the number of orders containing the perfume. Ties use most recent qualifying paid order, publication timestamp descending, then slug ascending.
+A perfume's standing from the all-time number of bottle lines in orders with verified successful payment that have been neither cancelled nor fully refunded. This is a bottle-quantity metric, not merely the number of orders containing the perfume. Ties use most recent qualifying paid order, publication timestamp descending, then slug ascending.
 _Avoid_: most seller
 
 **Visitor ID**:
@@ -121,8 +121,16 @@ An admin-defined percentage reduction from 1% to 99%, applied only to merchandis
 _Avoid_: coupon, voucher
 
 **Refund**:
-A full-order repayment managed by an admin in v1. It is sent either as one wallet credit or as a manual bank-card/IBAN transfer outside the app. The user provides the destination after the refund has been approved; full destination values are encrypted at rest, retained with the refund record for future operational reference, and accessible only to refund-authorized admins. Access is audited, the value is never logged, and CVV/PIN/authentication data is never collected. Gateway authentication data such as CVV is never collected. Once completed and recorded, the order enters `refunded`; partial refunds and provider refund APIs are out of scope.
+A full-order repayment managed by an admin in v1. It is sent either as one wallet credit or as a manual bank-card/IBAN transfer outside the app. The admin chooses the destination; for a bank transfer the user then provides **refund details**, and full destination values are encrypted at rest, retained with the refund record for future operational reference, and accessible only to refund-authorized admins. Access is audited, the value is never logged, and CVV/PIN/authentication data is never collected. Gateway authentication data such as CVV is never collected. Once completed and recorded, the order enters `refunded`; partial refunds and provider refund APIs are out of scope.
 _Avoid_: partial refund
+
+**Refund details**:
+A card number or IBAN (Sheba) and the account holder's name that a user gives so the shop can send money back by bank transfer, for a refund or a manual return. Stored only encrypted; admins reveal it one audited read at a time.
+_Avoid_: bank info, payout account
+
+**Manual return**:
+Money the gateway kept for an order that had already ended, or a duplicate charge, sent back by the shop through a reconciliation case. It never changes the order's state and is not a refund.
+_Avoid_: refund (for this case), chargeback
 
 **Delivery charge**:
 The amount charged for delivery and stored on an order. An authorized admin configures both a delivery fee and a free-delivery threshold. Both must be set before order creation is enabled; the application must not invent defaults. Delivery is free when merchandise subtotal after discounts meets or exceeds the threshold. Gift wrapping and delivery itself are excluded from this qualifying subtotal. The amounts are runtime admin configuration, not hardcoded product rules.
@@ -154,13 +162,29 @@ _Avoid_: estimate, cart total
 An Iranian delivery place saved on a logged-in user. It includes province, city, a 10-digit postal code, full address text, an optional user-facing label, and a required valid recipient phone. At most one of a user's addresses may be the default, but a user may have no default address. An order stores a snapshot of its selected address and recipient phone; checkout may override the recipient phone for that order without changing the saved address. The logged-in user's order-contact phone is a separate field.
 _Avoid_: shipping address
 
+**Purchaser**:
+The logged-in user who places an order. The order keeps their names and their verified phone as they were at checkout; every order SMS goes to that phone.
+_Avoid_: customer, buyer
+
 **Recipient**:
-The person an order is sent to. The recipient may be someone other than the logged-in user.
+The person an order is sent to: given name, family name and mobile. The recipient may be someone other than the purchaser; order SMS never goes to the recipient.
 _Avoid_: buyer, customer
 
 **Order**:
 A logged-in user's purchase of bottles for one recipient and one address.
 _Avoid_: purchase, checkout
+
+**Active destination**:
+Where an order is actually sent: the latest correction an admin made before shipment, otherwise the address and recipient captured at checkout. The checkout values always stay readable.
+_Avoid_: current address, shipping address
+
+**Payment label**:
+The shopper-facing one-line summary of an order's money (Awaiting payment, Under review, Paid, Not paid, Refund pending, Refund details needed, Refunded). It is not the order state.
+_Avoid_: payment status (for the label), order status
+
+**Needs action**:
+The admin queue of orders the shop must act on now: paid orders waiting to be processed and cancelled orders whose refund is not finished. Orders with a pending cancellation request are flagged there but decided on the Cancellation requests page.
+_Avoid_: to-do, backlog
 
 ## UI and design system
 
@@ -196,8 +220,11 @@ _Avoid_: scattered style literal
 **Shop content**: The small, constrained set of editable bilingual About content, FAQ entries/order, policy-page copy, contact fields, and social links. Page layouts and the homepage's section order are fixed in code; there is no general page builder.
 _Avoid_: page builder, arbitrary CMS widgets
 
-**Admin notification**: A persisted in-system notification pointing to an actionable order, cancellation request, payment reconciliation item, pending refund, or review moderation task. Telegram is an additional delivery channel for subscribed active admins; it is not an authorization mechanism.
+**Admin notification**: A persisted in-system notification pointing to an actionable order, cancellation request, payment reconciliation item, pending refund, or review moderation task. It always appears in the inbox of every admin allowed to act on it; external channels such as Telegram are additional and are not an authorization mechanism.
 _Avoid_: admin SMS, admin email
+
+**Admin notification channel**: A way besides the inbox that admin notifications reach an admin. Telegram is the only one in v1. Each admin turns each channel on or off for themselves; a channel the shop has not set up, has switched off, or that keeps failing receives nothing until it works again.
+_Avoid_: notification provider (for the admin's choice), subscription (for the on/off choice)
 
 **Telegram admin subscription**: A link between an active admin account and a Telegram sender/chat established only after ownership of the phone is verified and matches that admin's canonical phone. A raw typed phone number alone is not proof of ownership.
 _Avoid_: Telegram login

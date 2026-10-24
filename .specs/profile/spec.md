@@ -4,7 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-Status: Account, Addresses, Wallet (view and top-up) and Favorites are specified by the wayfinder map "User profile" (see `.specs/decision-log.md`). The Orders section is specified below but built in a later effort; until then `/profile/orders` answers the normal 404. Build plan and slice order: `.specs/profile/plan.md`.
+Status: Account, Addresses, Wallet (view and top-up) and Favorites are specified by the wayfinder map "User profile" (see `.specs/decision-log.md`); build plan `.specs/profile/plan.md`. The Orders section is specified below by the wayfinder map "Checkout, Orders, Cancellations, Refunds, Reconciliation and admin notifications" (GitHub #213, ticket Profile orders #221); build plan `.specs/orders-effort/plan.md`.
 
 ## Purpose
 
@@ -28,7 +28,7 @@ An authenticated user MUST have a profile. A visitor without an authenticated se
 
 ### Requirement: Profile shell and section navigation
 
-The profile MUST be one parent page with nested routes: `/profile` (Account), `/profile/addresses`, `/profile/wallet`, `/profile/favorites` and `/profile/orders` (Orders), each also under `/en/`. Profile pages are private, uncached server-rendered pages, `noindex`, and mark no header item active. On `lg` and up the shell shows a sidebar card at inline-start (Account, Addresses, Wallet, Orders, Favorites, each with an icon, the active row as the inverse pill) beside the content. Below `lg` the sidebar becomes a sticky row of pills under the logo bar that is a touch-draggable carousel (the shadcn carousel, free drag, direction following the locale), with the active pill scrolled into view; there is no hub route. Every item is a link with `aria-current="page"` on the active one, keyboard focusable. Every section has one `h1`; Account has no subtitle and the other sections keep a one-line helper. Until the Orders effort ships, the Orders link stays and `/profile/orders` answers the normal 404 (no stub page).
+The profile MUST be one parent page with nested routes: `/profile` (Account), `/profile/addresses`, `/profile/wallet`, `/profile/favorites` and `/profile/orders` (Orders), each also under `/en/`. Profile pages are private, uncached server-rendered pages, `noindex`, and mark no header item active. On `lg` and up the shell shows a sidebar card at inline-start (Account, Addresses, Wallet, Orders, Favorites, each with an icon, the active row as the inverse pill) beside the content. Below `lg` the sidebar becomes a sticky row of pills under the logo bar that is a touch-draggable carousel (the shadcn carousel, free drag, direction following the locale), with the active pill scrolled into view; there is no hub route. Every item is a link with `aria-current="page"` on the active one, keyboard focusable. Every section has one `h1`; Account has no subtitle and the other sections keep a one-line helper. The Orders item has no badge.
 
 The "Add address", "Add balance" and phone-change forms are centered dialogs at `lg` and up and bottom drawers below it. Section content loads independently of the shell: a failed section query shows an inline Retry in that section and never blanks the shell.
 
@@ -42,11 +42,6 @@ The "Add address", "Add balance" and phone-change forms are centered dialogs at 
 
 - **WHEN** the locale is `fa`
 - **THEN** the sidebar sits at the right edge, the pill row scrolls from the right, and numbers use Persian digits
-
-#### Scenario: Orders before its effort
-
-- **WHEN** a shopper opens `/profile/orders`
-- **THEN** the normal 404 page is shown
 
 ### Requirement: Edit profile identity
 
@@ -125,19 +120,57 @@ The wallet pages are specified in `.specs/wallet/spec.md` and appear at `/profil
 - **WHEN** a signed-in shopper opens `/profile/wallet`
 - **THEN** the posted balance, held funds and available-to-spend are shown as the wallet spec defines
 
-### Requirement: Orders and their transactions
+### Requirement: Orders list
 
-The profile MUST list the orders that user placed. Each order MUST show its state from the order state machine and the payment transaction for that order. This section is built in the Orders effort.
+`/profile/orders` MUST list the orders the signed-in user placed, never another user's, newest first by `created_at`, **10 per batch** with a **Show more** button over an opaque keyset cursor on `(created_at, id)`. `GET /api/v1/me/orders?state=&cursor=` returns `{ items, nextCursor }` (owner only, `private, no-store`) after lazy expiry. The list refetches on mount and window focus and never polls.
 
-#### Scenario: Shopper reviews an order
+**Filter pills:** All (default), Pending payment, Paid, Processing, Shipped, Delivered, Expired, Cancelled, Refunded, without counts. The URL carries `?state=<state>`; All is no parameter and an unknown value falls back to All. Below `lg` the pills use the profile nav's touch-drag carousel with the active pill scrolled into view.
 
-- **WHEN** a signed-in shopper opens the profile and that shopper has placed an order
-- **THEN** the order is listed with its current state and its payment transaction
+**Card:** the state badge; "Order ۱۰۰۰۰۷" (plain locale digits) and the placement date (Jalali in `fa`, `Asia/Tehran`); the first **3** line tiles (snapshot photo, name, "50 ml · 2", line subtotal) then "+N more items", with no brand; the **payable total**; the **payment label**; and "Pay by {time}" when pending. The whole card is one link to the order dialog; the card has no actions.
+
+**Payment label** (one code per order, shared by list and detail): `pending_payment` → **Awaiting payment** (**Under review** while an unknown case is open); `paid`, `processing`, `shipped`, `delivered` → **Paid**; `expired` or `cancelled` without payment → **Not paid**; `cancelled` after payment → **Refund pending** (**Refund details needed** for a bank refund with no destination); `refunded` → **Refunded**.
+
+**States:** no orders at all → the Figma empty frame `171:10451` with **Browse the shop**; a filter with no match → "No {state} orders" with **Show all orders**; skeleton cards while loading; a failed read → inline Retry; a failed Show more → its own Retry, loaded cards kept.
 
 #### Scenario: Another shopper's order
 
-- **WHEN** a signed-in shopper opens the profile
-- **THEN** orders placed by other users are not listed
+- **WHEN** a signed-in shopper opens `/profile/orders`, or the dialog URL of an order another user placed
+- **THEN** only their own orders are listed and the other order shows "Order not found" (the server answers `404`)
+
+#### Scenario: Show more pages without gaps
+
+- **GIVEN** a shopper has 23 orders
+- **WHEN** they press Show more twice
+- **THEN** 10, 20 and then 23 orders are shown with no duplicates and no Show more button left
+
+### Requirement: Order dialog
+
+`/profile/orders/{orderId}` (and `/en/...`) renders the list with the **order dialog** open: a dialog at `lg` and up, a drawer below. Closing it returns to `/profile/orders` with the same filter; a direct visit shows the list behind it on All. A form (cancellation request, refund or return details) replaces the dialog's content as a second step with Back; dialogs never stack. An unknown or foreign order shows "Order not found".
+
+`GET /api/v1/me/orders/{orderId}` (owner only, `private, no-store`, lazy expiry first) returns the snapshot, the active destination with `correctedAt`, tracking `{ code, url | null }`, the summary, the transactions, the status dates, the open or latest cancellation request with its rejection reason, and the **server-computed flags** `canContinue`, `canCancel`, `canRequestCancellation`, `needsRefundDestination`. The dialog shows actions only from these flags.
+
+**Contents, in order:** header ("Order ۱۰۰۰۰۷", date, state badge, payment label); **Items** (all lines with the snapshot image or the fixed "Image unavailable" placeholder); **Your details** (purchaser names, the snapshotted phone with "Order updates are texted to this number", the telephone when given); **Delivery** (recipient names and phone and the active destination; after a pre-shipment correction "Updated by the shop on {date}"; no address label); a gift-wrap line when chosen; **Tracking** once shipped with a code (copyable, linked only when the Iran Post prefix is configured); **Summary** (Merchandise, Discount with its code (−), Gift wrap, Delivery fee or "Free", **Total = payable total**); **Transactions** (pending: "X Toman is on hold from your wallet" and the bank row "Y Toman · Awaiting payment / Under review"; paid: "Paid from wallet X" and "Paid at the bank Y · ref {referenceId}"; refund: "Refunded to wallet / by bank transfer · {date} · ref" or "Refund pending"; a recorded reconciliation return: "Returned by the shop · {amount} · {date}"; superseded and failed attempts are not listed); **Status dates** (Placed, Paid, Shipped, Delivered, Cancelled, Refunded, Expired, those reached, with date and time).
+
+**Actions** (dialog footer, sticky in the phone drawer):
+
+- pending → **Continue payment** (while `canContinue`) and **Cancel order** with the confirm in `.specs/checkout/spec.md`;
+- `paid`/`processing` with no open request → **Request cancellation**;
+- cancelled after payment with a bank refund and no destination → **Add refund details** (`.specs/refunds/spec.md`);
+- an ended order whose reconciliation case asked for details → **Add return details**;
+- `shipped`/`delivered` → "Need help with this order? **Contact the shop**" opening the footer Contact dialog, or the sentence alone when no contact is configured;
+- expired or unpaid cancelled → "Any charge is returned automatically." and no action.
+
+A failed action shows an inline footer error and is never retried automatically. Any `409` (`cancellation_not_allowed`, `order_not_cancellable`, `order_not_payable`, …) shows "This order changed. Here's its current status." and refetches the dialog and the list. The detail shows a skeleton while loading and a Retry on a failed read.
+
+### Requirement: Cancellation request from the dialog
+
+**Request cancellation** opens a second step with a radio list of reasons (`changed_mind` "Changed my mind", `ordered_by_mistake` "Ordered by mistake", `delivery_too_slow` "Delivery is taking too long", `wrong_details` "Wrong address or details", `other` "Other"), an optional note of up to 500 characters (**required for Other**) and a submit confirm "Once sent, a request can't be withdrawn." `POST /api/v1/me/orders/{id}/cancellation-request` answers `409 cancellation_not_allowed` (not paid/processing, or shipped), `409 cancellation_request_pending` and `409 cancellation_request_limit` (at most 3 requests per order; the dialog then shows "Contact the shop about this order"). While a request is open the dialog shows "Cancellation requested on {date}. The shop is reviewing it." and no withdraw action. After a rejection it shows "Your cancellation request was declined: {admin reason}" and **Request cancellation** returns while the order is unshipped. An approved request simply leaves the order `cancelled`.
+
+#### Scenario: Request after a rejection
+
+- **GIVEN** a shopper's first request on a processing order was rejected
+- **WHEN** they open the order dialog
+- **THEN** the rejection reason is shown and Request cancellation is offered again
 
 ### Requirement: Favorite perfumes
 
@@ -209,5 +242,10 @@ All endpoints are session-scoped (the user is never taken from the client), answ
 | `GET /api/v1/me/addresses`, `POST /api/v1/me/addresses`, `PATCH /api/v1/me/addresses/{id}`, `PUT /api/v1/me/addresses/{id}/default`, `DELETE /api/v1/me/addresses/{id}` | saved addresses (ownership checked on every id) |
 | `GET /api/v1/me/favorites/items?cursor=` | the Favorites page (20 per batch; item: both locale names, slug, image, lowest enabled-size price, state `listed`, `unavailable` or `archived`, favorited-at; `nextCursor`) |
 | `GET /api/v1/me/favorites?ids=` | unchanged heart lookup (1 to 24 ids) |
+| `GET /api/v1/me/orders?state=&cursor=` | the Orders list (10 per batch, `nextCursor`; lazy expiry first) |
+| `GET /api/v1/me/orders/{orderId}` | one order with flags (`404` for another user's order) |
+| `POST /api/v1/me/orders/{orderId}/cancellation-request` | `{ reason, note? }` |
+| `PUT /api/v1/me/orders/{orderId}/refund-destination`, `PUT /api/v1/me/orders/{orderId}/return-destination` | refund or return details (`.specs/refunds/spec.md`) |
+| Continue payment, cancel and payment outcome | `.specs/checkout/spec.md` |
 
 Wallet endpoints are in `.specs/wallet/spec.md`.

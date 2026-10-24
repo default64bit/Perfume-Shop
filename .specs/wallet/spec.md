@@ -23,7 +23,7 @@ A logged-in user MUST be able to view three separate values: posted balance, hel
 
 The wallet history MUST show posted top-ups, order debits, wallet refunds, and admin adjustments with amount, direction, reason/type, timestamp, and associated order/payment or admin reference when applicable. Holds may be shown as a separate pending reservation/history item but MUST NOT be recorded as a posted credit/debit. Ledger entries MUST be immutable; corrections use compensating entries rather than editing or deleting historical entries.
 
-The Wallet page lists **posted ledger entries only**; a hold never appears as a history row. Each row is labelled by type (Wallet top-up, Top-up credited after review, Order payment, Order refund, Shop adjustment) and shows the date and time (Jalali in `fa`, in `Asia/Tehran`), the signed integer-Toman amount with its direction as text and colour, and the reference where one exists: the order number for payments and refunds (plain text until the Orders effort makes it a link), and for an adjustment the admin's written reason but **never the admin's identity**. History is newest first, 20 rows per batch with a "Show more" button over an opaque keyset cursor on `(created_at, id)`. With no entries the Figma empty state ("0 Toman", "No transactions yet") is shown; the balance and the history load as separate queries, each with a skeleton and an inline Retry. The page refetches on mount and window focus and MUST NOT poll.
+The Wallet page lists **posted ledger entries only**; a hold never appears as a history row. Each row is labelled by type (Wallet top-up, Top-up credited after review, Order payment, Order refund, Shop adjustment) and shows the date and time (Jalali in `fa`, in `Asia/Tehran`), the signed integer-Toman amount with its direction as text and colour, and the reference where one exists: the order number for payments and refunds as a link "Order ۱۰۰۰۰۷" to the order dialog `/profile/orders/{orderId}`, and for an adjustment the admin's written reason but **never the admin's identity**. History is newest first, 20 rows per batch with a "Show more" button over an opaque keyset cursor on `(created_at, id)`. With no entries the Figma empty state ("0 Toman", "No transactions yet") is shown; the balance and the history load as separate queries, each with a skeleton and an inline Retry. The page refetches on mount and window focus and MUST NOT poll.
 
 #### Scenario: History pages without gaps
 
@@ -184,7 +184,7 @@ All endpoints are session-scoped, answer 401 to a guest, and send `cache-control
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/v1/me/wallet` | `{ postedBalanceToman, heldToman, availableToman, pendingTopups: [{ id, amountToman, state: waiting \| under_review, deadlineAt }], topupLimits: { minToman, maxToman } }` |
-| `GET /api/v1/me/wallet/transactions?cursor=` | up to 20 posted ledger entries newest first and `nextCursor` |
+| `GET /api/v1/me/wallet/transactions?cursor=` | up to 20 posted ledger entries newest first and `nextCursor`; order debits and refunds carry `orderId` next to `orderNumber` |
 | `POST /api/v1/me/wallet/topups` | `{ amountToman }` returns `{ id, redirectUrl }` |
 | `POST /api/v1/me/wallet/topups/{id}/redirect` | Continue payment: a new attempt, returns `{ redirectUrl }` |
 | `GET /api/v1/me/wallet/topups/{id}` | the outcome of one top-up for the return message (ownership checked) |
