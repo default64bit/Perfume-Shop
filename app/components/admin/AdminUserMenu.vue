@@ -36,7 +36,7 @@ async function onSignOut() {
     <DropdownMenuTrigger as-child>
       <button type="button" :aria-label="t('admin.shell.userMenu')" class="focus-visible:ring-ring rounded-full outline-none focus-visible:ring-2">
         <Avatar class="size-8">
-          <AvatarImage src="/images/admin-avatar-default.webp" alt="" width="64" height="64" />
+          <AvatarImage src="/images/admin-avatar-default.webp" alt="" role="presentation" width="64" height="64" />
         </Avatar>
       </button>
     </DropdownMenuTrigger>

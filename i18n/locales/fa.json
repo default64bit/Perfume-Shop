@@ -720,6 +720,75 @@
         "mib": "{value} مگابایت"
       }
     },
+    "reviews": {
+      "tabsLabel": "وضعیت نظرات",
+      "tabs": {
+        "pending": "در انتظار",
+        "verified": "تأییدشده",
+        "rejected": "ردشده",
+        "hidden": "پنهان"
+      },
+      "searchLabel": "جستجوی نظرات",
+      "searchPlaceholder": "تلفن نویسنده یا نام عطر",
+      "clearFilters": "پاک‌کردن فیلترها",
+      "filters": {
+        "ranking": "امتیاز",
+        "anyRanking": "هر امتیاز"
+      },
+      "stars": "{n} از ۵ ستاره",
+      "columns": {
+        "perfume": "عطر",
+        "author": "نویسنده",
+        "ranking": "امتیاز",
+        "text": "نظر",
+        "buyer": "خریدار",
+        "submitted": "ثبت",
+        "moderated": "بررسی",
+        "reason": "دلیل",
+        "actions": "عملیات"
+      },
+      "perfume": {
+        "archived": "بایگانی‌شده",
+        "draft": "پیش‌نویس",
+        "untitled": "عطر بدون عنوان"
+      },
+      "author": {
+        "noName": "بدون نام",
+        "disabled": "غیرفعال"
+      },
+      "buyer": "خریدار",
+      "actions": {
+        "label": "عملیات برای نظر درباره‌ی {name}",
+        "open": "باز کردن"
+      },
+      "empty": {
+        "pending": "نظری در انتظار تأیید نیست",
+        "verified": "نظر تأییدشده‌ای نیست",
+        "rejected": "نظر ردشده‌ای نیست",
+        "hidden": "نظر پنهان‌شده‌ای نیست"
+      },
+      "noResults": {
+        "title": "نظری پیدا نشد",
+        "description": "جستجو یا فیلتر دیگری را امتحان کنید."
+      },
+      "loadError": "بارگذاری نظرات ناموفق بود.",
+      "sheet": {
+        "title": "نظر",
+        "description": "متن کامل نظر {author} درباره‌ی {perfume}.",
+        "missing": "این نظر دیگر وجود ندارد",
+        "loadError": "بارگذاری این نظر ناموفق بود.",
+        "perfume": "عطر",
+        "author": "نویسنده",
+        "ranking": "امتیاز",
+        "text": "نظر",
+        "submitted": "زمان ثبت",
+        "verifiedAt": "زمان تأیید",
+        "moderatedAt": "آخرین بررسی",
+        "moderator": "بررسی‌کننده",
+        "reason": "دلیل",
+        "none": "—"
+      }
+    },
     "products": {
       "newButton": "محصول جدید",
       "searchLabel": "جستجوی محصولات",

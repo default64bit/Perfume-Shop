@@ -720,6 +720,75 @@
         "mib": "{value} MiB"
       }
     },
+    "reviews": {
+      "tabsLabel": "Review status",
+      "tabs": {
+        "pending": "Pending",
+        "verified": "Verified",
+        "rejected": "Rejected",
+        "hidden": "Hidden"
+      },
+      "searchLabel": "Search reviews",
+      "searchPlaceholder": "Author phone or perfume name",
+      "clearFilters": "Clear filters",
+      "filters": {
+        "ranking": "Ranking",
+        "anyRanking": "Any ranking"
+      },
+      "stars": "{n} of 5 stars",
+      "columns": {
+        "perfume": "Perfume",
+        "author": "Author",
+        "ranking": "Ranking",
+        "text": "Review",
+        "buyer": "Buyer",
+        "submitted": "Submitted",
+        "moderated": "Moderated",
+        "reason": "Reason",
+        "actions": "Actions"
+      },
+      "perfume": {
+        "archived": "Archived",
+        "draft": "Draft",
+        "untitled": "Untitled perfume"
+      },
+      "author": {
+        "noName": "No name",
+        "disabled": "Disabled"
+      },
+      "buyer": "Buyer",
+      "actions": {
+        "label": "Actions for the review of {name}",
+        "open": "Open"
+      },
+      "empty": {
+        "pending": "No reviews waiting for verification",
+        "verified": "No verified reviews",
+        "rejected": "No rejected reviews",
+        "hidden": "No hidden reviews"
+      },
+      "noResults": {
+        "title": "No reviews match",
+        "description": "Try a different search or filter."
+      },
+      "loadError": "Reviews could not be loaded.",
+      "sheet": {
+        "title": "Review",
+        "description": "The full review of {perfume} by {author}.",
+        "missing": "This review no longer exists",
+        "loadError": "This review could not be loaded.",
+        "perfume": "Perfume",
+        "author": "Author",
+        "ranking": "Ranking",
+        "text": "Review",
+        "submitted": "Submitted",
+        "verifiedAt": "Verified",
+        "moderatedAt": "Last moderated",
+        "moderator": "Moderator",
+        "reason": "Reason",
+        "none": "—"
+      }
+    },
     "products": {
       "newButton": "New product",
       "searchLabel": "Search products",
