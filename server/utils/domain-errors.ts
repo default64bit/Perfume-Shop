@@ -15,6 +15,8 @@ export interface DomainErrorData {
   usedCount?: number;
   /** `phone_in_use`: the account that already has the phone. */
   userId?: string;
+  /** `in_use` on a role: how many accounts hold it. */
+  memberCount?: number;
   /** `prices_incomplete`: published perfumes that lack the size's price. */
   missingCount?: number;
   /** `insufficient_funds`: the wallet's current available-to-spend amount. */
@@ -48,7 +50,8 @@ export const tooManyRequests = (code: string, retryAfter: number) =>
 export const serviceUnavailable = (code: string) => new DomainError(503, "Service Unavailable", code);
 
 // Business errors of the admin catalog features (admin-products, admin-taxonomy, admin-media specs).
-export const inUse = () => new DomainError(409, "Conflict", "in_use");
+/** A record other records still depend on; `memberCount` says how many accounts hold a role that cannot be deleted. */
+export const inUse = (memberCount?: number) => new DomainError(409, "Conflict", "in_use", memberCount === undefined ? {} : { memberCount });
 export const duplicateName = (field: string) => new DomainError(409, "Conflict", "duplicate_name", { fieldErrors: { [field]: ["duplicate_name"] } });
 export const duplicateSize = () => new DomainError(409, "Conflict", "duplicate_size", { fieldErrors: { sizeMl: ["duplicate_size"] } });
 /** Enabling a bottle size while published perfumes still lack its price (admin-bottle-sizes spec). */

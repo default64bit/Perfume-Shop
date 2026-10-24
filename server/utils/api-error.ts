@@ -107,6 +107,7 @@ export function toApiErrorBody(error: unknown): ApiErrorBody {
       ? data.availableToman
       : undefined;
   const usedCount = statusCode < 500 && typeof data.usedCount === "number" && Number.isInteger(data.usedCount) && data.usedCount >= 0 ? data.usedCount : undefined;
+  const memberCount = statusCode < 500 && typeof data.memberCount === "number" && Number.isInteger(data.memberCount) && data.memberCount >= 0 ? data.memberCount : undefined;
   const userId = statusCode < 500 && typeof data.userId === "string" && /^[0-9a-f-]{36}$/i.test(data.userId) ? data.userId : undefined;
   // Only a client error explains itself with a document; a server error never does.
   const current = statusCode < 500 && isRecord(data.current) ? data.current : undefined;
@@ -122,6 +123,7 @@ export function toApiErrorBody(error: unknown): ApiErrorBody {
       ...(availableToman !== undefined ? { availableToman } : {}),
       ...(usedCount !== undefined ? { usedCount } : {}),
       ...(userId ? { userId } : {}),
+      ...(memberCount !== undefined ? { memberCount } : {}),
       ...(current ? { current } : {}),
     },
   };

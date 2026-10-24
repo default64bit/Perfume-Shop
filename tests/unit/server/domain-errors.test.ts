@@ -106,4 +106,9 @@ describe("admin business errors", () => {
     expect(toApiErrorBody(phoneInUse(id)).data.userId).toBe(id);
     expect(toApiErrorBody(phoneInUse("not an id; DROP")).data.userId).toBeUndefined();
   });
+
+  it("in_use carries the member count of a role, and stays bare without one", () => {
+    expect(toApiErrorBody(inUse(2)).data.memberCount).toBe(2);
+    expect(toApiErrorBody(inUse()).data.memberCount).toBeUndefined();
+  });
 });
