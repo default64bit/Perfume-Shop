@@ -64,6 +64,10 @@ const ENDPOINTS: Endpoint[] = [
   { file: "products/[id]/availability.post.ts", method: "POST", url: `/products/${ID}/availability`, allowed: ["manage-product-availability"] },
   { file: "nav-counts.get.ts", method: "GET", url: "/nav-counts", allowed: ["moderate-reviews"] },
   { file: "wallets/index.get.ts", method: "GET", url: "/wallets", allowed: ["view-wallets"] },
+  { file: "wallets/[userId].get.ts", method: "GET", url: `/wallets/${ID}`, allowed: ["view-wallets"] },
+  // These need two keys, so no single permission qualifies (see the both-keys test below).
+  { file: "wallets/[userId]/transactions.get.ts", method: "GET", url: `/wallets/${ID}/transactions`, allowed: [] },
+  { file: "wallets/[userId]/adjustments.post.ts", method: "POST", url: `/wallets/${ID}/adjustments`, allowed: [] },
   { file: "reviews/index.get.ts", method: "GET", url: "/reviews", allowed: ["moderate-reviews"] },
   { file: "reviews/[id].get.ts", method: "GET", url: `/reviews/${ID}`, allowed: ["moderate-reviews"] },
   { file: "reviews/[id]/verify.post.ts", method: "POST", url: `/reviews/${ID}/verify`, allowed: ["moderate-reviews"] },
@@ -153,5 +157,33 @@ test("the price panel endpoints need both manage-bottle-sizes and manage-product
     expect(result).toEqual({ get: 404, put: 404 });
   } finally {
     await both.cleanup();
+  }
+});
+
+test("the wallet history needs view-wallet-transactions and the adjustment adjust-wallets, each with view-wallets", async ({ page }) => {
+  const reads = await createAdminAccount("+989125550271", { permissions: ["view-wallets", "view-wallet-transactions"] });
+  const adjusts = await createAdminAccount("+989125550272", { permissions: ["view-wallets", "adjust-wallets"] });
+  const onlyTransactions = await createAdminAccount("+989125550273", { permissions: ["view-wallet-transactions"] });
+  const call = (url: string, method = "GET", body?: unknown) =>
+    page.evaluate(
+      async ([target, verb, payload]) => (await fetch(target as string, { method: verb as string, headers: { "content-type": "application/json" }, body: payload ? JSON.stringify(payload) : undefined })).status,
+      [url, method, body] as const,
+    );
+  try {
+    // Holding both keys reaches the lookup: the unknown user answers 404, never 403. A missing key is 403.
+    await reads.signIn(page);
+    await gotoHydrated(page, "/en");
+    expect(await call(`/api/v1/admin/wallets/${ID}/transactions`)).toBe(404);
+    expect(await call(`/api/v1/admin/wallets/${ID}/adjustments`, "POST", { direction: "credit", amountToman: 1000, reason: "Goodwill", requestId: ID })).toBe(403);
+    await adjusts.signIn(page);
+    await gotoHydrated(page, "/en");
+    expect(await call(`/api/v1/admin/wallets/${ID}/transactions`)).toBe(403);
+    expect(await call(`/api/v1/admin/wallets/${ID}/adjustments`, "POST", { direction: "credit", amountToman: 1000, reason: "Goodwill", requestId: ID })).toBe(404);
+    expect(await call(`/api/v1/admin/wallets/${ID}/adjustments`, "POST", { direction: "credit" })).toBe(400);
+    await onlyTransactions.signIn(page);
+    await gotoHydrated(page, "/en");
+    expect(await call(`/api/v1/admin/wallets/${ID}/transactions`)).toBe(403); // the page key is missing
+  } finally {
+    for (const account of [reads, adjusts, onlyTransactions]) await account.cleanup();
   }
 });

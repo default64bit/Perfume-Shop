@@ -1,10 +1,11 @@
 // @vitest-environment node
+import { randomUUID } from "node:crypto";
 import { createApp, eventHandler, toWebHandler } from "h3";
 import { describe, expect, it } from "vitest";
 import apiErrorHandler from "../../../server/error-handler";
 import { classifyWalletSearch } from "../../../server/services/admin-wallets.service";
 import { parseQuery } from "../../../server/utils/parse-query";
-import { adminWalletListQuerySchema } from "../../../shared/schemas/admin-wallets";
+import { adminWalletListQuerySchema, adminWalletTransactionsQuerySchema, walletAdjustmentBodySchema } from "../../../shared/schemas/admin-wallets";
 
 function call(search: string) {
   const app = createApp({ onError: async (error, event) => void (await apiErrorHandler(error, event)) });
@@ -45,5 +46,40 @@ describe("admin wallets search classification", () => {
   it("treats anything else as a normalized, escaped name pattern", () => {
     expect(classifyWalletSearch("رضائي")).toEqual({ namePattern: "%رضایی%" });
     expect(classifyWalletSearch("Ali_")).toEqual({ namePattern: "%ali\\_%" });
+  });
+});
+
+describe("wallet adjustment body", () => {
+  const parse = (over: Record<string, unknown>) => walletAdjustmentBodySchema.safeParse({ direction: "credit", amountToman: 1_000, reason: "Goodwill", requestId: randomUUID(), ...over });
+  const firstIssue = (over: Record<string, unknown>) => (parse(over) as { error: { issues: { message: string }[] } }).error.issues[0]!.message;
+
+  it("accepts the bounds: 1 and 100,000,000 Toman, a reason of 5 and of 200 characters", () => {
+    expect(parse({ amountToman: 1 }).success).toBe(true);
+    expect(parse({ amountToman: 100_000_000 }).success).toBe(true);
+    expect(parse({ reason: "abcde" }).success).toBe(true);
+    expect(parse({ reason: "x".repeat(200) }).success).toBe(true);
+    expect(parse({ reason: "  padded reason  " })).toMatchObject({ success: true, data: { reason: "padded reason" } });
+  });
+
+  it("rejects out-of-range, fractional and non-numeric amounts, bad directions, short and long reasons, and a bad request id", () => {
+    expect(firstIssue({ amountToman: 0 })).toBe("out_of_range");
+    expect(firstIssue({ amountToman: -5 })).toBe("out_of_range");
+    expect(firstIssue({ amountToman: 100_000_001 })).toBe("out_of_range");
+    expect(firstIssue({ amountToman: 10.5 })).toBe("invalid");
+    expect(firstIssue({ amountToman: "5000" })).toBe("invalid");
+    expect(firstIssue({ direction: "sideways" })).toBe("invalid");
+    expect(firstIssue({ reason: "abcd" })).toBe("too_short");
+    expect(firstIssue({ reason: "     " })).toBe("too_short");
+    expect(firstIssue({ reason: "x".repeat(201) })).toBe("too_long");
+    expect(firstIssue({ requestId: "not-a-uuid" })).toBe("invalid");
+    expect(parse({ requestId: undefined }).success).toBe(false);
+  });
+});
+
+describe("wallet transactions query", () => {
+  it("takes only a page, defaulting to 1", () => {
+    expect(adminWalletTransactionsQuerySchema.parse({})).toEqual({ page: 1 });
+    expect(adminWalletTransactionsQuerySchema.parse({ page: "3", q: "ignored", filter: "held" })).toEqual({ page: 3 });
+    expect(adminWalletTransactionsQuerySchema.safeParse({ page: "0" }).success).toBe(false);
   });
 });

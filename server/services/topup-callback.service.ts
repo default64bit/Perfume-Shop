@@ -2,6 +2,7 @@ import { localizedPath } from "../../shared/utils/locale-path";
 import type { Db, Executor } from "../database/types";
 import type { PaymentProvider, PaymentResult } from "../payments/types";
 import * as repository from "../repositories/payment-callbacks.repository";
+import * as ledger from "../repositories/wallet-ledger.repository";
 import { expireDueIntents } from "./payment-expiry.service";
 
 // The server-owned payment callback for wallet top-ups (payments spec "Zarinpal uses hosted redirect,
@@ -128,11 +129,17 @@ async function settle(tx: Executor, deps: TopupCallbackDeps, claim: Extract<Clai
       await open("late_success");
       return;
     }
-    const wallet = await repository.lockOrCreateWallet(tx, intent.userId);
+    const wallet = await ledger.lockOrCreateWallet(tx, intent.userId);
     const balanceAfter = wallet.postedBalanceToman + intent.amountToman;
-    if (await repository.insertTopupCredit(tx, { walletAccountId: wallet.id, paymentIntentId: intent.id, amountToman: intent.amountToman, balanceAfterToman: balanceAfter })) {
-      await repository.setPostedBalance(tx, wallet.id, balanceAfter);
-    }
+    const credit = await ledger.insertLedgerEntry(tx, {
+      walletAccountId: wallet.id,
+      type: "topup_credit",
+      amountToman: intent.amountToman,
+      balanceAfterToman: balanceAfter,
+      paymentIntentId: intent.id,
+      idempotencyKey: `topup:${intent.id}`,
+    });
+    if (credit) await ledger.setPostedBalance(tx, wallet.id, balanceAfter);
     await repository.settleIntent(tx, intent.id);
     return;
   }

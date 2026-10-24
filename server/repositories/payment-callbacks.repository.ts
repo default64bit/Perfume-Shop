@@ -1,6 +1,6 @@
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
-import { paymentAttempts, paymentIntents, paymentReconciliationCases, walletAccounts, walletLedgerEntries } from "../database/schema";
+import { paymentAttempts, paymentIntents, paymentReconciliationCases } from "../database/schema";
 import type { RECONCILIATION_REASONS } from "../../shared/constants/database-enums";
 
 export type ReconciliationReason = (typeof RECONCILIATION_REASONS)[number];
@@ -145,33 +145,4 @@ export async function openCase(
       set: { reason: values.reason },
       setWhere: sql`${paymentReconciliationCases.status} = 'open' AND ${paymentReconciliationCases.reason} IN ('no_callback', 'unknown')`,
     });
-}
-
-/** The user's wallet row, locked; created first when the user has none (a top-up is the first thing that needs one). */
-export async function lockOrCreateWallet(db: Executor, userId: string): Promise<{ id: string; postedBalanceToman: number }> {
-  await db.insert(walletAccounts).values({ userId }).onConflictDoNothing({ target: walletAccounts.userId });
-  const [row] = await db
-    .select({ id: walletAccounts.id, postedBalanceToman: walletAccounts.postedBalanceToman })
-    .from(walletAccounts)
-    .where(eq(walletAccounts.userId, userId))
-    .for("update")
-    .limit(1);
-  return row!;
-}
-
-/** The one credit of a verified top-up; false when the idempotency key (or the intent's credit) already exists. */
-export async function insertTopupCredit(
-  db: Executor,
-  values: { walletAccountId: string; paymentIntentId: string; amountToman: number; balanceAfterToman: number },
-): Promise<boolean> {
-  const rows = await db
-    .insert(walletLedgerEntries)
-    .values({ ...values, type: "topup_credit", idempotencyKey: `topup:${values.paymentIntentId}` })
-    .onConflictDoNothing()
-    .returning({ id: walletLedgerEntries.id });
-  return rows.length > 0;
-}
-
-export async function setPostedBalance(db: Executor, walletAccountId: string, postedBalanceToman: number) {
-  await db.update(walletAccounts).set({ postedBalanceToman }).where(eq(walletAccounts.id, walletAccountId));
 }
