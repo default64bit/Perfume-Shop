@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
+import { SMS_TEMPLATE_CONFIG_KEYS } from "./shared/constants/notification-catalog";
 import { buildRouteRules } from "./shared/utils/route-rules";
 
 export default defineNuxtConfig({
@@ -125,6 +126,9 @@ export default defineNuxtConfig({
     sms: {
       // Blank = the dev adapter (mock) in local/test, disabled elsewhere; see effectiveSmsProvider.
       provider: "",
+      // Provider-managed template ids per event and locale (NUXT_SMS_TEMPLATE_<EVENT>_<FA|EN>), required in
+      // production by validateRuntimeConfig. The keys are SMS_TEMPLATE_CONFIG_KEYS; message copy lives with the provider.
+      template: Object.fromEntries(SMS_TEMPLATE_CONFIG_KEYS.map((key) => [key, { fa: "", en: "" }])),
     },
     payment: {
       // Blank = the dev adapter (mock) in local/test, zarinpal elsewhere; see effectivePaymentProvider.

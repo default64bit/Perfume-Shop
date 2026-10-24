@@ -13,6 +13,8 @@ export const LEASE_SECONDS = 120;
 export const SEND_TIMEOUT_MS = 10_000;
 export const DELIVERED_RETENTION_DAYS = 90;
 export const FAILED_RETENTION_DAYS = 180;
+/** A skipped admin-channel row is retained like a delivered one, counted from when it was skipped. */
+export const SKIPPED_RETENTION_DAYS = DELIVERED_RETENTION_DAYS;
 
 export interface WorkerDeps {
   db: Db;
@@ -105,7 +107,8 @@ export async function purgeExpiredPayloads(db: Db) {
       and(
         isNull(table.payloadPurgedAt),
         sql`((${table.status} = 'delivered' AND ${table.deliveredAt} < now() - make_interval(days => ${DELIVERED_RETENTION_DAYS}))
-          OR (${table.status} = 'failed' AND ${table.terminalFailedAt} < now() - make_interval(days => ${FAILED_RETENTION_DAYS})))`,
+          OR (${table.status} = 'failed' AND ${table.terminalFailedAt} < now() - make_interval(days => ${FAILED_RETENTION_DAYS}))
+          OR (${table.status} = 'skipped' AND ${table.skippedAt} < now() - make_interval(days => ${SKIPPED_RETENTION_DAYS})))`,
       ),
     )
     .returning({ id: table.id });

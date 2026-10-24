@@ -210,6 +210,7 @@ One reviewed migration per build slice that needs it (`just db-generate <name>`,
 - **`order_delivery_corrections`:** recipient given and family name columns.
 - **`order_refunds`:** a `transferred_on` date for a recorded bank transfer (the completion timestamp stays `completed_at`).
 - **`payment_reconciliation_cases`:** `return_details_requested_at` and a `transferred_on` date for manual returns.
+- **Slice 2 (`0014_notification-channels`, done):** every change in the `notifications`, `notification_outbox`, `admin_notification_channel_preferences` and `notification_channel_health` bullets below; the per-admin message language is the new `admin_notification_settings (admin_user_id, message_locale, updated_at)` table (a missing row means `fa`). Events are written only through `recordNotificationEvent` / `resolveAttention` (`server/services/notification-events.service.ts`); the SMS and attention catalogs are `shared/constants/notification-catalog.ts`.
 - **`notifications`:** `tokens text[]` with the same at-most-3 check as the outbox.
 - **`notification_outbox`:** status `skipped` with `skipped_at`, nullable `recipient_user_id` (set only on admin channel rows); the status/timestamp check covers `skipped`.
 - **New `admin_notification_channel_preferences`** `(admin_user_id, channel, enabled, updated_at)`, primary key `(admin_user_id, channel)`; a missing row means on. The per-admin message language is stored with the admin's notification settings.

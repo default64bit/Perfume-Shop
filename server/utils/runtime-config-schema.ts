@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { SMS_TEMPLATE_CONFIG_KEYS } from "../../shared/constants/notification-catalog";
+import { LOCALES } from "../../shared/constants/database-enums";
 import { effectivePaymentProvider, isSandboxFlag, MERCHANT_ID_PATTERN, parseZarinpalTimeout } from "../payments/config";
 
 // Startup validation of server runtime configuration (ADR-0014). Pure and side-effect free so it can
@@ -58,6 +60,7 @@ export function validateRuntimeConfig(config: unknown): RuntimeConfigIssue[] {
     if (provider === "disabled" || provider === "mock") {
       issues.push({ path: "sms.provider", message: "a real SMS provider is required in production" });
     }
+    issues.push(...validateSmsTemplates(config));
     for (const leaf of stringLeaves(config)) {
       if (PLACEHOLDER_PATTERN.test(leaf.value)) {
         issues.push({
@@ -65,6 +68,23 @@ export function validateRuntimeConfig(config: unknown): RuntimeConfigIssue[] {
           message: "still contains a placeholder value; production needs a real value",
         });
       }
+    }
+  }
+  return issues;
+}
+
+/**
+ * Production sends OTP and every order SMS, so each event needs its provider template in both locales
+ * (`NUXT_SMS_TEMPLATE_<EVENT>_<LOCALE>`); a missing or blank one is reported by key, never sending a
+ * different locale or event in its place. Messages name the key only.
+ */
+function validateSmsTemplates(config: unknown): RuntimeConfigIssue[] {
+  const templates = ((config ?? {}) as { sms?: { template?: Record<string, Record<string, unknown> | undefined> } }).sms?.template ?? {};
+  const issues: RuntimeConfigIssue[] = [];
+  for (const key of SMS_TEMPLATE_CONFIG_KEYS) {
+    for (const locale of LOCALES) {
+      const value = templates[key]?.[locale];
+      if (typeof value !== "string" || !value.trim()) issues.push({ path: `sms.template.${key}.${locale}`, message: "is required in production" });
     }
   }
   return issues;

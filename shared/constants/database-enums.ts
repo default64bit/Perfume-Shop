@@ -92,6 +92,9 @@ export const CONTACT_LINK_GROUPS = ["messaging", "social"] as const;
 
 // Notifications and audit
 export const NOTIFICATION_CHANNELS = ["sms", "telegram"] as const;
-export const OUTBOX_STATUSES = ["queued", "claimed", "delivered", "failed"] as const;
+// `skipped`: an admin-channel row closed at send time because the channel, the preference, the recipient or
+// the item no longer allows it (never a customer SMS).
+export const OUTBOX_STATUSES = ["queued", "claimed", "delivered", "failed", "skipped"] as const;
+export const NOTIFICATION_CHANNEL_HEALTH_STATUSES = ["operational", "degraded"] as const;
 export const TELEGRAM_BINDING_STATUSES = ["active", "stopped", "invalidated"] as const;
 export const AUDIT_OUTCOMES = ["success", "denied", "failed"] as const;

@@ -1,7 +1,12 @@
 // @vitest-environment node
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { SMS_TEMPLATE_CONFIG_KEYS } from "../../../shared/constants/notification-catalog";
 import { formatIssues, validateRuntimeConfig } from "../../../server/utils/runtime-config-schema";
+
+// Every OTP and order event has a provider template in both locales.
+const smsTemplates = () =>
+  Object.fromEntries(SMS_TEMPLATE_CONFIG_KEYS.map((key) => [key, { fa: `${key}-fa-id`, en: `${key}-en-id` }]));
 
 const valid = (overrides: Record<string, unknown> = {}) => ({
   appEnv: "production",
@@ -17,7 +22,7 @@ const valid = (overrides: Record<string, unknown> = {}) => ({
     privateBucket: "private",
     publicBucket: "public",
   },
-  sms: { provider: "real-vendor" },
+  sms: { provider: "real-vendor", template: smsTemplates() },
   payment: { provider: "zarinpal" },
   zarinpal: { merchantId: "0190a000-0000-7000-8000-00000000abcd", sandbox: false, timeoutMs: 10_000 },
   public: { siteUrl: "https://shop.test.ir", mediaBaseUrl: "https://media.test.ir/public" },
@@ -26,9 +31,28 @@ const valid = (overrides: Record<string, unknown> = {}) => ({
 
 describe("validateRuntimeConfig", () => {
   it.each(["disabled", "mock", " mock ", ""])("rejects the %j SMS provider in production only", (provider) => {
-    expect(validateRuntimeConfig(valid({ sms: { provider } })).map((i) => i.path)).toEqual(["sms.provider"]);
-    expect(validateRuntimeConfig(valid({ sms: { provider }, appEnv: "local" }))).toEqual([]);
-    expect(validateRuntimeConfig(valid({ sms: { provider }, appEnv: "staging" }))).toEqual([]);
+    expect(validateRuntimeConfig(valid({ sms: { provider, template: smsTemplates() } })).map((i) => i.path)).toEqual(["sms.provider"]);
+    expect(validateRuntimeConfig(valid({ sms: { provider, template: smsTemplates() }, appEnv: "local" }))).toEqual([]);
+    expect(validateRuntimeConfig(valid({ sms: { provider, template: smsTemplates() }, appEnv: "staging" }))).toEqual([]);
+  });
+
+  it("requires a provider template for every SMS event in both locales in production", () => {
+    const missing = validateRuntimeConfig(valid({ sms: { provider: "real-vendor", template: { ...smsTemplates(), orderShippedUntracked: { fa: "id", en: "" }, refundDetailsNeeded: { en: "id" } } } }));
+    expect(missing.map((i) => i.path).sort()).toEqual(["sms.template.orderShippedUntracked.en", "sms.template.refundDetailsNeeded.fa"]);
+    const none = validateRuntimeConfig(valid({ sms: { provider: "real-vendor" } }));
+    expect(none).toHaveLength(SMS_TEMPLATE_CONFIG_KEYS.length * 2);
+  });
+
+  it("does not require SMS templates outside production", () => {
+    expect(validateRuntimeConfig(valid({ appEnv: "local", sms: { provider: "mock" } }))).toEqual([]);
+    expect(validateRuntimeConfig(valid({ appEnv: "staging", sms: { provider: "mock" } }))).toEqual([]);
+  });
+
+  it("names the missing template by its configuration key and never echoes a configured value", () => {
+    const report = formatIssues(validateRuntimeConfig(valid({ sms: { provider: "real-vendor", template: { ...smsTemplates(), orderPaid: { fa: "   ", en: "secret-template-id" }, otp: { fa: "x" } } } })));
+    expect(report).toContain("sms.template.orderPaid.fa");
+    expect(report).toContain("sms.template.otp.en");
+    expect(report).not.toContain("secret-template-id");
   });
 
   it("accepts a complete production configuration", () => {

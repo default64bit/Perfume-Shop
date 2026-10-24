@@ -58,3 +58,9 @@ key from this list when it is approved.
 ## Admin user page (admin Discounts, Users and Roles slice 12)
 
 - every new key under `admin.users`: `fields.*`, `errors.*`, `actions.*`, `detail.*` (user page, Account and Access cards, links, not-found and load-error copy), `dialogs.*` (Edit names, Disable, Enable and Remove admin access with the reason field, Make admin and Edit roles, New user and "Open that account") and `toast.*`
+
+## Notification foundations (orders effort slice 2)
+
+- The Persian copy in `shared/constants/notification-catalog.ts`: the eight customer SMS drafts
+  (`SMS_TEMPLATES.*.copy.fa`) and the six admin attention drafts (`ATTENTION_TYPES.*.copy.fa`). The English
+  drafts follow `.specs/notifications/spec.md`; attention English copy is also awaiting approval.

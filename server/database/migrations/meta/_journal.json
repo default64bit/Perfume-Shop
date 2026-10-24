@@ -99,6 +99,13 @@
       "when": 1792878091786,
       "tag": "0013_orders-foundations",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1792879031578,
+      "tag": "0014_notification-channels",
+      "breakpoints": true
     }
   ]
 }
