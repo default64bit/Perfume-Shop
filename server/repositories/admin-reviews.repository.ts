@@ -123,3 +123,41 @@ export async function countPendingReviews(db: Executor): Promise<number> {
   const [row] = await db.select({ total: sql<number>`count(*)::int` }).from(reviews).where(eq(reviews.status, "pending"));
   return row?.total ?? 0;
 }
+
+export interface LockedReview {
+  id: string;
+  status: AdminReviewStatus;
+  userId: string;
+  perfumeId: string;
+  ranking: number;
+}
+
+/** Locks one review row until the transaction ends, so two moderators cannot both decide it. */
+export async function lockReview(tx: Executor, id: string): Promise<LockedReview | undefined> {
+  const [row] = await tx
+    .select({ id: reviews.id, status: reviews.status, userId: reviews.userId, perfumeId: reviews.perfumeId, ranking: reviews.ranking })
+    .from(reviews)
+    .where(eq(reviews.id, id))
+    .for("update")
+    .limit(1);
+  return row;
+}
+
+/** Writes the latest moderation onto the review; `verifiedAt` is set by a verify and kept by every other action. */
+export async function applyModeration(
+  tx: Executor,
+  id: string,
+  patch: { status: AdminReviewStatus; moderatedBy: string; at: Date; reason?: string; verifiedAt?: Date },
+): Promise<void> {
+  await tx
+    .update(reviews)
+    .set({
+      status: patch.status,
+      moderatedBy: patch.moderatedBy,
+      moderatedAt: patch.at,
+      updatedAt: patch.at,
+      ...(patch.reason !== undefined ? { moderationReason: patch.reason } : {}),
+      ...(patch.verifiedAt ? { verifiedAt: patch.verifiedAt } : {}),
+    })
+    .where(eq(reviews.id, id));
+}

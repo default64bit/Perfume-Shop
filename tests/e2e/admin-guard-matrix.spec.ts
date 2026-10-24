@@ -64,6 +64,9 @@ const ENDPOINTS: Endpoint[] = [
   { file: "products/[id]/availability.post.ts", method: "POST", url: `/products/${ID}/availability`, allowed: ["manage-product-availability"] },
   { file: "reviews/index.get.ts", method: "GET", url: "/reviews", allowed: ["moderate-reviews"] },
   { file: "reviews/[id].get.ts", method: "GET", url: `/reviews/${ID}`, allowed: ["moderate-reviews"] },
+  { file: "reviews/[id]/verify.post.ts", method: "POST", url: `/reviews/${ID}/verify`, allowed: ["moderate-reviews"] },
+  { file: "reviews/[id]/reject.post.ts", method: "POST", url: `/reviews/${ID}/reject`, allowed: ["moderate-reviews"] },
+  { file: "reviews/[id]/hide.post.ts", method: "POST", url: `/reviews/${ID}/hide`, allowed: ["moderate-reviews"] },
   { file: "media/[id]/file.get.ts", method: "GET", url: `/media/${ID}/file`, allowed: ["view-products", BRANDS, NOTES, "manage-product-images"] },
   // The upload is gated by the permission of the record it is for.
   { file: "media.post.ts", method: "POST", url: "/media?purpose=brand", allowed: [BRANDS] },

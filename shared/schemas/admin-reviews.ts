@@ -16,6 +16,19 @@ export const adminReviewListQuerySchema = adminListQuerySchema.extend({
 });
 export type AdminReviewListQuery = z.output<typeof adminReviewListQuerySchema>;
 
+export const REVIEW_REASON_MIN = 3;
+export const REVIEW_REASON_MAX = 500;
+
+/** Body of reject and hide: the admin's internal reason, trimmed plain text of 3 to 500 characters. */
+export const reviewReasonBodySchema = z.object({
+  reason: z
+    .string({ required_error: "required", invalid_type_error: "invalid" })
+    .trim()
+    .min(REVIEW_REASON_MIN, "too_short")
+    .max(REVIEW_REASON_MAX, "too_long"),
+});
+export type ReviewReasonBody = z.output<typeof reviewReasonBodySchema>;
+
 /** One review as the moderation queue shows it (list, one review, and every mutation answer). */
 export interface AdminReviewItem {
   id: string;

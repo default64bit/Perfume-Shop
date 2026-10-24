@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import apiErrorHandler from "../../../server/error-handler";
 import { classifySearch } from "../../../server/services/admin-reviews.service";
 import { parseQuery } from "../../../server/utils/parse-query";
-import { adminReviewListQuerySchema } from "../../../shared/schemas/admin-reviews";
+import { adminReviewListQuerySchema, reviewReasonBodySchema } from "../../../shared/schemas/admin-reviews";
 
 function call(search: string) {
   const app = createApp({ onError: async (error, event) => void (await apiErrorHandler(error, event)) });
@@ -54,5 +54,24 @@ describe("admin reviews search classification", () => {
     // Not a mobile: too short, a landline, or mixed with text.
     expect(classifySearch("0912123")).toEqual({ pattern: "%0912123%" });
     expect(classifySearch("02112345678")).toEqual({ pattern: "%02112345678%" });
+  });
+});
+
+describe("review reason body", () => {
+  const parse = (value: unknown) => reviewReasonBodySchema.safeParse(value);
+  const issue = (value: unknown) => (parse(value) as { error: { issues: { message: string }[] } }).error.issues[0]!.message;
+
+  it("trims the reason and accepts 3 to 500 characters", () => {
+    expect(parse({ reason: "  abc  " })).toMatchObject({ success: true, data: { reason: "abc" } });
+    expect(parse({ reason: "x".repeat(500) }).success).toBe(true);
+    expect(parse({ reason: "  عود  " })).toMatchObject({ success: true, data: { reason: "عود" } });
+  });
+
+  it("rejects missing, blank, too short and too long reasons", () => {
+    expect(issue({})).toBe("required");
+    expect(issue({ reason: 5 })).toBe("invalid");
+    expect(issue({ reason: "   " })).toBe("too_short");
+    expect(issue({ reason: "ab" })).toBe("too_short");
+    expect(issue({ reason: "x".repeat(501) })).toBe("too_long");
   });
 });

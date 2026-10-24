@@ -5,11 +5,15 @@ import { normalizeIranianMobile } from "../../shared/utils/phone";
 import { normalizeSearchText } from "../../shared/utils/search-normalize";
 import * as repository from "../repositories/admin-reviews.repository";
 import { containsPattern } from "../repositories/search.repository";
-import { DomainError } from "../utils/domain-errors";
+import { DomainError, invalidTransition, ownReview } from "../utils/domain-errors";
+import { auditedTransaction, type AuditContext } from "./admin-audit.service";
+import type { AdminActor } from "./authorization";
 
 export interface AdminReviewDeps {
   db: Db;
 }
+
+export type ReviewAction = "verify" | "reject" | "hide";
 
 const fullName = (givenName: string | null, familyName: string | null) => [givenName, familyName].map((part) => part?.trim()).filter(Boolean).join(" ") || null;
 
@@ -64,4 +68,53 @@ export async function getAdminReview({ db }: AdminReviewDeps, actorId: string, i
   const row = await repository.findReview(db, actorId, id);
   if (!row) throw new DomainError(404, "Not Found", "not_found");
   return toItem(row);
+}
+
+/** The only three transitions (admin-reviews spec); `rejected` and `hidden` are final. */
+const TRANSITIONS = {
+  verify: { from: "pending", to: "verified", reason: false },
+  reject: { from: "pending", to: "rejected", reason: true },
+  hide: { from: "verified", to: "hidden", reason: true },
+} as const;
+
+/**
+ * Verify, reject or hide one review in one transaction: lock the row, check the author is not the
+ * actor and the transition is allowed, write the latest moderation, and write the audit event
+ * (`review.<action>`, the reason in its column, never the review text). A concurrent decision on the
+ * same review waits for the lock and then fails `409 invalid_transition`.
+ */
+export async function moderateReview(
+  { db }: AdminReviewDeps,
+  actor: AdminActor,
+  context: AuditContext,
+  id: string,
+  action: ReviewAction,
+  reason?: string,
+): Promise<AdminReviewItem> {
+  const rule = TRANSITIONS[action];
+  return auditedTransaction(db, context, async (tx) => {
+    const locked = await repository.lockReview(tx, id);
+    if (!locked) throw new DomainError(404, "Not Found", "not_found");
+    if (locked.userId === actor.userId) throw ownReview();
+    if (locked.status !== rule.from) throw invalidTransition();
+    const now = new Date();
+    await repository.applyModeration(tx, id, {
+      status: rule.to,
+      moderatedBy: actor.userId,
+      at: now,
+      ...(rule.reason ? { reason } : {}),
+      ...(action === "verify" ? { verifiedAt: now } : {}),
+    });
+    const row = await repository.findReview(tx, actor.userId, id);
+    return {
+      result: toItem(row!),
+      audit: {
+        action: `review.${action}`,
+        entityType: "review",
+        entityId: id,
+        ...(rule.reason ? { reason } : {}),
+        changeSummary: { perfumeId: locked.perfumeId, authorId: locked.userId, ranking: locked.ranking, from: rule.from, to: rule.to },
+      },
+    };
+  });
 }
