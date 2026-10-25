@@ -68,6 +68,8 @@ export default defineNuxtConfig({
     // limit is generous but bounded.
     // The cart check runs when the cart opens (cached 30 s on the client): a modest per-IP limit.
     "/api/v1/catalog/cart-check": { security: { rateLimiter: { tokensPerInterval: 60, interval: 60_000 } } },
+    // The live quote is re-requested (debounced) as the shopper edits checkout: generous, but bounded.
+    "/api/v1/me/checkout/quote": { security: { rateLimiter: { tokensPerInterval: 120, interval: 60_000 } } },
     "/api/v1/catalog/search-suggestions": { security: { rateLimiter: { tokensPerInterval: 120, interval: 60_000 } } },
   },
 

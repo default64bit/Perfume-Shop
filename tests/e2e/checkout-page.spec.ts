@@ -1,0 +1,365 @@
+import AxeBuilder from "@axe-core/playwright";
+import dotenv from "dotenv";
+import pg from "pg";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./support/test";
+import { gotoHydrated } from "./support/page";
+import { removeTestAccount, seedAddresses, signInThroughApi } from "./support/profile-session";
+import { SHOP_MEDIA_ORIGIN, seedShopData, type ShopSeed } from "./support/shop-seed";
+
+// The checkout page and its live quote through the real server (checkout spec "Checkout page", "The
+// live quote is the confirmation"; matrix C3 and C4): the cards with the account's data, real prices and
+// the delivery rules, the discount code and its motion, the wallet split, the redirects to the cart,
+// the quote endpoint's guards, and axe in both locales, both colour schemes, two screen sizes and under
+// reduced motion. The settings are one shared row, restored afterwards.
+dotenv.config({ quiet: true });
+const DATABASE_URL = process.env.LANDING_E2E_DATABASE_URL ?? process.env.DATABASE_URL;
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#d8c9b8"/></svg>';
+const SHOPPER_PHONE = "+989125550411";
+const CODE = "E2ECHECKOUT10";
+const SAME_ORIGIN = { "sec-fetch-site": "same-origin" };
+// One sign-in for the whole file (the sign-in code is rate limited per phone and address); every test reuses its cookies.
+const STATE = "test-results/checkout-shopper.json";
+const GUEST = { cookies: [], origins: [] };
+
+test.skip(!DATABASE_URL, "LANDING_E2E_DATABASE_URL or DATABASE_URL is required to seed the shop data");
+test.describe.configure({ mode: "default", timeout: 60_000 });
+test.use({ storageState: STATE });
+
+let seed: ShopSeed;
+let ids: string[] = [];
+let pool: pg.Pool;
+let original: Record<string, unknown> | undefined;
+
+test.beforeAll(async ({ browser }) => {
+  seed = await seedShopData(DATABASE_URL!, 5);
+  pool = new pg.Pool({ connectionString: DATABASE_URL });
+  ids = (await pool.query("SELECT id FROM perfumes WHERE slug = ANY($1) ORDER BY array_position($1::text[], slug)", [seed.slugs])).rows.map((r) => r.id as string);
+  original = (await pool.query("SELECT delivery_fee_toman, free_delivery_threshold_toman, gift_wrap_fee_toman FROM shop_settings WHERE id = 1")).rows[0];
+  await pool.query("INSERT INTO discount_codes (code, percentage, starts_at, ends_at) VALUES ($1, 10, now() - interval '1 day', now() + interval '30 days') ON CONFLICT DO NOTHING", [CODE]);
+  // The shopper exists with names and two saved addresses (the first becomes the default).
+  const context = await browser.newContext({ storageState: GUEST });
+  const page = await context.newPage();
+  await page.goto("/api/health/live");
+  await signInThroughApi(page, SHOPPER_PHONE);
+  await pool.query("UPDATE users SET given_name = 'Sara', family_name = 'Rad' WHERE phone_e164 = $1", [SHOPPER_PHONE]);
+  await seedAddresses(page, 2);
+  await context.storageState({ path: STATE });
+  await context.close();
+});
+test.afterAll(async () => {
+  await pool?.query("UPDATE shop_settings SET delivery_fee_toman = $1, free_delivery_threshold_toman = $2, gift_wrap_fee_toman = $3 WHERE id = 1", [original?.delivery_fee_toman ?? null, original?.free_delivery_threshold_toman ?? null, original?.gift_wrap_fee_toman ?? null]);
+  await pool?.query("DELETE FROM checkout_quotes WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [SHOPPER_PHONE]);
+  await pool?.query("DELETE FROM discount_codes WHERE code = $1", [CODE]);
+  await pool?.end();
+  await seed?.cleanup();
+  await removeTestAccount(SHOPPER_PHONE);
+});
+/** The shopper's spendable balance (no holds); every test starts from an empty wallet. */
+const setWallet = (posted: number) =>
+  pool.query(
+    "INSERT INTO wallet_accounts (user_id, posted_balance_toman) SELECT id, $2 FROM users WHERE phone_e164 = $1 ON CONFLICT (user_id) DO UPDATE SET posted_balance_toman = excluded.posted_balance_toman",
+    [SHOPPER_PHONE, posted],
+  );
+const configure = (fee: number | null, threshold: number | null, giftWrap: number | null) =>
+  pool.query("UPDATE shop_settings SET delivery_fee_toman = $1, free_delivery_threshold_toman = $2, gift_wrap_fee_toman = $3 WHERE id = 1", [fee, threshold, giftWrap]);
+test.beforeEach(async ({ context }) => {
+  await configure(50_000, 1_000_000, 30_000);
+  await pool.query("UPDATE wallet_accounts SET posted_balance_toman = 0, held_total_toman = 0 WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [SHOPPER_PHONE]);
+  await context.route(`${SHOP_MEDIA_ORIGIN}/**`, (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
+});
+
+const DESKTOP = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844 };
+// The seed's one enabled size is 7776 ml; prices are 150,000 + 5,000 per index; index 4 is unavailable.
+const SIZE = 7776;
+const cartLine = (index: number, quantity: number, unitPriceToman = 150_000 + index * 5_000) => ({
+  perfumeId: ids[index],
+  slug: seed.slugs[index],
+  name: seed.names[index],
+  image: { url: `${SHOP_MEDIA_ORIGIN}/e2e-shop/p${index + 1}.webp`, alt: { fa: "ع", en: "pic" }, width: 600, height: 800 },
+  sizeMl: SIZE,
+  unitPriceToman,
+  quantity,
+});
+async function seedCart(page: Page, lines: ReturnType<typeof cartLine>[]) {
+  await page.addInitScript((value) => localStorage.setItem("perfume-shop:cart:v1", value), JSON.stringify({ v: 1, savedAt: Date.now(), lines }));
+}
+const openCheckout = (page: Page, path = "/en/checkout") => gotoHydrated(page, path);
+/** Ticks a storefront checkbox the way a shopper does: by pressing its row. */
+const tick = (page: Page, slot: string) => page.locator(`label:has(input[data-slot='${slot}'])`).click();
+const total = (page: Page) => page.locator("[data-slot='checkout-total']");
+/** Waits for the summary to show a quote (the first answer). */
+const quoted = (page: Page) => expect(page.locator("[data-slot='checkout-rows']")).toBeVisible();
+
+test.describe("checkout page (desktop)", () => {
+  test.use({ viewport: DESKTOP });
+
+  test("shows the cards with the account's data and a real server quote", async ({ page }) => {
+    await seedCart(page, [cartLine(0, 1), cartLine(1, 2)]);
+    await openCheckout(page);
+    await quoted(page);
+    await expect(page).toHaveTitle(/Checkout/);
+    expect(await page.locator("meta[name=robots]").getAttribute("content")).toBe("noindex");
+    await expect(page.locator("#checkout-given-name")).toHaveValue("Sara");
+    await expect(page.locator("#checkout-family-name")).toHaveValue("Rad");
+    await expect(page.locator("#checkout-phone")).toHaveValue("0912 555 0411");
+    await expect(page.locator("#checkout-phone")).toHaveAttribute("readonly", "");
+    await expect(page.locator("[data-slot='checkout-address']")).toHaveCount(2);
+    await expect(page.locator("[data-slot='checkout-address'][data-selected]")).toHaveCount(1);
+    // 150,000 + 2 x 155,000 = 460,000 merchandise, + 50,000 delivery.
+    await expect(page.locator("[data-slot='checkout-merchandise']")).toHaveText("460,000");
+    await expect(page.locator("[data-slot='checkout-delivery-row']")).toHaveText("50,000");
+    await expect(total(page)).toHaveAttribute("data-value", "510000");
+    await expect(page.locator("[data-slot='checkout-bank']")).toHaveAttribute("data-value", "510000");
+    await expect(page.locator("[data-slot='checkout-summary'] [data-slot='checkout-submit']")).toHaveText("Continue to payment");
+    await expect(page.locator("[data-slot='checkout-delivery-fee']")).toHaveText("50,000 Toman");
+    await expect(page.locator("[data-slot='checkout-gift-wrap-fee']")).toHaveText("30,000 Toman");
+    // The cart page's link back, and no active header item.
+    await expect(page.locator("[data-slot='checkout-back']")).toHaveAttribute("href", "/en/cart");
+    await expect(page.locator("header [aria-current='page']")).toHaveCount(0);
+  });
+
+  test("delivery is Free once merchandise reaches the threshold, and gift wrap adds its fee", async ({ page }) => {
+    await configure(50_000, 400_000, 30_000);
+    await seedCart(page, [cartLine(0, 3)]);
+    await openCheckout(page);
+    await quoted(page);
+    await expect(page.locator("[data-slot='checkout-delivery-row']")).toHaveText("Free");
+    await expect(total(page)).toHaveAttribute("data-value", "450000");
+    await tick(page, "checkout-gift-wrap");
+    await expect(total(page)).toHaveAttribute("data-value", "480000");
+    await expect(page.locator("[data-slot='checkout-giftwrap-row']")).toBeVisible();
+  });
+
+  test("offers no gift wrap while its fee is unset", async ({ page }) => {
+    await configure(50_000, 1_000_000, null);
+    await seedCart(page, [cartLine(0, 1)]);
+    await openCheckout(page);
+    await quoted(page);
+    await expect(page.locator("[data-slot='checkout-gift-wrap']")).toHaveCount(0);
+  });
+
+  test("lists a changed price with the old one and never rewrites the stored price", async ({ page }) => {
+    await seedCart(page, [cartLine(0, 1, 120_000)]);
+    await openCheckout(page);
+    await quoted(page);
+    await expect(page.locator("[data-slot='checkout-price-changed']")).toContainText("Prices changed since you added these items");
+    await expect(page.locator("[data-slot='checkout-price-changed-row']")).toContainText("120,000 → 150,000 Toman");
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem("perfume-shop:cart:v1")!).lines[0].unitPriceToman)).toBe(120_000);
+  });
+
+  test("Send to another person reveals the Recipient card with the address's phone", async ({ page }) => {
+    await seedCart(page, [cartLine(0, 1)]);
+    await openCheckout(page);
+    await quoted(page);
+    await tick(page, "checkout-send-other");
+    await expect(page.locator("[data-slot='checkout-recipient']")).toBeVisible();
+    await expect(page.locator("#checkout-recipient-phone")).toHaveValue("0912 111 2233");
+    await page.locator("#checkout-recipient-given-name").fill("Mina");
+    await page.locator("#checkout-recipient-family-name").fill("Ahmadi");
+    await page.locator("[data-slot='checkout-submit']").first().click();
+    await expect(page.locator("[data-slot='checkout-recipient'] [data-slot='text-field-error']")).toHaveCount(0);
+  });
+
+  test("Continue reveals what is missing and focuses the first problem (C3)", async ({ page }) => {
+    await seedCart(page, [cartLine(0, 1)]);
+    await openCheckout(page);
+    await quoted(page);
+    await page.locator("#checkout-given-name").fill("");
+    await expect(page.locator("[data-slot='checkout-submit']").first()).toBeEnabled();
+    await page.locator("#checkout-telephone").fill("12");
+    await page.locator("[data-slot='checkout-submit']").first().click();
+    await expect(page.locator("#checkout-given-name")).toBeFocused();
+    await expect(page.locator("[data-slot='text-field-error']").first()).toHaveText("Enter this field.");
+    await expect(page.locator("#checkout-telephone")).toHaveAttribute("aria-invalid", "true");
+  });
+
+  test("a valid code pops in and lowers the total; Remove brings it back; a rejected one explains itself (C3)", async ({ page }) => {
+    await seedCart(page, [cartLine(0, 2)]);
+    await openCheckout(page);
+    await quoted(page);
+    await expect(total(page)).toHaveAttribute("data-value", "350000");
+    await page.locator("#checkout-discount-input").fill("NOPE-CODE");
+    await page.locator("[data-slot='checkout-discount-apply']").click();
+    await expect(page.locator("[data-slot='checkout-discount-error']")).toHaveText("This code isn't valid.");
+    await expect(page.locator("#checkout-discount-input")).toHaveAttribute("aria-invalid", "true");
+    await expect(total(page)).toHaveAttribute("data-value", "350000");
+    await expect(page.locator("[data-slot='checkout-live']")).toHaveText("This code isn't valid.");
+    await page.locator("#checkout-discount-input").fill(CODE.toLowerCase());
+    await page.locator("[data-slot='checkout-discount-apply']").click();
+    await expect(page.locator("[data-slot='checkout-discount-chip']")).toContainText(CODE);
+    await expect(page.locator("[data-slot='checkout-discount-percent']")).toHaveText("10% off merchandise");
+    // 10% of 300,000 merchandise = 30,000; 300,000 - 30,000 + 50,000 delivery.
+    await expect(page.locator("[data-slot='checkout-discount-row']")).toContainText("−30,000");
+    await expect(total(page)).toHaveAttribute("data-value", "320000");
+    await expect(page.locator("[data-slot='checkout-live']")).toContainText("Discount applied");
+    // Looking reserved nothing.
+    expect((await pool.query("SELECT used_count FROM discount_codes WHERE code = $1", [CODE])).rows[0].used_count).toBe(0);
+    await page.locator("[data-slot='checkout-discount-remove']").click();
+    await expect(total(page)).toHaveAttribute("data-value", "350000");
+    await expect(page.locator("#checkout-discount-input")).toHaveValue("");
+  });
+
+  test("the wallet pays first: the split block and Place order when it covers everything", async ({ page }) => {
+    await seedCart(page, [cartLine(0, 1)]);
+    await openCheckout(page);
+    await quoted(page);
+    await setWallet(120_000);
+    // 150,000 + 50,000 = 200,000: 120,000 from the wallet, 80,000 at the bank.
+    await page.reload();
+    await quoted(page);
+    await expect(page.locator("[data-slot='checkout-wallet']")).toHaveText("−120,000");
+    await expect(page.locator("[data-slot='checkout-bank']")).toHaveAttribute("data-value", "80000");
+    await expect(page.locator("[data-slot='checkout-payment']")).toContainText("Your wallet is used first.");
+    await setWallet(5_000_000);
+    await page.reload();
+    await quoted(page);
+    await expect(page.locator("[data-slot='checkout-paid-in-full']")).toHaveText("Paid in full from your wallet");
+    await expect(page.locator("[data-slot='checkout-summary'] [data-slot='checkout-submit']")).toHaveText("Place order");
+  });
+
+  test("sends the shopper back to the cart for an empty cart", async ({ page }) => {
+    await openCheckout(page);
+    await expect(page).toHaveURL(/\/en\/cart$/);
+  });
+
+  test("sends the shopper back to the cart for an unpurchasable line", async ({ page }) => {
+    await seedCart(page, [cartLine(0, 1), cartLine(4, 1)]);
+    await openCheckout(page);
+    await expect(page).toHaveURL(/\/en\/cart$/);
+  });
+
+  test("a closed checkout shows the notice and a disabled submit", async ({ page }) => {
+    await configure(null, null, null);
+    await seedCart(page, [cartLine(0, 1)]);
+    await openCheckout(page);
+    await expect(page.locator("[data-slot='checkout-closed']")).toHaveText("Ordering is temporarily unavailable. Your cart is saved.");
+    await expect(page.locator("[data-slot='checkout-summary'] [data-slot='checkout-submit']")).toBeDisabled();
+  });
+
+  test.describe("a guest", () => {
+    test.use({ storageState: GUEST });
+    test("is sent to sign-in with the checkout as the way back", async ({ page }) => {
+      await seedCart(page, [cartLine(0, 1)]);
+      await page.goto("/en/checkout");
+      await expect(page).toHaveURL(/\/en\/sign-in\?redirect=%2Fen%2Fcheckout$/);
+    });
+  });
+
+  test("asks again after a typing pause, not on every key, and shows a server failure with Retry", async ({ page }) => {
+    await seedCart(page, [cartLine(0, 1)]);
+    await openCheckout(page);
+    await quoted(page);
+    let asks = 0;
+    await page.route("**/api/v1/me/checkout/quote", (route) => {
+      asks += 1;
+      return route.continue();
+    });
+    await page.locator("#checkout-telephone").pressSequentially("0211234", { delay: 40 });
+    await expect(page.locator("[data-slot='checkout-submit']").first()).toBeEnabled();
+    expect(asks).toBe(1);
+    await page.unroute("**/api/v1/me/checkout/quote");
+    await page.route("**/api/v1/me/checkout/quote", (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ statusCode: 500, statusMessage: "x", data: { code: "internal_error" } }) }));
+    await tick(page, "checkout-gift-wrap");
+    await expect(page.locator("[data-slot='checkout-error']")).toContainText("We couldn't update your total.");
+    await page.unroute("**/api/v1/me/checkout/quote");
+    await page.locator("[data-slot='checkout-retry']").click();
+    await expect(page.locator("[data-slot='checkout-error']")).toHaveCount(0);
+    await quoted(page);
+  });
+});
+
+test.describe("checkout page (phone)", () => {
+  test.use({ viewport: PHONE });
+
+  test("is one column with a sticky bar showing the total and the submit button above the tab bar", async ({ page }) => {
+    await seedCart(page, [cartLine(0, 1)]);
+    await openCheckout(page);
+    await quoted(page);
+    const bar = page.locator("[data-slot='checkout-sticky-bar']");
+    await expect(bar.locator("[data-slot='checkout-bar-total']")).toHaveText("200,000 Toman");
+    await expect(bar.locator("[data-slot='checkout-submit']")).toBeVisible();
+    await expect(page.locator("[data-slot='checkout-summary'] [data-slot='checkout-submit']")).toBeHidden();
+    const barBox = (await bar.boundingBox())!;
+    const tabBox = (await page.locator("[data-slot='mobile-tab-bar']").boundingBox())!;
+    expect(barBox.y + barBox.height).toBeLessThanOrEqual(tabBox.y);
+    const details = (await page.locator("[data-slot='checkout-details']").boundingBox())!;
+    const summary = (await page.locator("[data-slot='checkout-summary']").boundingBox())!;
+    expect(summary.y).toBeGreaterThan(details.y + details.height);
+  });
+});
+
+test.describe("quote endpoint", () => {
+  const body = () => ({ lines: [{ perfumeId: ids[0], sizeMl: SIZE, quantity: 1, lastSeenPriceToman: 150_000 }], addressId: null, givenName: "Sara", familyName: "Rad", giftWrap: false, locale: "en" });
+
+  test.describe("a guest", () => {
+    test.use({ storageState: GUEST });
+    test("is answered 401 and never cached", async ({ request }) => {
+      const res = await request.post("/api/v1/me/checkout/quote", { data: body(), headers: SAME_ORIGIN });
+      expect(res.status()).toBe(401);
+      expect(res.headers()["cache-control"]).toContain("no-store");
+    });
+  });
+
+  test("a signed-in shopper gets a no-store quote that stores only the token's hash, and a client total is refused", async ({ request }) => {
+    const addresses = (await (await request.get("/api/v1/me/addresses")).json()) as { items: { id: string }[] };
+    const res = await request.post("/api/v1/me/checkout/quote", { data: { ...body(), addressId: addresses.items[0]!.id }, headers: SAME_ORIGIN });
+    expect(res.status()).toBe(200);
+    expect(res.headers()["cache-control"]).toContain("no-store");
+    const quote = await res.json();
+    expect(quote).toMatchObject({ merchandiseToman: 150_000, payableTotalToman: 200_000, fieldErrors: {} });
+    expect(quote.token).toMatch(/^[\w-]{43}$/);
+    const stored = (await pool.query("SELECT token_hash, total_toman FROM checkout_quotes WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1) ORDER BY created_at DESC LIMIT 1", [SHOPPER_PHONE])).rows[0];
+    expect(stored.token_hash).not.toBe(quote.token);
+    expect(Number(stored.total_toman)).toBe(200_000);
+    const tampered = await request.post("/api/v1/me/checkout/quote", { data: { ...body(), payableTotalToman: 1 }, headers: SAME_ORIGIN });
+    expect(tampered.status()).toBe(400);
+  });
+
+  test("refuses a quote request from another origin", async ({ request }) => {
+    const res = await request.post("/api/v1/me/checkout/quote", { data: body(), headers: { origin: "https://evil.example", "sec-fetch-site": "cross-site" } });
+    expect(res.status()).toBe(403);
+  });
+});
+
+for (const [locale, prefix] of [["fa", ""], ["en", "/en"]] as const) {
+  for (const [device, viewport] of [["desktop", DESKTOP], ["phone", PHONE]] as const) {
+    for (const scheme of ["light", "dark"] as const) {
+      test(`axe: ${locale}, ${device}, ${scheme}: the checkout page has no violations`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize(viewport);
+        await seedCart(page, [cartLine(0, 1, 120_000), cartLine(1, 2)]);
+        await openCheckout(page, `${prefix}/checkout`);
+        await quoted(page);
+        await tick(page, "checkout-send-other");
+        await page.locator("#checkout-discount-input").fill("NOPE-CODE");
+        await page.locator("[data-slot='checkout-discount-apply']").click();
+        await expect(page.locator("[data-slot='checkout-discount-error']")).toBeVisible();
+        await page.waitForFunction(() => document.getAnimations().length === 0);
+        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+      });
+    }
+  }
+}
+
+for (const [locale, prefix] of [["fa", ""], ["en", "/en"]] as const) {
+  test(`reduced motion: ${locale}: a valid code shows rings and no movement, and axe is clean`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize(DESKTOP);
+    await seedCart(page, [cartLine(0, 2)]);
+    await openCheckout(page, `${prefix}/checkout`);
+    await quoted(page);
+    await page.locator("#checkout-discount-input").fill(CODE);
+    await page.locator("[data-slot='checkout-discount-apply']").click();
+    const chip = page.locator("[data-slot='checkout-discount-chip']");
+    await expect(chip).toBeVisible();
+    await expect(chip).not.toHaveAttribute("data-popped", "true");
+    await expect(chip).toHaveClass(/ring-2/);
+    await expect(page.locator("[data-slot='checkout-total-row']")).toHaveClass(/ring-2/);
+    await expect(total(page)).toHaveAttribute("data-value", "320000");
+    await expect(page.locator("[data-slot='checkout-live']")).not.toBeEmpty();
+    await page.waitForFunction(() => document.getAnimations().length === 0);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  });
+}

@@ -114,3 +114,14 @@ export const refundDestinationNotNeeded = () => new DomainError(409, "Conflict",
 export const caseAlreadyResolved = () => new DomainError(409, "Conflict", "case_already_resolved");
 /** `current` holds the shop settings as they are now, so the card can reload them. */
 export const staleSettings = (current: Record<string, unknown>) => new DomainError(409, "Conflict", "stale_settings", { current });
+
+// Rejections of a checkout quote (checkout spec "Stable errors"). Field problems and an invalid code are not
+// errors: they come back inside a 200 quote.
+export const checkoutUnavailable = () => new DomainError(409, "Conflict", "checkout_unavailable");
+/** `current.lines` names each unpurchasable line (`perfumeId`, `sizeMl`, `status`) so the page can send the shopper to the cart. */
+export const cartLineUnavailable = (lines: Record<string, unknown>[]) => new DomainError(409, "Conflict", "cart_line_unavailable", { current: { lines } });
+export const cartInvalid = () => new DomainError(422, "Unprocessable Entity", "cart_invalid");
+export const addressNotFound = () => new DomainError(422, "Unprocessable Entity", "address_not_found");
+export const giftWrapUnavailable = () => new DomainError(422, "Unprocessable Entity", "gift_wrap_unavailable");
+export const gatewayAmountTooLarge = () => new DomainError(422, "Unprocessable Entity", "gateway_amount_too_large");
+export const orderAmountTooSmall = () => new DomainError(422, "Unprocessable Entity", "order_amount_too_small");

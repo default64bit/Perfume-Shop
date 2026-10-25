@@ -73,3 +73,7 @@ key from this list when it is approved.
 ## Cart page (orders effort slice 4)
 
 - every key under `cart.page` in `fa` and `en` (Cart and Summary card titles, the "calculated at checkout" note, the free-delivery hint, Checkout, View cart, Browse the shop, and the two Checkout reason lines). The Persian is drafted by the implementer. Assumptions: the hint reads "Free delivery from X" once the estimated subtotal reaches the threshold (and for an empty subtotal) and "Add Y more" below it; closed ordering outranks the unavailable-items reason when both apply.
+
+## Checkout page and live quote (orders effort slice 5)
+
+- every key under `checkout` in `fa` and `en` (the cards, summary, discount field and its six rejection reasons, price-changed list, split block, notices and errors). The Persian is drafted by the implementer. Inferred: the gateway-limit and "too small" sentences (`checkout.errors.tooLarge` is the spec's; `tooSmall` is new), the free-delivery hints, "Packaging only. No message is included.", the 350 ms quote debounce, and the discount motion durations in `shared/utils/checkout-motion.ts`.

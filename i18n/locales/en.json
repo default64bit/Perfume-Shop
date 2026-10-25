@@ -323,6 +323,86 @@
       }
     }
   },
+  "checkout": {
+    "title": "Checkout",
+    "back": "Cart",
+    "loading": "Loading checkout",
+    "details": {
+      "title": "Your details",
+      "sendToOther": "Send to another person",
+      "givenName": "Given name",
+      "familyName": "Family name",
+      "phone": "Phone",
+      "phonePlaceholder": "0912 000 0000",
+      "phoneHelper": "Order updates are texted to this number",
+      "telephone": "Telephone, optional"
+    },
+    "recipient": {
+      "title": "Recipient"
+    },
+    "address": {
+      "title": "Delivery address",
+      "empty": "Add a delivery address to continue.",
+      "required": "Choose a delivery address.",
+      "loadFailed": "Couldn't load your addresses."
+    },
+    "delivery": {
+      "title": "Delivery and gift wrap",
+      "row": "Delivery",
+      "free": "Free",
+      "note": "One delivery charge for every order.",
+      "hintFree": "Free delivery from {price} Toman.",
+      "hintAdd": "Add {price} Toman more of merchandise for free delivery.",
+      "giftWrap": "Gift wrap",
+      "giftWrapNote": "Packaging only. No message is included."
+    },
+    "summary": {
+      "title": "Order",
+      "lineMeta": "{ml} ml · {count}",
+      "merchandise": "Merchandise",
+      "discount": "Discount",
+      "giftWrap": "Gift wrap",
+      "delivery": "Delivery",
+      "total": "Total",
+      "fromWallet": "From your wallet",
+      "atBank": "To pay at the bank",
+      "paidInFull": "Paid in full from your wallet",
+      "walletFirst": "Your wallet is used first.",
+      "continue": "Continue to payment",
+      "placeOrder": "Place order",
+      "pricesChanged": "Prices changed since you added these items",
+      "priceChangedRow": "{name}, {ml} ml: {from} → {to} Toman"
+    },
+    "discount": {
+      "label": "Discount code",
+      "placeholder": "Discount code",
+      "apply": "Apply",
+      "remove": "Remove code {code}",
+      "percentOff": "{percent}% off merchandise",
+      "removed": "Discount code removed.",
+      "appliedAnnouncement": "Discount applied. Your total is now {price} Toman.",
+      "errors": {
+        "invalid": "This code isn't valid.",
+        "notStarted": "This code isn't active yet.",
+        "ended": "This code has expired.",
+        "belowMinimum": "This code needs at least {price} Toman of merchandise.",
+        "usedUp": "This code has been used up.",
+        "alreadyUsed": "You've already used this code."
+      }
+    },
+    "errors": {
+      "required": "Enter this field.",
+      "tooLong": "This is too long.",
+      "controlCharacters": "This contains characters that aren't allowed.",
+      "invalid": "Enter a valid value.",
+      "invalidPhone": "Enter a mobile number like 0912 000 0000.",
+      "closed": "Ordering is temporarily unavailable. Your cart is saved.",
+      "server": "We couldn't update your total.",
+      "retry": "Retry",
+      "tooLarge": "Bank payments are limited to 100,000,000 Toman per order.",
+      "tooSmall": "This order is too small to pay at the bank. Add more items."
+    }
+  },
   "footer": {
     "label": "Site footer",
     "aboutTitle": "About the house",
