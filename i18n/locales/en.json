@@ -2317,7 +2317,8 @@
             "awaitingDetails": "Bank transfer chosen. Waiting for the shopper's card or IBAN details; they were sent a text message.",
             "detailsAdded": "The shopper added their refund details. Recording the transfer comes next.",
             "completedWallet": "Credited to the shopper's wallet on {date}.",
-            "completedBank": "Refunded by bank transfer on {date}."
+            "completedBank": "Refunded by bank transfer on {date}.",
+            "completedBankRef": "Refunded by bank transfer on {date}. Reference {reference}."
           },
           "walletConfirm": {
             "title": "Refund to wallet?",
@@ -2335,7 +2336,51 @@
             "wallet": "Refunded to the wallet. The order is Refunded.",
             "bank": "Bank transfer chosen. The shopper was asked for their details.",
             "stale": "This order changed. Here's its current status.",
-            "failed": "Something went wrong. Try again."
+            "failed": "Something went wrong. Try again.",
+            "recorded": "Transfer recorded. The order is Refunded.",
+            "switched": "Switched to a wallet refund. The order is Refunded."
+          },
+          "details": {
+            "card": "Card number added {date}",
+            "iban": "IBAN added {date}"
+          },
+          "noRevealPermission": "You don't have permission to see refund details.",
+          "reveal": "Reveal",
+          "hide": "Hide",
+          "copy": "Copy",
+          "copied": "Copied",
+          "revealed": {
+            "title": "Refund details",
+            "card": "Card number",
+            "iban": "IBAN",
+            "holder": "Account holder",
+            "autoHide": "Hidden again after a minute."
+          },
+          "revealFailed": "The details could not be shown. Try again.",
+          "recordTransfer": "Record transfer",
+          "recordDisabledNote": "Record transfer unlocks once the shopper adds their details.",
+          "switchToWallet": "Switch to wallet refund",
+          "recordDialog": {
+            "title": "Record the bank transfer",
+            "description": "Record the transfer you made outside the app. The shopper is told the refund was sent and the order becomes Refunded.",
+            "amount": "Amount",
+            "reference": "Bank reference",
+            "date": "Transfer date",
+            "datePlaceholder": "Pick the date",
+            "dateClear": "Clear the transfer date",
+            "confirm": "Record transfer",
+            "errors": {
+              "required": "Required.",
+              "tooLong": "That is too long.",
+              "invalid": "Check this value.",
+              "inFuture": "The transfer date can't be in the future.",
+              "beforeChoice": "The transfer date can't be before you chose the bank transfer."
+            }
+          },
+          "switchConfirm": {
+            "title": "Switch to a wallet refund?",
+            "description": "Credit {amount} to {name}'s wallet instead? The order becomes Refunded. This is only possible while they haven't added details.",
+            "confirm": "Credit wallet"
           }
         }
       },
@@ -2811,7 +2856,9 @@
           "ended": "Any charge is returned automatically.",
           "requestCancellation": "Request cancellation",
           "requestLimitNote": "You've sent the most requests allowed for this order.",
-          "requestLimit": "Contact the shop about this order"
+          "requestLimit": "Contact the shop about this order",
+          "addRefundDetails": "Add refund details",
+          "changeRefundDetails": "Change refund details"
         },
         "errors": {
           "changed": "This order changed. Here's its current status.",
@@ -2840,6 +2887,39 @@
             "noteRequired": "Add a note so the shop understands.",
             "tooLong": "That note is too long.",
             "controlCharacters": "Remove special characters."
+          }
+        },
+        "refundDetails": {
+          "card": "Card number added on {date}",
+          "iban": "IBAN added on {date}"
+        },
+        "refundForm": {
+          "title": "Refund details",
+          "addTitle": "Add refund details",
+          "changeTitle": "Change refund details",
+          "intro": "The shop will send {amount} Toman back by bank transfer.",
+          "kindLegend": "Where should it go?",
+          "kinds": {
+            "card": "Card",
+            "iban": "IBAN (Sheba)"
+          },
+          "cardLabel": "Card number",
+          "cardHelper": "16 digits",
+          "ibanLabel": "IBAN number",
+          "ibanHelper": "IR followed by 24 digits. The IR may be left off.",
+          "holderLabel": "Account holder name",
+          "holderHelper": "The name on the card or account",
+          "safety": "The card or account should be in your name. We never ask for your PIN, CVV or expiry date.",
+          "submit": "Save refund details",
+          "back": "Back",
+          "errors": {
+            "required": "Required.",
+            "invalidCard": "Enter a valid 16-digit card number.",
+            "invalidIban": "Enter a valid IBAN: IR followed by 24 digits.",
+            "holderTooShort": "Enter at least 2 characters.",
+            "holderTooLong": "That name is too long.",
+            "controlCharacters": "Remove special characters.",
+            "invalidKind": "Choose card or IBAN."
           }
         }
       }

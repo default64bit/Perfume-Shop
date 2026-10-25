@@ -316,9 +316,12 @@ export interface RefundRow {
   amountToman: number;
   hasDestination: boolean;
   detailsAddedAt: Date | null;
+  destinationKind: "card" | "iban" | null;
+  approvedAt: Date;
   completedAt: Date | null;
   completedBy: string | null;
   externalReference: string | null;
+  transferredOn: string | null;
 }
 
 export async function refundOf(db: Executor, orderId: string): Promise<RefundRow | undefined> {
@@ -329,15 +332,18 @@ export async function refundOf(db: Executor, orderId: string): Promise<RefundRow
       amountToman: orderRefunds.amountToman,
       destinationId: orderRefunds.refundDestinationId,
       detailsAddedAt: refundDestinations.createdAt,
+      destinationKind: refundDestinations.kind,
+      approvedAt: orderRefunds.approvedAt,
       completedAt: orderRefunds.completedAt,
       completedBy: orderRefunds.completedBy,
       externalReference: orderRefunds.externalReference,
+      transferredOn: orderRefunds.transferredOn,
     })
     .from(orderRefunds)
     .leftJoin(refundDestinations, eq(refundDestinations.id, orderRefunds.refundDestinationId))
     .where(eq(orderRefunds.orderId, orderId))
     .limit(1);
-  return row ? { id: row.id, method: row.method, amountToman: row.amountToman, hasDestination: row.destinationId !== null, detailsAddedAt: row.detailsAddedAt, completedAt: row.completedAt, completedBy: row.completedBy, externalReference: row.externalReference } : undefined;
+  return row ? { id: row.id, method: row.method, amountToman: row.amountToman, hasDestination: row.destinationId !== null, detailsAddedAt: row.detailsAddedAt, destinationKind: row.destinationKind, approvedAt: row.approvedAt, completedAt: row.completedAt, completedBy: row.completedBy, externalReference: row.externalReference, transferredOn: row.transferredOn } : undefined;
 }
 
 export interface TrackingEdit {

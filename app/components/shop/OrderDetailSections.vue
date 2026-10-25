@@ -74,6 +74,9 @@ const request = computed(() => props.order.cancellationRequest);
       <span v-if="order.payBy" data-slot="order-detail-pay-by" class="text-shop-muted text-sm">{{ t("profile.orders.card.payBy", { time: formatTime(order.payBy, lang) }) }}</span>
     </div>
 
+    <p v-if="order.refundDetails" data-slot="order-refund-details-note" class="bg-shop-soft text-shop-ink rounded-2xl px-4 py-3 text-sm">
+      {{ t(`profile.orders.dialog.refundDetails.${order.refundDetails.kind}`, { date: formatDate(order.refundDetails.addedAt, lang) }) }}
+    </p>
     <p v-if="request?.status === 'pending'" data-slot="order-request-note" class="bg-shop-soft text-shop-ink rounded-2xl px-4 py-3 text-sm">
       {{ t("profile.orders.dialog.cancellation.requested", { date: formatDate(request.requestedAt, lang) }) }}
     </p>

@@ -190,12 +190,14 @@ export async function getProfileOrder({ db, userId, orderId, mediaBaseUrl, now =
     },
     transactions,
     dates: STATUS_DATE_KEYS.flatMap((key) => (reached.has(key) ? [{ key, at: reached.get(key)!.toISOString() }] : [])),
+    refundDetails: refund?.destination ? { kind: refund.destination.kind, addedAt: refund.destination.addedAt.toISOString() } : null,
     cancellationRequest: request ? { status: request.status, requestedAt: request.requestedAt.toISOString(), rejectionReason: request.rejectionReason, count: requests.count } : null,
     flags: {
       canContinue: derived.canContinue,
       canCancel: derived.canCancel,
       canRequestCancellation: (order.state === "paid" || order.state === "processing") && !requests.pending && requests.count < CANCELLATION_REQUEST_LIMIT,
       needsRefundDestination: order.state === "cancelled" && refund?.method === "bank_transfer" && refund.completedAt === null && !refund.hasDestination,
+      canChangeRefundDestination: order.state === "cancelled" && refund?.method === "bank_transfer" && refund.completedAt === null && refund.hasDestination,
     },
   };
 }

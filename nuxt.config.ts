@@ -121,6 +121,9 @@ export default defineNuxtConfig({
       publicBucket: "",
     },
     refundDestinationEncryptionKey: "",
+    // Key rotation (refunds spec "Encryption and reveal"): this key's version, and earlier `version:base64` keys that only decrypt.
+    refundDestinationEncryptionKeyVersion: "1",
+    refundDestinationPreviousKeys: "",
     ipHashSecret: "",
     glitchtipServerDsn: "",
     telegram: {

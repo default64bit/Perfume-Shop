@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import type { OrderState } from "~~/shared/constants/database-enums";
 import type { AdminOrderDetail, FulfillmentTarget } from "~~/shared/schemas/admin-order-detail";
-import type { RefundMethod } from "~~/shared/schemas/admin-refunds";
+import type { RefundMethod, RevealedDestination } from "~~/shared/schemas/admin-refunds";
 import type { AdminOrderList } from "~~/shared/schemas/admin-orders";
 import { ADMIN_NAV_COUNTS_KEY } from "./useAdminNavCounts";
 import { orderListApiQuery, type OrderListState } from "~~/shared/utils/order-list-url";
@@ -53,6 +53,20 @@ export function useOrderMutations() {
     transition: useMutation({ mutationFn: ({ id, body }: { id: string; body: { to: FulfillmentTarget; expectedState: OrderState; trackingCode?: string | null } }) => send(`${BASE}/${id}/transitions`, "POST", body), onSuccess: refresh }),
     editTracking: useMutation({ mutationFn: ({ id, trackingCode }: { id: string; trackingCode: string | null }) => send(`${BASE}/${id}/tracking`, "PUT", { trackingCode }), onSuccess: refresh }),
     refund: useMutation({ mutationFn: ({ id, body }: { id: string; body: { method: RefundMethod; expectedState: OrderState } }) => send(`${BASE}/${id}/refund`, "POST", body), onSuccess: refresh }),
+    recordTransfer: useMutation({ mutationFn: ({ id, body }: { id: string; body: { externalReference: string; transferredOn: string } }) => send(`${BASE}/${id}/refund/complete`, "POST", body), onSuccess: refresh }),
+    switchToWallet: useMutation({ mutationFn: ({ id }: { id: string }) => send(`${BASE}/${id}/refund/switch-to-wallet`, "POST", undefined), onSuccess: refresh }),
     correct: useMutation({ mutationFn: ({ id, body }: { id: string; body: Record<string, unknown> }) => send(`${BASE}/${id}/delivery-corrections`, "POST", body), onSuccess: refresh }),
   };
+}
+
+/**
+ * The audited reveal of a refund destination. A mutation, so nothing is cached or refetched: the caller holds the
+ * value in component state only, for at most a minute.
+ */
+export function useRevealDestination() {
+  return useMutation({
+    mutationFn: ({ id }: { id: string }) => request(`${BASE}/${id}/refund/destination/reveal`, { method: "POST", headers: { accept: "application/json" } }) as Promise<RevealedDestination>,
+    retry: false,
+    gcTime: 0,
+  });
 }

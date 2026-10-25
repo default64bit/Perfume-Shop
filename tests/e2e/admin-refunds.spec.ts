@@ -129,7 +129,10 @@ test("Refund by bank transfer asks the shopper for details, who then sees Refund
   await page.locator("[data-slot='refund-confirm-dialog']").getByRole("button", { name: "Ask for details" }).click();
   await expect(page.getByText("Bank transfer chosen. The shopper was asked for their details.")).toBeVisible();
   await expect(panel(page).locator("[data-slot='refund-status']")).toContainText("Waiting for the shopper's card or IBAN details");
-  await expect(panel(page).locator("[data-slot='refund-actions']")).toHaveCount(0);
+  // The choice is made: Record transfer waits for the details, and Switch to wallet refund is still open.
+  await expect(panel(page).locator("[data-slot='refund-wallet']")).toHaveCount(0);
+  await expect(panel(page).locator("[data-slot='refund-record']")).toBeDisabled();
+  await expect(panel(page).locator("[data-slot='refund-switch']")).toBeVisible();
   await expect(page.locator("[data-slot='order-badges'] [data-flag='refund-details-needed']")).toBeVisible();
   expect(await stateOf("bank")).toBe("cancelled");
   expect(await credits("bank")).toEqual([]);

@@ -7,6 +7,7 @@ import {
   orderRefunds,
   orderStateHistory,
   orders,
+  refundDestinations,
   paymentAttempts,
   paymentIntents,
   paymentReconciliationCases,
@@ -112,6 +113,8 @@ export interface RefundFacts {
   completedAt: Date | null;
   hasDestination: boolean;
   reference: string | null;
+  /** What the shopper supplied: its kind and when, never the value. */
+  destination: { kind: "card" | "iban"; addedAt: Date } | null;
 }
 
 /** The order's refund record (one per order) for each of the given orders that has one. */
@@ -125,10 +128,25 @@ export async function refundsOf(db: Executor, orderIds: string[]): Promise<Map<s
       completedAt: orderRefunds.completedAt,
       destinationId: orderRefunds.refundDestinationId,
       reference: orderRefunds.externalReference,
+      destinationKind: refundDestinations.kind,
+      destinationAddedAt: refundDestinations.createdAt,
     })
     .from(orderRefunds)
+    .leftJoin(refundDestinations, eq(refundDestinations.id, orderRefunds.refundDestinationId))
     .where(inArray(orderRefunds.orderId, orderIds));
-  return new Map(rows.map((row) => [row.orderId, { method: row.method, amountToman: row.amountToman, completedAt: row.completedAt, hasDestination: row.destinationId !== null, reference: row.reference }]));
+  return new Map(
+    rows.map((row) => [
+      row.orderId,
+      {
+        method: row.method,
+        amountToman: row.amountToman,
+        completedAt: row.completedAt,
+        hasDestination: row.destinationId !== null,
+        reference: row.reference,
+        destination: row.destinationKind && row.destinationAddedAt ? { kind: row.destinationKind, addedAt: row.destinationAddedAt } : null,
+      },
+    ]),
+  );
 }
 
 export interface OrderRecord {

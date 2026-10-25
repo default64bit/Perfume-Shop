@@ -228,7 +228,7 @@ dbSuite("refund panel and wallet refunds", () => {
       expect((await getAdminOrderDetail({ db: fx.db, mediaBaseUrl: MEDIA }, unpaid.admin, unpaid.order.id)).refund).toBeNull();
       const { order, admin } = await setup();
       const detail = await getAdminOrderDetail({ db: fx.db, mediaBaseUrl: MEDIA }, admin, order.id);
-      expect(detail.refund).toEqual({ status: "choose", method: null, amountToman: order.payableTotalToman, canIssue: true, ownOrder: false, purchaserDisabled: false, completedAt: null });
+      expect(detail.refund).toMatchObject({ status: "choose", method: null, amountToman: order.payableTotalToman, canIssue: true, ownOrder: false, purchaserDisabled: false, completedAt: null, destination: null, canSwitchToWallet: false, canRecordTransfer: false });
       expect(detail.flags).toContain("refund-pending");
     });
 

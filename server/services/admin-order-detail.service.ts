@@ -171,6 +171,13 @@ export async function getAdminOrderDetail({ db, mediaBaseUrl, now = () => new Da
           ownOrder: mayRefund && ownOrder,
           purchaserDisabled: order.purchaserDisabled,
           completedAt: refund?.completedAt?.toISOString() ?? null,
+          chosenAt: refund?.approvedAt.toISOString() ?? null,
+          destination: refund?.destinationKind && refund.detailsAddedAt ? { kind: refund.destinationKind, addedAt: refund.detailsAddedAt.toISOString() } : null,
+          reference: refund?.externalReference ?? null,
+          transferredOn: refund?.transferredOn ?? null,
+          canReveal: actor.has("view-refund-destinations") && Boolean(refund?.hasDestination),
+          canSwitchToWallet: mayRefund && !ownOrder && refundStatus === "awaiting_details",
+          canRecordTransfer: mayRefund && !ownOrder && refundStatus === "details_added",
         }
       : null;
   const walletStatus = wallet.debited > 0 ? ({ status: "debited", amountToman: wallet.debited } as const) : wallet.hold ? ({ status: wallet.hold.status === "active" ? "held" : "released", amountToman: wallet.hold.amountToman } as const) : null;

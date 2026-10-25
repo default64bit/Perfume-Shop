@@ -109,3 +109,7 @@ key from this list when it is approved.
 ## Refund panel and wallet refunds (orders effort slice 13)
 
 - every key under `admin.orders.detail.refund` in `fa` and `en` (the panel, both confirms, the status lines, the disabled-account warning, the own-order and no-permission sentences, the toasts). The spec's sentences are used as written ("Refund {payable total} Toman", "Refund to wallet", "Refund by bank transfer", "Credit {amount} to {name}'s wallet? The order becomes Refunded.", "This account is disabled; they can't use wallet funds until it's enabled."); the rest, and all the Persian, are drafted by the implementer.
+
+## Bank-transfer refunds (orders effort slice 14)
+
+- the new keys under `admin.orders.detail.refund` (details lines, Reveal, Hide, Copy, the revealed block, the permission note, Record transfer and its dialog, Switch to wallet refund and its confirm, the completed-by-bank line, toasts) and under `profile.orders.dialog` (`actions.addRefundDetails|changeRefundDetails`, `refundDetails`, `refundForm`) in `fa` and `en`. The spec's sentences are used as written ("Card number added {date}", "IBAN added {date}", "You don't have permission to see refund details.", "The card or account should be in your name. We never ask for your PIN, CVV or expiry date.", "Card number added on {date}", "IBAN added on {date}", Reveal, Copy, Record transfer, Switch to wallet refund); the rest, and all the Persian, are drafted by the implementer.

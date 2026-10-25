@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SMS_TEMPLATE_CONFIG_KEYS } from "../../shared/constants/notification-catalog";
 import { LOCALES } from "../../shared/constants/database-enums";
+import { parseFieldKeys } from "./field-encryption";
 import { effectivePaymentProvider, isSandboxFlag, MERCHANT_ID_PATTERN, parseZarinpalTimeout } from "../payments/config";
 
 // Startup validation of server runtime configuration (ADR-0014). Pure and side-effect free so it can
@@ -24,6 +25,9 @@ export const runtimeConfigSchema = z.object({
   databaseUrl: nonEmpty.regex(/^postgres(ql)?:\/\//, "must be a postgres:// URL"),
   session: z.object({ password: secret }),
   refundDestinationEncryptionKey: base64Key32,
+  // The key version (1 to 255, default 1) and the earlier keys that may only decrypt (`version:base64`, comma-separated).
+  refundDestinationEncryptionKeyVersion: z.union([z.string(), z.number()]).optional(),
+  refundDestinationPreviousKeys: z.string().optional(),
   ipHashSecret: secret,
   s3: z.object({
     endpoint: url,
@@ -53,6 +57,7 @@ export function validateRuntimeConfig(config: unknown): RuntimeConfigIssue[] {
     : parsed.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message }));
 
   const appEnv = (config as { appEnv?: unknown } | null)?.appEnv;
+  issues.push(...validateFieldKeys(config));
   issues.push(...validatePaymentConfig(config, appEnv));
   if (appEnv === "production") {
     // OTP and order SMS are required in production, so the disabled and mock adapters are refused.
@@ -71,6 +76,28 @@ export function validateRuntimeConfig(config: unknown): RuntimeConfigIssue[] {
     }
   }
   return issues;
+}
+
+/** The key version and the previous keys, checked together with the current key; messages name the key only. */
+function validateFieldKeys(config: unknown): RuntimeConfigIssue[] {
+  const value = (config ?? {}) as { refundDestinationEncryptionKey?: unknown; refundDestinationEncryptionKeyVersion?: unknown; refundDestinationPreviousKeys?: unknown };
+  // A missing or malformed current key is already reported by the schema.
+  if (typeof value.refundDestinationEncryptionKey !== "string" || !base64Key32.safeParse(value.refundDestinationEncryptionKey).success) return [];
+  try {
+    parseFieldKeys({
+      key: value.refundDestinationEncryptionKey,
+      ...(typeof value.refundDestinationEncryptionKeyVersion === "string" || typeof value.refundDestinationEncryptionKeyVersion === "number" ? { version: value.refundDestinationEncryptionKeyVersion } : {}),
+      ...(typeof value.refundDestinationPreviousKeys === "string" ? { previousKeys: value.refundDestinationPreviousKeys } : {}),
+    });
+    return [];
+  } catch {
+    const keys = typeof value.refundDestinationPreviousKeys === "string" && value.refundDestinationPreviousKeys.trim() !== "";
+    return [
+      keys
+        ? { path: "refundDestinationPreviousKeys", message: "must be a comma-separated list of version:base64 keys (32 bytes each, versions 1 to 255, none equal to the current version)" }
+        : { path: "refundDestinationEncryptionKeyVersion", message: "must be a whole number from 1 to 255" },
+    ];
+  }
 }
 
 /**

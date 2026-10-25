@@ -101,5 +101,7 @@ export interface OrderDetail {
   dates: { key: StatusDateKey; at: string }[];
   /** The open or latest cancellation request, with how many the order has had. */
   cancellationRequest: { status: "pending" | "approved" | "rejected"; requestedAt: string; rejectionReason: string | null; count: number } | null;
-  flags: { canContinue: boolean; canCancel: boolean; canRequestCancellation: boolean; needsRefundDestination: boolean };
+  /** The refund details the shopper supplied: the kind and when, never the value. */
+  refundDetails: { kind: "card" | "iban"; addedAt: string } | null;
+  flags: { canContinue: boolean; canCancel: boolean; canRequestCancellation: boolean; needsRefundDestination: boolean; canChangeRefundDestination: boolean };
 }

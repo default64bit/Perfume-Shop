@@ -69,6 +69,18 @@ describe("validateRuntimeConfig", () => {
     expect(validateRuntimeConfig(valid({ refundDestinationEncryptionKey: "not base64!!" }))).toHaveLength(1);
   });
 
+  it("checks the key version and the previous keys, naming only the key (R7)", () => {
+    const current = randomBytes(32).toString("base64");
+    const old = randomBytes(32).toString("base64");
+    expect(validateRuntimeConfig(valid({ refundDestinationEncryptionKey: current, refundDestinationEncryptionKeyVersion: "2", refundDestinationPreviousKeys: `1:${old}` }))).toEqual([]);
+    expect(validateRuntimeConfig(valid({ refundDestinationEncryptionKeyVersion: "0" })).map((i) => i.path)).toEqual(["refundDestinationEncryptionKeyVersion"]);
+    expect(validateRuntimeConfig(valid({ refundDestinationEncryptionKeyVersion: "two" })).map((i) => i.path)).toEqual(["refundDestinationEncryptionKeyVersion"]);
+    const issues = validateRuntimeConfig(valid({ refundDestinationEncryptionKey: current, refundDestinationEncryptionKeyVersion: "2", refundDestinationPreviousKeys: `2:${old}` }));
+    expect(issues.map((i) => i.path)).toEqual(["refundDestinationPreviousKeys"]);
+    expect(JSON.stringify(issues)).not.toContain(old);
+    expect(validateRuntimeConfig(valid({ refundDestinationPreviousKeys: "1:short" })).map((i) => i.path)).toEqual(["refundDestinationPreviousKeys"]);
+  });
+
   it("rejects .env.example placeholders only in production", () => {
     const placeholder = {
       session: { password: "replace-with-a-random-secret-at-least-32-characters-long" },
