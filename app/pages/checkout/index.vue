@@ -21,7 +21,7 @@ useHead({ title: () => t("checkout.title"), meta: [{ name: "robots", content: "n
 // An empty cart, a line the availability check says is gone, or a quote the server refuses for the
 // cart's sake all lead back to the cart, which says what to fix.
 const { hasUnpurchasable, check } = useCartRows();
-const backToCart = computed(() => ctx.ready.value && (cart.lines.length === 0 || (!check.pending.value && hasUnpurchasable.value) || quoteApi.failure.value === "cart"));
+const backToCart = computed(() => ctx.ready.value && !ctx.placed.value && (cart.lines.length === 0 || (!check.pending.value && hasUnpurchasable.value) || quoteApi.failure.value === "cart"));
 watch(
   backToCart,
   (leave) => {
@@ -59,7 +59,7 @@ const barTotal = computed(() => (ctx.quote.value ? t("cart.dropdown.price", { pr
       <Skeleton class="rounded-shop-panel h-96 w-full max-lg:hidden" />
     </div>
 
-    <template v-else-if="!backToCart">
+    <template v-else-if="!backToCart && !ctx.placed.value">
       <p v-if="quoteApi.failure.value === 'closed'" role="alert" data-slot="checkout-closed" class="bg-shop-soft border-shop-line rounded-shop-card text-shop-ink mb-6 border p-4 text-sm">{{ t("checkout.errors.closed") }}</p>
       <div v-else-if="quoteApi.failure.value === 'server'" role="alert" data-slot="checkout-error" class="bg-shop-surface border-shop-line rounded-shop-card mb-6 flex flex-col items-start gap-3 border p-5">
         <p class="text-shop-ink text-sm">{{ t("checkout.errors.server") }}</p>

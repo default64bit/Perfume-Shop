@@ -400,7 +400,43 @@
       "server": "We couldn't update your total.",
       "retry": "Retry",
       "tooLarge": "Bank payments are limited to 100,000,000 Toman per order.",
-      "tooSmall": "This order is too small to pay at the bank. Add more items."
+      "tooSmall": "This order is too small to pay at the bank. Add more items.",
+      "openLimit": "You already have 3 orders waiting for payment. Pay or cancel one first.",
+      "rateLimited": "You've placed too many orders in the last hour. Try again a little later.",
+      "bank": "Paying at the bank isn't available yet. Your cart is saved.",
+      "failed": "We couldn't place your order. Nothing was charged. Press again to retry."
+    },
+    "notice": {
+      "totalChanged": "Your total changed to {price} Toman. Check it and press again.",
+      "timedOut": "The price check timed out. Your total is still {price} Toman. Press again.",
+      "walletChanged": "Your wallet balance changed, so the amount to pay at the bank is now {price} Toman. Check it and press again.",
+      "walletCovers": "Your wallet balance changed and now covers the whole total. Check it and press again."
+    },
+    "result": {
+      "title": "Order placed",
+      "tag": "Order {number}",
+      "paidInFull": "Paid in full from your wallet.",
+      "paidMixed": "Paid {wallet} Toman from your wallet and {bank} Toman at the bank.",
+      "items": "Items · {total}",
+      "itemLine": "{name}, {ml} ml × {count}",
+      "viewOrder": "View order",
+      "continueShopping": "Continue shopping",
+      "announce": "Order placed",
+      "pending": {
+        "title": "Checking your payment...",
+        "body": "We're waiting for the bank. Refresh to see the latest."
+      },
+      "refresh": "Refresh",
+      "ended": {
+        "title": "This order is no longer payable",
+        "body": "Any charge is returned automatically."
+      },
+      "loadFailed": "We couldn't load this order.",
+      "retry": "Retry",
+      "notFound": {
+        "title": "Order not found",
+        "body": "This order doesn't exist or isn't yours."
+      }
     }
   },
   "footer": {

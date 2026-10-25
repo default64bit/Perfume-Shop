@@ -22,3 +22,7 @@ export const TOPUP_CREATIONS_PER_HOUR = 10;
  * default, unapproved).
  */
 export const VERIFICATION_GRACE_SECONDS = 120;
+/** A shopper may have at most this many `pending_payment` orders at once (orders spec "Open-order limits"). */
+export const CHECKOUT_OPEN_ORDER_LIMIT = 3;
+/** A shopper may create at most this many orders per rolling hour (orders spec "Open-order limits"). */
+export const CHECKOUT_ORDERS_PER_HOUR = 10;

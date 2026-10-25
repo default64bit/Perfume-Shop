@@ -32,6 +32,8 @@ export function useShopRoutes() {
     },
     cart: () => localePath("/cart"),
     checkout: () => localePath("/checkout"),
+    checkoutResult: (orderId: string) => localePath(`/checkout/result/${orderId}`),
+    order: (orderId: string) => localePath(`/profile/orders/${orderId}`),
     profile: () => localePath("/profile"),
     addresses: () => localePath("/profile/addresses"),
     orders: () => localePath("/profile/orders"),

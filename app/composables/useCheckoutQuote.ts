@@ -57,8 +57,9 @@ export function useCheckoutQuote(form: CheckoutFormState, enabled: Ref<boolean>)
   watch(enabled, (on) => on && commit(), { flush: "sync" });
   onBeforeUnmount(() => clearTimeout(timer));
 
+  const queryKey = computed(() => [...CHECKOUT_QUOTE_KEY, keyOf(committed.value)] as const);
   const query = useQuery({
-    queryKey: computed(() => [...CHECKOUT_QUOTE_KEY, keyOf(committed.value)] as const),
+    queryKey,
     queryFn: () => $fetch<CheckoutQuote>("/api/v1/me/checkout/quote", { method: "POST", body: committed.value, headers: { accept: "application/json" } }),
     enabled,
     staleTime: 0,
@@ -95,6 +96,10 @@ export function useCheckoutQuote(form: CheckoutFormState, enabled: Ref<boolean>)
 
   return {
     quote: computed(() => query.data.value ?? null),
+    /** The request the numbers on screen were asked for (what an order is placed from). */
+    payload: computed(() => committed.value),
+    /** Swaps in a fresh quote the server sent with a refused submit (it was computed from this very request). */
+    setQuote: (fresh: CheckoutQuote) => queryClient.setQueryData<CheckoutQuote>([...queryKey.value], fresh),
     /** The numbers on screen belong to an earlier input (or the next answer is still due). */
     stale: computed(() => debouncing.value || query.isPlaceholderData.value),
     /** Nothing to show yet: the first answer is still on its way. */

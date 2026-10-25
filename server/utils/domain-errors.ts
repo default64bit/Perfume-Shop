@@ -125,3 +125,6 @@ export const addressNotFound = () => new DomainError(422, "Unprocessable Entity"
 export const giftWrapUnavailable = () => new DomainError(422, "Unprocessable Entity", "gift_wrap_unavailable");
 export const gatewayAmountTooLarge = () => new DomainError(422, "Unprocessable Entity", "gateway_amount_too_large");
 export const orderAmountTooSmall = () => new DomainError(422, "Unprocessable Entity", "order_amount_too_small");
+/** This slice settles only orders the wallet pays in full; paying at the bank arrives with the gateway slice. */
+export const bankPaymentUnavailable = () => new DomainError(503, "Service Unavailable", "bank_payment_unavailable");
+export const quoteNotFound = () => new DomainError(404, "Not Found", "quote_not_found");

@@ -25,6 +25,12 @@ const amount = (toman: number) => formatToman(toman, lang.value);
 const price = (toman: number) => t("cart.dropdown.price", { price: amount(toman) });
 const digits = (n: number) => toLocaleDigits(String(n), lang.value);
 const quote = ctx.quote;
+const notice = computed(() => {
+  const value = ctx.notice.value;
+  if (!value) return null;
+  if (value.kind === "walletCovers") return t("checkout.notice.walletCovers");
+  return t(`checkout.notice.${value.kind}`, { price: amount(value.kind === "walletChanged" ? value.gatewayToman : value.totalToman) });
+});
 const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
 
 const lines = computed(() =>
@@ -81,6 +87,10 @@ const onKeydown = (event: KeyboardEvent) => {
   >
     <h2 id="checkout-summary-title" class="text-shop-ink text-lg font-semibold">{{ t("checkout.summary.title") }}</h2>
     <p data-slot="checkout-live" role="status" aria-live="polite" class="sr-only">{{ ctx.announcement.value }}</p>
+
+    <!-- After a refused press: the fresh numbers are already on screen; this says why, and nothing is resent. -->
+    <p v-if="notice" data-slot="checkout-notice" :data-kind="ctx.notice.value?.kind" role="status" class="bg-shop-soft rounded-shop-card text-shop-ink p-4 text-sm">{{ notice }}</p>
+    <p v-if="ctx.submitError.value" data-slot="checkout-submit-error" role="alert" class="text-shop-destructive text-sm">{{ t(`checkout.errors.${ctx.submitError.value}`) }}</p>
 
     <div v-if="changed.length" data-slot="checkout-price-changed" role="status" class="bg-shop-soft rounded-shop-card flex flex-col gap-1 p-4 text-sm">
       <p class="text-shop-ink font-medium">{{ t("checkout.summary.pricesChanged") }}</p>

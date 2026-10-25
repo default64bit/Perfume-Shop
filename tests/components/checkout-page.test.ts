@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { focusManager } from "@tanstack/vue-query";
 import { flushPromises } from "@vue/test-utils";
 import { mockNuxtImport, mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
-import { createError, getQuery, readBody } from "h3";
+import { createError, getQuery, readBody, setResponseStatus } from "h3";
 import App from "~/app.vue";
 import { useCartStore } from "~/stores/cart";
 import type { CheckoutQuote, CheckoutQuoteRequest } from "~~/shared/schemas/checkout-quote";
@@ -51,12 +51,18 @@ interface Server {
   codes: Record<string, { percentage: number; error?: { code: string; minSubtotalToman?: number } }>;
   failure: { status: number; code: string; current?: unknown } | null;
   failOnce: { status: number; code: string } | null;
+  /** What `POST /api/v1/me/orders` answers: a refusal, or the order when null. */
+  orderFailure: { status: number; code: string; current?: unknown } | null;
+  orderDelayMs: number;
   addresses: AddressResponse[];
   account: { givenName: string | null; familyName: string | null; phone: string };
   loggedIn: boolean;
 }
 let server: Server;
 let requests: CheckoutQuoteRequest[];
+let orderRequests: (CheckoutQuoteRequest & { token: string })[];
+let duringOrder: (() => void) | null;
+const ORDER_ID = "0190a000-0000-7000-8000-0000000000dd";
 let tokenCounter: number;
 
 const fresh = (): Server => ({
@@ -68,6 +74,8 @@ const fresh = (): Server => ({
   codes: { HOUSE10: { percentage: 10 }, USEDUP: { percentage: 10, error: { code: "discount_used_up" } }, BIG: { percentage: 10, error: { code: "discount_below_minimum", minSubtotalToman: 9_000_000 } } },
   failure: null,
   failOnce: null,
+  orderFailure: null,
+  orderDelayMs: 0,
   addresses: [address(A1, { isDefault: true, label: "Home" }), address(A2, { city: "Karaj" })],
   account: { givenName: "Sara", familyName: "Rad", phone: "+989121234567" },
   loggedIn: true,
@@ -135,6 +143,18 @@ registerEndpoint("/api/v1/me/checkout/quote", {
   },
 });
 
+registerEndpoint("/api/v1/me/orders", {
+  method: "POST",
+  handler: async (event) => {
+    orderRequests.push((await readBody(event)) as CheckoutQuoteRequest & { token: string });
+    duringOrder?.();
+    if (server.orderDelayMs) await new Promise((resolve) => setTimeout(resolve, server.orderDelayMs));
+    if (server.orderFailure) throw createError({ statusCode: server.orderFailure.status, statusMessage: "x", data: { code: server.orderFailure.code, ...(server.orderFailure.current ? { current: server.orderFailure.current } : {}) } });
+    setResponseStatus(event, 201);
+    return { orderId: ORDER_ID, orderNumber: 100001, status: "paid" };
+  },
+});
+
 // --- helpers ---------------------------------------------------------------------------------------
 let reducedMotion = false;
 function setDesktop(matches: boolean) {
@@ -178,6 +198,8 @@ describe("checkout page", () => {
     useNuxtApp().$queryClient.clear();
     server = fresh();
     requests = [];
+    orderRequests = [];
+    duringOrder = null;
     tokenCounter = 0;
     navigateToMock.mockReset();
     reducedMotion = false;
@@ -467,6 +489,147 @@ describe("checkout page", () => {
     it("Apply is unavailable for a blank code", async () => {
       await openCheckout();
       expect($("[data-slot='checkout-discount-apply']")!.hasAttribute("disabled")).toBe(true);
+    });
+  });
+
+  describe("placing the order", () => {
+    const press = async () => {
+      $("[data-slot='checkout-summary'] [data-slot='checkout-submit']")!.click();
+      await settle(60);
+    };
+    const withWallet = () => {
+      server.available = 5_000_000;
+    };
+
+    it("sends the quote's token with the inputs it was asked for, and no price or total", async () => {
+      withWallet();
+      await openCheckout();
+      const quoted = last();
+      await press();
+      expect(orderRequests).toHaveLength(1);
+      expect(orderRequests[0]).toEqual({ ...quoted, token: "token-1" });
+      expect(Object.keys(orderRequests[0]!)).not.toContain("payableTotalToman");
+    });
+
+    it("on success removes exactly the ordered lines, leaves later ones, and goes to the result page", async () => {
+      withWallet();
+      await openCheckout([line(P1, 50, 2, 400_000), line(P2, 30, 1, 150_000)]);
+      const lateLine = line("0190a000-0000-7000-8000-0000000000a3", 10, 1, 90_000);
+      duringOrder = () => {
+        useCartStore().lines.push(lateLine);
+      };
+      await press();
+      expect(useCartStore().lines.map((l) => l.perfumeId)).toEqual([lateLine.perfumeId]);
+      expect(navigateToMock).toHaveBeenCalledWith(`/en/checkout/result/${ORDER_ID}`);
+    });
+
+    it("shows a busy button and ignores a second press while the order is being placed", async () => {
+      withWallet();
+      server.orderDelayMs = 150;
+      await openCheckout();
+      const button = $("[data-slot='checkout-summary'] [data-slot='checkout-submit']")!;
+      button.click();
+      await settle(20);
+      expect(button.getAttribute("aria-busy")).toBe("true");
+      expect(button.hasAttribute("disabled")).toBe(true);
+      button.click();
+      await settle(300);
+      expect(orderRequests).toHaveLength(1);
+    });
+
+    it("does not call the server while a field still needs fixing", async () => {
+      withWallet();
+      server.account = { givenName: null, familyName: null, phone: "+989121234567" };
+      await openCheckout();
+      await press();
+      expect(orderRequests).toHaveLength(0);
+      expect(document.activeElement?.id).toBe("checkout-given-name");
+    });
+
+    describe("a refused press (C5, C6)", () => {
+      const fresh = (overrides: Partial<CheckoutQuote> = {}): CheckoutQuote => ({ ...fakeQuote(requests.length ? last() : ({} as CheckoutQuoteRequest)), ...overrides });
+
+      it("swaps in the fresh numbers with 'Your total changed', changes nothing in the cart and never resubmits", async () => {
+        withWallet();
+        await openCheckout([line(P1, 50, 2, 400_000)]);
+        server.prices[`${P1}:50`] = 450_000;
+        const freshQuote = fresh();
+        server.orderFailure = { status: 409, code: "quote_stale", current: freshQuote };
+        await press();
+        expect(text("[data-slot='checkout-notice']")).toBe("Your total changed to 950,000 Toman. Check it and press again.");
+        expect(value("[data-slot='checkout-total']")).toBe("950000");
+        expect(text("[data-slot='checkout-submit']")).toBe("Place order");
+        expect(useCartStore().lines).toHaveLength(1);
+        expect(navigateToMock).not.toHaveBeenCalled();
+        await settle(300);
+        expect(orderRequests).toHaveLength(1);
+        // The fresh token is the one the next press uses.
+        server.orderFailure = null;
+        await press();
+        expect(orderRequests).toHaveLength(2);
+        expect(orderRequests[1]!.token).toBe(freshQuote.token);
+        expect(navigateToMock).toHaveBeenCalled();
+      });
+
+      it("says the price check timed out, with the unchanged total, for an expired token", async () => {
+        withWallet();
+        await openCheckout();
+        server.orderFailure = { status: 409, code: "quote_expired", current: fresh() };
+        await press();
+        expect(text("[data-slot='checkout-notice']")).toBe("The price check timed out. Your total is still 850,000 Toman. Press again.");
+        expect(value("[data-slot='checkout-total']")).toBe("850000");
+      });
+
+      it("says the wallet balance changed, with the new bank amount, when only the split moved", async () => {
+        server.available = 850_000;
+        await openCheckout();
+        server.available = 500_000;
+        server.orderFailure = { status: 409, code: "quote_stale", current: fresh() };
+        await press();
+        expect(text("[data-slot='checkout-notice']")).toBe("Your wallet balance changed, so the amount to pay at the bank is now 350,000 Toman. Check it and press again.");
+        expect(value("[data-slot='checkout-bank']")).toBe("350000");
+        expect(text("[data-slot='checkout-wallet']")).toBe("−500,000");
+        expect(text("[data-slot='checkout-submit']")).toBe("Continue to payment");
+      });
+
+      it("clears the notice when the shopper changes an input", async () => {
+        withWallet();
+        await openCheckout();
+        server.orderFailure = { status: 409, code: "quote_expired", current: fresh() };
+        await press();
+        expect($("[data-slot='checkout-notice']")).not.toBeNull();
+        await type("#checkout-given-name", "Sam");
+        await settle(450);
+        expect($("[data-slot='checkout-notice']")).toBeNull();
+      });
+    });
+
+    describe("other refusals leave the cart unchanged", () => {
+      it.each([
+        [409, "order_open_limit", "You already have 3 orders waiting for payment. Pay or cancel one first."],
+        [429, "order_rate_limited", "You've placed too many orders in the last hour. Try again a little later."],
+        [503, "bank_payment_unavailable", "Paying at the bank isn't available yet. Your cart is saved."],
+        [500, "internal_error", "We couldn't place your order. Nothing was charged. Press again to retry."],
+      ])("%s %s shows its message", async (status, code, message) => {
+        withWallet();
+        await openCheckout();
+        server.orderFailure = { status, code };
+        await press();
+        expect(text("[data-slot='checkout-submit-error']")).toBe(message);
+        expect(useCartStore().lines).toHaveLength(1);
+        expect(navigateToMock).not.toHaveBeenCalled();
+        // The button works again.
+        expect($("[data-slot='checkout-summary'] [data-slot='checkout-submit']")!.hasAttribute("disabled")).toBe(false);
+      });
+
+      it("sends the shopper to the cart when the order names an unpurchasable line", async () => {
+        withWallet();
+        await openCheckout();
+        server.orderFailure = { status: 409, code: "cart_line_unavailable", current: { lines: [] } };
+        await press();
+        expect(navigateToMock).toHaveBeenCalledWith("/en/cart", { replace: true });
+        expect(useCartStore().lines).toHaveLength(1);
+      });
     });
   });
 

@@ -1,0 +1,34 @@
+<script setup lang="ts">
+import { Skeleton } from "@/components/ui/skeleton";
+
+// The result page (`/checkout/result/{orderId}`; checkout spec): a private, uncached page that reads the
+// order's payment outcome once and shows it on a centred status card. Wallet-only orders land here after
+// Place order. There is no polling; a waiting order has Refresh.
+const { t } = useI18n();
+const route = useRoute();
+const routes = useShopRoutes();
+const orderId = computed(() => String(route.params.orderId ?? ""));
+const result = usePaymentOutcome(orderId);
+useHead({ title: () => t("checkout.result.title"), meta: [{ name: "robots", content: "noindex" }] });
+
+const outcome = computed(() => {
+  const value = result.outcome.value;
+  return value ? { ...value, orderId: orderId.value } : null;
+});
+</script>
+
+<template>
+  <div data-page="checkout-result" class="px-shop-page mx-auto max-w-[calc(1312px+2*var(--spacing-shop-page))] py-10 lg:py-16">
+    <template v-if="result.isPending.value">
+      <p class="sr-only" role="status">{{ t("checkout.loading") }}</p>
+      <Skeleton data-slot="result-loading" class="rounded-shop-panel mx-auto h-96 w-full max-w-md" />
+    </template>
+    <CheckoutStatusCard v-else-if="outcome" :outcome="outcome" :refreshing="result.refreshing.value" @refresh="result.refresh()" />
+    <section v-else-if="result.notFound.value" data-slot="result-not-found" class="bg-shop-surface border-shop-line rounded-shop-panel shadow-shop-md mx-auto flex w-full max-w-md flex-col items-center gap-4 border p-8 text-center">
+      <h1 class="text-shop-ink text-2xl font-semibold">{{ t("checkout.result.notFound.title") }}</h1>
+      <p class="text-shop-muted text-sm">{{ t("checkout.result.notFound.body") }}</p>
+      <NuxtLink :to="routes.shop()" class="rounded-shop-pill bg-shop-inverse text-shop-inverse-ink focus-visible:ring-shop-ring ring-offset-shop-bg inline-flex h-10.25 items-center justify-center px-5 text-sm font-medium outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2">{{ t("checkout.result.continueShopping") }}</NuxtLink>
+    </section>
+    <InlineRetry v-else :message="t('checkout.result.loadFailed')" class="mx-auto max-w-md" @retry="result.refresh()" />
+  </div>
+</template>

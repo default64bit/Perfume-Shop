@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { Executor } from "../database/types";
 import { users } from "../database/schema";
 
@@ -77,4 +77,12 @@ export async function updateNames(db: Executor, id: string, names: { givenName: 
     .where(eq(users.id, id))
     .returning({ givenName: users.givenName, familyName: users.familyName, phoneE164: users.phoneE164 });
   return row ?? null;
+}
+
+/** Saves the names to an account that has none yet; an account that already has names is left alone. */
+export async function fillNamesIfMissing(db: Executor, id: string, names: { givenName: string; familyName: string }) {
+  await db
+    .update(users)
+    .set(names)
+    .where(and(eq(users.id, id), isNull(users.givenName), isNull(users.familyName)));
 }

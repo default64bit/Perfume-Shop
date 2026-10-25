@@ -15,8 +15,8 @@ export interface DiscountCodeRow {
 }
 
 /** The code with this text, trimmed and case-insensitive (the stored value is unique under that rule). */
-export async function findDiscountByCode(db: Executor, code: string): Promise<DiscountCodeRow | null> {
-  const [row] = await db
+export async function findDiscountByCode(db: Executor, code: string, lock = false): Promise<DiscountCodeRow | null> {
+  const query = db
     .select({
       id: discountCodes.id,
       code: discountCodes.code,
@@ -31,6 +31,7 @@ export async function findDiscountByCode(db: Executor, code: string): Promise<Di
     .from(discountCodes)
     .where(sql`lower(${discountCodes.code}) = lower(${code})`)
     .limit(1);
+  const [row] = await (lock ? query.for("update") : query);
   return row ?? null;
 }
 

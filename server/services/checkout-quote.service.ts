@@ -1,4 +1,4 @@
-import type { Db } from "../database/types";
+import type { Db, Executor } from "../database/types";
 import { personNameSchema } from "../../shared/schemas/account";
 import {
   DISCOUNT_CODE_MAX,
@@ -17,6 +17,7 @@ import * as cartCheck from "../repositories/catalog-cart-check.repository";
 import * as quotes from "../repositories/checkout-quote.repository";
 import * as settingsRepository from "../repositories/checkout-settings.repository";
 import * as usersRepository from "../repositories/users.repository";
+import * as ledger from "../repositories/wallet-ledger.repository";
 import * as wallet from "../repositories/wallet.repository";
 import {
   addressNotFound,
@@ -43,12 +44,12 @@ type DiscountOutcome = { discount: NonNullable<CheckoutQuote["discount"]> & { id
  * the quote priced without it and creates no reservation. Order of checks: unknown or disabled, not
  * started, ended, below the minimum, already used by this shopper, used up.
  */
-async function evaluateDiscount(db: Db, userId: string, raw: string | null | undefined, merchandiseToman: number, now: Date): Promise<DiscountOutcome> {
+async function evaluateDiscount(db: Executor, userId: string, raw: string | null | undefined, merchandiseToman: number, now: Date, lock: boolean): Promise<DiscountOutcome> {
   const code = (raw ?? "").trim();
   if (code === "") return { discount: null, error: null };
   const fail = (failure: DiscountErrorCode, minSubtotalToman?: number): DiscountOutcome => ({ discount: null, error: { code: failure, ...(minSubtotalToman !== undefined ? { minSubtotalToman } : {}) } });
   if ([...code].length > DISCOUNT_CODE_MAX) return fail("discount_invalid");
-  const row = await quotes.findDiscountByCode(db, code);
+  const row = await quotes.findDiscountByCode(db, code, lock);
   if (!row || !row.enabled) return fail("discount_invalid");
   if (now < row.startsAt) return fail("discount_not_started");
   if (now >= row.endsAt) return fail("discount_ended");
@@ -58,21 +59,48 @@ async function evaluateDiscount(db: Db, userId: string, raw: string | null | und
   return { discount: { id: row.id, code: row.code, percentage: row.percentage, amountToman: discountAmount(merchandiseToman, row.percentage) }, error: null };
 }
 
+/** The cleaned name when it is valid, else the text as typed (the quote then carries the field error). */
+function cleanName(value: string): string {
+  const parsed = personNameSchema.safeParse(value);
+  return parsed.success ? parsed.data : value.trim();
+}
+
 function nameError(value: string): string | null {
   const parsed = personNameSchema.safeParse(value);
   return parsed.success ? null : (parsed.error.issues[0]?.message ?? "invalid");
 }
 
-/**
- * The live checkout quote (checkout spec "The live quote is the confirmation"): lines priced from
- * current prices, the code evaluated, delivery and gift wrap applied, the wallet and bank split worked
- * out from the spendable balance, and a five-minute single-use token bound to every effective input.
- * Field problems and a rejected code come back inside the quote; only unpurchasable lines, closed
- * checkout, a foreign address or the gateway limits reject it. Nothing the client sent prices anything.
- */
-export async function quoteCheckout({ db, userId, now = () => new Date(), newToken = newQuoteToken }: QuoteDeps, input: CheckoutQuoteRequest): Promise<CheckoutQuote> {
-  const issuedAt = now();
+export interface EvaluateContext {
+  db: Executor;
+  userId: string;
+  now: Date;
+  /** Order creation: read the wallet and the discount code under their row locks so the answer stays true until commit. */
+  lock?: boolean;
+}
 
+export interface Evaluation {
+  /** The quote as priced; `token` and `expiresAt` are null here. */
+  quote: CheckoutQuote;
+  /** Null while `quote.fieldErrors` is not empty. */
+  fingerprint: string | null;
+  settingsRevision: number;
+  pricedLines: QuoteLine[];
+  address: addresses.AddressRow | null;
+  discount: { id: string; code: string; percentage: number; amountToman: number } | null;
+  purchaser: { givenName: string; familyName: string; phone: string | null; telephone: string | null };
+  /** The names and phone the order is delivered to: the Recipient card's, else the purchaser's names and the address's phone. */
+  recipient: { givenName: string; familyName: string; phone: string } | null;
+  locale: "fa" | "en";
+}
+
+/**
+ * Prices a checkout request from authoritative data (checkout spec "The live quote is the confirmation"):
+ * lines priced from current prices, the code evaluated, delivery and gift wrap applied, the wallet and bank
+ * split worked out from the spendable balance, and a fingerprint of every effective input. Field problems
+ * and a rejected code stay inside the quote; only unpurchasable lines, closed checkout, a foreign address or
+ * the gateway limits reject it. Nothing the client sent prices anything.
+ */
+export async function evaluateCheckout({ db, userId, now: issuedAt, lock = false }: EvaluateContext, input: CheckoutQuoteRequest): Promise<Evaluation> {
   // The cart's own rules.
   const keys = input.lines.map((line) => `${line.perfumeId}:${line.sizeMl}`);
   if (input.lines.length === 0 || input.lines.length > QUOTE_MAX_LINES || new Set(keys).size !== keys.length || input.lines.some((line) => line.quantity < 1 || line.quantity > 5 || line.sizeMl < 1)) throw cartInvalid();
@@ -139,12 +167,13 @@ export async function quoteCheckout({ db, userId, now = () => new Date(), newTok
     fail("recipient.familyName", nameError(input.recipient.familyName));
     fail("recipient.phone", input.recipient.phone.trim() === "" ? "required" : phone ? null : "invalid_phone");
     if (Object.keys(fieldErrors).every((key) => !key.startsWith("recipient."))) {
-      recipient = { givenName: personNameSchema.parse(input.recipient.givenName), familyName: personNameSchema.parse(input.recipient.familyName), phone: phone! };
+      recipient = { givenName: cleanName(input.recipient.givenName), familyName: cleanName(input.recipient.familyName), phone: phone! };
     }
   }
 
-  const discount = await evaluateDiscount(db, userId, input.discountCode, merchandiseToman, issuedAt);
-  const counters = await wallet.findCounters(db, userId);
+  // Wallet first, then the code: the order every placement locks them in.
+  const counters = lock ? await ledger.lockWallet(db, userId) : await wallet.findCounters(db, userId);
+  const discount = await evaluateDiscount(db, userId, input.discountCode, merchandiseToman, issuedAt, lock);
   const availableToman = (counters?.postedBalanceToman ?? 0) - (counters?.heldTotalToman ?? 0);
   const discountToman = discount.discount?.amountToman ?? 0;
   const priced = priceOrder({
@@ -171,16 +200,23 @@ export async function quoteCheckout({ db, userId, now = () => new Date(), newTok
     expiresAt: null,
     fieldErrors,
   };
-  if (Object.keys(fieldErrors).length > 0) return quote;
+  const purchaserNames = { givenName: cleanName(input.givenName), familyName: cleanName(input.familyName) };
+  const hasErrors = Object.keys(fieldErrors).length > 0;
+  const effectiveRecipient = hasErrors || !address ? recipient : (recipient ?? { ...purchaserNames, phone: address.recipientPhone });
+  const discountInfo = discount.discount ? { id: discount.discount.id, code: discount.discount.code, percentage: discount.discount.percentage, amountToman: discount.discount.amountToman } : null;
+  const base = { quote, settingsRevision: settings.revision, pricedLines, address, discount: discountInfo, locale: input.locale };
+  if (hasErrors) {
+    return { ...base, fingerprint: null, purchaser: { ...purchaserNames, phone: null, telephone }, recipient: effectiveRecipient };
+  }
 
   // Bound to every effective input: a change to any of them makes the token stale (orders spec).
-  const phone = await usersRepository.findPhoneById(db, userId);
+  const phone = (await usersRepository.findPhoneById(db, userId))?.phoneE164;
   const fingerprint = fingerprintOf({
     userId,
-    purchaser: { givenName: personNameSchema.parse(input.givenName), familyName: personNameSchema.parse(input.familyName), phone: phone ?? null, telephone },
+    purchaser: { ...purchaserNames, phone: phone ?? null, telephone },
     lines: [...pricedLines].sort((a, b) => (`${a.perfumeId}:${a.sizeMl}` < `${b.perfumeId}:${b.sizeMl}` ? -1 : 1)).map((line) => [line.perfumeId, line.sizeMl, line.quantity, line.unitPriceToman]),
     address: { id: address!.id, province: address!.province, city: address!.city, postalCode: address!.postalCode, addressText: address!.addressText, phone: address!.recipientPhone },
-    recipient: recipient ?? { givenName: personNameSchema.parse(input.givenName), familyName: personNameSchema.parse(input.familyName), phone: address!.recipientPhone },
+    recipient: effectiveRecipient,
     discount: discount.discount ? { id: discount.discount.id, percentage: discount.discount.percentage, amountToman: discount.discount.amountToman } : null,
     giftWrap: input.giftWrap ? settings.giftWrapFeeToman : null,
     delivery: { chargeToman: priced.deliveryChargeToman },
@@ -188,9 +224,20 @@ export async function quoteCheckout({ db, userId, now = () => new Date(), newTok
     locale: input.locale,
     totals: { payable: priced.payableTotalToman, wallet: priced.walletContributionToman, gateway: priced.gatewayAmountToman },
   });
+  return { ...base, fingerprint, purchaser: { ...purchaserNames, phone: phone ?? null, telephone }, recipient: effectiveRecipient };
+}
+
+/**
+ * The live checkout quote: the evaluation above plus a five-minute single-use token, stored as a hash,
+ * bound to the evaluation's fingerprint. A quote with field errors carries no token.
+ */
+export async function quoteCheckout({ db, userId, now = () => new Date(), newToken = newQuoteToken }: QuoteDeps, input: CheckoutQuoteRequest): Promise<CheckoutQuote> {
+  const issuedAt = now();
+  const evaluation = await evaluateCheckout({ db, userId, now: issuedAt }, input);
+  if (evaluation.fingerprint === null) return evaluation.quote;
   const token = newToken();
   const expiresAt = new Date(issuedAt.getTime() + QUOTE_TTL_MS);
   await quotes.pruneExpiredQuotes(db, userId, new Date(issuedAt.getTime() - 60 * 60 * 1000));
-  await quotes.insertQuote(db, { userId, tokenHash: hashQuoteToken(token), fingerprint, totalToman: priced.payableTotalToman, settingsRevision: settings.revision, locale: input.locale, expiresAt });
-  return { ...quote, token, expiresAt: expiresAt.toISOString() };
+  await quotes.insertQuote(db, { userId, tokenHash: hashQuoteToken(token), fingerprint: evaluation.fingerprint, totalToman: evaluation.quote.payableTotalToman, settingsRevision: evaluation.settingsRevision, locale: input.locale, expiresAt });
+  return { ...evaluation.quote, token, expiresAt: expiresAt.toISOString() };
 }

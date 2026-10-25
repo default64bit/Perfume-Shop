@@ -77,3 +77,7 @@ key from this list when it is approved.
 ## Checkout page and live quote (orders effort slice 5)
 
 - every key under `checkout` in `fa` and `en` (the cards, summary, discount field and its six rejection reasons, price-changed list, split block, notices and errors). The Persian is drafted by the implementer. Inferred: the gateway-limit and "too small" sentences (`checkout.errors.tooLarge` is the spec's; `tooSmall` is new), the free-delivery hints, "Packaging only. No message is included.", the 350 ms quote debounce, and the discount motion durations in `shared/utils/checkout-motion.ts`.
+
+## Wallet-only order and the result card (orders effort slice 6)
+
+- every new key under `checkout.notice` (the three spec sentences plus "wallet now covers the whole total"), `checkout.errors.openLimit|rateLimited|bank|failed` (only `openLimit` is the spec's) and `checkout.result` (title, tag, how it was paid, "Items · total", item line, View order, Continue shopping, the waiting and ended cards, not-found and load errors) in `fa` and `en`. The Persian is drafted by the implementer.

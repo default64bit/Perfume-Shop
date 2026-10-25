@@ -21,7 +21,11 @@ const body = (): CheckoutQuoteRequest => ({
 const quote = { payableTotalToman: 1000, token: null } as unknown as CheckoutQuote;
 
 function setup(resolved: ResolvedSession | null = session()) {
-  const api = { quote: vi.fn(async (_userId: string, _input: CheckoutQuoteRequest) => quote) };
+  const api = {
+    quote: vi.fn(async (_userId: string, _input: CheckoutQuoteRequest) => quote),
+    placeOrder: vi.fn(),
+    paymentOutcome: vi.fn(),
+  };
   const handlers = createCheckoutHandlers({ resolveSession: async () => resolved, checkout: api });
   const app = createApp({ onError: async (error, event) => void (await apiErrorHandler(error, event)) });
   const router = createRouter();

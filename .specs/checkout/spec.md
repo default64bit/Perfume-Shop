@@ -78,7 +78,7 @@ The page MUST keep one live quote, refreshed with `POST /api/v1/me/checkout/quot
 
 ### Requirement: Order creation
 
-`POST /api/v1/me/orders` MUST, in **one transaction**: validate the token (owner, not expired, unused) and recompute everything (a difference answers `409 quote_stale` with a fresh quote); insert the order, its lines and state history `→ pending_payment`; mark the quote used; save the purchaser names to the account if it has none; and reserve the discount (lock the code row, check the global and per-user limits, increment `used_count`).
+`POST /api/v1/me/orders` takes the quote's inputs again plus its `token` (never a price or a total) and MUST, in **one transaction**: validate the token (owner, not expired, unused) and recompute everything (a difference answers `409 quote_stale` with a fresh quote); insert the order, its lines and state history `→ pending_payment`; mark the quote used; save the purchaser names to the account if it has none; and reserve the discount (lock the code row, check the global and per-user limits, increment `used_count`).
 
 - **Gateway path:** hold the wallet contribution under the wallet row lock and create the payment intent with deadline `created + 15 min`.
 - **Wallet-only path:** debit the wallet, consume the redemption, move the order to `paid` and write the paid notification rows; no visible reservation or intent.
@@ -117,7 +117,7 @@ The result page is private and uncached; it reads `GET /api/v1/me/orders/{id}/pa
 | `replaced` | "This payment link was replaced. Any charge is returned automatically." | View order |
 | `ended` | "This order is no longer payable. Any charge is returned automatically." | Continue shopping, View order |
 
-`GET /api/v1/me/orders/{id}/payment-outcome` (owner only, others `404`, `private, no-store`) returns `{ outcome, orderNumber, deadlineAt, canContinue, canCancel }`; it never calls the provider or changes attempt statuses.
+`GET /api/v1/me/orders/{id}/payment-outcome` (owner only, others `404`, `private, no-store`) returns `{ outcome, orderNumber, deadlineAt, canContinue, canCancel, payableTotalToman, walletToman, items }` (the last three feed the "Items · {total}" disclosure and the line saying how the order was paid; `items` are the order's snapshot lines with both names); it never calls the provider or changes attempt statuses.
 
 ### Requirement: Continue payment and cancel
 

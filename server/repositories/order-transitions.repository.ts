@@ -44,7 +44,8 @@ export async function writeOrderState(tx: Executor, orderId: string, state: Orde
 
 export interface NewStateHistory {
   orderId: string;
-  fromState: OrderState;
+  /** Null for the first row of an order (creation). */
+  fromState: OrderState | null;
   toState: OrderState;
   actorType: "user" | "admin" | "system";
   actorUserId: string | null;

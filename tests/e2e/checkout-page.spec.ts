@@ -4,7 +4,7 @@ import pg from "pg";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/test";
 import { gotoHydrated } from "./support/page";
-import { removeTestAccount, seedAddresses, signInThroughApi } from "./support/profile-session";
+import { removeTestAccount, removeWalletData, seedAddresses, signInThroughApi } from "./support/profile-session";
 import { SHOP_MEDIA_ORIGIN, seedShopData, type ShopSeed } from "./support/shop-seed";
 
 // The checkout page and its live quote through the real server (checkout spec "Checkout page", "The
@@ -50,10 +50,12 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(async () => {
   await pool?.query("UPDATE shop_settings SET delivery_fee_toman = $1, free_delivery_threshold_toman = $2, gift_wrap_fee_toman = $3 WHERE id = 1", [original?.delivery_fee_toman ?? null, original?.free_delivery_threshold_toman ?? null, original?.gift_wrap_fee_toman ?? null]);
   await pool?.query("DELETE FROM checkout_quotes WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [SHOPPER_PHONE]);
+  await clearOrders();
   await pool?.query("DELETE FROM discount_codes WHERE code = $1", [CODE]);
   await pool?.end();
-  await seed?.cleanup();
+  // The account's orders reference the seeded perfumes, so they go first.
   await removeTestAccount(SHOPPER_PHONE);
+  await seed?.cleanup();
 });
 /** The shopper's spendable balance (no holds); every test starts from an empty wallet. */
 const setWallet = (posted: number) =>
@@ -61,6 +63,20 @@ const setWallet = (posted: number) =>
     "INSERT INTO wallet_accounts (user_id, posted_balance_toman) SELECT id, $2 FROM users WHERE phone_e164 = $1 ON CONFLICT (user_id) DO UPDATE SET posted_balance_toman = excluded.posted_balance_toman",
     [SHOPPER_PHONE, posted],
   );
+/**
+ * Removes the orders the shopper placed and everything that points at them (notification rows, the
+ * redemption, the wallet), so each test counts only its own.
+ */
+async function clearOrders() {
+  const orderIds = ((await pool.query("SELECT id FROM orders WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [SHOPPER_PHONE])).rows).map((row) => row.id as string);
+  if (orderIds.length === 0) return;
+  await pool.query("DELETE FROM notification_outbox WHERE source_entity_id = ANY($1)", [orderIds]);
+  await pool.query("DELETE FROM notifications WHERE source_entity_id = ANY($1)", [orderIds]);
+  await pool.query("DELETE FROM discount_reservations WHERE order_id = ANY($1)", [orderIds]);
+  await pool.query("UPDATE checkout_quotes SET order_id = NULL WHERE order_id = ANY($1)", [orderIds]);
+  await pool.query("UPDATE discount_codes SET used_count = 0 WHERE code = $1", [CODE]);
+  await removeWalletData(SHOPPER_PHONE);
+}
 const configure = (fee: number | null, threshold: number | null, giftWrap: number | null) =>
   pool.query("UPDATE shop_settings SET delivery_fee_toman = $1, free_delivery_threshold_toman = $2, gift_wrap_fee_toman = $3 WHERE id = 1", [fee, threshold, giftWrap]);
 test.beforeEach(async ({ context }) => {
@@ -320,6 +336,167 @@ test.describe("quote endpoint", () => {
   test("refuses a quote request from another origin", async ({ request }) => {
     const res = await request.post("/api/v1/me/checkout/quote", { data: body(), headers: { origin: "https://evil.example", "sec-fetch-site": "cross-site" } });
     expect(res.status()).toBe(403);
+  });
+});
+
+test.describe("placing a wallet-only order", () => {
+  test.use({ viewport: DESKTOP });
+  test.beforeEach(clearOrders);
+
+  const orders = () => pool.query("SELECT * FROM orders WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1) ORDER BY order_number", [SHOPPER_PHONE]).then((r) => r.rows);
+  const cartLines = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("perfume-shop:cart:v1") ?? '{"lines":[]}').lines.length as number);
+
+  test("Place order settles from the wallet, empties the cart and lands on the paid result card", async ({ page }) => {
+    await setWallet(5_000_000);
+    await seedCart(page, [cartLine(0, 2)]);
+    await openCheckout(page);
+    await quoted(page);
+    await page.locator("#checkout-discount-input").fill(CODE);
+    await page.locator("[data-slot='checkout-discount-apply']").click();
+    await expect(total(page)).toHaveAttribute("data-value", "320000");
+    const submit = page.locator("[data-slot='checkout-summary'] [data-slot='checkout-submit']");
+    await expect(submit).toHaveText("Place order");
+    await submit.click();
+
+    await expect(page).toHaveURL(/\/en\/checkout\/result\/[0-9a-f-]{36}$/);
+    const card = page.locator("[data-slot='checkout-result']");
+    await expect(card).toHaveAttribute("data-outcome", "paid");
+    await expect(page.locator("h1")).toHaveText("Order placed");
+    await expect(page.locator("[data-slot='result-body']")).toHaveText("Paid in full from your wallet.");
+    await expect(page.locator("[data-slot='result-items'] summary")).toHaveText("Items · 320,000 Toman");
+    await expect(page.locator("[data-slot='result-view-order']")).toHaveAttribute("href", /\/en\/profile\/orders\//);
+    await expect(page.locator("[data-slot='result-continue']")).toHaveAttribute("href", "/en/shop");
+    expect(await cartLines(page)).toBe(0);
+
+    // The database holds what the page promised.
+    const [order] = await orders();
+    expect(order).toMatchObject({ state: "paid", payable_total_toman: "320000", discount_code: CODE, discount_toman: "30000", purchaser_phone_snapshot: SHOPPER_PHONE, recipient_given_name: "Sara" });
+    expect(page.url()).toContain(order.id);
+    expect((await pool.query("SELECT amount_toman, balance_after_toman FROM wallet_ledger_entries WHERE order_id = $1 AND type = 'order_debit'", [order.id])).rows).toEqual([{ amount_toman: "-320000", balance_after_toman: "4680000" }]);
+    expect((await pool.query("SELECT status FROM discount_reservations WHERE order_id = $1", [order.id])).rows).toEqual([{ status: "consumed" }]);
+    expect((await pool.query("SELECT event_key, locale, recipient FROM notification_outbox WHERE source_entity_id = $1", [order.id])).rows).toEqual([{ event_key: "order.paid", locale: "en", recipient: SHOPPER_PHONE }]);
+    expect((await pool.query("SELECT type, required_permission FROM notifications WHERE source_entity_id = $1", [order.id])).rows).toEqual([{ type: "order.awaiting_processing", required_permission: "manage-order-fulfillment" }]);
+  });
+
+  test("a price that moved after the quote is refused with a notice and the new total; the next press places it", async ({ page }) => {
+    await setWallet(5_000_000);
+    await seedCart(page, [cartLine(0, 1)]);
+    await openCheckout(page);
+    await quoted(page);
+    await expect(total(page)).toHaveAttribute("data-value", "200000");
+    await pool.query("UPDATE perfume_size_prices SET price_toman = 160000 WHERE perfume_id = $1", [ids[0]]);
+    try {
+      await page.locator("[data-slot='checkout-summary'] [data-slot='checkout-submit']").click();
+      await expect(page.locator("[data-slot='checkout-notice']")).toHaveText("Your total changed to 210,000 Toman. Check it and press again.");
+      await expect(total(page)).toHaveAttribute("data-value", "210000");
+      await expect(page.locator("[data-slot='checkout-price-changed-row']")).toContainText("150,000 → 160,000 Toman");
+      await expect(page).toHaveURL(/\/en\/checkout$/);
+      expect(await orders()).toHaveLength(0);
+      expect(await cartLines(page)).toBe(1);
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem("perfume-shop:cart:v1")!).lines[0].unitPriceToman)).toBe(150_000);
+      // Never resubmitted by itself.
+      await page.waitForTimeout(800);
+      expect(await orders()).toHaveLength(0);
+      await page.locator("[data-slot='checkout-summary'] [data-slot='checkout-submit']").click();
+      await expect(page).toHaveURL(/\/en\/checkout\/result\//);
+      expect((await orders())[0]).toMatchObject({ state: "paid", payable_total_toman: "210000" });
+    } finally {
+      await pool.query("UPDATE perfume_size_prices SET price_toman = 150000 WHERE perfume_id = $1", [ids[0]]);
+    }
+  });
+
+  test("a wallet that cannot cover the total is told so, and nothing is created while the bank is unavailable", async ({ page }) => {
+    await setWallet(100_000);
+    await seedCart(page, [cartLine(0, 1)]);
+    await openCheckout(page);
+    await quoted(page);
+    await page.locator("[data-slot='checkout-summary'] [data-slot='checkout-submit']").click();
+    await expect(page.locator("[data-slot='checkout-submit-error']")).toHaveText("Paying at the bank isn't available yet. Your cart is saved.");
+    expect(await orders()).toHaveLength(0);
+    expect(await cartLines(page)).toBe(1);
+    expect((await pool.query("SELECT posted_balance_toman FROM wallet_accounts WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [SHOPPER_PHONE])).rows[0].posted_balance_toman).toBe("100000");
+  });
+
+  test("the orders endpoint answers a guest 401 and a replay of a used token with the same order, 200", async ({ request, playwright }) => {
+    const guest = await playwright.request.newContext({ baseURL: process.env.PLAYWRIGHT_BASE_URL, storageState: GUEST });
+    expect((await guest.post("/api/v1/me/orders", { data: { token: "x" }, headers: SAME_ORIGIN })).status()).toBe(401);
+    await guest.dispose();
+
+    await setWallet(5_000_000);
+    const addresses = (await (await request.get("/api/v1/me/addresses")).json()) as { items: { id: string }[] };
+    const input = { lines: [{ perfumeId: ids[1], sizeMl: SIZE, quantity: 1, lastSeenPriceToman: 155_000 }], addressId: addresses.items[0]!.id, givenName: "Sara", familyName: "Rad", giftWrap: false, locale: "en" };
+    const quote = await (await request.post("/api/v1/me/checkout/quote", { data: input, headers: SAME_ORIGIN })).json();
+    const first = await request.post("/api/v1/me/orders", { data: { ...input, token: quote.token }, headers: SAME_ORIGIN });
+    expect(first.status()).toBe(201);
+    expect(first.headers()["cache-control"]).toContain("no-store");
+    const placed = await first.json();
+    expect(placed).toMatchObject({ status: "paid", orderNumber: expect.any(Number) });
+    const second = await request.post("/api/v1/me/orders", { data: { ...input, token: quote.token }, headers: SAME_ORIGIN });
+    expect(second.status()).toBe(200);
+    expect(await second.json()).toEqual(placed);
+    expect(await orders()).toHaveLength(1);
+    // A foreign origin never places anything.
+    const cross = await request.post("/api/v1/me/orders", { data: { ...input, token: quote.token }, headers: { origin: "https://evil.example", "sec-fetch-site": "cross-site" } });
+    expect(cross.status()).toBe(403);
+    // The result read: the owner sees it; an unknown id is 404.
+    const outcome = await request.get(`/api/v1/me/orders/${placed.orderId}/payment-outcome`);
+    expect(outcome.status()).toBe(200);
+    expect(outcome.headers()["cache-control"]).toContain("no-store");
+    expect(await outcome.json()).toMatchObject({ outcome: "paid", orderNumber: placed.orderNumber, payableTotalToman: 205_000, walletToman: 205_000 });
+    expect((await request.get("/api/v1/me/orders/0190a000-0000-7000-8000-000000000999/payment-outcome")).status()).toBe(404);
+  });
+
+  test("an unknown order id shows 'Order not found'", async ({ page }) => {
+    await gotoHydrated(page, "/en/checkout/result/0190a000-0000-7000-8000-000000000999");
+    await expect(page.locator("[data-slot='result-not-found'] h1")).toHaveText("Order not found");
+  });
+});
+
+test.describe("the result card", () => {
+  let orderId: string;
+  test.beforeAll(async ({ browser }) => {
+    await setWallet(5_000_000);
+    const context = await browser.newContext({ storageState: STATE });
+    const request = context.request;
+    const addresses = (await (await request.get("/api/v1/me/addresses")).json()) as { items: { id: string }[] };
+    const input = { lines: [{ perfumeId: ids[2], sizeMl: SIZE, quantity: 2, lastSeenPriceToman: 160_000 }], addressId: addresses.items[0]!.id, givenName: "Sara", familyName: "Rad", giftWrap: false, locale: "en" };
+    const quote = await (await request.post("/api/v1/me/checkout/quote", { data: input, headers: SAME_ORIGIN })).json();
+    orderId = ((await (await request.post("/api/v1/me/orders", { data: { ...input, token: quote.token }, headers: SAME_ORIGIN })).json()) as { orderId: string }).orderId;
+    await context.close();
+  });
+
+  for (const [locale, prefix] of [["fa", ""], ["en", "/en"]] as const) {
+    for (const [device, viewport] of [["desktop", DESKTOP], ["phone", PHONE]] as const) {
+      for (const scheme of ["light", "dark"] as const) {
+        test(`axe: ${locale}, ${device}, ${scheme}: the paid card has no violations`, async ({ page }) => {
+          await page.emulateMedia({ colorScheme: scheme });
+          await page.setViewportSize(viewport);
+          await gotoHydrated(page, `${prefix}/checkout/result/${orderId}`);
+          await expect(page.locator("[data-slot='checkout-result']")).toHaveAttribute("data-outcome", "paid");
+          await page.locator("[data-slot='result-items'] summary").click();
+          await page.waitForFunction(() => document.getAnimations().length === 0);
+          expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+        });
+      }
+    }
+    test(`reduced motion: ${locale}: the tick appears drawn without animation, and axe is clean`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize(DESKTOP);
+      await gotoHydrated(page, `${prefix}/checkout/result/${orderId}`);
+      await expect(page.locator("[data-slot='result-icon']")).not.toHaveAttribute("data-animate", "true");
+      await expect(page.locator("[data-slot='result-tick']")).not.toHaveAttribute("data-draw", "true");
+      expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+      expect(await page.locator("[data-slot='result-tick']").evaluate((el) => getComputedStyle(el).strokeDashoffset)).toBe("0px");
+      await expect(page.locator("[data-slot='result-live']")).toHaveText(locale === "en" ? "Order placed" : "سفارش ثبت شد");
+      expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    });
+  }
+
+  test("the circle pops and the tick draws on arrival", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await page.goto(`/en/checkout/result/${orderId}`);
+    await expect(page.locator("[data-slot='result-icon']")).toHaveAttribute("data-animate", "true");
+    await expect(page.locator("[data-slot='result-tick']")).toHaveAttribute("data-draw", "true");
   });
 });
 

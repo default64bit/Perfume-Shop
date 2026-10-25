@@ -1,4 +1,9 @@
+import { useMutation } from "@tanstack/vue-query";
 import type { InjectionKey } from "vue";
+import type { CheckoutOrderRequest, OrderCreatedResponse } from "~~/shared/schemas/checkout-order";
+import type { CheckoutQuote } from "~~/shared/schemas/checkout-quote";
+import { parseApiError } from "~~/shared/utils/api-error-client";
+import { staleNotice, type StaleNotice } from "~~/shared/utils/checkout-notice";
 import { formatPhoneForDisplay } from "~~/shared/utils/locale-digits";
 import { initialAddressId, type CheckoutFormState } from "~~/shared/utils/checkout-form";
 import { formatToman } from "~~/shared/utils/mega-menu";
@@ -190,10 +195,31 @@ export function createCheckoutContext() {
     if (quote.value && !available) form.giftWrap = false;
   });
 
-  /**
-   * Continue to payment / Place order. Ordering from this quote comes with order creation (next slice);
-   * until then a press only reveals what still needs fixing and moves focus to the first such field.
-   */
+  // Placing the order: the press confirms the total on screen, so the quote's token goes with the same
+  // inputs it was asked for. A refused press brings a fresh quote: its numbers replace the old ones with a
+  // notice, and nothing is ever resubmitted by itself.
+  const routes = useShopRoutes();
+  const sessionEnded = useEndedSession();
+  const submitting = ref(false);
+  /** The order exists: the cart is empty because it was ordered, not because there was nothing to order. */
+  const placed = ref(false);
+  const notice = ref<StaleNotice | null>(null);
+  const submitError = ref<"openLimit" | "rateLimited" | "bank" | "failed" | null>(null);
+  const placeOrder = useMutation({
+    mutationFn: (body: CheckoutOrderRequest) => $fetch<OrderCreatedResponse>("/api/v1/me/orders", { method: "POST", body, headers: { accept: "application/json" } }),
+    retry: false,
+  });
+  // A different input makes the notice and the error stale.
+  watch(
+    () => JSON.stringify(quoteApi.payload.value),
+    () => {
+      if (!submitting.value) {
+        notice.value = null;
+        submitError.value = null;
+      }
+    },
+  );
+
   async function submit() {
     attempted.value = true;
     const errors = quote.value?.fieldErrors ?? {};
@@ -201,7 +227,45 @@ export function createCheckoutContext() {
     if (first) {
       await nextTick();
       document.getElementById(first[1])?.focus();
+      return;
     }
+    const shown = quote.value;
+    if (!shown?.token || quoteApi.stale.value || submitting.value) return;
+    submitting.value = true;
+    notice.value = null;
+    submitError.value = null;
+    const body: CheckoutOrderRequest = { ...quoteApi.payload.value, token: shown.token };
+    try {
+      const order = await placeOrder.mutateAsync(body);
+      // Exactly the ordered lines leave the cart; the new order owns that purchase from here.
+      placed.value = true;
+      cart.removeMany(body.lines.map((line) => ({ perfumeId: line.perfumeId, sizeMl: line.sizeMl })));
+      quoteApi.reset();
+      await navigateTo(routes.checkoutResult(order.orderId));
+    } catch (error) {
+      await onSubmitError(error, shown);
+    } finally {
+      submitting.value = false;
+    }
+  }
+
+  async function onSubmitError(error: unknown, shown: CheckoutQuote) {
+    if (sessionEnded(error)) return;
+    const { code, status } = parseApiError(error);
+    const fresh = (error as { data?: { data?: { current?: CheckoutQuote } } })?.data?.data?.current;
+    if ((code === "quote_stale" || code === "quote_expired") && fresh) {
+      notice.value = staleNotice(shown, fresh, code);
+      quoteApi.setQuote(fresh);
+      return;
+    }
+    if (code === "cart_line_unavailable" || code === "cart_invalid") return void (await navigateTo(routes.cart(), { replace: true }));
+    if (code === "order_open_limit") submitError.value = "openLimit";
+    else if (status === 429) submitError.value = "rateLimited";
+    else if (code === "bank_payment_unavailable") submitError.value = "bank";
+    else if (status === 400 || code === "checkout_unavailable" || code === "gateway_amount_too_large" || code === "order_amount_too_small" || code === "address_not_found") {
+      // The server sees something the page does not: ask again and let the answer show it.
+      await quoteApi.retry();
+    } else submitError.value = "failed";
   }
 
   return {
@@ -232,6 +296,10 @@ export function createCheckoutContext() {
     flashKey,
     announcement,
     giftWrapAvailable,
+    submitting,
+    placed,
+    notice,
+    submitError,
     submit,
   };
 }
