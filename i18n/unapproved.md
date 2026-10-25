@@ -97,3 +97,7 @@ key from this list when it is approved.
 ## Admin Orders list (orders effort slice 10)
 
 - every key under `admin.orders` and `admin.nav.counts.ordersNeedingAction` in `fa` and `en` (tabs, search, the State, Placed between and Flag filters, columns, state names, payment mixes, flags, empty and error states). The spec's wording is used where it gives any ("Needs action", "Nothing needs action", "No orders yet", "No orders match", "Wallet", "Bank", "Wallet + Bank", the flag names); the rest, and all the Persian, are drafted by the implementer.
+
+## Admin order detail and fulfillment (orders effort slice 11)
+
+- every key under `admin.orders.detail` and `admin.orders.slip` in `fa` and `en` (header, Next step lines, request panel, Items, Delivery with its history, Summary, Payment, Customer, Tracking, Timeline events and reasons, toasts, the ship, deliver, tracking and correction dialogs, the packing slip). The spec's sentences are used as written ("Paid gift wrap · {fee}. No message: gift messages aren't collected in v1.", "Pack the order and start processing", "Ship the parcel", "Waiting for delivery", "Nothing left to do", "Waiting for the shopper to pay", "Deadline passed. It expires on the next check.", "Complete the refund", "A cancellation request is waiting. Decide it first.", "Open request", "No new text is sent to the shopper.", "This order changed. Here's its current status.", "This order doesn't exist"); the rest, and all the Persian, are drafted by the implementer.

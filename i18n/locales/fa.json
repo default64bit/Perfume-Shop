@@ -2027,7 +2027,263 @@
         "giftWrap": "بسته‌بندی هدیه"
       },
       "disabled": "غیرفعال",
-      "amount": "{amount} تومان"
+      "amount": "{amount} تومان",
+      "detail": {
+        "title": "سفارش {number}",
+        "backOrders": "بازگشت به سفارش‌ها",
+        "backRequests": "بازگشت به درخواست‌های لغو",
+        "crumb": "سفارش {number}",
+        "loadingTitle": "سفارش",
+        "placed": "ثبت‌شده در {date}",
+        "loadError": "بارگذاری این سفارش ممکن نشد.",
+        "notFound": {
+          "title": "این سفارش وجود ندارد",
+          "description": "ممکن است حذف شده باشد یا پیوند درست نباشد.",
+          "back": "بازگشت به سفارش‌ها"
+        },
+        "viewOnlyNote": "انجام مراحل ارسال نیازمند دسترسی «مدیریت ارسال سفارش‌ها» است.",
+        "giftChip": "بسته‌بندی هدیه",
+        "giftInfoLabel": "دربارهٔ بسته‌بندی هدیه",
+        "giftInfo": "بسته‌بندی هدیهٔ پولی · {fee}. بدون پیام: پیام هدیه در نسخهٔ ۱ دریافت نمی‌شود.",
+        "actions": {
+          "printSlip": "چاپ برگهٔ بسته‌بندی",
+          "correctDelivery": "اصلاح اطلاعات تحویل",
+          "editTracking": "ویرایش کد رهگیری",
+          "startProcessing": "شروع پردازش",
+          "markShipped": "ثبت ارسال",
+          "markDelivered": "ثبت تحویل"
+        },
+        "nextStep": {
+          "title": "گام بعدی",
+          "paid": "سفارش را بسته‌بندی کنید و پردازش را شروع کنید",
+          "processing": "بسته را ارسال کنید",
+          "shipped": "در انتظار تحویل",
+          "delivered": "کار دیگری باقی نمانده است",
+          "pendingPayment": "در انتظار پرداخت خریدار",
+          "pendingOverdue": "مهلت گذشته است. در بررسی بعدی منقضی می‌شود.",
+          "refundPending": "بازگشت وجه را تکمیل کنید",
+          "requestWaiting": "یک درخواست لغو منتظر است. ابتدا دربارهٔ آن تصمیم بگیرید.",
+          "done": "کار دیگری باقی نمانده است",
+          "openRequest": "باز کردن درخواست"
+        },
+        "request": {
+          "title": "درخواست لغو",
+          "requestedOn": "درخواست در {date}",
+          "reason": "دلیل",
+          "note": "توضیح خریدار",
+          "reasons": {
+            "changedMind": "نظرم عوض شد",
+            "orderedByMistake": "اشتباهی سفارش دادم",
+            "deliveryTooSlow": "ارسال دیر است",
+            "wrongDetails": "اطلاعات اشتباه است",
+            "other": "سایر"
+          }
+        },
+        "items": {
+          "title": "اقلام",
+          "size": "{ml} میلی‌لیتر",
+          "each": "هر عدد {price}",
+          "quantity": "× {count}",
+          "imageUnavailable": "تصویر موجود نیست"
+        },
+        "delivery": {
+          "title": "تحویل",
+          "recipient": "گیرنده",
+          "phone": "تلفن گیرنده",
+          "address": "نشانی",
+          "postalCode": "کد پستی",
+          "corrected": "اصلاح‌شده توسط فروشگاه",
+          "history": "سابقهٔ تحویل",
+          "original": "اطلاعات زمان ثبت سفارش",
+          "correctionBy": "اصلاح توسط {name} در {date}",
+          "correctionAnon": "اصلاح در {date}",
+          "reason": "دلیل: {reason}",
+          "noRecipientName": "—"
+        },
+        "summary": {
+          "title": "خلاصه",
+          "merchandise": "جمع کالاها",
+          "discount": "تخفیف ({code}، {percent}٪)",
+          "giftWrap": "بسته‌بندی هدیه",
+          "delivery": "هزینهٔ ارسال",
+          "free": "رایگان",
+          "thresholdMet": "رایگان از {amount}: رسیده است",
+          "thresholdNotMet": "رایگان از {amount}: نرسیده است",
+          "total": "مبلغ قابل پرداخت"
+        },
+        "payment": {
+          "title": "پرداخت",
+          "none": "سابقهٔ پرداختی نیست",
+          "wallet": "کیف پول",
+          "walletStatus": {
+            "held": "برای این سفارش نگه‌داشته شده",
+            "debited": "برداشت شده",
+            "released": "نگه‌داشت آزاد شد"
+          },
+          "bank": "بانک",
+          "deadline": "مهلت {date}",
+          "deadlinePassed": "مهلت گذشته است",
+          "redirects": "{used} از {limit} انتقال به بانک استفاده شده",
+          "attempts": "تلاش‌ها",
+          "noAttempts": "تلاشی شروع نشده است",
+          "attempt": "تلاش {n}",
+          "reference": "شناسهٔ مرجع {value}",
+          "attemptStatus": {
+            "created": "ایجادشده",
+            "redirected": "در انتظار",
+            "pending": "در انتظار",
+            "superseded": "جایگزین‌شده",
+            "succeeded": "موفق",
+            "failed": "ناموفق",
+            "cancelled": "لغوشده",
+            "expired": "منقضی‌شده",
+            "unknown": "نامشخص",
+            "unsupported": "پشتیبانی‌نشده"
+          },
+          "discountReservation": "کد تخفیف",
+          "reservation": {
+            "reserved": "رزرو شده",
+            "consumed": "استفاده شده",
+            "released": "آزاد شده"
+          }
+        },
+        "customer": {
+          "title": "مشتری",
+          "name": "نام",
+          "phone": "تلفن همراه",
+          "telephone": "تلفن",
+          "viewAccount": "مشاهدهٔ حساب",
+          "viewWallet": "مشاهدهٔ کیف پول"
+        },
+        "tracking": {
+          "title": "رهگیری",
+          "code": "کد رهگیری",
+          "none": "کد رهگیری ندارد",
+          "link": "رهگیری بسته",
+          "unavailableState": "پس از ارسال سفارش ثبت می‌شود"
+        },
+        "timeline": {
+          "title": "خط زمانی",
+          "empty": "هنوز اتفاقی نیفتاده است.",
+          "actors": {
+            "shopper": "خریدار",
+            "system": "سامانه",
+            "admin": "مدیر",
+            "adminNamed": "{name}"
+          },
+          "by": "توسط {actor}",
+          "reason": "دلیل: {reason}",
+          "events": {
+            "stateChanged": "سفارش {state}",
+            "paymentRedirected": "به بانک منتقل شد",
+            "paymentFailed": "تلاش بانکی ناموفق بود",
+            "paymentSucceeded": "پرداخت بانکی تأیید شد",
+            "paymentSuperseded": "تلاش بانکی جایگزین شد",
+            "cancellationRequested": "درخواست لغو ثبت شد",
+            "cancellationApproved": "لغو تأیید شد",
+            "cancellationRejected": "لغو رد شد",
+            "deliveryCorrected": "اطلاعات تحویل اصلاح شد",
+            "trackingUpdated": "کد رهگیری روی {code} تنظیم شد",
+            "trackingRemoved": "کد رهگیری حذف شد",
+            "refundDetailsAdded": "اطلاعات بازگشت وجه ثبت شد",
+            "refundRecorded": "بازگشت {amount} ثبت شد",
+            "reconciliationOpened": "پروندهٔ پرداخت باز شد",
+            "reconciliationResolved": "پروندهٔ پرداخت بسته شد"
+          },
+          "reasons": {
+            "gateway": "پرداخت در بانک",
+            "wallet": "پرداخت از کیف پول",
+            "paymentDeadline": "مهلت پرداخت گذشت",
+            "shopperCancelled": "لغو توسط خریدار",
+            "unknown": "نتیجهٔ نامشخص",
+            "lateSuccess": "موفقیت پس از مهلت",
+            "supersededSuccess": "موفقیت روی پیوند جایگزین‌شده",
+            "duplicateSuccess": "موفقیت تکراری",
+            "amountMismatch": "مغایرت مبلغ",
+            "noCallback": "بدون بازگشت از بانک",
+            "walletCredit": "اعتبار به کیف پول",
+            "manualReturn": "بازگشت دستی",
+            "noFundsReceived": "وجهی دریافت نشده"
+          }
+        },
+        "toast": {
+          "processing": "سفارش به مرحلهٔ پردازش رفت",
+          "shipped": "سفارش ارسال‌شده ثبت شد",
+          "delivered": "سفارش تحویل‌شده ثبت شد",
+          "trackingSaved": "کد رهگیری ذخیره شد",
+          "trackingRemoved": "کد رهگیری حذف شد",
+          "corrected": "اطلاعات تحویل به‌روزرسانی شد",
+          "stale": "این سفارش تغییر کرده است. وضعیت فعلی آن را می‌بینید.",
+          "requestPending": "یک درخواست لغو منتظر است. ابتدا دربارهٔ آن تصمیم بگیرید.",
+          "failed": "مشکلی پیش آمد. دوباره تلاش کنید."
+        },
+        "dialogs": {
+          "cancel": "انصراف",
+          "ship": {
+            "title": "ثبت ارسال سفارش {number}",
+            "description": "به خریدار پیامک ارسال سفارش فرستاده می‌شود و اگر کد رهگیری وارد کنید همراه آن خواهد بود.",
+            "confirm": "ثبت ارسال"
+          },
+          "deliver": {
+            "title": "سفارش {number} تحویل داده شد؟",
+            "description": "به خریدار پیامک تحویل سفارش فرستاده می‌شود. این کار قابل بازگشت نیست.",
+            "confirm": "ثبت تحویل"
+          },
+          "tracking": {
+            "title": "ویرایش کد رهگیری",
+            "description": "پیامک تازه‌ای برای خریدار فرستاده نمی‌شود.",
+            "save": "ذخیره"
+          },
+          "trackingField": {
+            "label": "کد رهگیری (اختیاری)",
+            "hint": "۱ تا ۵۰ حرف، رقم یا خط تیره. ارقام فارسی تبدیل می‌شوند."
+          },
+          "correction": {
+            "title": "اصلاح اطلاعات تحویل",
+            "description": "برای خریدار پیامکی فرستاده نمی‌شود. اطلاعات زمان ثبت سفارش حفظ می‌شود و اقلام و مبالغ تغییر نمی‌کنند.",
+            "givenName": "نام گیرنده",
+            "familyName": "نام خانوادگی گیرنده",
+            "phone": "تلفن گیرنده",
+            "province": "استان",
+            "city": "شهر",
+            "postalCode": "کد پستی",
+            "addressText": "نشانی",
+            "reason": "دلیل (داخلی)",
+            "reasonHint": "هرگز به خریدار نشان داده نمی‌شود.",
+            "counter": "{count} / {max}",
+            "save": "ذخیرهٔ اصلاح"
+          },
+          "errors": {
+            "required": "الزامی است.",
+            "invalid": "این مقدار را بررسی کنید.",
+            "invalidTrackingCode": "۱ تا ۵۰ حرف، رقم یا خط تیره وارد کنید.",
+            "invalidPhone": "یک شمارهٔ همراه ایرانی وارد کنید.",
+            "invalidPostalCode": "کد پستی ۱۰ رقم است.",
+            "tooShort": "دست‌کم {min} نویسه بنویسید.",
+            "tooLong": "این مقدار خیلی بلند است.",
+            "controlCharacters": "نویسه‌های خاص را حذف کنید.",
+            "unchanged": "دست‌کم یک فیلد را تغییر دهید."
+          }
+        }
+      },
+      "slip": {
+        "title": "برگهٔ بسته‌بندی",
+        "order": "سفارش {number}",
+        "placed": "ثبت‌شده در {date}",
+        "recipient": "تحویل به",
+        "phone": "تلفن",
+        "address": "نشانی",
+        "postalCode": "کد پستی",
+        "items": "اقلام",
+        "item": "کالا",
+        "size": "حجم",
+        "quantity": "تعداد",
+        "giftWrap": "بسته‌بندی هدیه",
+        "giftWrapNote": "این سفارش را هدیه‌پیچ کنید.",
+        "print": "چاپ",
+        "backToOrder": "بازگشت به سفارش",
+        "loadError": "بارگذاری برگهٔ بسته‌بندی ممکن نشد."
+      }
     }
   },
   "megaMenu": {

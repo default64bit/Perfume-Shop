@@ -4,7 +4,7 @@ import { createError, readBody } from "h3";
 import { flushPromises } from "@vue/test-utils";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import ShopSettingsPage from "~/pages/admin/shop-settings.vue";
-import OrdersPage from "~/pages/admin/orders.vue";
+import OrdersPage from "~/pages/admin/orders/index.vue";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { AdminShopSettings } from "~~/shared/schemas/admin-shop-settings";
 import { axeViolations } from "./support/axe";

@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AdminCheckoutClosedAlert from "~/components/admin/AdminCheckoutClosedAlert.vue";
 import AdminDayInput from "~/components/admin/AdminDayInput.vue";
+import AdminOrderFlagBadges from "~/components/admin/AdminOrderFlagBadges.vue";
 import AdminOrderStateBadge from "~/components/admin/AdminOrderStateBadge.vue";
 import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
@@ -80,15 +81,6 @@ const paymentLabel = (item: AdminOrderListItem) => {
   if (!first) return "—";
   return t(`admin.orders.payment.${second ? "walletBank" : first}`);
 };
-const FLAG_TONE: Record<string, string> = {
-  "cancellation-requested": "bg-status-cancelled text-status-cancelled-foreground",
-  "payment-under-review": "bg-status-pending text-status-pending-foreground",
-  "refund-pending": "bg-status-refunded text-status-refunded-foreground",
-  "refund-details-needed": "bg-status-refunded text-status-refunded-foreground",
-  "delivery-corrected": "bg-status-shipped text-status-shipped-foreground",
-  "gift-wrap": "bg-status-processing text-status-processing-foreground",
-};
-
 const columns = computed<ColumnDef<DataTableFeatures, AdminOrderListItem>[]>(() => [
   {
     id: "order",
@@ -114,12 +106,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminOrderListItem>[]>(() 
   {
     id: "flags",
     header: t("admin.orders.columns.flags"),
-    cell: ({ row }) =>
-      h(
-        "div",
-        { class: "flex flex-wrap gap-1", "data-slot": "order-flags" },
-        row.original.flags.map((flag) => h(Badge, { key: flag, "data-flag": flag, class: FLAG_TONE[flag] }, () => t(`admin.orders.flags.${camel(flag)}`))),
-      ),
+    cell: ({ row }) => h(AdminOrderFlagBadges, { flags: row.original.flags }),
   },
 ]);
 </script>

@@ -65,6 +65,15 @@ const ENDPOINTS: Endpoint[] = [
   { file: "products/[id]/availability.post.ts", method: "POST", url: `/products/${ID}/availability`, allowed: ["manage-product-availability"] },
   { file: "nav-counts.get.ts", method: "GET", url: "/nav-counts", allowed: ["moderate-reviews", "view-orders"] },
   { file: "orders/index.get.ts", method: "GET", url: "/orders", allowed: ["view-orders"] },
+  { file: "orders/[id].get.ts", method: "GET", url: `/orders/${ID}`, allowed: ["view-orders"] },
+  { file: "orders/[id]/transitions.post.ts", method: "POST", url: `/orders/${ID}/transitions`, allowed: ["manage-order-fulfillment"] },
+  { file: "orders/[id]/tracking.put.ts", method: "PUT", url: `/orders/${ID}/tracking`, allowed: ["manage-order-fulfillment"] },
+  { file: "orders/[id]/delivery-corrections.post.ts", method: "POST", url: `/orders/${ID}/delivery-corrections`, allowed: ["manage-order-fulfillment"] },
+  { file: "shop-settings/index.get.ts", method: "GET", url: "/shop-settings", allowed: ["view-shop-settings"] },
+  { file: "shop-settings/status.get.ts", method: "GET", url: "/shop-settings/status", allowed: ["view-orders", "view-shop-settings"] },
+  { file: "shop-settings/delivery.put.ts", method: "PUT", url: "/shop-settings/delivery", allowed: ["manage-delivery-settings"] },
+  { file: "shop-settings/tracking.put.ts", method: "PUT", url: "/shop-settings/tracking", allowed: ["manage-delivery-settings"] },
+  { file: "shop-settings/gift-wrap.put.ts", method: "PUT", url: "/shop-settings/gift-wrap", allowed: ["manage-gift-wrap-settings"] },
   { file: "wallets/index.get.ts", method: "GET", url: "/wallets", allowed: ["view-wallets"] },
   { file: "wallets/[userId].get.ts", method: "GET", url: `/wallets/${ID}`, allowed: ["view-wallets"] },
   // These need two keys, so no single permission qualifies (see the both-keys test below).
@@ -109,7 +118,7 @@ const accounts = new Map<string, AdminAccount>();
 let outsider: AdminAccount;
 
 test.beforeAll(async () => {
-  outsider = await createAdminAccount("+989125550212", { permissions: ["view-orders"] });
+  outsider = await createAdminAccount("+989125550212", { permissions: ["view-audit-log"] });
   for (const [index, permission] of HOLDERS.entries()) accounts.set(permission, await createAdminAccount(`+98912555${String(3000 + index)}`, { permissions: [permission] }));
 });
 test.afterAll(async () => {

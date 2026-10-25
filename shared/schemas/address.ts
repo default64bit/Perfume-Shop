@@ -66,6 +66,7 @@ const postalCode = z
     return digits;
   });
 
+/** The delivery fields a saved address and an admin's pre-shipment correction share. */
 const fields = {
   province: text(ADDRESS_PLACE_MAX),
   city: text(ADDRESS_PLACE_MAX),
@@ -74,6 +75,8 @@ const fields = {
   /** An Iranian mobile number stored as `+989XXXXXXXXX`; landlines are not accepted in v1. */
   recipientPhone: phoneSchema,
 };
+
+export const addressFieldSchemas = fields;
 
 /**
  * One address as the shared form submits it, for the profile and for checkout. Only these fields:

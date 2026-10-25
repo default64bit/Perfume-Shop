@@ -1,5 +1,8 @@
-import { keepPreviousData, useQuery } from "@tanstack/vue-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import type { OrderState } from "~~/shared/constants/database-enums";
+import type { AdminOrderDetail, FulfillmentTarget } from "~~/shared/schemas/admin-order-detail";
 import type { AdminOrderList } from "~~/shared/schemas/admin-orders";
+import { ADMIN_NAV_COUNTS_KEY } from "./useAdminNavCounts";
 import { orderListApiQuery, type OrderListState } from "~~/shared/utils/order-list-url";
 
 export const ADMIN_ORDERS_KEY = ["admin", "orders"] as const;
@@ -18,4 +21,36 @@ export function useAdminOrdersList(state: Ref<OrderListState>) {
     enabled: import.meta.client,
     retry: false,
   });
+}
+
+export const adminOrderKey = (id: string) => [...ADMIN_ORDERS_KEY, "one", id] as const;
+const BASE = "/api/v1/admin/orders";
+
+/** One order for the detail page and the packing slip. Refetched on every mount; never polled. */
+export function useAdminOrder(id: Ref<string | undefined>) {
+  return useQuery({
+    queryKey: computed(() => adminOrderKey(id.value ?? "") as readonly unknown[]),
+    queryFn: () => request(`${BASE}/${id.value}`, { headers: { accept: "application/json" } }) as Promise<AdminOrderDetail>,
+    enabled: computed(() => import.meta.client && Boolean(id.value)),
+    refetchOnMount: "always",
+    staleTime: 0,
+    retry: false,
+  });
+}
+
+/**
+ * The three fulfillment actions. Every success refetches the open order, the lists and the menu badge (the
+ * Needs action count moves when an order leaves the queue); errors surface to the caller, which maps the code.
+ */
+export function useOrderMutations() {
+  const queryClient = useQueryClient();
+  const refresh = async () => {
+    await Promise.all([queryClient.invalidateQueries({ queryKey: ADMIN_ORDERS_KEY }), queryClient.invalidateQueries({ queryKey: ADMIN_NAV_COUNTS_KEY })]);
+  };
+  const send = (url: string, method: string, body: unknown) => request(url, { method, body });
+  return {
+    transition: useMutation({ mutationFn: ({ id, body }: { id: string; body: { to: FulfillmentTarget; expectedState: OrderState; trackingCode?: string | null } }) => send(`${BASE}/${id}/transitions`, "POST", body), onSuccess: refresh }),
+    editTracking: useMutation({ mutationFn: ({ id, trackingCode }: { id: string; trackingCode: string | null }) => send(`${BASE}/${id}/tracking`, "PUT", { trackingCode }), onSuccess: refresh }),
+    correct: useMutation({ mutationFn: ({ id, body }: { id: string; body: Record<string, unknown> }) => send(`${BASE}/${id}/delivery-corrections`, "POST", body), onSuccess: refresh }),
+  };
 }

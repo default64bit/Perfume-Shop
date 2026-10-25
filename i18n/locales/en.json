@@ -2027,7 +2027,263 @@
         "giftWrap": "Gift wrap"
       },
       "disabled": "Disabled",
-      "amount": "{amount} Toman"
+      "amount": "{amount} Toman",
+      "detail": {
+        "title": "Order {number}",
+        "backOrders": "Back to Orders",
+        "backRequests": "Back to Cancellation requests",
+        "crumb": "Order {number}",
+        "loadingTitle": "Order",
+        "placed": "Placed {date}",
+        "loadError": "This order could not be loaded.",
+        "notFound": {
+          "title": "This order doesn't exist",
+          "description": "It may have been removed, or the link is wrong.",
+          "back": "Back to Orders"
+        },
+        "viewOnlyNote": "Fulfillment needs the “Manage order fulfillment” permission.",
+        "giftChip": "Gift wrap",
+        "giftInfoLabel": "About gift wrap",
+        "giftInfo": "Paid gift wrap · {fee}. No message: gift messages aren't collected in v1.",
+        "actions": {
+          "printSlip": "Print packing slip",
+          "correctDelivery": "Correct delivery details",
+          "editTracking": "Edit tracking code",
+          "startProcessing": "Start processing",
+          "markShipped": "Mark shipped",
+          "markDelivered": "Mark delivered"
+        },
+        "nextStep": {
+          "title": "Next step",
+          "paid": "Pack the order and start processing",
+          "processing": "Ship the parcel",
+          "shipped": "Waiting for delivery",
+          "delivered": "Nothing left to do",
+          "pendingPayment": "Waiting for the shopper to pay",
+          "pendingOverdue": "Deadline passed. It expires on the next check.",
+          "refundPending": "Complete the refund",
+          "requestWaiting": "A cancellation request is waiting. Decide it first.",
+          "done": "Nothing left to do",
+          "openRequest": "Open request"
+        },
+        "request": {
+          "title": "Cancellation request",
+          "requestedOn": "Requested on {date}",
+          "reason": "Reason",
+          "note": "Shopper's note",
+          "reasons": {
+            "changedMind": "Changed my mind",
+            "orderedByMistake": "Ordered by mistake",
+            "deliveryTooSlow": "Delivery is too slow",
+            "wrongDetails": "Wrong details",
+            "other": "Other"
+          }
+        },
+        "items": {
+          "title": "Items",
+          "size": "{ml} ml",
+          "each": "{price} each",
+          "quantity": "× {count}",
+          "imageUnavailable": "Image unavailable"
+        },
+        "delivery": {
+          "title": "Delivery",
+          "recipient": "Recipient",
+          "phone": "Recipient phone",
+          "address": "Address",
+          "postalCode": "Postal code",
+          "corrected": "Corrected by the shop",
+          "history": "Delivery history",
+          "original": "Checkout snapshot",
+          "correctionBy": "Correction by {name} on {date}",
+          "correctionAnon": "Correction on {date}",
+          "reason": "Reason: {reason}",
+          "noRecipientName": "—"
+        },
+        "summary": {
+          "title": "Summary",
+          "merchandise": "Merchandise",
+          "discount": "Discount ({code}, {percent}%)",
+          "giftWrap": "Gift wrap",
+          "delivery": "Delivery",
+          "free": "Free",
+          "thresholdMet": "Free from {amount}: reached",
+          "thresholdNotMet": "Free from {amount}: not reached",
+          "total": "Payable total"
+        },
+        "payment": {
+          "title": "Payment",
+          "none": "No payment record",
+          "wallet": "Wallet",
+          "walletStatus": {
+            "held": "Held for this order",
+            "debited": "Debited",
+            "released": "Hold released"
+          },
+          "bank": "Bank",
+          "deadline": "Deadline {date}",
+          "deadlinePassed": "Deadline passed",
+          "redirects": "{used} of {limit} redirects used",
+          "attempts": "Attempts",
+          "noAttempts": "No attempt was started",
+          "attempt": "Attempt {n}",
+          "reference": "Reference {value}",
+          "attemptStatus": {
+            "created": "Created",
+            "redirected": "Waiting",
+            "pending": "Waiting",
+            "superseded": "Superseded",
+            "succeeded": "Succeeded",
+            "failed": "Failed",
+            "cancelled": "Cancelled",
+            "expired": "Expired",
+            "unknown": "Unknown",
+            "unsupported": "Unsupported"
+          },
+          "discountReservation": "Discount code",
+          "reservation": {
+            "reserved": "Reserved",
+            "consumed": "Used",
+            "released": "Released"
+          }
+        },
+        "customer": {
+          "title": "Customer",
+          "name": "Name",
+          "phone": "Phone",
+          "telephone": "Telephone",
+          "viewAccount": "View account",
+          "viewWallet": "View wallet"
+        },
+        "tracking": {
+          "title": "Tracking",
+          "code": "Tracking code",
+          "none": "No tracking code",
+          "link": "Track the parcel",
+          "unavailableState": "Added when the order ships"
+        },
+        "timeline": {
+          "title": "Timeline",
+          "empty": "Nothing has happened yet.",
+          "actors": {
+            "shopper": "Shopper",
+            "system": "System",
+            "admin": "Admin",
+            "adminNamed": "{name}"
+          },
+          "by": "by {actor}",
+          "reason": "Reason: {reason}",
+          "events": {
+            "stateChanged": "Order {state}",
+            "paymentRedirected": "Sent to the bank",
+            "paymentFailed": "Bank attempt failed",
+            "paymentSucceeded": "Bank payment confirmed",
+            "paymentSuperseded": "Bank attempt replaced",
+            "cancellationRequested": "Cancellation requested",
+            "cancellationApproved": "Cancellation approved",
+            "cancellationRejected": "Cancellation rejected",
+            "deliveryCorrected": "Delivery details corrected",
+            "trackingUpdated": "Tracking code set to {code}",
+            "trackingRemoved": "Tracking code removed",
+            "refundDetailsAdded": "Refund details added",
+            "refundRecorded": "Refund of {amount} recorded",
+            "reconciliationOpened": "Payment case opened",
+            "reconciliationResolved": "Payment case resolved"
+          },
+          "reasons": {
+            "gateway": "Paid at the bank",
+            "wallet": "Paid from the wallet",
+            "paymentDeadline": "Payment deadline passed",
+            "shopperCancelled": "Cancelled by the shopper",
+            "unknown": "Unknown result",
+            "lateSuccess": "Success after the deadline",
+            "supersededSuccess": "Success on a replaced link",
+            "duplicateSuccess": "Duplicate success",
+            "amountMismatch": "Amount mismatch",
+            "noCallback": "No callback",
+            "walletCredit": "Credited to the wallet",
+            "manualReturn": "Returned manually",
+            "noFundsReceived": "No money received"
+          }
+        },
+        "toast": {
+          "processing": "Order moved to processing",
+          "shipped": "Order marked shipped",
+          "delivered": "Order marked delivered",
+          "trackingSaved": "Tracking code saved",
+          "trackingRemoved": "Tracking code removed",
+          "corrected": "Delivery details updated",
+          "stale": "This order changed. Here's its current status.",
+          "requestPending": "A cancellation request is waiting. Decide it first.",
+          "failed": "Something went wrong. Try again."
+        },
+        "dialogs": {
+          "cancel": "Cancel",
+          "ship": {
+            "title": "Mark order {number} shipped",
+            "description": "The shopper is texted that the order has shipped, with the tracking code when you enter one.",
+            "confirm": "Mark shipped"
+          },
+          "deliver": {
+            "title": "Mark order {number} delivered?",
+            "description": "The shopper is texted that the order was delivered. This cannot be undone.",
+            "confirm": "Mark delivered"
+          },
+          "tracking": {
+            "title": "Edit tracking code",
+            "description": "No new text is sent to the shopper.",
+            "save": "Save"
+          },
+          "trackingField": {
+            "label": "Tracking code (optional)",
+            "hint": "1–50 letters, digits or hyphens. Persian digits are converted."
+          },
+          "correction": {
+            "title": "Correct delivery details",
+            "description": "The shopper isn't texted. The checkout details stay on record, and lines and totals don't change.",
+            "givenName": "Recipient given name",
+            "familyName": "Recipient family name",
+            "phone": "Recipient phone",
+            "province": "Province",
+            "city": "City",
+            "postalCode": "Postal code",
+            "addressText": "Address",
+            "reason": "Reason (internal)",
+            "reasonHint": "Never shown to the shopper.",
+            "counter": "{count} / {max}",
+            "save": "Save correction"
+          },
+          "errors": {
+            "required": "Required.",
+            "invalid": "Check this value.",
+            "invalidTrackingCode": "Use 1–50 letters, digits or hyphens.",
+            "invalidPhone": "Enter an Iranian mobile number.",
+            "invalidPostalCode": "The postal code is 10 digits.",
+            "tooShort": "Write at least {min} characters.",
+            "tooLong": "That is too long.",
+            "controlCharacters": "Remove special characters.",
+            "unchanged": "Change at least one field."
+          }
+        }
+      },
+      "slip": {
+        "title": "Packing slip",
+        "order": "Order {number}",
+        "placed": "Placed {date}",
+        "recipient": "Deliver to",
+        "phone": "Phone",
+        "address": "Address",
+        "postalCode": "Postal code",
+        "items": "Items",
+        "item": "Item",
+        "size": "Size",
+        "quantity": "Qty",
+        "giftWrap": "GIFT WRAP",
+        "giftWrapNote": "Wrap this order as a gift.",
+        "print": "Print",
+        "backToOrder": "Back to the order",
+        "loadError": "The packing slip could not be loaded."
+      }
     }
   },
   "megaMenu": {
