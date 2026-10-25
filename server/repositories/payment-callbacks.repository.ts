@@ -9,6 +9,8 @@ export interface CallbackIntent {
   id: string;
   userId: string;
   kind: "order" | "wallet_topup";
+  /** Set for an order's intent, null for a top-up. */
+  orderId: string | null;
   amountToman: number;
   locale: "fa" | "en";
   status: "open" | "settled" | "expired" | "cancelled";
@@ -32,6 +34,7 @@ const intentColumns = {
   id: paymentIntents.id,
   userId: paymentIntents.userId,
   kind: paymentIntents.kind,
+  orderId: paymentIntents.orderId,
   amountToman: paymentIntents.amountToman,
   locale: paymentIntents.locale,
   status: paymentIntents.status,

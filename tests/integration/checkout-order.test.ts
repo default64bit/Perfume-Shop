@@ -51,7 +51,7 @@ dbSuite("placing a wallet-only order", () => {
   const failure = (promise: Promise<unknown>) => promise.then(() => null, (error: { statusCode: number; data: { code: string; current?: Record<string, unknown>; retryAfter?: number } }) => error);
   const count = async (table: string, where = "true", params: unknown[] = []) => Number((await fx.q(`SELECT count(*) AS n FROM ${table} WHERE ${where}`, params))[0].n);
 
-  const SCRATCH = ["notification_outbox", "notifications", "checkout_quotes", "discount_reservations", "discount_codes", "wallet_ledger_entries", "wallet_holds", "wallet_accounts", "order_state_history", "order_items", "orders", "addresses"];
+  const SCRATCH = ["notification_outbox", "notifications", "checkout_quotes", "discount_reservations", "discount_codes", "wallet_ledger_entries", "wallet_holds", "wallet_accounts", "payment_reconciliation_cases", "payment_attempts", "payment_intents", "order_state_history", "order_items", "orders", "addresses"];
   // The fixtures clear users before each test, so what points at users is cleared after the one before.
   afterEach(async () => {
     for (const table of SCRATCH) {
@@ -184,12 +184,15 @@ dbSuite("placing a wallet-only order", () => {
       expect((await fx.q("SELECT used_count FROM discount_codes WHERE id = $1", [id]))[0].used_count).toBe(1);
     });
 
-    it("refuses a bank amount: this slice settles only orders the wallet pays in full", async () => {
+    it("an order the wallet cannot pay in full is not settled here: it waits for the bank with its hold (the bank path has its own suite)", async () => {
       await fx.q("UPDATE wallet_accounts SET posted_balance_toman = 100000 WHERE user_id = $1", [userId]);
       const token = (await quote()).token!;
-      expect(await failure(place(token))).toMatchObject({ statusCode: 503, data: { code: "bank_payment_unavailable" } });
-      expect(await count("orders")).toBe(0);
+      const result = await place(token);
+      expect(result.order).toMatchObject({ status: "pending_payment", paymentStartFailed: true });
+      expect(await count("orders", "state = 'pending_payment'")).toBe(1);
       expect(await count("wallet_ledger_entries", "type = 'order_debit'")).toBe(0);
+      expect(await count("wallet_holds", "status = 'active'")).toBe(1);
+      expect(await count("notification_outbox")).toBe(0);
     });
 
     it("rejects missing contact fields with field errors and creates nothing", async () => {

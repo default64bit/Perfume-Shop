@@ -403,7 +403,6 @@
       "tooSmall": "This order is too small to pay at the bank. Add more items.",
       "openLimit": "You already have 3 orders waiting for payment. Pay or cancel one first.",
       "rateLimited": "You've placed too many orders in the last hour. Try again a little later.",
-      "bank": "Paying at the bank isn't available yet. Your cart is saved.",
       "failed": "We couldn't place your order. Nothing was charged. Press again to retry."
     },
     "notice": {
@@ -436,6 +435,31 @@
       "notFound": {
         "title": "Order not found",
         "body": "This order doesn't exist or isn't yours."
+      },
+      "notStarted": {
+        "title": "Couldn't start the payment",
+        "body": "Nothing was charged. Pay by {time}.",
+        "bodyOver": "Nothing was charged. This order can't be paid any more."
+      },
+      "notCompleted": {
+        "title": "Payment not completed",
+        "body": "Pay by {time}",
+        "over": "This order can't be paid any more."
+      },
+      "underReview": {
+        "title": "We couldn't confirm the payment yet",
+        "body": "The shop will check it. Nothing more is needed from you."
+      },
+      "replaced": {
+        "title": "This payment link was replaced",
+        "body": "Any charge is returned automatically."
+      },
+      "tryAgain": "Try again",
+      "continuePayment": "Continue payment",
+      "continueErrors": {
+        "startFailed": "Couldn't start the payment. Nothing was charged.",
+        "failed": "We couldn't reach the bank. Nothing was charged. Try again.",
+        "notPayable": "This order can't be paid any more."
       }
     }
   },

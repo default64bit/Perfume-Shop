@@ -25,6 +25,7 @@ function setup(resolved: ResolvedSession | null = session()) {
     quote: vi.fn(async (_userId: string, _input: CheckoutQuoteRequest) => quote),
     placeOrder: vi.fn(),
     paymentOutcome: vi.fn(),
+    continuePayment: vi.fn(),
   };
   const handlers = createCheckoutHandlers({ resolveSession: async () => resolved, checkout: api });
   const app = createApp({ onError: async (error, event) => void (await apiErrorHandler(error, event)) });

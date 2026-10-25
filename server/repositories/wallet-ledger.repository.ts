@@ -1,6 +1,6 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
-import { users, walletAccounts, walletLedgerEntries } from "../database/schema";
+import { users, walletAccounts, walletHolds, walletLedgerEntries } from "../database/schema";
 
 // The one place that serialises and writes a wallet's money: the row lock, the immutable ledger
 // entry and the cached posted balance. Top-up settlement, admin adjustments and (later) holds and
@@ -90,4 +90,41 @@ export async function findEntryByKey(db: Executor, idempotencyKey: string): Prom
 /** Moves the cached posted balance; call only while holding the wallet row lock. */
 export async function setPostedBalance(db: Executor, walletAccountId: string, postedBalanceToman: number) {
   await db.update(walletAccounts).set({ postedBalanceToman }).where(eq(walletAccounts.id, walletAccountId));
+}
+
+/** Moves the cached held total; call only while holding the wallet row lock. The CHECK keeps `posted >= held >= 0`. */
+export async function setHeldTotal(db: Executor, walletAccountId: string, heldTotalToman: number) {
+  await db.update(walletAccounts).set({ heldTotalToman }).where(eq(walletAccounts.id, walletAccountId));
+}
+
+/** The one hold an order's wallet contribution has (unique per order); reused by every redirect. */
+export async function insertHold(db: Executor, hold: { walletAccountId: string; orderId: string; amountToman: number }) {
+  await db.insert(walletHolds).values(hold);
+}
+
+export interface ActiveHold {
+  id: string;
+  walletAccountId: string;
+  amountToman: number;
+}
+
+/** The order's active hold, locked, or undefined when it has none (no wallet contribution, or already resolved). */
+export async function lockActiveHold(db: Executor, orderId: string): Promise<ActiveHold | undefined> {
+  const [row] = await db
+    .select({ id: walletHolds.id, walletAccountId: walletHolds.walletAccountId, amountToman: walletHolds.amountToman })
+    .from(walletHolds)
+    .where(and(eq(walletHolds.orderId, orderId), eq(walletHolds.status, "active")))
+    .for("update")
+    .limit(1);
+  return row;
+}
+
+/** An active hold becomes consumed (it was turned into the order's debit) exactly once. */
+export async function consumeHold(db: Executor, holdId: string): Promise<boolean> {
+  const rows = await db
+    .update(walletHolds)
+    .set({ status: "consumed", resolvedAt: sql`now()` })
+    .where(and(eq(walletHolds.id, holdId), eq(walletHolds.status, "active")))
+    .returning({ id: walletHolds.id });
+  return rows.length > 0;
 }

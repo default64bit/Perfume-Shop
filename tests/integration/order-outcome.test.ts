@@ -27,7 +27,7 @@ dbSuite("payment outcome", () => {
     await wallet.account({ userId, postedBalanceToman: 5_000_000 });
     await wallet.post({ accountId: (await wallet.accountOf(userId))!, type: "order_debit", amountToman: -order.payableTotalToman, orderId: order.id });
     const outcome = await outcomeOf(userId, order.id);
-    expect(outcome).toMatchObject({ outcome: "paid", orderNumber: order.orderNumber, deadlineAt: null, canContinue: false, canCancel: false, payableTotalToman: order.payableTotalToman, walletToman: order.payableTotalToman });
+    expect(outcome).toMatchObject({ outcome: "paid", orderNumber: order.orderNumber, deadlineAt: null, canContinue: false, canCancel: false, startFailed: false, payableTotalToman: order.payableTotalToman, walletToman: order.payableTotalToman });
     expect(outcome.items).toEqual([{ perfumeNameFa: "ع", perfumeNameEn: "Factory perfume", sizeMl: 50, quantity: 2, lineSubtotalToman: 800_000 }]);
   });
 

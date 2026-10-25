@@ -29,18 +29,21 @@ function setup(resolved: ResolvedSession | null = session()) {
     quote: vi.fn(),
     placeOrder: vi.fn(async (_userId: string, _input: CheckoutOrderRequest, _correlationId?: string) => ({ replay: false, order: created })),
     paymentOutcome: vi.fn(async (_userId: string, _orderId: string) => outcome),
+    continuePayment: vi.fn(async (_userId: string, _orderId: string) => ({ redirectUrl: "https://bank.test/pay/A1" })),
   };
   const handlers = createCheckoutHandlers({ resolveSession: async () => resolved, checkout: api });
   const app = createApp({ onError: async (error, event) => void (await apiErrorHandler(error, event)) });
   const router = createRouter();
   router.post("/api/v1/me/orders", handlers.placeOrder);
   router.get("/api/v1/me/orders/:id/payment-outcome", handlers.paymentOutcome);
+  router.post("/api/v1/me/orders/:id/payment/redirect", handlers.continuePayment);
   app.use(router);
   const web = toWebHandler(app);
   return {
     api,
     post: (payload: unknown) => web(new Request("http://x/api/v1/me/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) })),
     outcome: (id: string) => web(new Request(`http://x/api/v1/me/orders/${id}/payment-outcome`)),
+    again: (id: string) => web(new Request(`http://x/api/v1/me/orders/${id}/payment/redirect`, { method: "POST" })),
   };
 }
 
@@ -120,5 +123,32 @@ describe("GET /api/v1/me/orders/{id}/payment-outcome", () => {
     const res = await read(O);
     expect(res.status).toBe(404);
     expect((await res.json()).data.code).toBe("order_not_found");
+  });
+});
+
+describe("POST /api/v1/me/orders/{id}/payment/redirect", () => {
+  it("answers a guest with 401 and starts nothing", async () => {
+    const { api, again } = setup(null);
+    expect((await again(O)).status).toBe(401);
+    expect(api.continuePayment).not.toHaveBeenCalled();
+  });
+
+  it("starts another redirect for the session user's order, no-store", async () => {
+    const { api, again } = setup();
+    const res = await again(O);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(await res.json()).toEqual({ redirectUrl: "https://bank.test/pay/A1" });
+    expect(api.continuePayment).toHaveBeenCalledWith(U, O);
+  });
+
+  it("answers anything that is not an order id with 404 and passes the service's refusals through", async () => {
+    const { api, again } = setup();
+    expect((await again("nope")).status).toBe(404);
+    expect(api.continuePayment).not.toHaveBeenCalled();
+    api.continuePayment.mockRejectedValueOnce(new DomainError(409, "Conflict", "order_redirect_limit"));
+    const limited = await again(O);
+    expect(limited.status).toBe(409);
+    expect((await limited.json()).data.code).toBe("order_redirect_limit");
   });
 });

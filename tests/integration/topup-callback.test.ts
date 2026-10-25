@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createMockGatewayState, createMockPaymentProvider, type MockScenario } from "../../server/payments/mock-provider";
 import type { PaymentProvider, PaymentResult, VerifyRequest } from "../../server/payments/types";
-import { handleTopupCallback, type TopupCallbackDeps } from "../../server/services/topup-callback.service";
+import { handlePaymentCallback, type TopupCallbackDeps } from "../../server/services/payment-callback.service";
 import { continueTopup, createTopup, getTopupResult, type TopupDeps } from "../../server/services/topups.service";
 import { createWalletFactory } from "../fixtures/wallet-factory";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
@@ -59,7 +59,7 @@ dbSuite("top-up callback and settlement", () => {
     return { id: created.id, authority: authorityOf(created.redirectUrl) };
   }
   const returnFromGateway = (authority: string, status: string | null = "OK", extra: Record<string, unknown> = {}) =>
-    handleTopupCallback({ Authority: authority, ...(status === null ? {} : { Status: status }), ...extra }, callbackDeps());
+    handlePaymentCallback({ Authority: authority, ...(status === null ? {} : { Status: status }), ...extra }, callbackDeps());
   const script = (authority: string, scenario: MockScenario) => expect(gateway.script(authority, scenario)).toBe(true);
 
   const intentRow = async (id: string) => (await fx.q("SELECT * FROM payment_intents WHERE id = $1", [id]))[0];
@@ -148,8 +148,8 @@ dbSuite("top-up callback and settlement", () => {
     });
 
     it("ignores a return with no authority at all", async () => {
-      expect((await handleTopupCallback({ Status: "OK" }, callbackDeps())).location).toBe("/profile/wallet");
-      expect((await handleTopupCallback({}, callbackDeps())).location).toBe("/profile/wallet");
+      expect((await handlePaymentCallback({ Status: "OK" }, callbackDeps())).location).toBe("/profile/wallet");
+      expect((await handlePaymentCallback({}, callbackDeps())).location).toBe("/profile/wallet");
       expect(verifyCalls).toHaveLength(0);
     });
 
@@ -165,15 +165,15 @@ dbSuite("top-up callback and settlement", () => {
       expect((await intentRow(id)).status).toBe("settled");
     });
 
-    it("never settles an order's payment: this callback handles wallet top-ups only", async () => {
+    it("sends an order's payment to its own result page, never to the wallet page (its settlement has its own suite)", async () => {
       const f = createWalletFactory(fx.q);
       const userId = await fx.user();
       const intentId = await f.intent({ userId, kind: "order", deadlineAt: new Date(T0.getTime() + 600_000) });
+      const orderId = (await fx.q("SELECT order_id FROM payment_intents WHERE id = $1", [intentId]))[0].order_id as string;
       await fx.q("INSERT INTO payment_attempts (intent_id, provider, sequence, idempotency_key, status, is_current, authority, amount_toman) VALUES ($1,'mock',1,'order-attempt','redirected',true,'MOCK-000777-order',100000)", [intentId]);
-      const { location } = await returnFromGateway("MOCK-000777-order");
-      expect(location).toBe("/profile/wallet");
+      const { location } = await returnFromGateway("MOCK-000777-order", "NOK");
+      expect(location).toBe(`/checkout/result/${orderId}`);
       expect(verifyCalls).toHaveLength(0);
-      expect((await intentRow(intentId)).status).toBe("open");
     });
   });
 
@@ -527,7 +527,7 @@ dbSuite("top-up callback and settlement", () => {
     it("leaves the claimed attempt without an outcome, credits nothing, never verifies again and still lands on the wallet page", async () => {
       const userId = await fx.user();
       const { id, authority } = await start(userId);
-      const { location } = await handleTopupCallback({ Authority: authority, Status: "OK" }, crashAfterClaim());
+      const { location } = await handlePaymentCallback({ Authority: authority, Status: "OK" }, crashAfterClaim());
       expect(location).toBe(`/profile/wallet?topup=${id}`);
       expect(settlementErrors).toHaveLength(1);
       expect(verifyCalls).toHaveLength(1);

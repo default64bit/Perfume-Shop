@@ -3,7 +3,7 @@ import dotenv from "dotenv";
 import pg from "pg";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/test";
-import { gotoHydrated } from "./support/page";
+import { gotoHydrated, waitForHydration } from "./support/page";
 import { removeTestAccount, removeWalletData, seedAddresses, signInThroughApi } from "./support/profile-session";
 import { SHOP_MEDIA_ORIGIN, seedShopData, type ShopSeed } from "./support/shop-seed";
 
@@ -99,7 +99,12 @@ const cartLine = (index: number, quantity: number, unitPriceToman = 150_000 + in
   quantity,
 });
 async function seedCart(page: Page, lines: ReturnType<typeof cartLine>[]) {
-  await page.addInitScript((value) => localStorage.setItem("perfume-shop:cart:v1", value), JSON.stringify({ v: 1, savedAt: Date.now(), lines }));
+  // Once per tab: a bank round trip loads several documents, and the cart must stay as the checkout left it.
+  await page.addInitScript((value) => {
+    if (sessionStorage.getItem("e2e-cart-seeded")) return;
+    sessionStorage.setItem("e2e-cart-seeded", "1");
+    localStorage.setItem("perfume-shop:cart:v1", value);
+  }, JSON.stringify({ v: 1, savedAt: Date.now(), lines }));
 }
 const openCheckout = (page: Page, path = "/en/checkout") => gotoHydrated(page, path);
 /** Ticks a storefront checkbox the way a shopper does: by pressing its row. */
@@ -405,18 +410,6 @@ test.describe("placing a wallet-only order", () => {
     }
   });
 
-  test("a wallet that cannot cover the total is told so, and nothing is created while the bank is unavailable", async ({ page }) => {
-    await setWallet(100_000);
-    await seedCart(page, [cartLine(0, 1)]);
-    await openCheckout(page);
-    await quoted(page);
-    await page.locator("[data-slot='checkout-summary'] [data-slot='checkout-submit']").click();
-    await expect(page.locator("[data-slot='checkout-submit-error']")).toHaveText("Paying at the bank isn't available yet. Your cart is saved.");
-    expect(await orders()).toHaveLength(0);
-    expect(await cartLines(page)).toBe(1);
-    expect((await pool.query("SELECT posted_balance_toman FROM wallet_accounts WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [SHOPPER_PHONE])).rows[0].posted_balance_toman).toBe("100000");
-  });
-
   test("the orders endpoint answers a guest 401 and a replay of a used token with the same order, 200", async ({ request, playwright }) => {
     const guest = await playwright.request.newContext({ baseURL: process.env.PLAYWRIGHT_BASE_URL, storageState: GUEST });
     expect((await guest.post("/api/v1/me/orders", { data: { token: "x" }, headers: SAME_ORIGIN })).status()).toBe(401);
@@ -450,6 +443,183 @@ test.describe("placing a wallet-only order", () => {
     await gotoHydrated(page, "/en/checkout/result/0190a000-0000-7000-8000-000000000999");
     await expect(page.locator("[data-slot='result-not-found'] h1")).toHaveText("Order not found");
   });
+});
+
+test.describe("paying at the bank", () => {
+  test.use({ viewport: DESKTOP });
+  test.beforeEach(clearOrders);
+
+  const orderRows = () => pool.query("SELECT * FROM orders WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1) ORDER BY order_number", [SHOPPER_PHONE]).then((r) => r.rows);
+  const cartLines = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("perfume-shop:cart:v1") ?? '{"lines":[]}').lines.length as number);
+  const gatewayButton = (page: Page, name: string) => page.getByRole("button", { name });
+  /** One line of 150,000 + 50,000 delivery = 200,000: 100,000 from the wallet, 100,000 at the bank. Ends on the gateway's page. */
+  async function sendToTheBank(page: Page) {
+    await setWallet(100_000);
+    await seedCart(page, [cartLine(0, 1)]);
+    await openCheckout(page);
+    await quoted(page);
+    await expect(page.locator("[data-slot='checkout-wallet']")).toHaveText("−100,000");
+    await expect(page.locator("[data-slot='checkout-bank']")).toHaveAttribute("data-value", "100000");
+    const submit = page.locator("[data-slot='checkout-summary'] [data-slot='checkout-submit']");
+    await expect(submit).toHaveText("Continue to payment");
+    await submit.click();
+    await page.waitForURL(/\/dev\/mock-gateway\/MOCK-/);
+  }
+
+  test("Continue to payment holds the wallet part, sends the shopper to the bank, and a successful payment settles the order once", async ({ page }) => {
+    await sendToTheBank(page);
+    expect(await cartLines(page)).toBe(0);
+    const [pending] = await orderRows();
+    expect(pending).toMatchObject({ state: "pending_payment", payable_total_toman: "200000", paid_at: null });
+    expect((await pool.query("SELECT amount_toman, status FROM wallet_holds WHERE order_id = $1", [pending.id])).rows).toEqual([{ amount_toman: "100000", status: "active" }]);
+    expect((await pool.query("SELECT posted_balance_toman, held_total_toman FROM wallet_accounts WHERE user_id = $1", [pending.user_id])).rows).toEqual([{ posted_balance_toman: "100000", held_total_toman: "100000" }]);
+    expect((await pool.query("SELECT amount_toman, status, redirect_count FROM payment_intents WHERE order_id = $1", [pending.id])).rows).toEqual([{ amount_toman: "100000", status: "open", redirect_count: 1 }]);
+    expect((await pool.query("SELECT count(*)::int AS n FROM notification_outbox WHERE source_entity_id = $1", [pending.id])).rows[0].n).toBe(0);
+
+    await gatewayButton(page, "Pay successfully").click();
+    await page.waitForURL(/\/en\/checkout\/result\/[0-9a-f-]{36}$/);
+    await expect(page.locator("[data-slot='checkout-result']")).toHaveAttribute("data-outcome", "paid");
+    await expect(page.locator("[data-slot='result-body']")).toHaveText("Paid 100,000 Toman from your wallet and 100,000 Toman at the bank.");
+    await expect(page.locator("[data-slot='result-items'] summary")).toHaveText("Items · 200,000 Toman");
+
+    const [paid] = await orderRows();
+    expect(paid).toMatchObject({ id: pending.id, state: "paid" });
+    expect(paid.paid_at).toBeInstanceOf(Date);
+    expect((await pool.query("SELECT amount_toman, balance_after_toman FROM wallet_ledger_entries WHERE order_id = $1 AND type = 'order_debit'", [paid.id])).rows).toEqual([{ amount_toman: "-100000", balance_after_toman: "0" }]);
+    expect((await pool.query("SELECT posted_balance_toman, held_total_toman FROM wallet_accounts WHERE user_id = $1", [paid.user_id])).rows).toEqual([{ posted_balance_toman: "0", held_total_toman: "0" }]);
+    expect((await pool.query("SELECT status FROM payment_intents WHERE order_id = $1", [paid.id])).rows).toEqual([{ status: "settled" }]);
+    expect((await pool.query("SELECT event_key, recipient FROM notification_outbox WHERE source_entity_id = $1", [paid.id])).rows).toEqual([{ event_key: "order.paid", recipient: SHOPPER_PHONE }]);
+    expect((await pool.query("SELECT type FROM notifications WHERE source_entity_id = $1", [paid.id])).rows).toEqual([{ type: "order.awaiting_processing" }]);
+  });
+
+  test("a duplicate callback lands on the same page and changes nothing", async ({ page, request }) => {
+    await sendToTheBank(page);
+    const authority = page.url().split("/").pop()!;
+    await gatewayButton(page, "Pay successfully").click();
+    await page.waitForURL(/\/en\/checkout\/result\//);
+    const [paid] = await orderRows();
+    for (let n = 0; n < 2; n += 1) {
+      const replay = await request.get(`/api/v1/payments/callback/mock?Authority=${authority}&Status=OK`, { maxRedirects: 0 });
+      expect(replay.status()).toBe(302);
+      expect(replay.headers().location).toBe(`/en/checkout/result/${paid.id}`);
+    }
+    expect((await pool.query("SELECT count(*)::int AS n FROM wallet_ledger_entries WHERE order_id = $1 AND type = 'order_debit'", [paid.id])).rows[0].n).toBe(1);
+    expect((await pool.query("SELECT count(*)::int AS n FROM notification_outbox WHERE source_entity_id = $1", [paid.id])).rows[0].n).toBe(1);
+    expect((await pool.query("SELECT count(*)::int AS n FROM order_state_history WHERE order_id = $1", [paid.id])).rows[0].n).toBe(2);
+  });
+
+  test("cancelling at the gateway leaves the order pending; Continue payment starts a second redirect that can settle it", async ({ page }) => {
+    await sendToTheBank(page);
+    await gatewayButton(page, "Cancel at the gateway (NOK)").click();
+    await page.waitForURL(/\/en\/checkout\/result\//);
+    await waitForHydration(page);
+    await expect(page.locator("h1")).toHaveText("Payment not completed");
+    await expect(page.locator("[data-slot='result-body']")).toContainText("Pay by");
+    expect((await orderRows())[0]).toMatchObject({ state: "pending_payment" });
+    expect((await pool.query("SELECT status FROM wallet_holds")).rows).toEqual([{ status: "active" }]);
+    await page.locator("[data-slot='result-pay-again']").click();
+    await page.waitForURL(/\/dev\/mock-gateway\/MOCK-/);
+    await gatewayButton(page, "Pay successfully").click();
+    await page.waitForURL(/\/en\/checkout\/result\//);
+    await expect(page.locator("[data-slot='checkout-result']")).toHaveAttribute("data-outcome", "paid");
+    const [order] = await orderRows();
+    expect(order.state).toBe("paid");
+    expect((await pool.query("SELECT a.sequence, a.status FROM payment_attempts a JOIN payment_intents i ON i.id = a.intent_id WHERE i.order_id = $1 ORDER BY sequence", [order.id])).rows).toEqual([
+      { sequence: 1, status: "failed" },
+      { sequence: 2, status: "succeeded" },
+    ]);
+  });
+
+  test("an inconclusive verification leaves the order pending under review, with the hold kept and no way to pay twice", async ({ page }) => {
+    await sendToTheBank(page);
+    await gatewayButton(page, "Verification is inconclusive (unknown)").click();
+    await page.waitForURL(/\/en\/checkout\/result\//);
+    await expect(page.locator("h1")).toHaveText("We couldn't confirm the payment yet");
+    await expect(page.locator("[data-slot='result-body']")).toHaveText("The shop will check it. Nothing more is needed from you.");
+    await expect(page.locator("[data-slot='result-pay-again']")).toHaveCount(0);
+    const [order] = await orderRows();
+    expect(order.state).toBe("pending_payment");
+    expect((await pool.query("SELECT c.reason, c.status FROM payment_reconciliation_cases c JOIN payment_intents i ON i.id = c.payment_intent_id WHERE i.order_id = $1", [order.id])).rows).toEqual([{ reason: "unknown", status: "open" }]);
+    expect((await pool.query("SELECT status FROM wallet_holds WHERE order_id = $1", [order.id])).rows).toEqual([{ status: "active" }]);
+    expect((await pool.query("SELECT count(*)::int AS n FROM wallet_ledger_entries WHERE order_id = $1", [order.id])).rows[0].n).toBe(0);
+    const again = await page.request.post(`/api/v1/me/orders/${order.id}/payment/redirect`, { headers: SAME_ORIGIN });
+    expect(again.status()).toBe(409);
+  });
+
+  test("coming back without paying shows the order as being checked, with a Refresh that never polls", async ({ page }) => {
+    await sendToTheBank(page);
+    const [order] = await orderRows();
+    let reads = 0;
+    await page.route("**/payment-outcome", (route) => {
+      reads += 1;
+      return route.continue();
+    });
+    await gotoHydrated(page, `/en/checkout/result/${order.id}`);
+    await expect(page.locator("h1")).toHaveText("Checking your payment...");
+    await page.waitForTimeout(1200);
+    expect(reads).toBe(1);
+    await page.locator("[data-slot='result-refresh']").click();
+    await expect.poll(() => reads).toBe(2);
+  });
+
+  test("a payment that could not start would say so; the order stays pending and nothing is charged (API: the replay of its token)", async ({ request }) => {
+    await setWallet(0);
+    const addresses = (await (await request.get("/api/v1/me/addresses")).json()) as { items: { id: string }[] };
+    const input = { lines: [{ perfumeId: ids[0], sizeMl: SIZE, quantity: 1, lastSeenPriceToman: 150_000 }], addressId: addresses.items[0]!.id, givenName: "Sara", familyName: "Rad", giftWrap: false, locale: "en" };
+    const quote = await (await request.post("/api/v1/me/checkout/quote", { data: input, headers: SAME_ORIGIN })).json();
+    const first = await request.post("/api/v1/me/orders", { data: { ...input, token: quote.token }, headers: SAME_ORIGIN });
+    expect(first.status()).toBe(201);
+    const placed = await first.json();
+    expect(placed).toMatchObject({ status: "pending_payment", redirectUrl: expect.stringContaining("/dev/mock-gateway/MOCK-") });
+    const second = await request.post("/api/v1/me/orders", { data: { ...input, token: quote.token }, headers: SAME_ORIGIN });
+    expect(second.status()).toBe(200);
+    const replay = await second.json();
+    expect(replay).toMatchObject({ orderId: placed.orderId, status: "pending_payment" });
+    expect(replay.redirectUrl).toBeUndefined();
+    const outcome = await (await request.get(`/api/v1/me/orders/${placed.orderId}/payment-outcome`)).json();
+    expect(outcome).toMatchObject({ outcome: "pending", canContinue: true, canCancel: false, startFailed: false, payableTotalToman: 200_000, walletToman: 0 });
+  });
+});
+
+test.describe("the bank result cards", () => {
+  let notCompleted: string;
+  let underReview: string;
+  test.beforeAll(async ({ browser }) => {
+    await clearOrders();
+    await setWallet(0);
+    const context = await browser.newContext({ storageState: STATE });
+    const request = context.request;
+    const addresses = (await (await request.get("/api/v1/me/addresses")).json()) as { items: { id: string }[] };
+    const place = async (index: number, scenario: "nok" | "unknown") => {
+      const input = { lines: [{ perfumeId: ids[index], sizeMl: SIZE, quantity: 1, lastSeenPriceToman: 150_000 + index * 5_000 }], addressId: addresses.items[0]!.id, givenName: "Sara", familyName: "Rad", giftWrap: false, locale: "en" };
+      const quote = await (await request.post("/api/v1/me/checkout/quote", { data: input, headers: SAME_ORIGIN })).json();
+      const placed = (await (await request.post("/api/v1/me/orders", { data: { ...input, token: quote.token }, headers: SAME_ORIGIN })).json()) as { orderId: string; redirectUrl: string };
+      // The gateway page scripts the ending and sends the browser back to the callback; follow both hops by hand.
+      const chosen = await request.post(placed.redirectUrl, { form: { scenario }, maxRedirects: 0 });
+      await request.get(chosen.headers().location!, { maxRedirects: 0 });
+      return placed.orderId;
+    };
+    notCompleted = await place(0, "nok");
+    underReview = await place(1, "unknown");
+    await context.close();
+  });
+
+  for (const [locale, prefix] of [["fa", ""], ["en", "/en"]] as const) {
+    for (const [variant, pick] of [["not completed", () => notCompleted], ["under review", () => underReview]] as const) {
+      for (const [device, viewport] of [["desktop", DESKTOP], ["phone", PHONE]] as const) {
+        for (const scheme of ["light", "dark"] as const) {
+          test(`axe: ${locale}, ${device}, ${scheme}: the ${variant} card has no violations`, async ({ page }) => {
+            await page.emulateMedia({ colorScheme: scheme });
+            await page.setViewportSize(viewport);
+            await gotoHydrated(page, `${prefix}/checkout/result/${pick()}`);
+            await expect(page.locator("[data-slot='checkout-result']")).toHaveAttribute("data-outcome", variant === "under review" ? "under_review" : "not_completed");
+            await page.waitForFunction(() => document.getAnimations().length === 0);
+            expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+          });
+        }
+      }
+    }
+  }
 });
 
 test.describe("the result card", () => {

@@ -1,5 +1,5 @@
 import { defineEventHandler, getQuery, getRouterParam, sendRedirect, setResponseHeader } from "h3";
-import { handleTopupCallback } from "../services/topup-callback.service";
+import { handlePaymentCallback } from "../services/payment-callback.service";
 import { requestLogger } from "./logger";
 import { useDb } from "./db";
 import { usePaymentProvider } from "./payments";
@@ -19,7 +19,7 @@ export const paymentCallbackHandler = defineEventHandler(async (event) => {
   }
   if (getRouterParam(event, "provider") !== provider.name) return sendRedirect(event, "/profile/wallet", 302);
   const log = requestLogger(event);
-  const { location } = await handleTopupCallback(getQuery(event), {
+  const { location } = await handlePaymentCallback(getQuery(event), {
     db: useDb(),
     provider,
     now: () => new Date(),

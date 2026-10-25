@@ -1,13 +1,14 @@
 import type { Db } from "../database/types";
 import { CHECKOUT_ORDERS_PER_HOUR, CHECKOUT_OPEN_ORDER_LIMIT } from "../../shared/constants/payments";
+import { paymentDeadline } from "../../shared/utils/payment-deadline";
 import type { CheckoutOrderRequest, OrderCreatedResponse } from "../../shared/schemas/checkout-order";
 import type { CheckoutQuoteRequest } from "../../shared/schemas/checkout-quote";
 import * as repository from "../repositories/checkout-order.repository";
+import { startRedirect, type RedirectDeps } from "./payment-redirect.service";
 import { insertStateHistory } from "../repositories/order-transitions.repository";
 import * as users from "../repositories/users.repository";
 import * as ledger from "../repositories/wallet-ledger.repository";
 import {
-  bankPaymentUnavailable,
   cartLineUnavailable,
   orderOpenLimit,
   orderRateLimited,
@@ -23,9 +24,11 @@ import { transitionOrder } from "./order-transitions.service";
 
 // Placing an order from a confirmed quote (checkout spec "Order creation"; orders spec). One transaction
 // validates the token, recomputes everything under the wallet and discount locks, and creates the order
-// with its snapshot. This slice settles only the orders the wallet pays in full: the wallet is debited,
-// the discount redemption consumed, the order moved to `paid` and the paid SMS and admin attention item
-// written, all committing together. Paying at the bank (hold, intent, redirect) is the gateway slice.
+// with its snapshot. An order the wallet pays in full is settled right there: the wallet is debited, the
+// discount redemption consumed, the order moved to `paid` and the paid SMS and admin attention item written,
+// all committing together. Otherwise the wallet contribution is held, the discount reserved and a payment
+// intent (deadline created + 15 minutes) created, and after the order commits the first redirect is started
+// in its own transaction, so no wallet or discount lock is ever held across the provider call.
 
 export interface PlaceOrderDeps {
   db: Db;
@@ -33,6 +36,12 @@ export interface PlaceOrderDeps {
   now?: () => Date;
   newToken?: () => string;
   correlationId?: string;
+  /**
+   * The payment provider and callback URL for an order the bank must be paid for. A function so a provider
+   * that cannot be built (not configured) only matters when a payment has to start: it then reads as a
+   * start failure and the order stays pending.
+   */
+  payment?: () => RedirectDeps;
 }
 
 export interface PlacedOrder {
@@ -43,9 +52,9 @@ export interface PlacedOrder {
 
 const HOUR_MS = 3_600_000;
 
-type Outcome = { kind: "placed"; order: OrderCreatedResponse } | { kind: "replay"; order: OrderCreatedResponse } | { kind: "expired" } | { kind: "stale" };
+type Outcome = { kind: "placed"; order: OrderCreatedResponse; bank: { orderId: string; locale: "fa" | "en" } | null } | { kind: "replay"; order: OrderCreatedResponse } | { kind: "expired" } | { kind: "stale" };
 
-async function createPaidOrder(tx: Parameters<Parameters<Db["transaction"]>[0]>[0], deps: PlaceOrderDeps, at: Date, quoteId: string, evaluation: Evaluation): Promise<OrderCreatedResponse> {
+async function createOrder(tx: Parameters<Parameters<Db["transaction"]>[0]>[0], deps: PlaceOrderDeps, at: Date, quoteId: string, evaluation: Evaluation): Promise<{ order: OrderCreatedResponse; bank: boolean }> {
   const { quote, address, purchaser, recipient, discount } = evaluation;
   if (!address || !recipient || !purchaser.phone) throw new Error("A confirmed quote always has an address, a recipient and a phone");
 
@@ -108,6 +117,19 @@ async function createPaidOrder(tx: Parameters<Parameters<Db["transaction"]>[0]>[
   await repository.markQuoteUsed(tx, quoteId, order.id);
   await users.fillNamesIfMissing(tx, deps.userId, { givenName: purchaser.givenName, familyName: purchaser.familyName });
 
+  // The bank must be paid: the wallet contribution is held (a hold is not a debit), the code reserved, and
+  // the intent created with its first deadline. The state stays `pending_payment`.
+  if (quote.gatewayAmountToman > 0) {
+    if (discount) await repository.reserveDiscount(tx, discount.id, deps.userId, order.id);
+    if (quote.walletContributionToman > 0) {
+      const heldWallet = (await ledger.lockWallet(tx, deps.userId))!;
+      await ledger.insertHold(tx, { walletAccountId: heldWallet.id, orderId: order.id, amountToman: quote.walletContributionToman });
+      await ledger.setHeldTotal(tx, heldWallet.id, heldWallet.heldTotalToman + quote.walletContributionToman);
+    }
+    await repository.insertOrderIntent(tx, { userId: deps.userId, orderId: order.id, amountToman: quote.gatewayAmountToman, locale: evaluation.locale, createdAt: at, deadlineAt: paymentDeadline(at, 0) });
+    return { order: { orderId: order.id, orderNumber: order.orderNumber, status: "pending_payment" }, bank: true };
+  }
+
   // The wallet pays everything: the code's redemption is consumed, the wallet debited under its row lock
   // (taken by the evaluation and held until commit), and the order moves to `paid`.
   if (discount) await repository.consumeDiscount(tx, discount.id, deps.userId, order.id);
@@ -127,7 +149,7 @@ async function createPaidOrder(tx: Parameters<Parameters<Db["transaction"]>[0]>[
 
   await recordNotificationEvent(tx, { kind: "sms", event: "order.paid", subject: { orderId: order.id }, order: { id: order.id, locale: evaluation.locale, phone: purchaser.phone }, values: { number: order.orderNumber, total: quote.payableTotalToman } });
   await recordNotificationEvent(tx, { kind: "attention", type: "order.awaiting_processing", ids: { orderId: order.id }, tokens: { orderNumber: order.orderNumber, amount: quote.payableTotalToman } });
-  return { orderId: order.id, orderNumber: order.orderNumber, status: "paid" };
+  return { order: { orderId: order.id, orderNumber: order.orderNumber, status: "paid" }, bank: false };
 }
 
 /**
@@ -164,12 +186,35 @@ export async function placeOrder(deps: PlaceOrderDeps, input: CheckoutOrderReque
     const evaluation = await evaluateCheckout({ db: tx, userId: deps.userId, now: at, lock: true }, quoteInput satisfies CheckoutQuoteRequest);
     if (Object.keys(evaluation.quote.fieldErrors).length > 0) throw validationFailed(evaluation.quote.fieldErrors);
     if (evaluation.fingerprint !== quote.fingerprint) return { kind: "stale" };
-    if (evaluation.quote.gatewayAmountToman > 0) throw bankPaymentUnavailable();
-    return { kind: "placed", order: await createPaidOrder(tx, deps, at, quote.id, evaluation) };
+    const created = await createOrder(tx, deps, at, quote.id, evaluation);
+    return { kind: "placed", order: created.order, bank: created.bank ? { orderId: created.order.orderId, locale: evaluation.locale } : null };
   });
 
-  if (outcome.kind === "placed" || outcome.kind === "replay") return { replay: outcome.kind === "replay", order: outcome.order };
+  if (outcome.kind === "replay") return { replay: true, order: outcome.order };
+  if (outcome.kind === "placed") return { replay: false, order: outcome.bank ? await withFirstRedirect(deps, outcome.order, outcome.bank.locale) : outcome.order };
   // The fresh quote is written after the rollback-free return, so it (and its token) persists.
   const fresh = await quoteCheckout({ db: deps.db, userId: deps.userId, now: () => at, newToken: deps.newToken ?? newQuoteToken }, quoteInput);
   throw outcome.kind === "expired" ? quoteExpired(fresh as unknown as Record<string, unknown>) : quoteStale(fresh as unknown as Record<string, unknown>);
+}
+
+/**
+ * Redirect #1, after the order committed: its own transaction under the intent's row lock, so the wallet
+ * and the code are never locked across the provider call. A provider that cannot start the payment (or is
+ * not configured) leaves the order pending with no redirect used: the answer says so, and the shopper
+ * tries again from the result page.
+ */
+async function withFirstRedirect(deps: PlaceOrderDeps, order: OrderCreatedResponse, locale: "fa" | "en"): Promise<OrderCreatedResponse> {
+  let redirectDeps: RedirectDeps;
+  try {
+    if (!deps.payment) throw new Error("no payment provider");
+    redirectDeps = deps.payment();
+  } catch {
+    return { ...order, paymentStartFailed: true };
+  }
+  const started = await deps.db.transaction(async (tx) => {
+    const intent = await repository.lockOrderIntent(tx, order.orderId);
+    if (!intent) return { ok: false as const };
+    return startRedirect(tx, redirectDeps, intent, { keyPrefix: "order", description: locale === "fa" ? "پرداخت سفارش" : "Order payment", cancelIntentOnFirstFailure: false });
+  });
+  return started.ok ? { ...order, redirectUrl: started.redirectUrl } : { ...order, paymentStartFailed: true };
 }

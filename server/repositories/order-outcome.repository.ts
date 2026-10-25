@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { Executor } from "../database/types";
-import { orderItems, orders, walletAccounts, walletLedgerEntries } from "../database/schema";
+import { orderItems, orders, paymentAttempts, paymentIntents, paymentReconciliationCases, walletAccounts, walletLedgerEntries } from "../database/schema";
 import type { OrderState } from "../../shared/constants/database-enums";
 
 export interface OutcomeOrder {
@@ -38,4 +38,49 @@ export async function walletPaid(db: Executor, orderId: string): Promise<number>
     .where(and(eq(walletLedgerEntries.orderId, orderId), eq(walletLedgerEntries.type, "order_debit")))
     .limit(1);
   return row ? -row.amountToman : 0;
+}
+
+export interface PaymentState {
+  intentId: string;
+  intentStatus: "open" | "settled" | "expired" | "cancelled";
+  deadlineAt: Date;
+  redirectCount: number;
+  /** The current attempt's status, or null when it has none (the provider could not start the first one). */
+  currentAttemptStatus: string | null;
+  /** The current attempt's single verification was taken. */
+  currentAttemptClaimed: boolean;
+  /** An open case leaves the payment unknown: unknown, amount mismatch, or a success after the time limit. */
+  underReview: boolean;
+  /** An open case records a success on a link a newer redirect replaced. */
+  replaced: boolean;
+}
+
+/** The order's bank payment as it stands now, or undefined for an order that has no intent (the wallet paid it all). */
+export async function readPaymentState(db: Executor, orderId: string): Promise<PaymentState | undefined> {
+  const [intent] = await db
+    .select({ id: paymentIntents.id, status: paymentIntents.status, deadlineAt: paymentIntents.deadlineAt, redirectCount: paymentIntents.redirectCount })
+    .from(paymentIntents)
+    .where(and(eq(paymentIntents.orderId, orderId), eq(paymentIntents.kind, "order")))
+    .limit(1);
+  if (!intent) return undefined;
+  const [attempt] = await db
+    .select({ status: paymentAttempts.status, verificationStartedAt: paymentAttempts.verificationStartedAt })
+    .from(paymentAttempts)
+    .where(and(eq(paymentAttempts.intentId, intent.id), eq(paymentAttempts.isCurrent, true)))
+    .limit(1);
+  const cases = await db
+    .select({ reason: paymentReconciliationCases.reason })
+    .from(paymentReconciliationCases)
+    .where(and(eq(paymentReconciliationCases.paymentIntentId, intent.id), eq(paymentReconciliationCases.status, "open")));
+  const reasons = new Set(cases.map((row) => row.reason));
+  return {
+    intentId: intent.id,
+    intentStatus: intent.status,
+    deadlineAt: intent.deadlineAt,
+    redirectCount: intent.redirectCount,
+    currentAttemptStatus: attempt?.status ?? null,
+    currentAttemptClaimed: Boolean(attempt?.verificationStartedAt),
+    underReview: reasons.has("unknown") || reasons.has("amount_mismatch") || reasons.has("late_success"),
+    replaced: reasons.has("superseded_success"),
+  };
 }

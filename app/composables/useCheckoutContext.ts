@@ -204,7 +204,7 @@ export function createCheckoutContext() {
   /** The order exists: the cart is empty because it was ordered, not because there was nothing to order. */
   const placed = ref(false);
   const notice = ref<StaleNotice | null>(null);
-  const submitError = ref<"openLimit" | "rateLimited" | "bank" | "failed" | null>(null);
+  const submitError = ref<"openLimit" | "rateLimited" | "failed" | null>(null);
   const placeOrder = useMutation({
     mutationFn: (body: CheckoutOrderRequest) => $fetch<OrderCreatedResponse>("/api/v1/me/orders", { method: "POST", body, headers: { accept: "application/json" } }),
     retry: false,
@@ -241,7 +241,10 @@ export function createCheckoutContext() {
       placed.value = true;
       cart.removeMany(body.lines.map((line) => ({ perfumeId: line.perfumeId, sizeMl: line.sizeMl })));
       quoteApi.reset();
-      await navigateTo(routes.checkoutResult(order.orderId));
+      // Owing the bank: the gateway's hosted page. Otherwise (paid from the wallet, a payment that could not
+      // start, a replay) the result page says exactly where the order stands.
+      if (order.redirectUrl) await navigateTo(order.redirectUrl, { external: true });
+      else await navigateTo(routes.checkoutResult(order.orderId));
     } catch (error) {
       await onSubmitError(error, shown);
     } finally {
@@ -261,7 +264,6 @@ export function createCheckoutContext() {
     if (code === "cart_line_unavailable" || code === "cart_invalid") return void (await navigateTo(routes.cart(), { replace: true }));
     if (code === "order_open_limit") submitError.value = "openLimit";
     else if (status === 429) submitError.value = "rateLimited";
-    else if (code === "bank_payment_unavailable") submitError.value = "bank";
     else if (status === 400 || code === "checkout_unavailable" || code === "gateway_amount_too_large" || code === "order_amount_too_small" || code === "address_not_found") {
       // The server sees something the page does not: ask again and let the answer show it.
       await quoteApi.retry();

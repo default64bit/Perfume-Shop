@@ -1,16 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises } from "@vue/test-utils";
-import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
+import { mockNuxtImport, mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import { createError } from "h3";
+import { formatTime } from "~~/shared/utils/format-date";
 import App from "~/app.vue";
 import type { PaymentOutcomeResponse } from "~~/shared/schemas/payment-outcome";
 import { axeViolations } from "./support/axe";
+
+const { navigateToMock } = vi.hoisted(() => ({ navigateToMock: vi.fn() }));
+mockNuxtImport("navigateTo", () => navigateToMock);
 
 // The result page's status card (checkout spec "Callback, settlement and the result page"; "Pop + draw").
 const ID = "0190a000-0000-7000-8000-0000000000dd";
 let outcome: PaymentOutcomeResponse;
 let failure: { status: number; code: string } | null;
 let reads: number;
+let continueResult: { status: number; code?: string; redirectUrl?: string };
+let continues: number;
 
 registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: true, user: { givenName: "Sara", familyName: "Rad", isAdmin: false, permissions: [] } }));
 registerEndpoint("/api/v1/public/site-info", () => ({ hasFaqs: false }));
@@ -18,6 +24,15 @@ registerEndpoint(`/api/v1/me/orders/${ID}/payment-outcome`, () => {
   reads += 1;
   if (failure) throw createError({ statusCode: failure.status, statusMessage: "x", data: { code: failure.code } });
   return outcome;
+});
+
+registerEndpoint(`/api/v1/me/orders/${ID}/payment/redirect`, {
+  method: "POST",
+  handler: () => {
+    continues += 1;
+    if (continueResult.status !== 200) throw createError({ statusCode: continueResult.status, statusMessage: "x", data: { code: continueResult.code } });
+    return { redirectUrl: continueResult.redirectUrl };
+  },
 });
 
 const paid = (overrides: Partial<PaymentOutcomeResponse> = {}): PaymentOutcomeResponse => ({
@@ -28,6 +43,7 @@ const paid = (overrides: Partial<PaymentOutcomeResponse> = {}): PaymentOutcomeRe
   canCancel: false,
   payableTotalToman: 850_000,
   walletToman: 850_000,
+  startFailed: false,
   items: [
     { perfumeNameFa: "عنبر", perfumeNameEn: "Amber", sizeMl: 50, quantity: 2, lineSubtotalToman: 800_000 },
     { perfumeNameFa: "ماه", perfumeNameEn: "Moon", sizeMl: 30, quantity: 1, lineSubtotalToman: 50_000 },
@@ -62,6 +78,9 @@ describe("checkout result page", () => {
     outcome = paid();
     failure = null;
     reads = 0;
+    continues = 0;
+    continueResult = { status: 200, redirectUrl: "/dev/mock-gateway/MOCK-000002-xyz" };
+    navigateToMock.mockReset();
     reducedMotion = false;
   });
   afterEach(async () => {
@@ -132,6 +151,72 @@ describe("checkout result page", () => {
     expect(text("h1")).toBe("This order is no longer payable");
     expect($("[data-slot='result-tick']")).toBeNull();
     expect($("[data-slot='result-continue']")).not.toBeNull();
+  });
+
+  describe("an order still owing the bank", () => {
+    const deadline = "2026-10-25T11:05:00.000Z";
+    const waiting = (overrides: Partial<PaymentOutcomeResponse> = {}) => paid({ outcome: "not_completed", deadlineAt: deadline, canContinue: true, walletToman: 0, ...overrides });
+
+    it("a payment that did not complete says by when to pay, and Continue payment goes to the bank", async () => {
+      outcome = waiting();
+      await openResult();
+      expect(text("h1")).toBe("Payment not completed");
+      expect(text("[data-slot='result-body']")).toBe(`Pay by ${formatTime(deadline, "en")}`);
+      expect($("[data-slot='result-tick']")).toBeNull();
+      $("[data-slot='result-pay-again']")!.click();
+      await settle();
+      expect(continues).toBe(1);
+      expect(navigateToMock).toHaveBeenCalledWith("/dev/mock-gateway/MOCK-000002-xyz", { external: true });
+      expect($("[data-slot='result-view-order']")).not.toBeNull();
+    });
+
+    it("a payment that could not start says nothing was charged and offers Try again", async () => {
+      outcome = waiting({ startFailed: true });
+      await openResult();
+      expect(text("h1")).toBe("Couldn't start the payment");
+      expect(text("[data-slot='result-body']")).toBe(`Nothing was charged. Pay by ${formatTime(deadline, "en")}.`);
+      expect(text("[data-slot='result-pay-again']")).toBe("Try again");
+    });
+
+    it("offers no retry when the order can no longer be paid", async () => {
+      outcome = waiting({ canContinue: false });
+      await openResult();
+      expect($("[data-slot='result-pay-again']")).toBeNull();
+      expect(text("[data-slot='result-body']")).toBe("This order can't be paid any more.");
+      expect($("[data-slot='result-view-order']")).not.toBeNull();
+    });
+
+    it("a refused retry says why: still not started, or no longer payable (and the card is read again)", async () => {
+      outcome = waiting({ startFailed: true });
+      await openResult();
+      continueResult = { status: 502, code: "payment_start_failed" };
+      $("[data-slot='result-pay-again']")!.click();
+      await settle();
+      expect(text("[data-slot='result-continue-error']")).toBe("Couldn't start the payment. Nothing was charged.");
+      expect(navigateToMock).not.toHaveBeenCalled();
+      continueResult = { status: 409, code: "order_not_payable" };
+      outcome = paid({ outcome: "ended" });
+      $("[data-slot='result-pay-again']")!.click();
+      await settle();
+      expect(reads).toBe(2);
+      expect(text("h1")).toBe("This order is no longer payable");
+    });
+
+    it("a payment under review needs nothing more from the shopper, and has no retry", async () => {
+      outcome = paid({ outcome: "under_review", deadlineAt: deadline, walletToman: 0 });
+      await openResult();
+      expect(text("h1")).toBe("We couldn't confirm the payment yet");
+      expect(text("[data-slot='result-body']")).toBe("The shop will check it. Nothing more is needed from you.");
+      expect($("[data-slot='result-pay-again']")).toBeNull();
+      expect($("[data-slot='result-refresh']")).toBeNull();
+    });
+
+    it("a replaced link says any charge is returned", async () => {
+      outcome = paid({ outcome: "replaced", deadlineAt: deadline, walletToman: 0 });
+      await openResult();
+      expect(text("h1")).toBe("This payment link was replaced");
+      expect(text("[data-slot='result-body']")).toBe("Any charge is returned automatically.");
+    });
   });
 
   it("another shopper's or an unknown order is 'Order not found'", async () => {

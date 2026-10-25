@@ -53,6 +53,8 @@ interface Server {
   failOnce: { status: number; code: string } | null;
   /** What `POST /api/v1/me/orders` answers: a refusal, or the order when null. */
   orderFailure: { status: number; code: string; current?: unknown } | null;
+  /** The body of a successful placement; a paid order by default. */
+  orderBody: Record<string, unknown> | null;
   orderDelayMs: number;
   addresses: AddressResponse[];
   account: { givenName: string | null; familyName: string | null; phone: string };
@@ -75,6 +77,7 @@ const fresh = (): Server => ({
   failure: null,
   failOnce: null,
   orderFailure: null,
+  orderBody: null,
   orderDelayMs: 0,
   addresses: [address(A1, { isDefault: true, label: "Home" }), address(A2, { city: "Karaj" })],
   account: { givenName: "Sara", familyName: "Rad", phone: "+989121234567" },
@@ -151,7 +154,7 @@ registerEndpoint("/api/v1/me/orders", {
     if (server.orderDelayMs) await new Promise((resolve) => setTimeout(resolve, server.orderDelayMs));
     if (server.orderFailure) throw createError({ statusCode: server.orderFailure.status, statusMessage: "x", data: { code: server.orderFailure.code, ...(server.orderFailure.current ? { current: server.orderFailure.current } : {}) } });
     setResponseStatus(event, 201);
-    return { orderId: ORDER_ID, orderNumber: 100001, status: "paid" };
+    return server.orderBody ?? { orderId: ORDER_ID, orderNumber: 100001, status: "paid" };
   },
 });
 
@@ -546,6 +549,31 @@ describe("checkout page", () => {
       expect(document.activeElement?.id).toBe("checkout-given-name");
     });
 
+    describe("owing the bank", () => {
+      it("sends the browser to the gateway's page, with the ordered lines already out of the cart", async () => {
+        await openCheckout([line(P1, 50, 2, 400_000)]);
+        server.orderBody = { orderId: ORDER_ID, orderNumber: 100001, status: "pending_payment", redirectUrl: "/dev/mock-gateway/MOCK-000001-abc" };
+        await press();
+        expect(navigateToMock).toHaveBeenCalledWith("/dev/mock-gateway/MOCK-000001-abc", { external: true });
+        expect(useCartStore().lines).toHaveLength(0);
+      });
+
+      it("goes to the result page when the payment could not start, so the shopper can try again from there", async () => {
+        await openCheckout();
+        server.orderBody = { orderId: ORDER_ID, orderNumber: 100001, status: "pending_payment", paymentStartFailed: true };
+        await press();
+        expect(navigateToMock).toHaveBeenCalledWith(`/en/checkout/result/${ORDER_ID}`);
+        expect(useCartStore().lines).toHaveLength(0);
+      });
+
+      it("goes to the result page for the replay of an order that is still waiting", async () => {
+        await openCheckout();
+        server.orderBody = { orderId: ORDER_ID, orderNumber: 100001, status: "pending_payment" };
+        await press();
+        expect(navigateToMock).toHaveBeenCalledWith(`/en/checkout/result/${ORDER_ID}`);
+      });
+    });
+
     describe("a refused press (C5, C6)", () => {
       const fresh = (overrides: Partial<CheckoutQuote> = {}): CheckoutQuote => ({ ...fakeQuote(requests.length ? last() : ({} as CheckoutQuoteRequest)), ...overrides });
 
@@ -608,7 +636,6 @@ describe("checkout page", () => {
       it.each([
         [409, "order_open_limit", "You already have 3 orders waiting for payment. Pay or cancel one first."],
         [429, "order_rate_limited", "You've placed too many orders in the last hour. Try again a little later."],
-        [503, "bank_payment_unavailable", "Paying at the bank isn't available yet. Your cart is saved."],
         [500, "internal_error", "We couldn't place your order. Nothing was charged. Press again to retry."],
       ])("%s %s shows its message", async (status, code, message) => {
         withWallet();

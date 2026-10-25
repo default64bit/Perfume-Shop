@@ -2,10 +2,11 @@ import { PAYMENT_MAX_REDIRECTS, TOPUP_CREATIONS_PER_HOUR, TOPUP_OPEN_LIMIT } fro
 import type { TopupCreatedResponse, TopupOutcome, TopupRedirectResponse, TopupResultResponse } from "../../shared/schemas/topup";
 import { paymentDeadline } from "../../shared/utils/payment-deadline";
 import type { Db, Executor } from "../database/types";
-import type { PaymentDiagnostic, PaymentProvider } from "../payments/types";
+import type { PaymentProvider } from "../payments/types";
 import * as repository from "../repositories/topups.repository";
 import { DomainError, tooManyRequests, validationFailed } from "../utils/domain-errors";
 import { expireDueIntents } from "./payment-expiry.service";
+import { startRedirect, type Started } from "./payment-redirect.service";
 
 // Starting and continuing a wallet top-up (wallet spec "The top-up lifecycle"; payments spec). The
 // service owns the rules: the amount limits come from the provider's declared capabilities, the caps
@@ -28,51 +29,9 @@ const notFound = () => new DomainError(404, "Not Found", "topup_not_found");
 
 const descriptionFor = (locale: "fa" | "en") => (locale === "fa" ? "شارژ کیف پول" : "Wallet top-up");
 
-type Started = { ok: true; redirectUrl: string } | { ok: false };
-
-/**
- * One redirect of an intent, inside the caller's transaction: the attempt for this redirect number
- * is created (or a failed try at the same number is reopened), the provider is asked to start the
- * payment, and only on success does the previous attempt become superseded, the new one current and
- * the intent's redirect count and deadline move. On failure nothing is consumed: the attempt is
- * `failed`, and a first attempt cancels the intent.
- */
-async function redirect(tx: Executor, deps: TopupDeps, intent: repository.IntentRow): Promise<Started> {
-  const sequence = intent.redirectCount + 1;
-  const existing = await repository.findAttemptBySequence(tx, intent.id, sequence);
-  let attemptId: string;
-  if (existing) {
-    // Only a failed try can sit at the next number (a redirected one would have counted).
-    await repository.reopenFailedAttempt(tx, existing.id);
-    attemptId = existing.id;
-  } else {
-    attemptId = (await repository.insertAttempt(tx, { intentId: intent.id, provider: deps.provider.name, sequence, idempotencyKey: `topup:${intent.id}:${sequence}`, amountToman: intent.amountToman })).id;
-  }
-
-  let result: Awaited<ReturnType<PaymentProvider["initiate"]>>;
-  try {
-    result = await deps.provider.initiate({
-      intentId: intent.id,
-      attemptId,
-      amountToman: intent.amountToman,
-      callbackUrl: deps.callbackUrl,
-      description: descriptionFor(intent.locale),
-    });
-  } catch {
-    // An adapter never throws; if one does, the payment simply did not start.
-    result = { ok: false, provider: deps.provider.name, diagnostic: "provider_error" satisfies PaymentDiagnostic };
-  }
-
-  if (!result.ok) {
-    await repository.markFailed(tx, attemptId, result.diagnostic);
-    if (sequence === 1) await repository.cancelIntent(tx, intent.id);
-    return { ok: false };
-  }
-  await repository.supersedeCurrent(tx, intent.id);
-  await repository.markRedirected(tx, attemptId, { authority: result.authority, at: deps.now() });
-  await repository.setRedirects(tx, intent.id, { redirectCount: sequence, deadlineAt: paymentDeadline(intent.createdAt, sequence) });
-  return { ok: true, redirectUrl: result.redirectUrl };
-}
+/** One redirect of a top-up (the shared starter): a first start that fails cancels the top-up. */
+const redirect = (tx: Executor, deps: TopupDeps, intent: repository.IntentRow) =>
+  startRedirect(tx, deps, intent, { keyPrefix: "topup", description: descriptionFor(intent.locale), cancelIntentOnFirstFailure: true });
 
 /**
  * Starts a top-up: validates the amount against the adapter's limits, enforces at most 3 open

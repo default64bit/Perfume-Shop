@@ -9,9 +9,15 @@ import { checkoutQuoteRequestSchema } from "./checkout-quote";
 export const checkoutOrderRequestSchema = checkoutQuoteRequestSchema.extend({ token: z.string().min(1).max(200) });
 export type CheckoutOrderRequest = z.infer<typeof checkoutOrderRequestSchema>;
 
-/** `201` for a new order, `200` for the replay of a used token. */
+/**
+ * `201` for a new order, `200` for the replay of a used token. An order the bank must be paid for is
+ * `pending_payment` and carries the gateway's `redirectUrl`, or `paymentStartFailed` when the provider
+ * could not start the payment (the order stays pending and the shopper can try again from the result page).
+ */
 export interface OrderCreatedResponse {
   orderId: string;
   orderNumber: number;
   status: "pending_payment" | "paid";
+  redirectUrl?: string;
+  paymentStartFailed?: boolean;
 }

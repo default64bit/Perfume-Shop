@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createMockGatewayState, createMockPaymentProvider } from "../../server/payments/mock-provider";
 import type { PaymentProvider } from "../../server/payments/types";
 import { expireDueIntents } from "../../server/services/payment-expiry.service";
-import { handleTopupCallback } from "../../server/services/topup-callback.service";
+import { handlePaymentCallback } from "../../server/services/payment-callback.service";
 import { continueTopup, createTopup, getTopupResult, type TopupDeps } from "../../server/services/topups.service";
 import { getWallet } from "../../server/services/wallet.service";
 import { createWalletFactory } from "../fixtures/wallet-factory";
@@ -261,8 +261,8 @@ dbSuite("payment-intent expiry", () => {
       const refused = await start(userId);
       clock = minutes(30);
       const callbackDeps = { db: fx.db, provider, now: () => clock };
-      await handleTopupCallback({ Authority: paid.authority, Status: "OK" }, callbackDeps);
-      await handleTopupCallback({ Authority: refused.authority, Status: "NOK" }, callbackDeps);
+      await handlePaymentCallback({ Authority: paid.authority, Status: "OK" }, callbackDeps);
+      await handlePaymentCallback({ Authority: refused.authority, Status: "NOK" }, callbackDeps);
       expect((await intentRow(paid.id)).status).toBe("expired");
       expect(await cases(paid.id)).toMatchObject([{ reason: "late_success" }]);
       expect((await intentRow(refused.id)).status).toBe("expired");
@@ -276,7 +276,7 @@ dbSuite("payment-intent expiry", () => {
       clock = minutes(30);
       await run();
       expect(await cases(id)).toMatchObject([{ reason: "no_callback" }]);
-      await handleTopupCallback({ Authority: authority, Status: "OK" }, { db: fx.db, provider, now: () => clock });
+      await handlePaymentCallback({ Authority: authority, Status: "OK" }, { db: fx.db, provider, now: () => clock });
       expect(await cases(id)).toMatchObject([{ reason: "late_success", status: "open" }]);
     });
   });

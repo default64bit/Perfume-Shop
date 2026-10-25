@@ -9,6 +9,20 @@ const route = useRoute();
 const routes = useShopRoutes();
 const orderId = computed(() => String(route.params.orderId ?? ""));
 const result = usePaymentOutcome(orderId);
+const payment = usePaymentContinue(orderId);
+// Why Continue payment / Try again did not lead to the bank, shown on the card.
+const continueError = ref<"startFailed" | "failed" | "notPayable" | null>(null);
+async function continuePayment() {
+  continueError.value = null;
+  const outcome = await payment.start();
+  if (outcome.status === "start_failed") continueError.value = "startFailed";
+  else if (outcome.status === "failed") continueError.value = "failed";
+  else if (outcome.status === "not_payable") {
+    // The order moved on (ended, or a payment is being checked): show it as it is now.
+    continueError.value = "notPayable";
+    await result.refresh();
+  }
+}
 useHead({ title: () => t("checkout.result.title"), meta: [{ name: "robots", content: "noindex" }] });
 
 const outcome = computed(() => {
@@ -23,7 +37,15 @@ const outcome = computed(() => {
       <p class="sr-only" role="status">{{ t("checkout.loading") }}</p>
       <Skeleton data-slot="result-loading" class="rounded-shop-panel mx-auto h-96 w-full max-w-md" />
     </template>
-    <CheckoutStatusCard v-else-if="outcome" :outcome="outcome" :refreshing="result.refreshing.value" @refresh="result.refresh()" />
+    <CheckoutStatusCard
+      v-else-if="outcome"
+      :outcome="outcome"
+      :refreshing="result.refreshing.value"
+      :continuing="payment.starting.value"
+      :continue-error="continueError"
+      @refresh="result.refresh()"
+      @continue="continuePayment()"
+    />
     <section v-else-if="result.notFound.value" data-slot="result-not-found" class="bg-shop-surface border-shop-line rounded-shop-panel shadow-shop-md mx-auto flex w-full max-w-md flex-col items-center gap-4 border p-8 text-center">
       <h1 class="text-shop-ink text-2xl font-semibold">{{ t("checkout.result.notFound.title") }}</h1>
       <p class="text-shop-muted text-sm">{{ t("checkout.result.notFound.body") }}</p>

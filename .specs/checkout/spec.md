@@ -117,7 +117,7 @@ The result page is private and uncached; it reads `GET /api/v1/me/orders/{id}/pa
 | `replaced` | "This payment link was replaced. Any charge is returned automatically." | View order |
 | `ended` | "This order is no longer payable. Any charge is returned automatically." | Continue shopping, View order |
 
-`GET /api/v1/me/orders/{id}/payment-outcome` (owner only, others `404`, `private, no-store`) returns `{ outcome, orderNumber, deadlineAt, canContinue, canCancel, payableTotalToman, walletToman, items }` (the last three feed the "Items · {total}" disclosure and the line saying how the order was paid; `items` are the order's snapshot lines with both names); it never calls the provider or changes attempt statuses.
+`GET /api/v1/me/orders/{id}/payment-outcome` (owner only, others `404`, `private, no-store`) returns `{ outcome, orderNumber, deadlineAt, canContinue, canCancel, startFailed, payableTotalToman, walletToman, items }` (`startFailed`: no redirect was used because the provider could not start the payment, which the card words as "Couldn't start the payment. Nothing was charged." with **Try again**; the last three fields feed the "Items · {total}" disclosure and the line saying how the order was paid; `items` are the order's snapshot lines with both names); it never calls the provider or changes attempt statuses.
 
 ### Requirement: Continue payment and cancel
 

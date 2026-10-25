@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
-import { bottleSizes, checkoutQuotes, discountCodes, discountReservations, mediaObjects, orderItems, orders, perfumeImages, perfumes } from "../database/schema";
+import { bottleSizes, checkoutQuotes, discountCodes, discountReservations, mediaObjects, orderItems, orders, paymentIntents, perfumeImages, perfumes } from "../database/schema";
 import type { OrderState } from "../../shared/constants/database-enums";
 
 /** Serialises one shopper's order creations for the rest of the transaction (the open and hourly limits, replays). */
@@ -102,4 +102,36 @@ export interface OrderSummary {
 export async function orderSummary(tx: Executor, orderId: string): Promise<OrderSummary> {
   const [row] = await tx.select({ id: orders.id, orderNumber: orders.orderNumber, state: orders.state }).from(orders).where(eq(orders.id, orderId)).limit(1);
   return row!;
+}
+
+/** Takes one unit of the code's global capacity and the shopper's one use while the order waits for the bank; paying consumes it, cancelling or expiring releases it. */
+export async function reserveDiscount(tx: Executor, discountCodeId: string, userId: string, orderId: string): Promise<void> {
+  await tx.update(discountCodes).set({ usedCount: sql`${discountCodes.usedCount} + 1` }).where(eq(discountCodes.id, discountCodeId));
+  await tx.insert(discountReservations).values({ discountCodeId, userId, orderId, status: "reserved" });
+}
+
+/** The payment intent for the bank remainder of a pending order. */
+export async function insertOrderIntent(tx: Executor, values: { userId: string; orderId: string; amountToman: number; locale: "fa" | "en"; createdAt: Date; deadlineAt: Date }) {
+  const [row] = await tx.insert(paymentIntents).values({ kind: "order", ...values }).returning({ id: paymentIntents.id });
+  return row!;
+}
+
+export interface RedirectableIntent {
+  id: string;
+  orderId: string;
+  amountToman: number;
+  redirectCount: number;
+  createdAt: Date;
+  locale: "fa" | "en";
+}
+
+/** The order's intent, locked: redirects, callbacks and settlement of one order serialize on it. */
+export async function lockOrderIntent(tx: Executor, orderId: string): Promise<(RedirectableIntent & { userId: string; status: "open" | "settled" | "expired" | "cancelled"; deadlineAt: Date }) | undefined> {
+  const [row] = await tx
+    .select({ id: paymentIntents.id, orderId: paymentIntents.orderId, userId: paymentIntents.userId, amountToman: paymentIntents.amountToman, redirectCount: paymentIntents.redirectCount, createdAt: paymentIntents.createdAt, locale: paymentIntents.locale, status: paymentIntents.status, deadlineAt: paymentIntents.deadlineAt })
+    .from(paymentIntents)
+    .where(and(eq(paymentIntents.orderId, orderId), eq(paymentIntents.kind, "order")))
+    .for("update")
+    .limit(1);
+  return row ? { ...row, orderId: row.orderId! } : undefined;
 }

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createMockGatewayState, createMockPaymentProvider } from "../../server/payments/mock-provider";
 import { adjustWallet } from "../../server/services/admin-wallets.service";
 import type { AdminActor } from "../../server/services/authorization";
-import { handleTopupCallback } from "../../server/services/topup-callback.service";
+import { handlePaymentCallback } from "../../server/services/payment-callback.service";
 import { createTopup } from "../../server/services/topups.service";
 import { getWallet, listWalletTransactions } from "../../server/services/wallet.service";
 import type { WalletAdjustmentBody } from "../../shared/schemas/admin-wallets";
@@ -212,7 +212,7 @@ dbSuite("admin wallet adjustment", () => {
         const created = await createTopup({ userId, amountToman: 60_000, locale: "fa" }, { db: fx.db, provider, callbackUrl: CALLBACK, now });
         const authority = created.redirectUrl.split("/").pop()!;
         await Promise.all([
-          handleTopupCallback({ Authority: authority, Status: "OK" }, { db: fx.db, provider, now }),
+          handlePaymentCallback({ Authority: authority, Status: "OK" }, { db: fx.db, provider, now }),
           adjust(userId, body({ amountToman: 5_000 })),
           adjust(userId, body({ direction: "debit", amountToman: 2_000 })),
         ]);

@@ -14,6 +14,7 @@ export interface CheckoutHandlerDeps {
     quote: (userId: string, input: CheckoutQuoteRequest) => Promise<CheckoutQuote>;
     placeOrder: (userId: string, input: CheckoutOrderRequest, correlationId?: string) => Promise<{ replay: boolean; order: OrderCreatedResponse }>;
     paymentOutcome: (userId: string, orderId: string) => Promise<PaymentOutcomeResponse>;
+    continuePayment: (userId: string, orderId: string) => Promise<{ redirectUrl: string }>;
   };
 }
 
@@ -29,6 +30,11 @@ export function createCheckoutHandlers({ resolveSession, checkout }: CheckoutHan
   const user = async (event: H3Event) => {
     setResponseHeader(event, "cache-control", "private, no-store");
     return authorizeUser(await resolveSession(event));
+  };
+  const orderId = (event: H3Event) => {
+    const id = idSchema.safeParse(getRouterParams(event).id);
+    if (!id.success) throw new DomainError(404, "Not Found", "order_not_found");
+    return id.data;
   };
   return {
     quote: defineEventHandler(async (event): Promise<CheckoutQuote> => {
@@ -46,9 +52,12 @@ export function createCheckoutHandlers({ resolveSession, checkout }: CheckoutHan
     /** Another shopper's order, and anything that is not an order id, is `404`. */
     paymentOutcome: defineEventHandler(async (event): Promise<PaymentOutcomeResponse> => {
       const { userId } = await user(event);
-      const id = idSchema.safeParse(getRouterParams(event).id);
-      if (!id.success) throw new DomainError(404, "Not Found", "order_not_found");
-      return checkout.paymentOutcome(userId, id.data);
+      return checkout.paymentOutcome(userId, orderId(event));
+    }),
+    /** Another redirect for the owner's pending order; another shopper's order is `404`. */
+    continuePayment: defineEventHandler(async (event): Promise<{ redirectUrl: string }> => {
+      const { userId } = await user(event);
+      return checkout.continuePayment(userId, orderId(event));
     }),
   };
 }

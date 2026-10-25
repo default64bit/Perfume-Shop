@@ -81,3 +81,7 @@ key from this list when it is approved.
 ## Wallet-only order and the result card (orders effort slice 6)
 
 - every new key under `checkout.notice` (the three spec sentences plus "wallet now covers the whole total"), `checkout.errors.openLimit|rateLimited|bank|failed` (only `openLimit` is the spec's) and `checkout.result` (title, tag, how it was paid, "Items · total", item line, View order, Continue shopping, the waiting and ended cards, not-found and load errors) in `fa` and `en`. The Persian is drafted by the implementer.
+
+## Paying at the bank (orders effort slice 7)
+
+- every new key under `checkout.result` in `fa` and `en`: `notStarted`, `notCompleted`, `underReview`, `replaced`, `tryAgain`, `continuePayment` and `continueErrors` (the spec's sentences split into a title and a body, "Pay by {time}", and the lines shown when Try again fails). The Persian is drafted by the implementer; `checkout.errors.bank` was removed.

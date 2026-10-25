@@ -2,15 +2,26 @@ import { createCheckoutHandlers } from "../services/checkout.handlers";
 import { placeOrder } from "../services/checkout-order.service";
 import { quoteCheckout } from "../services/checkout-quote.service";
 import { getPaymentOutcome } from "../services/order-outcome.service";
+import { continueOrderPayment } from "../services/order-payment.service";
+import type { RedirectDeps } from "../services/payment-redirect.service";
+import { usePaymentProvider } from "./payments";
 import { resolveAuthSession } from "./auth-session";
 import { useDb } from "./db";
+
+/** The provider and the server-owned callback URL (from the site URL, never a request Host); throws when no provider can be built. */
+function payment(): RedirectDeps {
+  const provider = usePaymentProvider();
+  const siteUrl = useRuntimeConfig().public.siteUrl.replace(/\/+$/, "");
+  return { provider, callbackUrl: `${siteUrl}/api/v1/payments/callback/${provider.name}`, now: () => new Date() };
+}
 
 /** The production wiring of the checkout handlers: real session resolution and database. */
 export const checkoutHandlers = createCheckoutHandlers({
   resolveSession: resolveAuthSession,
   checkout: {
     quote: (userId, input) => quoteCheckout({ db: useDb(), userId }, input),
-    placeOrder: (userId, input, correlationId) => placeOrder({ db: useDb(), userId, ...(correlationId ? { correlationId } : {}) }, input),
+    placeOrder: (userId, input, correlationId) => placeOrder({ db: useDb(), userId, payment, ...(correlationId ? { correlationId } : {}) }, input),
     paymentOutcome: (userId, orderId) => getPaymentOutcome({ db: useDb(), userId, orderId }),
+    continuePayment: (userId, orderId) => continueOrderPayment({ db: useDb(), userId, orderId, payment }),
   },
 });

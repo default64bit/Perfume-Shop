@@ -21,6 +21,8 @@ export interface PaymentOutcomeResponse {
   deadlineAt: string | null;
   canContinue: boolean;
   canCancel: boolean;
+  /** No redirect was used: the provider could not start the payment ("Couldn't start the payment. Nothing was charged."). */
+  startFailed: boolean;
   payableTotalToman: number;
   walletToman: number;
   items: PaymentOutcomeItem[];
