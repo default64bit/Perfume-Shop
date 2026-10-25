@@ -528,7 +528,8 @@
         "system": "سیستم"
       },
       "counts": {
-        "pendingReviews": "{label}، {count} مورد در انتظار تأیید"
+        "pendingReviews": "{label}، {count} مورد در انتظار تأیید",
+        "ordersNeedingAction": "{label}، {count} مورد نیازمند اقدام"
       },
       "items": {
         "dashboard": "داشبورد",
@@ -1962,6 +1963,71 @@
         "preview": "پیش‌نمایش برای کد ABC123",
         "noLink": "بدون پیوند: کد رهگیری بدون پیوند نمایش داده می‌شود."
       }
+    },
+    "orders": {
+      "tabsLabel": "فهرست سفارش‌ها",
+      "tabs": {
+        "needsAction": "نیازمند اقدام",
+        "all": "همه"
+      },
+      "searchLabel": "جستجوی سفارش‌ها",
+      "searchPlaceholder": "تلفن، شمارهٔ سفارش یا نام",
+      "filters": {
+        "state": "وضعیت",
+        "anyState": "هر وضعیتی",
+        "placedBetween": "تاریخ ثبت بین",
+        "from": "از",
+        "to": "تا",
+        "clearFrom": "پاک کردن تاریخ «از»",
+        "clearTo": "پاک کردن تاریخ «تا»",
+        "flag": "برچسب",
+        "anyFlag": "هر برچسبی"
+      },
+      "clearFilters": "پاک کردن فیلترها",
+      "loadError": "سفارش‌ها بارگذاری نشدند.",
+      "noResults": {
+        "title": "سفارشی پیدا نشد",
+        "description": "جستجو یا فیلتر دیگری را امتحان کنید."
+      },
+      "empty": {
+        "needsAction": "موردی نیازمند اقدام نیست",
+        "all": "هنوز سفارشی ثبت نشده است"
+      },
+      "columns": {
+        "order": "سفارش",
+        "placed": "زمان ثبت",
+        "customer": "مشتری",
+        "items": "تعداد کالا",
+        "total": "مبلغ کل",
+        "payment": "پرداخت",
+        "state": "وضعیت",
+        "flags": "برچسب‌ها"
+      },
+      "states": {
+        "pendingPayment": "در انتظار پرداخت",
+        "paid": "پرداخت‌شده",
+        "processing": "در حال پردازش",
+        "shipped": "ارسال‌شده",
+        "delivered": "تحویل‌شده",
+        "cancelled": "لغوشده",
+        "expired": "منقضی‌شده",
+        "refunded": "بازپرداخت‌شده"
+      },
+      "payment": {
+        "wallet": "کیف پول",
+        "bank": "بانک",
+        "walletBank": "کیف پول + بانک"
+      },
+      "flags": {
+        "cancellationRequested": "درخواست لغو",
+        "paymentUnderReview": "پرداخت در حال بررسی",
+        "refundPending": "بازپرداخت در انتظار",
+        "refundDetailsNeeded": "نیاز به اطلاعات بازپرداخت",
+        "deliveryCorrected": "تحویل اصلاح‌شده",
+        "giftWrap": "بسته‌بندی هدیه"
+      },
+      "disabled": "غیرفعال",
+      "amount": "{amount} تومان"
     }
   },
   "megaMenu": {

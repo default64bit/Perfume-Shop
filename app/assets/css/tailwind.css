@@ -168,6 +168,24 @@
   --shadow-shop-lg: var(--shop-shadow-lg);
   --shadow-shop-xl: var(--shop-shadow-xl);
   --font-shop-sans: var(--shop-font-sans);
+
+  /* Admin status tokens (Orders effort): the order and payment badges. Values below in :root and .dark. */
+  --color-status-pending: var(--status-pending);
+  --color-status-pending-foreground: var(--status-pending-foreground);
+  --color-status-paid: var(--status-paid);
+  --color-status-paid-foreground: var(--status-paid-foreground);
+  --color-status-processing: var(--status-processing);
+  --color-status-processing-foreground: var(--status-processing-foreground);
+  --color-status-shipped: var(--status-shipped);
+  --color-status-shipped-foreground: var(--status-shipped-foreground);
+  --color-status-delivered: var(--status-delivered);
+  --color-status-delivered-foreground: var(--status-delivered-foreground);
+  --color-status-cancelled: var(--status-cancelled);
+  --color-status-cancelled-foreground: var(--status-cancelled-foreground);
+  --color-status-expired: var(--status-expired);
+  --color-status-expired-foreground: var(--status-expired-foreground);
+  --color-status-refunded: var(--status-refunded);
+  --color-status-refunded-foreground: var(--status-refunded-foreground);
 }
 
 :root {
@@ -203,6 +221,24 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  /* Admin status tokens: tinted background + text pairs, AA (>= 4.5:1) in both modes. */
+  --status-pending: oklch(0.95 0.04 80);
+  --status-pending-foreground: oklch(0.4 0.13 80);
+  --status-paid: oklch(0.95 0.04 255);
+  --status-paid-foreground: oklch(0.4 0.13 255);
+  --status-processing: oklch(0.95 0.04 300);
+  --status-processing-foreground: oklch(0.4 0.13 300);
+  --status-shipped: oklch(0.95 0.04 225);
+  --status-shipped-foreground: oklch(0.4 0.13 225);
+  --status-delivered: oklch(0.95 0.04 150);
+  --status-delivered-foreground: oklch(0.4 0.13 150);
+  --status-cancelled: oklch(0.95 0.04 25);
+  --status-cancelled-foreground: oklch(0.4 0.13 25);
+  --status-expired: oklch(0.95 0 0);
+  --status-expired-foreground: oklch(0.4 0 0);
+  --status-refunded: oklch(0.95 0.04 190);
+  --status-refunded-foreground: oklch(0.4 0.13 190);
 }
 
 .dark {
@@ -237,6 +273,24 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+
+  /* Admin status tokens: tinted background + text pairs, AA (>= 4.5:1) in both modes. */
+  --status-pending: oklch(0.3 0.06 80);
+  --status-pending-foreground: oklch(0.88 0.09 80);
+  --status-paid: oklch(0.3 0.06 255);
+  --status-paid-foreground: oklch(0.88 0.09 255);
+  --status-processing: oklch(0.3 0.06 300);
+  --status-processing-foreground: oklch(0.88 0.09 300);
+  --status-shipped: oklch(0.3 0.06 225);
+  --status-shipped-foreground: oklch(0.88 0.09 225);
+  --status-delivered: oklch(0.3 0.06 150);
+  --status-delivered-foreground: oklch(0.88 0.09 150);
+  --status-cancelled: oklch(0.3 0.06 25);
+  --status-cancelled-foreground: oklch(0.88 0.09 25);
+  --status-expired: oklch(0.3 0 0);
+  --status-expired-foreground: oklch(0.88 0 0);
+  --status-refunded: oklch(0.3 0.06 190);
+  --status-refunded-foreground: oklch(0.88 0.09 190);
 }
 
 /*

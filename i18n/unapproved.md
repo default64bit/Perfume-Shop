@@ -93,3 +93,7 @@ key from this list when it is approved.
 ## Profile orders (orders effort slice 9)
 
 - every key under `profile.orders` and `profile.helper.orders` in `fa` and `en` (the state pills and payment labels, the card, the empty, no-match and error states, and every dialog section, transaction line, status date, action and error). The spec's sentences are used as written ("Order updates are texted to this number", "Updated by the shop on {date}", "Need help with this order?", "Any charge is returned automatically.", "This order changed. Here's its current status.", the cancellation lines); the rest, and all the Persian, are drafted by the implementer. Inferred: the "Image unavailable" placeholder wording, "Track your parcel", the bank row's "Payment at the bank" caption and "Status dates" heading.
+
+## Admin Orders list (orders effort slice 10)
+
+- every key under `admin.orders` and `admin.nav.counts.ordersNeedingAction` in `fa` and `en` (tabs, search, the State, Placed between and Flag filters, columns, state names, payment mixes, flags, empty and error states). The spec's wording is used where it gives any ("Needs action", "Nothing needs action", "No orders yet", "No orders match", "Wallet", "Bank", "Wallet + Bank", the flag names); the rest, and all the Persian, are drafted by the implementer.

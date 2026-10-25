@@ -528,7 +528,8 @@
         "system": "System"
       },
       "counts": {
-        "pendingReviews": "{label}, {count} waiting for verification"
+        "pendingReviews": "{label}, {count} waiting for verification",
+        "ordersNeedingAction": "{label}, {count} need action"
       },
       "items": {
         "dashboard": "Dashboard",
@@ -1962,6 +1963,71 @@
         "preview": "Preview for the code ABC123",
         "noLink": "No link: tracking codes show without a link."
       }
+    },
+    "orders": {
+      "tabsLabel": "Order list",
+      "tabs": {
+        "needsAction": "Needs action",
+        "all": "All"
+      },
+      "searchLabel": "Search orders",
+      "searchPlaceholder": "Phone, order number or name",
+      "filters": {
+        "state": "State",
+        "anyState": "Any state",
+        "placedBetween": "Placed between",
+        "from": "From",
+        "to": "To",
+        "clearFrom": "Clear the From date",
+        "clearTo": "Clear the To date",
+        "flag": "Flag",
+        "anyFlag": "Any flag"
+      },
+      "clearFilters": "Clear filters",
+      "loadError": "Orders could not be loaded.",
+      "noResults": {
+        "title": "No orders match",
+        "description": "Try a different search or filter."
+      },
+      "empty": {
+        "needsAction": "Nothing needs action",
+        "all": "No orders yet"
+      },
+      "columns": {
+        "order": "Order",
+        "placed": "Placed",
+        "customer": "Customer",
+        "items": "Items",
+        "total": "Total",
+        "payment": "Payment",
+        "state": "State",
+        "flags": "Flags"
+      },
+      "states": {
+        "pendingPayment": "Pending payment",
+        "paid": "Paid",
+        "processing": "Processing",
+        "shipped": "Shipped",
+        "delivered": "Delivered",
+        "cancelled": "Cancelled",
+        "expired": "Expired",
+        "refunded": "Refunded"
+      },
+      "payment": {
+        "wallet": "Wallet",
+        "bank": "Bank",
+        "walletBank": "Wallet + Bank"
+      },
+      "flags": {
+        "cancellationRequested": "Cancellation requested",
+        "paymentUnderReview": "Payment under review",
+        "refundPending": "Refund pending",
+        "refundDetailsNeeded": "Refund details needed",
+        "deliveryCorrected": "Delivery corrected",
+        "giftWrap": "Gift wrap"
+      },
+      "disabled": "Disabled",
+      "amount": "{amount} Toman"
     }
   },
   "megaMenu": {

@@ -4,6 +4,7 @@ import { toLocaleDigits, type DigitLocale } from "../utils/locale-digits";
 /** The counts the actor may see; a key is present only when the actor holds that queue's permission. */
 export const adminNavCountsSchema = z.object({
   pendingReviews: z.number().int().min(0).optional(),
+  ordersNeedingAction: z.number().int().min(0).optional(),
 });
 export type AdminNavCounts = z.output<typeof adminNavCountsSchema>;
 

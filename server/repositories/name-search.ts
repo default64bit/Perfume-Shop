@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import { users } from "../database/schema";
 
 // The persisted names are raw text, so the stored side is normalized in SQL the way
@@ -9,5 +9,8 @@ import { users } from "../database/schema";
 const FROM_CHARS = "يىئك٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹‌ـًٌٍَُِّْٰٟ";
 const TO_CHARS = "ییی" + "ک" + "0123456789" + "0123456789";
 
+/** Any stored text expression, normalized the way the account names are (see above). */
+export const normalizedText = (expression: SQL) => sql`lower(translate(btrim(${expression}), ${FROM_CHARS}, ${TO_CHARS}))`;
+
 /** The searchable full name of an account: given and family name, normalized. */
-export const normalizedName = sql`lower(translate(btrim(coalesce(${users.givenName}, '') || ' ' || coalesce(${users.familyName}, '')), ${FROM_CHARS}, ${TO_CHARS}))`;
+export const normalizedName = normalizedText(sql`coalesce(${users.givenName}, '') || ' ' || coalesce(${users.familyName}, '')`);

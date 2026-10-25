@@ -4,12 +4,13 @@ export const ADMIN_NAV_GROUPS = ["dashboard", "catalog", "sales", "merchandising
 export type AdminNavGroup = (typeof ADMIN_NAV_GROUPS)[number];
 
 /** The queue counts a nav item may show (admin-shell spec "Nav items may show a queue count"). */
-export const ADMIN_NAV_COUNT_KEYS = ["pendingReviews"] as const;
+export const ADMIN_NAV_COUNT_KEYS = ["pendingReviews", "ordersNeedingAction"] as const;
 export type AdminNavCountKey = (typeof ADMIN_NAV_COUNT_KEYS)[number];
 
 /** The permission that owns each count; the endpoint computes a count only for an actor who holds it. */
 export const ADMIN_NAV_COUNT_PERMISSIONS: Record<AdminNavCountKey, PermissionKey> = {
   pendingReviews: "moderate-reviews",
+  ordersNeedingAction: "view-orders",
 };
 
 export interface AdminNavItem {
@@ -57,7 +58,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   item("scent-notes", "catalog", 2, "manage-scent-notes"),
   item("occasions", "catalog", 3, "manage-occasions"),
   item("bottle-sizes", "catalog", 4, "manage-bottle-sizes"),
-  item("orders", "sales", 0, "view-orders"),
+  item("orders", "sales", 0, "view-orders", "orders", "ordersNeedingAction"),
   item("cancellation-requests", "sales", 1, "review-cancellation-requests"),
   item("payment-reconciliation", "sales", 2, "view-payment-reconciliation"),
   item("wallets", "sales", 3, "view-wallets"),

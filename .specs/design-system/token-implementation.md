@@ -253,3 +253,25 @@ Default shadcn has no status palette, so the admin order and payment badges
 - Each badge pairs the colour with a lucide icon, so state never depends on colour alone.
 - Exact values are tuned in implementation to WCAG AA text contrast in both modes and recorded
   here when chosen.
+
+### Chosen values (Orders effort slice 10)
+
+Each role is a tinted background `--status-<role>` and its text `--status-<role>-foreground`, mapped to
+`bg-status-<role>` / `text-status-<role>-foreground` in `app/assets/css/tailwind.css` (`:root` for light,
+`.dark` for dark). Light: background `oklch(0.95 0.04 H)`, text `oklch(0.4 0.13 H)`; dark: background
+`oklch(0.3 0.06 H)`, text `oklch(0.88 0.09 H)`; `expired` is the same lightness pair at chroma 0.
+Contrast of every pair is 6.9:1 to 9.6:1 (computed from the OKLCH values; axe checks the rendered badges).
+
+| Role | Hue H | Badge icon (lucide) |
+| --- | --- | --- |
+| `pending` (amber) | 80 | `clock` |
+| `paid` (blue) | 255 | `circle-check` |
+| `processing` (violet) | 300 | `package` |
+| `shipped` (sky) | 225 | `truck` |
+| `delivered` (green) | 150 | `package-check` |
+| `cancelled` (red) | 25 | `circle-x` |
+| `expired` (grey) | n/a (chroma 0) | `hourglass` |
+| `refunded` (teal) | 190 | `undo-2` |
+
+Payment attempt badges (succeeded, failed, redirected, superseded) reuse these roles as listed above; the
+order list and detail build on the shared `AdminOrderStateBadge`.

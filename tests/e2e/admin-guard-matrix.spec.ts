@@ -63,7 +63,8 @@ const ENDPOINTS: Endpoint[] = [
   { file: "products/[id]/archive.post.ts", method: "POST", url: `/products/${ID}/archive`, allowed: ["archive-products"] },
   { file: "products/[id]/restore.post.ts", method: "POST", url: `/products/${ID}/restore`, allowed: ["archive-products"] },
   { file: "products/[id]/availability.post.ts", method: "POST", url: `/products/${ID}/availability`, allowed: ["manage-product-availability"] },
-  { file: "nav-counts.get.ts", method: "GET", url: "/nav-counts", allowed: ["moderate-reviews"] },
+  { file: "nav-counts.get.ts", method: "GET", url: "/nav-counts", allowed: ["moderate-reviews", "view-orders"] },
+  { file: "orders/index.get.ts", method: "GET", url: "/orders", allowed: ["view-orders"] },
   { file: "wallets/index.get.ts", method: "GET", url: "/wallets", allowed: ["view-wallets"] },
   { file: "wallets/[userId].get.ts", method: "GET", url: `/wallets/${ID}`, allowed: ["view-wallets"] },
   // These need two keys, so no single permission qualifies (see the both-keys test below).
