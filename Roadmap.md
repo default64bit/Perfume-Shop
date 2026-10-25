@@ -24,3 +24,4 @@ Contact Us
 - [] Search bar in the header of admin panel.
 - [] Kanban view for moving orders in admin panel (different view from table view).
 - [] Analytics - Dedicated page for custom reports.
+- [] Map for users for their addresses.
