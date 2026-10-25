@@ -69,3 +69,7 @@ key from this list when it is approved.
 
 - every key under `admin.shopSettings` in `fa` and `en` (page alert, the Delivery, Gift wrap and Order
   tracking cards, errors, toasts).
+
+## Cart page (orders effort slice 4)
+
+- every key under `cart.page` in `fa` and `en` (Cart and Summary card titles, the "calculated at checkout" note, the free-delivery hint, Checkout, View cart, Browse the shop, and the two Checkout reason lines). The Persian is drafted by the implementer. Assumptions: the hint reads "Free delivery from X" once the estimated subtotal reaches the threshold (and for an empty subtotal) and "Add Y more" below it; closed ordering outranks the unavailable-items reason when both apply.

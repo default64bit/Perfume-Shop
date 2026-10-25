@@ -30,8 +30,7 @@ const tabClass = (isActive: boolean) => [
       <IconBuildingStore aria-hidden="true" :size="22" />
       <span>{{ t("nav.shop") }}</span>
     </NuxtLink>
-    <!-- Interim: until the cart page ships the Cart tab opens the cart drawer instead of navigating to /cart. -->
-    <CartDrawer :tab-class="tabClass(active === 'cart')" />
+    <CartTab :tab-class="tabClass(active === 'cart')" :active="active === 'cart'" />
     <!-- Fourth tab: skeleton until the session is known, then Profile (link) or Login (button). -->
     <span v-if="state === 'loading'" aria-hidden="true" data-slot="tab-skeleton" :class="tabClass(false)">
       <IconUser :size="22" />

@@ -304,6 +304,23 @@
       "checkFailed": "Couldn't check availability.",
       "retry": "Retry",
       "help": "Your cart. Change quantities or remove bottles."
+    },
+    "page": {
+      "cartTitle": "Cart",
+      "summaryTitle": "Summary",
+      "loading": "Loading your cart",
+      "calculatedAtCheckout": "Delivery and discounts are calculated at checkout",
+      "freeDelivery": {
+        "threshold": "Free delivery from {price} Toman",
+        "remaining": "Add {price} Toman more for free delivery"
+      },
+      "checkout": "Checkout",
+      "viewCart": "View cart",
+      "browse": "Browse the shop",
+      "blocked": {
+        "unavailableLines": "Remove the unavailable items to continue",
+        "closed": "Ordering is temporarily unavailable. Your cart is saved."
+      }
     }
   },
   "footer": {

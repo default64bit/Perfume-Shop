@@ -19,5 +19,11 @@ export function useCartCheck() {
     refetchOnWindowFocus: false,
   });
   const byKey = computed(() => new Map((query.data.value?.lines ?? []).map((line) => [`${line.perfumeId}:${line.sizeMl}`, line])));
-  return { byKey, failed: computed(() => query.isError.value && !query.data.value), retry: () => query.refetch() };
+  return {
+    byKey,
+    failed: computed(() => query.isError.value && !query.data.value),
+    /** The first check is still in flight (nothing known about the lines yet). */
+    pending: computed(() => query.isFetching.value && !query.data.value),
+    retry: () => query.refetch(),
+  };
 }

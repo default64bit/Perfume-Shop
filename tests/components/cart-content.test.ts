@@ -3,7 +3,7 @@ import { flushPromises } from "@vue/test-utils";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import { getQuery } from "h3";
 import CartContent from "~/components/shop/CartContent.vue";
-import CartDrawer from "~/components/shop/CartDrawer.vue";
+import CartTab from "~/components/shop/CartTab.vue";
 import { useCartStore } from "~/stores/cart";
 import type { CartLine } from "~~/shared/utils/cart";
 
@@ -188,41 +188,37 @@ describe("cart content", () => {
   });
 });
 
-describe("phone cart drawer", () => {
+describe("phone Cart tab", () => {
   afterEach(async () => {
     document.body.innerHTML = "";
     await useNuxtApp().$i18n.setLocale("fa");
   });
   const $ = (s: string) => document.body.querySelector<HTMLElement>(s);
 
-  it("opens a drawer with the cart instead of navigating, with the badge on the tab", async () => {
+  it("links to the cart page, with the badge on the tab and no drawer", async () => {
     await useNuxtApp().$i18n.setLocale("en");
     const cart = useCartStore();
     cart.$reset();
     cart.lines = [line("a", 10, 2)];
     cart.hydrated = true;
-    const wrapper = await mountSuspended(CartDrawer, { props: { tabClass: "tab" }, route: "/en/shop", attachTo: document.body });
+    const wrapper = await mountSuspended(CartTab, { props: { tabClass: "tab", active: false }, route: "/en/shop", attachTo: document.body });
     await settle();
-    expect($("[data-slot='cart-tab'] [data-slot='cart-badge']")?.textContent?.trim()).toBe("2");
-    $("[data-slot='cart-tab']")!.click();
-    await settle();
-    const drawer = $("[data-slot='cart-drawer']")!;
-    expect(drawer.getAttribute("role")).toBe("dialog");
-    expect(drawer.textContent).toContain("Your cart");
-    expect(drawer.querySelectorAll("[data-slot='cart-line']")).toHaveLength(1);
-    expect(useRouter().currentRoute.value.path).toBe("/en/shop");
+    const tab = $("[data-slot='cart-tab']")!;
+    expect(tab.tagName).toBe("A");
+    expect(tab.getAttribute("href")).toBe("/en/cart");
+    expect(tab.querySelector("[data-slot='cart-badge']")?.textContent?.trim()).toBe("2");
+    expect($("[data-slot='cart-drawer']")).toBeNull();
     wrapper.unmount();
   });
 
-  it("shows the empty state for an empty cart", async () => {
+  it("marks the tab as the current page on the cart page and shows no badge for an empty cart", async () => {
     await useNuxtApp().$i18n.setLocale("en");
     const cart = useCartStore();
     cart.$reset();
     cart.hydrated = true;
-    const wrapper = await mountSuspended(CartDrawer, { props: { tabClass: "tab" }, route: "/en", attachTo: document.body });
-    $("[data-slot='cart-tab']")!.click();
+    const wrapper = await mountSuspended(CartTab, { props: { tabClass: "tab", active: true }, route: "/en/cart", attachTo: document.body });
     await settle();
-    expect($("[data-slot='cart-drawer'] [data-slot='cart-empty']")).not.toBeNull();
+    expect($("[data-slot='cart-tab']")!.getAttribute("aria-current")).toBe("page");
     expect($("[data-slot='cart-tab'] [data-slot='cart-badge']")).toBeNull();
     wrapper.unmount();
   });

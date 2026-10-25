@@ -31,6 +31,7 @@ export function useShopRoutes() {
       return `${home.endsWith("/") ? home : `${home}/`}#faq`;
     },
     cart: () => localePath("/cart"),
+    checkout: () => localePath("/checkout"),
     profile: () => localePath("/profile"),
     addresses: () => localePath("/profile/addresses"),
     orders: () => localePath("/profile/orders"),

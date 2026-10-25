@@ -189,15 +189,14 @@ describe("mobile tab bar", () => {
   const tabs = (wrapper: Awaited<ReturnType<typeof mountBar>>) =>
     wrapper.findAll("nav > a, nav > button, nav > span:not([data-slot='cart-live'])").map((tab) => `${tab.element.tagName.toLowerCase()}:${tab.text()}`);
 
-  // Until the cart page ships, the Cart tab is a button that opens the cart drawer (shop-page slice 16).
-  const loginButton = (wrapper: Awaited<ReturnType<typeof mountBar>>) => wrapper.findAll("nav > button").find((button) => button.attributes("data-slot") !== "cart-tab");
+  const loginButton = (wrapper: Awaited<ReturnType<typeof mountBar>>) => wrapper.findAll("nav > button")[0];
 
   it("shows Home, Shop, Cart and a Login button for a guest; Login opens the dialog", async () => {
     payload = guest;
     const wrapper = await mountBar();
-    expect(tabs(wrapper).map((tab) => tab.split(":")[0])).toEqual(["a", "a", "button", "button"]);
+    expect(tabs(wrapper).map((tab) => tab.split(":")[0])).toEqual(["a", "a", "a", "button"]);
     expect(wrapper.find("nav").attributes("aria-label")).toBeTruthy();
-    expect(wrapper.find("nav > button[data-slot='cart-tab']").exists()).toBe(true);
+    expect(wrapper.find("nav > a[data-slot='cart-tab']").attributes("href")).toMatch(/\/cart$/);
     await loginButton(wrapper)!.trigger("click");
     expect(useSignInDialogStore().isOpen).toBe(true);
   });
@@ -216,7 +215,7 @@ describe("mobile tab bar", () => {
     payload = guest;
     const wrapper = await mountBar();
     const links = wrapper.findAll("nav > a");
-    expect(links.map((link) => link.attributes("href"))).toEqual([expect.stringMatching(/^\/(en)?$/), expect.stringMatching(/\/shop$/)]);
+    expect(links.map((link) => link.attributes("href"))).toEqual([expect.stringMatching(/^\/(en)?$/), expect.stringMatching(/\/shop$/), expect.stringMatching(/\/cart$/)]);
     expect(links[0]!.attributes("aria-current")).toBe("page");
     expect(links.slice(1).every((link) => link.attributes("aria-current") === undefined)).toBe(true);
   });

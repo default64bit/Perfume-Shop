@@ -6,7 +6,7 @@ import { expect, test } from "./support/test";
 import { gotoHydrated } from "./support/page";
 import { SHOP_MEDIA_ORIGIN, seedShopData, type ShopSeed } from "./support/shop-seed";
 
-// Shop-page slice 16: the header cart dropdown, the phone Cart drawer and the availability check.
+// Shop-page slice 16: the header cart dropdown, the phone Cart tab and the availability check.
 // Same setup as shop.spec.ts. The cart is seeded straight into localStorage (adding comes with slice 17).
 dotenv.config({ quiet: true });
 const DATABASE_URL = process.env.LANDING_E2E_DATABASE_URL ?? process.env.DATABASE_URL;
@@ -49,13 +49,13 @@ async function seedCart(page: Page, lines: ReturnType<typeof cartLine>[]) {
 }
 const trigger = (page: Page) => page.getByRole("button", { name: /^(Cart|سبد خرید)/ }).first();
 /**
- * Opens the cart, retrying the click: a dev server can still reload the page once while it optimises
+ * Opens the desktop cart popover, retrying the click: a dev server can still reload the page once while it optimises
  * dependencies, which would close a popover opened just before.
  */
-async function openCart(page: Page, device: "desktop" | "phone" = "desktop") {
-  const panel = page.locator(device === "desktop" ? "[data-slot='cart-popover-panel']" : "[data-slot='cart-drawer']");
+async function openCart(page: Page) {
+  const panel = page.locator("[data-slot='cart-popover-panel']");
   await expect(async () => {
-    if (!(await panel.isVisible())) await (device === "desktop" ? trigger(page) : page.locator("[data-slot='cart-tab']")).click();
+    if (!(await panel.isVisible())) await trigger(page).click();
     await expect(panel).toBeVisible({ timeout: 1500 });
   }).toPass({ timeout: 15_000 });
 }
@@ -154,34 +154,32 @@ test.describe("header cart dropdown (desktop)", () => {
   });
 });
 
-test.describe("phone cart drawer", () => {
+test.describe("phone Cart tab", () => {
   test.use({ viewport: PHONE });
 
-  test("the Cart tab opens a drawer with the same content and no navigation", async ({ page }) => {
+  test("links to the cart page and carries the counter; there is no drawer", async ({ page }) => {
     await seedCart(page, [cartLine(0, 2)]);
     await gotoHydrated(page, `/en/shop?occasion=${randomUUID()}`);
     const tab = page.locator("[data-slot='cart-tab']");
     await expect(tab.locator("[data-slot='cart-badge']")).toHaveText("2");
-    await openCart(page, "phone");
-    const drawer = page.getByRole("dialog", { name: "Your cart" });
-    await expect(drawer).toBeVisible();
-    await expect(drawer.locator("[data-slot='cart-line']")).toHaveCount(1);
-    await expect(page).toHaveURL(/\/en\/shop$/);
-    await page.keyboard.press("Escape");
-    await expect(drawer).toBeHidden();
-    await expect(tab).toBeFocused();
+    await expect(tab).toHaveAttribute("href", "/en/cart");
+    await tab.click();
+    await expect(page).toHaveURL(/\/en\/cart$/);
+    await expect(page.locator("[data-page='cart'] [data-slot='cart-line']")).toHaveCount(1);
+    await expect(page.locator("[data-slot='cart-drawer']")).toHaveCount(0);
+    await expect(page.locator("[data-slot='cart-tab']")).toHaveAttribute("aria-current", "page");
   });
 });
 
 for (const [locale, prefix] of [["fa", ""], ["en", "/en"]] as const) {
-  for (const [device, viewport] of [["desktop", DESKTOP], ["phone", PHONE]] as const) {
+  for (const [device, viewport] of [["desktop", DESKTOP]] as const) {
     for (const scheme of ["light", "dark"] as const) {
       test(`axe: ${locale}, ${device}, ${scheme}: the open cart has no violations`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize(viewport);
         await seedCart(page, [cartLine(0, 1, 120_000), cartLine(1, 5), cartLine(4, 1)]);
         await gotoHydrated(page, `${prefix}/shop?occasion=${randomUUID()}`);
-        await openCart(page, device);
+        await openCart(page);
         await expect(page.locator("[data-slot='cart-line']")).toHaveCount(3);
         await expect(page.locator("[data-slot='cart-price-changed']")).toBeVisible();
         await page.waitForFunction(() => document.getAnimations().length === 0);
