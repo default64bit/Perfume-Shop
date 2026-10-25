@@ -25,22 +25,23 @@ export interface AuditContext {
 export async function auditedTransaction<T>(
   db: Db,
   context: AuditContext,
-  work: (tx: Tx) => Promise<{ result: T; audit: AuditEntry | null }>,
+  work: (tx: Tx) => Promise<{ result: T; audit: AuditEntry | AuditEntry[] | null }>,
 ): Promise<T> {
   return db.transaction(async (tx) => {
     const { result, audit } = await work(tx);
-    // A mutation that turned out to change nothing has nothing to audit.
-    if (!audit) return result;
-    await insertAuditEvent(tx, {
-      actorUserId: context.actorUserId,
-      action: audit.action,
-      entityType: audit.entityType,
-      entityId: audit.entityId ?? null,
-      outcome: "success",
-      changeSummary: audit.changeSummary ?? null,
-      reason: audit.reason ?? null,
-      correlationId: context.correlationId ?? null,
-    });
+    // A mutation that turned out to change nothing has nothing to audit; a batch audits each of its records.
+    for (const entry of audit === null ? [] : Array.isArray(audit) ? audit : [audit]) {
+      await insertAuditEvent(tx, {
+        actorUserId: context.actorUserId,
+        action: entry.action,
+        entityType: entry.entityType,
+        entityId: entry.entityId ?? null,
+        outcome: "success",
+        changeSummary: entry.changeSummary ?? null,
+        reason: entry.reason ?? null,
+        correlationId: context.correlationId ?? null,
+      });
+    }
     return result;
   });
 }

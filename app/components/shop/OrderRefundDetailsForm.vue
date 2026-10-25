@@ -8,7 +8,8 @@ import { formatToman } from "~~/shared/utils/mega-menu";
 // account holder's name, with the note that nothing about PIN, CVV or expiry is ever asked. Checked with the shared
 // rules; the server checks again. A failed save keeps what was typed. The value lives only in this form's state and
 // the request body: it is cleared when the step closes and never shown again by the shop.
-const props = defineProps<{ pending: boolean; error: "failed" | null; changing: boolean; amountToman: number; serverErrors: Record<string, string[]> }>();
+const props = defineProps<{ pending: boolean; error: "failed" | null; changing: boolean; amountToman: number; serverErrors: Record<string, string[]>; purpose?: "refund" | "return" }>();
+const prefix = computed(() => (props.purpose === "return" ? "returnForm" : "refundForm"));
 const emit = defineEmits<{ submit: [body: { kind: DestinationKind; value: string; holderName: string }]; back: [] }>();
 const { t, te, locale } = useI18n();
 const lang = computed(() => (locale.value === "en" ? "en" : "fa"));
@@ -50,8 +51,8 @@ const helper = computed(() => t(`profile.orders.dialog.refundForm.${kind.value =
 <template>
   <form data-slot="order-refund-form" class="flex flex-col gap-5" novalidate @submit.prevent="submit">
     <div class="flex flex-col gap-1">
-      <h3 class="text-shop-ink text-base font-semibold">{{ t(changing ? "profile.orders.dialog.refundForm.changeTitle" : "profile.orders.dialog.refundForm.addTitle") }}</h3>
-      <p class="text-shop-muted text-sm">{{ t("profile.orders.dialog.refundForm.intro", { amount: formatToman(amountToman, lang) }) }}</p>
+      <h3 class="text-shop-ink text-base font-semibold">{{ t(`profile.orders.dialog.${prefix}.${changing ? "changeTitle" : "addTitle"}`) }}</h3>
+      <p class="text-shop-muted text-sm">{{ t(`profile.orders.dialog.${prefix}.intro`, { amount: formatToman(amountToman, lang) }) }}</p>
     </div>
     <fieldset class="flex flex-col gap-3" :aria-describedby="errors.kind ? 'refund-kind-error' : undefined">
       <legend class="text-shop-ink mb-1 text-sm font-medium">{{ t("profile.orders.dialog.refundForm.kindLegend") }}</legend>
@@ -64,7 +65,7 @@ const helper = computed(() => t(`profile.orders.dialog.refundForm.${kind.value =
     <p v-if="error" data-slot="order-error" role="alert" class="text-shop-destructive text-sm">{{ t("profile.orders.dialog.errors.failed") }}</p>
     <div class="flex flex-wrap gap-2">
       <ShopButton type="button" variant="outline" data-slot="refund-back" :disabled="pending" @click="emit('back')">{{ t("profile.orders.dialog.refundForm.back") }}</ShopButton>
-      <ShopButton type="submit" data-slot="refund-submit" :loading="pending">{{ t("profile.orders.dialog.refundForm.submit") }}</ShopButton>
+      <ShopButton type="submit" data-slot="refund-submit" :loading="pending">{{ t(`profile.orders.dialog.${prefix}.submit`) }}</ShopButton>
     </div>
   </form>
 </template>

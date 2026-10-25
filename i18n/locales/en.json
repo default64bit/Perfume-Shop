@@ -530,7 +530,8 @@
       "counts": {
         "pendingReviews": "{label}, {count} waiting for verification",
         "ordersNeedingAction": "{label}, {count} need action",
-        "pendingCancellationRequests": "{label}, {count} waiting"
+        "pendingCancellationRequests": "{label}, {count} waiting",
+        "openReconciliationCases": "{label}, {count} need review"
       },
       "items": {
         "dashboard": "Dashboard",
@@ -2382,6 +2383,11 @@
             "description": "Credit {amount} to {name}'s wallet instead? The order becomes Refunded. This is only possible while they haven't added details.",
             "confirm": "Credit wallet"
           }
+        },
+        "reconciliation": {
+          "title": "Payment reconciliation",
+          "intro": "The payment for this order needed a manual check. An open case doesn't block the order.",
+          "open": "Open in Payment reconciliation"
         }
       },
       "slip": {
@@ -2440,6 +2446,244 @@
         "days": "{n} d"
       },
       "waitingLabel": "waiting {age}"
+    },
+    "reconciliation": {
+      "tabsLabel": "Case status",
+      "tabs": {
+        "open": "Open",
+        "resolved": "Resolved"
+      },
+      "searchLabel": "Search payment cases",
+      "searchPlaceholder": "Phone, order number, ref ID or authority",
+      "clearFilters": "Clear filters",
+      "loadError": "Payment cases could not be loaded.",
+      "filters": {
+        "type": "Case type",
+        "typeAll": "All case types",
+        "subject": "Subject",
+        "subjects": {
+          "all": "All subjects",
+          "order": "Orders",
+          "topup": "Top-ups"
+        }
+      },
+      "types": {
+        "unknown": "Result unknown",
+        "lateSuccess": "Paid after the deadline",
+        "supersededSuccess": "Paid on an earlier attempt",
+        "duplicateSuccess": "Duplicate payment",
+        "amountMismatch": "Amount mismatch",
+        "noCallback": "No answer from the gateway"
+      },
+      "topupStates": {
+        "open": "Open",
+        "settled": "Credited",
+        "expired": "Expired",
+        "cancelled": "Cancelled"
+      },
+      "subject": {
+        "order": "Order {number}",
+        "topup": "Top-up"
+      },
+      "needsReview": {
+        "title": "Needs review"
+      },
+      "lowRisk": {
+        "title": "Likely returned automatically ({count})",
+        "hint": "Zarinpal returns payments it could not confirm by itself. Check the merchant portal, then close these as no money received.",
+        "emptyPage": "None of this page's cases are in this group."
+      },
+      "empty": {
+        "open": "Nothing to review",
+        "openHint": "Cases that may have kept money appear here.",
+        "resolved": "No resolved cases yet"
+      },
+      "noResults": {
+        "title": "No cases match",
+        "description": "Try a different phone number, order number, ref ID or authority."
+      },
+      "columns": {
+        "opened": "Opened",
+        "waiting": "waiting {age}",
+        "type": "Case type",
+        "open": "Open case: {type}",
+        "subject": "Subject",
+        "customer": "Customer",
+        "expected": "Expected amount",
+        "authority": "Authority",
+        "copy": "Copy",
+        "copied": "Authority copied.",
+        "copyAuthority": "Copy authority",
+        "state": "Subject state",
+        "resolution": "Resolution",
+        "confirmed": "Confirmed amount",
+        "resolvedBy": "Resolved by",
+        "resolvedAt": "Resolved"
+      },
+      "resolutions": {
+        "walletCredit": "Wallet credited",
+        "manualReturn": "Returned to customer",
+        "noFundsReceived": "No money received"
+      },
+      "bulk": {
+        "selectAll": "Select all cases in this group",
+        "selectOne": "Select {type}, {amount} Toman",
+        "selected": "{count} selected",
+        "action": "Mark as no money received",
+        "clear": "Clear selection",
+        "title": "Mark as no money received",
+        "description": "Close {count} cases that the merchant portal shows no money for. All or none are closed.",
+        "evidenceHint": "For example the portal page or report you checked.",
+        "cancel": "Cancel",
+        "submit": "Mark as no money received",
+        "done": "{count} cases closed.",
+        "refused": {
+          "caseAlreadyResolved": "One of these cases was already resolved. Nothing was changed.",
+          "caseNotLowRisk": "One of these cases may have kept money, so it cannot be closed in bulk. Nothing was changed.",
+          "caseSubjectLive": "One of these orders or top-ups is still open. Nothing was changed.",
+          "ownCase": "One of these cases is about your own payment. Nothing was changed.",
+          "stale": "The list changed. Nothing was changed."
+        }
+      },
+      "toast": {
+        "resolved": "Case resolved.",
+        "alreadyResolved": "Someone already resolved this case. Here is its current state.",
+        "stale": "This case changed. Here is its current state.",
+        "detailsMissing": "The shopper has not added return details yet.",
+        "asked": "We asked {name} for their return details.",
+        "failed": "That did not work. Try again."
+      },
+      "destination": {
+        "card": "Card number added on {date}",
+        "iban": "IBAN added on {date}",
+        "reveal": "Reveal",
+        "hide": "Hide",
+        "copy": "Copy",
+        "copied": "Copied",
+        "revealedTitle": "Return destination",
+        "revealed": {
+          "card": "Card number",
+          "iban": "IBAN",
+          "holder": "Account holder"
+        },
+        "autoHide": "Hides again after a minute.",
+        "noPermission": "You don't have permission to see return details.",
+        "revealFailed": "The details could not be shown."
+      },
+      "sheet": {
+        "title": "Payment case",
+        "description": "{type} · {amount}",
+        "missing": "This case doesn't exist.",
+        "loadError": "This case could not be loaded.",
+        "noName": "No name",
+        "none": "—",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copyFailed": "Could not copy.",
+        "status": {
+          "open": "Open",
+          "resolved": "Resolved"
+        },
+        "expected": "Expected amount",
+        "authority": "Authority",
+        "refId": "Provider ref ID",
+        "attempt": "Payment attempt",
+        "redirected": "Redirected",
+        "callback": "Callback received",
+        "verification": "Verification started",
+        "outcome": "Outcome",
+        "opened": "Case opened",
+        "attemptStatus": {
+          "created": "Created",
+          "redirected": "Redirected",
+          "failed": "Failed",
+          "cancelled": "Cancelled",
+          "unknown": "Unknown",
+          "succeeded": "Verified",
+          "superseded": "Replaced by a newer link"
+        },
+        "subject": "Subject",
+        "others": "Other cases on this payment",
+        "explanation": {
+          "unknown": "We asked Zarinpal to confirm this payment and got no answer. Check the merchant portal: the payment may have been taken.",
+          "lateSuccess": "Zarinpal confirmed this payment after its deadline had passed, so nothing was credited or settled. Check the merchant portal and decide where the money goes.",
+          "amountMismatch": "Zarinpal reported a different amount from the one we expected, so nothing was credited. Check the amount in the merchant portal.",
+          "duplicateSuccess": "A second payment with a new reference arrived for something already paid. Check the merchant portal: the extra money may need to go back.",
+          "noCallback": "The shopper was sent to Zarinpal but no result came back before the deadline. Zarinpal usually returns such payments by itself.",
+          "supersededSuccess": "The shopper paid on an older payment link after starting a newer one, or after the order ended. Zarinpal usually returns such payments by itself."
+        },
+        "live": {
+          "order": "Wait until this order ends (by {deadline}).",
+          "topup": "Wait until this top-up ends (by {deadline})."
+        },
+        "own": "This case is about your own payment. Another admin has to resolve it.",
+        "viewOnly": "You can see this case but not resolve it.",
+        "resolvedBy": "Resolved by",
+        "confirmed": "Confirmed amount",
+        "mismatch": "Mismatch reason",
+        "transferReference": "Transfer reference",
+        "transferDate": "Transfer date",
+        "evidence": "Evidence reference",
+        "reason": "Internal reason"
+      },
+      "form": {
+        "title": "Resolve this case",
+        "resolution": "What happened?",
+        "choices": {
+          "walletCredit": {
+            "label": "Credit wallet",
+            "hint": "The portal shows the money arrived. It goes to the shopper's wallet."
+          },
+          "manualReturn": {
+            "label": "Return to customer",
+            "hint": "The portal shows the money arrived. You send it back to the shopper's card or IBAN."
+          },
+          "noFunds": {
+            "label": "No money received",
+            "hint": "The portal shows nothing was taken. Nothing moves."
+          }
+        },
+        "returnDetails": {
+          "title": "Where to return the money",
+          "intro": "Ask the shopper for the card or IBAN to send it to.",
+          "ask": "Ask for return details",
+          "waiting": "Waiting for the shopper to add their return details."
+        },
+        "amount": "Confirmed amount (Toman)",
+        "amountHint": "The portal amount. The expected amount is {amount}; a different amount needs a reason.",
+        "mismatch": "Why does the amount differ?",
+        "transferReference": "Bank transfer reference",
+        "transferDate": "Transfer date",
+        "datePlaceholder": "Pick a day",
+        "dateClear": "Clear date",
+        "evidence": "Evidence reference",
+        "evidenceHint": "For example the portal transaction id.",
+        "reason": "Internal reason",
+        "reasonHint": "For the team only; the shopper never sees it.",
+        "submit": "Resolve case",
+        "creditConfirm": {
+          "title": "Credit this wallet?",
+          "description": "Credit {amount} to {name}'s wallet. This can't be undone.",
+          "cancel": "Cancel",
+          "confirm": "Credit wallet"
+        },
+        "errors": {
+          "required": "Required.",
+          "tooLong": "That is too long.",
+          "tooShort": "Write a little more.",
+          "invalid": "Check this value.",
+          "tooSmall": "Enter at least 1 Toman.",
+          "tooLarge": "Enter at most 100,000,000 Toman.",
+          "notAllowed": "Not needed for this resolution.",
+          "inFuture": "The date can't be in the future.",
+          "beforeOpened": "The date can't be before the case opened.",
+          "notAllowedForSubject": "This resolution doesn't fit this case.",
+          "alreadyCredited": "This top-up was already credited.",
+          "detailsMissing": "Ask the shopper for their return details first.",
+          "duplicate": "Each case can be listed once.",
+          "tooMany": "Choose at most 20 cases."
+        }
+      }
     }
   },
   "megaMenu": {
@@ -2858,7 +3102,9 @@
           "requestLimitNote": "You've sent the most requests allowed for this order.",
           "requestLimit": "Contact the shop about this order",
           "addRefundDetails": "Add refund details",
-          "changeRefundDetails": "Change refund details"
+          "changeRefundDetails": "Change refund details",
+          "addReturnDetails": "Add return details",
+          "changeReturnDetails": "Change return details"
         },
         "errors": {
           "changed": "This order changed. Here's its current status.",
@@ -2921,7 +3167,14 @@
             "controlCharacters": "Remove special characters.",
             "invalidKind": "Choose card or IBAN."
           }
-        }
+        },
+        "returnForm": {
+          "addTitle": "Add return details",
+          "changeTitle": "Change return details",
+          "intro": "The shop will send {amount} Toman back by bank transfer.",
+          "submit": "Save return details"
+        },
+        "returnNote": "The shop confirmed your bank payment of {amount} Toman for this order and will return it."
       }
     }
   }

@@ -13,13 +13,14 @@ export type RefundDestinationOutcome =
   | { status: "failed" };
 
 /**
- * Sends the shopper's card or IBAN (refunds spec "Refund details form"). The value goes in the request body only: it
+ * Sends the shopper's card or IBAN (refunds spec "Refund details form") for a bank refund, or for the return of money the
+ * bank kept for an ended order (`purpose` "return"; same form, same storage). The value goes in the request body only: it
  * is never kept in the query cache, a URL or the answer. The server owns every rule; this only translates its answer.
  */
-export function useRefundDestination(orderId: MaybeRefOrGetter<string>) {
+export function useRefundDestination(orderId: MaybeRefOrGetter<string>, purpose: "refund" | "return" = "refund") {
   const id = toRef(orderId);
   const mutation = useMutation({
-    mutationFn: (body: { kind: string; value: string; holderName: string }) => request(`/api/v1/me/orders/${id.value}/refund-destination`, { method: "PUT", body, headers: { accept: "application/json" } }) as Promise<RefundDestinationAck>,
+    mutationFn: (body: { kind: string; value: string; holderName: string }) => request(`/api/v1/me/orders/${id.value}/${purpose}-destination`, { method: "PUT", body, headers: { accept: "application/json" } }) as Promise<RefundDestinationAck>,
     retry: false,
   });
   async function save(body: { kind: string; value: string; holderName: string }): Promise<RefundDestinationOutcome> {

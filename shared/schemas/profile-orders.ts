@@ -103,5 +103,19 @@ export interface OrderDetail {
   cancellationRequest: { status: "pending" | "approved" | "rejected"; requestedAt: string; rejectionReason: string | null; count: number } | null;
   /** The refund details the shopper supplied: the kind and when, never the value. */
   refundDetails: { kind: "card" | "iban"; addedAt: string } | null;
-  flags: { canContinue: boolean; canCancel: boolean; canRequestCancellation: boolean; needsRefundDestination: boolean; canChangeRefundDestination: boolean };
+  /**
+   * An ended order whose payment the bank kept and the shop confirmed (a reconciliation case that asked for return
+   * details): the amount the shop will return and what the shopper supplied, never the value.
+   */
+  returnDetails: { amountToman: number; destination: { kind: "card" | "iban"; addedAt: string } | null } | null;
+  flags: {
+    canContinue: boolean;
+    canCancel: boolean;
+    canRequestCancellation: boolean;
+    needsRefundDestination: boolean;
+    canChangeRefundDestination: boolean;
+    /** The shop asked for return details and none were added yet (Add return details). */
+    needsReturnDestination: boolean;
+    canChangeReturnDestination: boolean;
+  };
 }

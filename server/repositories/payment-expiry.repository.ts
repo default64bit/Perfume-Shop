@@ -102,9 +102,14 @@ export async function unresolvedCurrentAttempts(db: Executor, intentIds: string[
 }
 
 /** One case per attempt: an attempt that already has one (any reason, open or resolved) keeps it. */
-export async function openExpiryCase(db: Executor, values: { intentId: string; intentKind: "order" | "wallet_topup"; attemptId: string; amountToman: number; reason: "no_callback" | "unknown" }) {
-  await db
+export async function openExpiryCase(
+  db: Executor,
+  values: { intentId: string; intentKind: "order" | "wallet_topup"; attemptId: string; amountToman: number; reason: "no_callback" | "unknown" },
+): Promise<{ id: string; reason: "no_callback" | "unknown"; expectedAmountToman: number } | undefined> {
+  const [row] = await db
     .insert(paymentReconciliationCases)
     .values({ paymentIntentId: values.intentId, paymentAttemptId: values.attemptId, intentKind: values.intentKind, expectedAmountToman: values.amountToman, reason: values.reason })
-    .onConflictDoNothing({ target: paymentReconciliationCases.paymentAttemptId });
+    .onConflictDoNothing({ target: paymentReconciliationCases.paymentAttemptId })
+    .returning({ id: paymentReconciliationCases.id, reason: paymentReconciliationCases.reason, expectedAmountToman: paymentReconciliationCases.expectedAmountToman });
+  return row as { id: string; reason: "no_callback" | "unknown"; expectedAmountToman: number } | undefined;
 }

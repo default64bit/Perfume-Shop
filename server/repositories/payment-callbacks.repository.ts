@@ -139,13 +139,22 @@ export async function settleIntent(db: Executor, intentId: string) {
 export async function openCase(
   db: Executor,
   values: { paymentIntentId: string; paymentAttemptId: string; intentKind: "order" | "wallet_topup"; expectedAmountToman: number; reason: ReconciliationReason },
-) {
-  await db
+): Promise<OpenedCase | undefined> {
+  const [row] = await db
     .insert(paymentReconciliationCases)
     .values(values)
     .onConflictDoUpdate({
       target: paymentReconciliationCases.paymentAttemptId,
       set: { reason: values.reason },
       setWhere: sql`${paymentReconciliationCases.status} = 'open' AND ${paymentReconciliationCases.reason} IN ('no_callback', 'unknown')`,
-    });
+    })
+    .returning({ id: paymentReconciliationCases.id, reason: paymentReconciliationCases.reason, expectedAmountToman: paymentReconciliationCases.expectedAmountToman });
+  return row;
+}
+
+/** The case a call opened or upgraded; undefined when the attempt already had one that stays as it is. */
+export interface OpenedCase {
+  id: string;
+  reason: ReconciliationReason;
+  expectedAmountToman: number;
 }

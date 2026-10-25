@@ -5,6 +5,7 @@ import * as expiry from "../repositories/payment-expiry.repository";
 import * as intents from "../repositories/topups.repository";
 import * as ledger from "../repositories/wallet-ledger.repository";
 import { transitionOrder } from "./order-transitions.service";
+import { raiseCaseAttention } from "./reconciliation-attention.service";
 
 // How a pending order ends (order-payment state machines, "Allowed order transitions" and "Payment attempt
 // lifecycle" 7 and 8; checkout spec "Continue payment and cancel"). Expiry and the shopper's cancel are the
@@ -45,7 +46,7 @@ export async function endPendingOrder(tx: Tx, input: EndPendingOrderInput): Prom
   await intents.supersedeCurrent(tx, intent.id);
   for (const candidate of candidates) {
     const reason = candidate.verificationStarted ? "unknown" : "no_callback";
-    await expiry.openExpiryCase(tx, { intentId: intent.id, intentKind: "order", attemptId: candidate.attemptId, amountToman: candidate.amountToman, reason });
+    await raiseCaseAttention(tx, await expiry.openExpiryCase(tx, { intentId: intent.id, intentKind: "order", attemptId: candidate.attemptId, amountToman: candidate.amountToman, reason }));
     if (reason === "unknown") summary.unknownCases += 1;
     else summary.noCallbackCases += 1;
   }

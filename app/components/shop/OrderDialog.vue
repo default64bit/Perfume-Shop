@@ -25,6 +25,7 @@ const payment = usePaymentContinue(() => props.orderId);
 const orderCancel = useOrderCancel(() => props.orderId);
 const cancellationRequest = useCancellationRequest(() => props.orderId);
 const refundDestination = useRefundDestination(() => props.orderId);
+const returnDestination = useRefundDestination(() => props.orderId, "return");
 const siteInfo = useSiteInfo();
 
 const order = detail.order;
@@ -61,6 +62,8 @@ const footer = computed<"actions" | "request" | "refund" | "limit" | "help" | "e
   const value = order.value;
   if (!value) return null;
   if (step.value !== "detail") return null;
+  // The shop confirmed a bank payment for an ended order and will return it: the same form, whatever the order's state.
+  if (value.flags.needsReturnDestination || value.flags.canChangeReturnDestination) return "refund";
   if (value.state === "cancelled" && (value.flags.needsRefundDestination || value.flags.canChangeRefundDestination)) return "refund";
   if (value.state === "paid" || value.state === "processing") {
     if (value.flags.canRequestCancellation) return "request";
@@ -114,10 +117,14 @@ async function sendRequest(body: CancellationRequestBody) {
   } else requestError.value = outcome.status === "invalid" ? "invalid" : "failed";
 }
 
+/** The return of money the bank kept (a reconciliation case asked for details) rather than a refund of a cancelled order. */
+const isReturn = computed(() => Boolean(order.value && (order.value.flags.needsReturnDestination || order.value.flags.canChangeReturnDestination)));
+const destination = computed(() => (isReturn.value ? returnDestination : refundDestination));
+
 async function saveRefundDetails(body: { kind: string; value: string; holderName: string }) {
   refundError.value = null;
   refundFieldErrors.value = {};
-  const outcome = await refundDestination.save(body);
+  const outcome = await destination.value.save(body);
   if (outcome.status === "saved") {
     step.value = "detail";
     error.value = null;
@@ -160,7 +167,7 @@ const button =
       </div>
       <InlineRetry v-else-if="detail.failed.value" :message="t('profile.orders.dialog.loadFailed')" @retry="detail.retry()" />
       <OrderCancellationForm v-else-if="order && step === 'request'" :pending="cancellationRequest.sending.value" :error="requestError" @submit="sendRequest" @back="step = 'detail'" />
-      <OrderRefundDetailsForm v-else-if="order && step === 'refund'" :pending="refundDestination.saving.value" :error="refundError" :changing="order.flags.canChangeRefundDestination" :amount-toman="order.summary.totalToman" :server-errors="refundFieldErrors" @submit="saveRefundDetails" @back="step = 'detail'" />
+      <OrderRefundDetailsForm v-else-if="order && step === 'refund'" :purpose="isReturn ? 'return' : 'refund'" :pending="destination.saving.value" :error="refundError" :changing="isReturn ? order.flags.canChangeReturnDestination : order.flags.canChangeRefundDestination" :amount-toman="order.returnDetails?.amountToman ?? order.summary.totalToman" :server-errors="refundFieldErrors" @submit="saveRefundDetails" @back="step = 'detail'" />
       <OrderDetailSections v-else-if="order" :order="order" />
       <p v-if="error && !footer && step === 'detail'" data-slot="order-error" role="alert" class="text-shop-destructive mt-4 text-sm">{{ t(`profile.orders.dialog.errors.${error}`) }}</p>
     </div>
@@ -182,7 +189,7 @@ const button =
           </div>
         </template>
         <div v-else-if="footer === 'refund'" class="flex flex-wrap gap-2">
-          <ShopButton data-slot="order-refund-details" @click="step = 'refund'">{{ t(order?.flags.canChangeRefundDestination ? "profile.orders.dialog.actions.changeRefundDetails" : "profile.orders.dialog.actions.addRefundDetails") }}</ShopButton>
+          <ShopButton data-slot="order-refund-details" @click="step = 'refund'">{{ t(isReturn ? (order?.flags.canChangeReturnDestination ? "profile.orders.dialog.actions.changeReturnDetails" : "profile.orders.dialog.actions.addReturnDetails") : order?.flags.canChangeRefundDestination ? "profile.orders.dialog.actions.changeRefundDetails" : "profile.orders.dialog.actions.addRefundDetails") }}</ShopButton>
         </div>
         <div v-else-if="footer === 'request'" class="flex flex-wrap gap-2">
           <ShopButton variant="outline" data-slot="order-request-cancellation" @click="step = 'request'">{{ t("profile.orders.dialog.actions.requestCancellation") }}</ShopButton>

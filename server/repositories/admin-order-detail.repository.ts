@@ -287,6 +287,7 @@ export interface CaseRow {
   id: string;
   reason: string;
   status: "open" | "resolved";
+  expectedAmountToman: number;
   openedAt: Date;
   resolution: string | null;
   resolvedBy: string | null;
@@ -299,6 +300,7 @@ export async function casesOf(db: Executor, orderId: string): Promise<CaseRow[]>
       id: paymentReconciliationCases.id,
       reason: paymentReconciliationCases.reason,
       status: paymentReconciliationCases.status,
+      expectedAmountToman: paymentReconciliationCases.expectedAmountToman,
       openedAt: paymentReconciliationCases.openedAt,
       resolution: paymentReconciliationCases.resolution,
       resolvedBy: paymentReconciliationCases.resolvedBy,

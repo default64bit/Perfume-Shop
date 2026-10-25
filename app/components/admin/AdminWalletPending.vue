@@ -14,7 +14,7 @@ defineProps<{ topups: AdminWalletPendingTopup[]; cases: AdminWalletOpenCase[]; c
 const { t, locale } = useI18n();
 const digits = computed(() => (locale.value === "en" ? "en" : "fa"));
 const money = (amount: number) => t("admin.wallets.amount", { amount: formatToman(amount, digits.value) });
-const reconciliationPath = computed(() => localizedPath("/admin/payment-reconciliation", digits.value));
+const reconciliationPath = (caseId: string) => localizedPath(`/admin/payment-reconciliation?case=${caseId}`, digits.value);
 const MAX_REDIRECTS = 3;
 // Message keys are lowerCamel: `late_success` reads `lateSuccess`.
 const camel = (value: string) => value.replace(/_(\w)/g, (_, char: string) => char.toUpperCase());
@@ -65,7 +65,7 @@ const camel = (value: string) => value.replace(/_(\w)/g, (_, char: string) => ch
             <TableCell class="tabular-nums whitespace-nowrap">{{ money(item.expectedAmountToman) }}</TableCell>
             <TableCell class="whitespace-nowrap">{{ formatDateTime(item.openedAt, digits) }}</TableCell>
             <TableCell v-if="canOpenReconciliation" class="text-end">
-              <NuxtLink :to="reconciliationPath" class="text-sm font-medium underline-offset-4 hover:underline">{{ t("admin.wallets.detail.pending.openInReconciliation") }}</NuxtLink>
+              <NuxtLink :to="reconciliationPath(item.id)" class="text-sm font-medium underline-offset-4 hover:underline">{{ t("admin.wallets.detail.pending.openInReconciliation") }}</NuxtLink>
             </TableCell>
           </TableRow>
         </TableBody>

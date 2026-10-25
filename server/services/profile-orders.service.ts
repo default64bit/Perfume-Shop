@@ -16,6 +16,7 @@ import { trackingLink } from "../../shared/utils/shop-settings";
 import type { Db } from "../database/types";
 import * as outcome from "../repositories/order-outcome.repository";
 import * as repository from "../repositories/profile-orders.repository";
+import * as reconciliation from "../repositories/reconciliation-cases.repository";
 import { DomainError, validationFailed } from "../utils/domain-errors";
 import { publicMediaUrl } from "../utils/media-url";
 import { decodeOrdersCursor, encodeOrdersCursor } from "../utils/orders-cursor";
@@ -119,7 +120,7 @@ export async function getProfileOrder({ db, userId, orderId, mediaBaseUrl, now =
   await expireDueIntents({ db, now }, { userId, orderId });
   const order = await repository.findOrder(db, userId, orderId);
   if (!order) throw notFound();
-  const [lines, payment, refunds, correction, prefix, hold, walletPaid, bankPaid, returns, history, requests] = await Promise.all([
+  const [lines, payment, refunds, correction, prefix, hold, walletPaid, bankPaid, returns, history, requests, returnRequest] = await Promise.all([
     repository.linesOf(db, [order.id]),
     outcome.readPaymentState(db, order.id),
     repository.refundsOf(db, [order.id]),
@@ -131,6 +132,7 @@ export async function getProfileOrder({ db, userId, orderId, mediaBaseUrl, now =
     repository.manualReturns(db, order.id),
     repository.stateDates(db, order.id),
     repository.cancellationRequests(db, order.id),
+    reconciliation.returnRequestOf(db, order.id),
   ]);
   const refund = refunds.get(order.id);
   const underReview = payment?.underReview ?? false;
@@ -191,6 +193,7 @@ export async function getProfileOrder({ db, userId, orderId, mediaBaseUrl, now =
     transactions,
     dates: STATUS_DATE_KEYS.flatMap((key) => (reached.has(key) ? [{ key, at: reached.get(key)!.toISOString() }] : [])),
     refundDetails: refund?.destination ? { kind: refund.destination.kind, addedAt: refund.destination.addedAt.toISOString() } : null,
+    returnDetails: returnRequest ? { amountToman: returnRequest.amountToman, destination: returnRequest.destination ? { kind: returnRequest.destination.kind, addedAt: returnRequest.destination.addedAt.toISOString() } : null } : null,
     cancellationRequest: request ? { status: request.status, requestedAt: request.requestedAt.toISOString(), rejectionReason: request.rejectionReason, count: requests.count } : null,
     flags: {
       canContinue: derived.canContinue,
@@ -198,6 +201,8 @@ export async function getProfileOrder({ db, userId, orderId, mediaBaseUrl, now =
       canRequestCancellation: (order.state === "paid" || order.state === "processing") && !requests.pending && requests.count < CANCELLATION_REQUEST_LIMIT,
       needsRefundDestination: order.state === "cancelled" && refund?.method === "bank_transfer" && refund.completedAt === null && !refund.hasDestination,
       canChangeRefundDestination: order.state === "cancelled" && refund?.method === "bank_transfer" && refund.completedAt === null && refund.hasDestination,
+      needsReturnDestination: returnRequest !== undefined && returnRequest.destination === null,
+      canChangeReturnDestination: returnRequest?.destination != null,
     },
   };
 }

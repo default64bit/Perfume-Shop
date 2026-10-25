@@ -149,6 +149,16 @@ export interface AdminOrderRequest {
   rejectionReason: string | null;
 }
 
+/** One payment reconciliation case on the order's payment. */
+export interface AdminOrderCase {
+  id: string;
+  reason: string;
+  status: "open" | "resolved";
+  expectedAmountToman: number;
+  openedAt: string;
+  resolution: string | null;
+}
+
 export interface AdminOrderDetail {
   id: string;
   orderNumber: number;
@@ -177,6 +187,10 @@ export interface AdminOrderDetail {
   cancellationRequest: { id: string; reason: string; note: string | null; requestedAt: string } | null;
   /** The Refund panel; null unless the order is refund-pending or has a refund. */
   refund: AdminOrderRefund | null;
+  /** The payment's reconciliation cases (the Reconciliation panel); empty when the payment never needed one. */
+  reconciliation: AdminOrderCase[];
+  /** The viewer holds `view-payment-reconciliation`, so each case links to its Sheet. */
+  canOpenReconciliation: boolean;
   /** Every request of the order, newest first. */
   cancellationRequests: AdminOrderRequest[];
   /** Whether this admin may approve or reject the pending request; `ownOrder` when only because they bought the order. */

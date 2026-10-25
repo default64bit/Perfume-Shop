@@ -126,7 +126,7 @@ test("header, balances, holds, pending payments with the reconciliation link, an
   await expect(cases.filter({ hasText: "Paid after the deadline" })).toContainText(`Order ${ids.orderCaseNumber}`);
   await expect(cases.filter({ hasText: "No answer from the gateway" })).toContainText("90,000 Toman");
   await expect(pending.getByRole("link", { name: "Open in Payment reconciliation" })).toHaveCount(2);
-  await expect(pending.getByRole("link", { name: "Open in Payment reconciliation" }).first()).toHaveAttribute("href", "/en/admin/payment-reconciliation");
+  await expect(pending.getByRole("link", { name: "Open in Payment reconciliation" }).first()).toHaveAttribute("href", /^\/en\/admin\/payment-reconciliation\?case=[0-9a-f-]{36}$/);
 
   // History: newest first, labels as the shopper's, direction as text, balance after, the adjuster named.
   await expect(historyRows(page)).toHaveCount(3);

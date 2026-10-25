@@ -12,6 +12,7 @@ import AdminOrderFlagBadges from "~/components/admin/AdminOrderFlagBadges.vue";
 import AdminOrderItemsCard from "~/components/admin/AdminOrderItemsCard.vue";
 import AdminOrderNextStepCard from "~/components/admin/AdminOrderNextStepCard.vue";
 import AdminOrderPaymentCard from "~/components/admin/AdminOrderPaymentCard.vue";
+import AdminOrderReconciliationPanel from "~/components/admin/AdminOrderReconciliationPanel.vue";
 import AdminOrderRefundPanel from "~/components/admin/AdminOrderRefundPanel.vue";
 import AdminOrderRequestPanel from "~/components/admin/AdminOrderRequestPanel.vue";
 import AdminOrderSideCards from "~/components/admin/AdminOrderSideCards.vue";
@@ -222,6 +223,7 @@ async function confirmCorrection(body: Record<string, unknown>) {
             <AdminOrderNextStepCard :order="order" :pending="pending" @action="onPrimary" />
             <AdminOrderRequestPanel v-if="order.cancellationRequests.length > 0" :requests="order.cancellationRequests" :review="order.review" :order-number="numberText" :total-toman="order.summary.totalToman" />
             <AdminOrderRefundPanel v-if="order.refund" :order="order" :refund="order.refund" />
+            <AdminOrderReconciliationPanel v-if="order.reconciliation.length > 0" :cases="order.reconciliation" :can-open="order.canOpenReconciliation" />
             <AdminOrderItemsCard :items="order.items" />
             <AdminOrderDeliveryCard :delivery="order.delivery" />
             <AdminOrderSummaryCard :summary="order.summary" />

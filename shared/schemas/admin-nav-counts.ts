@@ -6,6 +6,7 @@ export const adminNavCountsSchema = z.object({
   pendingReviews: z.number().int().min(0).optional(),
   ordersNeedingAction: z.number().int().min(0).optional(),
   pendingCancellationRequests: z.number().int().min(0).optional(),
+  openReconciliationCases: z.number().int().min(0).optional(),
 });
 export type AdminNavCounts = z.output<typeof adminNavCountsSchema>;
 

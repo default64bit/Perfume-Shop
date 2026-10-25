@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import * as schema from "../../../server/database/schema";
+import { PERMISSION_KEYS } from "../../../shared/constants/permissions";
 import { normalizeSearchText } from "../../../shared/utils/search-normalize";
 
 /**
@@ -55,6 +56,8 @@ export function useCatalogFixtures() {
     pool.on("error", () => undefined);
     db = drizzle(pool, { schema, casing: "snake_case" });
     await migrate(db, { migrationsFolder: "server/database/migrations" });
+    // The permission catalog is seeded by the app; admin attention items name a permission by foreign key, so the keys exist here too.
+    for (const key of PERMISSION_KEYS) await pool.query("INSERT INTO permissions (key) VALUES ($1) ON CONFLICT DO NOTHING", [key]);
   }, 60_000);
   afterAll(async () => {
     await pool?.end();

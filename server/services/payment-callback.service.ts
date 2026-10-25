@@ -1,5 +1,5 @@
 import { localizedPath } from "../../shared/utils/locale-path";
-import type { Db, Executor, Tx } from "../database/types";
+import type { Db, Tx } from "../database/types";
 import type { PaymentProvider, PaymentResult } from "../payments/types";
 import * as repository from "../repositories/payment-callbacks.repository";
 import * as settlement from "../repositories/order-settlement.repository";
@@ -7,6 +7,7 @@ import * as ledger from "../repositories/wallet-ledger.repository";
 import { recordNotificationEvent } from "./notification-events.service";
 import { transitionOrder } from "./order-transitions.service";
 import { expireDueIntents } from "./payment-expiry.service";
+import { raiseCaseAttention } from "./reconciliation-attention.service";
 
 // The server-owned payment callback for wallet top-ups and order payments (payments spec "Zarinpal uses
 // hosted redirect, callback, then server verification", "Order payment flow"; wallet spec "The top-up
@@ -65,7 +66,7 @@ type Claim =
   | { kind: "verify"; intent: repository.CallbackIntent; attempt: repository.CallbackAttempt; receivedAt: Date };
 
 /** Step 1: classify the callback under the intent's lock and claim the single verification when one is due. */
-async function classify(tx: Executor, deps: TopupCallbackDeps, callback: { authority: string; reported: "ok" | "nok" | "unknown" }): Promise<Claim> {
+async function classify(tx: Tx, deps: TopupCallbackDeps, callback: { authority: string; reported: "ok" | "nok" | "unknown" }): Promise<Claim> {
   const found = await repository.findAttemptByAuthority(tx, deps.provider.name, callback.authority);
   if (!found) return { kind: "done", intent: null };
   const intent = await repository.lockIntent(tx, found.intentId);
@@ -74,7 +75,7 @@ async function classify(tx: Executor, deps: TopupCallbackDeps, callback: { autho
   const attempt = (await repository.loadAttempt(tx, found.id))!; // re-read under the lock
   const at = deps.now();
   const caseFor = (reason: "superseded_success") =>
-    repository.openCase(tx, { paymentIntentId: intent.id, paymentAttemptId: attempt.id, intentKind: intent.kind, expectedAmountToman: attempt.amountToman, reason });
+    repository.openCase(tx, { paymentIntentId: intent.id, paymentAttemptId: attempt.id, intentKind: intent.kind, expectedAmountToman: attempt.amountToman, reason }).then((opened) => raiseCaseAttention(tx, opened));
 
   // A verification was already started for this attempt: a duplicate or parallel callback. The first
   // one owns the outcome, so nothing is verified, recorded or opened again.
@@ -111,7 +112,7 @@ async function settle(tx: Tx, deps: TopupCallbackDeps, claim: Extract<Claim, { k
   const intent = (await repository.lockIntent(tx, claim.intent.id))!;
   const { attempt } = claim;
   const open = (reason: repository.ReconciliationReason) =>
-    repository.openCase(tx, { paymentIntentId: intent.id, paymentAttemptId: attempt.id, intentKind: intent.kind, expectedAmountToman: attempt.amountToman, reason });
+    repository.openCase(tx, { paymentIntentId: intent.id, paymentAttemptId: attempt.id, intentKind: intent.kind, expectedAmountToman: attempt.amountToman, reason }).then((opened) => raiseCaseAttention(tx, opened));
   const expected = { intentId: intent.id, attemptId: attempt.id, authority: attempt.authority!, amountToman: attempt.amountToman };
 
   if (result.status === "failed" || result.status === "cancelled") {

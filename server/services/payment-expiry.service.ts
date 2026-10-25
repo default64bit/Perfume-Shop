@@ -2,6 +2,7 @@ import { VERIFICATION_GRACE_SECONDS } from "../../shared/constants/payments";
 import type { Db } from "../database/types";
 import * as repository from "../repositories/payment-expiry.repository";
 import { endPendingOrder } from "./order-ending.service";
+import { raiseCaseAttention } from "./reconciliation-attention.service";
 
 // Payment-intent expiry (ADR-0027; wallet spec "Expiry of top-ups"; checkout spec "Continue payment and
 // cancel"). A purely local database transition: it never calls the payment provider, never credits and
@@ -42,7 +43,7 @@ export async function expireDueIntents(deps: { db: Db; now: () => Date }, scope:
       let unknown = 0;
       for (const candidate of await repository.unresolvedCurrentAttempts(tx, expiredIds)) {
         const reason = candidate.verificationStarted ? "unknown" : "no_callback";
-        await repository.openExpiryCase(tx, { intentId: candidate.intentId, intentKind: "wallet_topup", attemptId: candidate.attemptId, amountToman: candidate.amountToman, reason });
+        await raiseCaseAttention(tx, await repository.openExpiryCase(tx, { intentId: candidate.intentId, intentKind: "wallet_topup", attemptId: candidate.attemptId, amountToman: candidate.amountToman, reason }));
         if (reason === "unknown") unknown += 1;
         else noCallback += 1;
       }

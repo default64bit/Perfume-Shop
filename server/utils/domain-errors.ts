@@ -23,6 +23,9 @@ export interface DomainErrorData {
   availableToman?: number;
   /** `stale_version`: the document as it is now. */
   current?: Record<string, unknown>;
+  /** `case_subject_live`: when the order or top-up ends. A bulk refusal names the case it stopped at (`caseId`). */
+  deadlineAt?: string;
+  caseId?: string;
 }
 
 export class DomainError extends Error {
@@ -117,7 +120,13 @@ export const requestAlreadyDecided = (current?: Record<string, unknown>) => new 
 export const refundAlreadyCompleted = () => new DomainError(409, "Conflict", "refund_already_completed");
 export const refundDestinationMissing = () => new DomainError(409, "Conflict", "refund_destination_missing");
 export const refundDestinationNotNeeded = () => new DomainError(409, "Conflict", "refund_destination_not_needed");
-export const caseAlreadyResolved = () => new DomainError(409, "Conflict", "case_already_resolved");
+/** `current` names the resolution already recorded (what, who and when); a bulk refusal also names the case. */
+export const caseAlreadyResolved = (current?: Record<string, unknown>, caseId?: string) =>
+  new DomainError(409, "Conflict", "case_already_resolved", { ...(current ? { current } : {}), ...(caseId ? { caseId } : {}) });
+/** The order is still waiting for payment, or the top-up is still open: "Wait until this order ends (by {deadline})". */
+export const caseSubjectLive = (deadlineAt: string, caseId?: string) => new DomainError(409, "Conflict", "case_subject_live", { deadlineAt, ...(caseId ? { caseId } : {}) });
+/** A bulk "no money received" only takes the likely-returned-automatically cases. */
+export const caseNotLowRisk = (caseId: string) => new DomainError(422, "Unprocessable Entity", "case_not_low_risk", { caseId });
 /** `current` holds the shop settings as they are now, so the card can reload them. */
 export const staleSettings = (current: Record<string, unknown>) => new DomainError(409, "Conflict", "stale_settings", { current });
 

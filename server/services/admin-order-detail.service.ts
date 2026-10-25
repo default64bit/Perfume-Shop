@@ -189,6 +189,8 @@ export async function getAdminOrderDetail({ db, mediaBaseUrl, now = () => new Da
     createdAt: order.createdAt.toISOString(),
     paidAt: order.paidAt?.toISOString() ?? null,
     flags,
+    reconciliation: cases.map((c) => ({ id: c.id, reason: c.reason, status: c.status, expectedAmountToman: c.expectedAmountToman, openedAt: c.openedAt.toISOString(), resolution: c.resolution })),
+    canOpenReconciliation: actor.has("view-payment-reconciliation"),
     giftWrap: { selected: order.giftWrapSelected, feeToman: order.giftWrapFeeToman },
     customer: {
       userId: order.userId,
