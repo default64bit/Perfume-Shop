@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { OrderState } from "../constants/database-enums";
+import type { AdminOrderRefund } from "./admin-refunds";
 import { parseTrackingCode } from "../utils/tracking-code";
 import { personNameSchema } from "./account";
 import { addressFieldSchemas } from "./address";
@@ -174,6 +175,8 @@ export interface AdminOrderDetail {
   tracking: { code: string; url: string | null } | null;
   /** The open cancellation request, which blocks Start processing and Mark shipped. */
   cancellationRequest: { id: string; reason: string; note: string | null; requestedAt: string } | null;
+  /** The Refund panel; null unless the order is refund-pending or has a refund. */
+  refund: AdminOrderRefund | null;
   /** Every request of the order, newest first. */
   cancellationRequests: AdminOrderRequest[];
   /** Whether this admin may approve or reject the pending request; `ownOrder` when only because they bought the order. */

@@ -311,6 +311,7 @@ export async function casesOf(db: Executor, orderId: string): Promise<CaseRow[]>
 }
 
 export interface RefundRow {
+  id: string;
   method: "wallet" | "bank_transfer";
   amountToman: number;
   hasDestination: boolean;
@@ -323,6 +324,7 @@ export interface RefundRow {
 export async function refundOf(db: Executor, orderId: string): Promise<RefundRow | undefined> {
   const [row] = await db
     .select({
+      id: orderRefunds.id,
       method: orderRefunds.method,
       amountToman: orderRefunds.amountToman,
       destinationId: orderRefunds.refundDestinationId,
@@ -335,7 +337,7 @@ export async function refundOf(db: Executor, orderId: string): Promise<RefundRow
     .leftJoin(refundDestinations, eq(refundDestinations.id, orderRefunds.refundDestinationId))
     .where(eq(orderRefunds.orderId, orderId))
     .limit(1);
-  return row ? { method: row.method, amountToman: row.amountToman, hasDestination: row.destinationId !== null, detailsAddedAt: row.detailsAddedAt, completedAt: row.completedAt, completedBy: row.completedBy, externalReference: row.externalReference } : undefined;
+  return row ? { id: row.id, method: row.method, amountToman: row.amountToman, hasDestination: row.destinationId !== null, detailsAddedAt: row.detailsAddedAt, completedAt: row.completedAt, completedBy: row.completedBy, externalReference: row.externalReference } : undefined;
 }
 
 export interface TrackingEdit {

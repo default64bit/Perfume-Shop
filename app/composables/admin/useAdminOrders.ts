@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import type { OrderState } from "~~/shared/constants/database-enums";
 import type { AdminOrderDetail, FulfillmentTarget } from "~~/shared/schemas/admin-order-detail";
+import type { RefundMethod } from "~~/shared/schemas/admin-refunds";
 import type { AdminOrderList } from "~~/shared/schemas/admin-orders";
 import { ADMIN_NAV_COUNTS_KEY } from "./useAdminNavCounts";
 import { orderListApiQuery, type OrderListState } from "~~/shared/utils/order-list-url";
@@ -51,6 +52,7 @@ export function useOrderMutations() {
   return {
     transition: useMutation({ mutationFn: ({ id, body }: { id: string; body: { to: FulfillmentTarget; expectedState: OrderState; trackingCode?: string | null } }) => send(`${BASE}/${id}/transitions`, "POST", body), onSuccess: refresh }),
     editTracking: useMutation({ mutationFn: ({ id, trackingCode }: { id: string; trackingCode: string | null }) => send(`${BASE}/${id}/tracking`, "PUT", { trackingCode }), onSuccess: refresh }),
+    refund: useMutation({ mutationFn: ({ id, body }: { id: string; body: { method: RefundMethod; expectedState: OrderState } }) => send(`${BASE}/${id}/refund`, "POST", body), onSuccess: refresh }),
     correct: useMutation({ mutationFn: ({ id, body }: { id: string; body: Record<string, unknown> }) => send(`${BASE}/${id}/delivery-corrections`, "POST", body), onSuccess: refresh }),
   };
 }

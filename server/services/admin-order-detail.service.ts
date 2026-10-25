@@ -10,6 +10,7 @@ import type {
   OrderTransitionBody,
   TimelineEntry,
 } from "../../shared/schemas/admin-order-detail";
+import type { AdminOrderRefund } from "../../shared/schemas/admin-refunds";
 import type { OrderRowFlag } from "../../shared/schemas/admin-orders";
 import { trackingLink } from "../../shared/utils/shop-settings";
 import * as detail from "../repositories/admin-order-detail.repository";
@@ -158,6 +159,20 @@ export async function getAdminOrderDetail({ db, mediaBaseUrl, now = () => new Da
   timeline.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id.localeCompare(a.id));
 
   const canFulfill = actor.has("manage-order-fulfillment");
+  const mayRefund = actor.has("issue-refunds");
+  const refundStatus: AdminOrderRefund["status"] = refund?.completedAt ? "completed" : refund?.method === "bank_transfer" ? (refund.hasDestination ? "details_added" : "awaiting_details") : "choose";
+  const refundSection: AdminOrderRefund | null =
+    refund || refundPending
+      ? {
+          status: refundStatus,
+          method: refund?.method ?? null,
+          amountToman: refund?.amountToman ?? order.payableTotalToman,
+          canIssue: mayRefund && !ownOrder && refundStatus !== "completed",
+          ownOrder: mayRefund && ownOrder,
+          purchaserDisabled: order.purchaserDisabled,
+          completedAt: refund?.completedAt?.toISOString() ?? null,
+        }
+      : null;
   const walletStatus = wallet.debited > 0 ? ({ status: "debited", amountToman: wallet.debited } as const) : wallet.hold ? ({ status: wallet.hold.status === "active" ? "held" : "released", amountToman: wallet.hold.amountToman } as const) : null;
 
   return {
@@ -215,6 +230,7 @@ export async function getAdminOrderDetail({ db, mediaBaseUrl, now = () => new Da
     },
     tracking: order.trackingCode && TRACKABLE.has(order.state) ? { code: order.trackingCode, url: trackingLink(prefix, order.trackingCode) } : null,
     cancellationRequest: pending ? { id: pending.id, reason: pending.reason, note: pending.note, requestedAt: pending.createdAt.toISOString() } : null,
+    refund: refundSection,
     cancellationRequests: requests.map((request) => ({
       id: request.id,
       status: request.status,

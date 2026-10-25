@@ -2303,6 +2303,40 @@
             "controlCharacters": "Remove special characters.",
             "unchanged": "Change at least one field."
           }
+        },
+        "refund": {
+          "title": "Refund",
+          "amount": "Refund {amount}",
+          "intro": "The whole payable total goes to one place. It is never split.",
+          "toWallet": "Refund to wallet",
+          "byBank": "Refund by bank transfer",
+          "disabledWarning": "This account is disabled; they can't use wallet funds until it's enabled. A bank transfer may suit better.",
+          "ownOrderNote": "Another admin must refund your own order.",
+          "noPermission": "Refunds need the “Issue refunds” permission.",
+          "status": {
+            "awaitingDetails": "Bank transfer chosen. Waiting for the shopper's card or IBAN details; they were sent a text message.",
+            "detailsAdded": "The shopper added their refund details. Recording the transfer comes next.",
+            "completedWallet": "Credited to the shopper's wallet on {date}.",
+            "completedBank": "Refunded by bank transfer on {date}."
+          },
+          "walletConfirm": {
+            "title": "Refund to wallet?",
+            "description": "Credit {amount} to {name}'s wallet? The order becomes Refunded.",
+            "confirm": "Credit wallet",
+            "cancel": "Cancel"
+          },
+          "bankConfirm": {
+            "title": "Refund by bank transfer?",
+            "description": "{name} is texted to add their card or IBAN details. You then transfer {amount} outside the app and record it.",
+            "confirm": "Ask for details",
+            "cancel": "Cancel"
+          },
+          "toast": {
+            "wallet": "Refunded to the wallet. The order is Refunded.",
+            "bank": "Bank transfer chosen. The shopper was asked for their details.",
+            "stale": "This order changed. Here's its current status.",
+            "failed": "Something went wrong. Try again."
+          }
         }
       },
       "slip": {

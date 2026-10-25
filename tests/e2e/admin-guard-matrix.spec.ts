@@ -67,6 +67,7 @@ const ENDPOINTS: Endpoint[] = [
   { file: "orders/index.get.ts", method: "GET", url: "/orders", allowed: ["view-orders"] },
   { file: "orders/[id].get.ts", method: "GET", url: `/orders/${ID}`, allowed: ["view-orders"] },
   { file: "orders/[id]/transitions.post.ts", method: "POST", url: `/orders/${ID}/transitions`, allowed: ["manage-order-fulfillment"] },
+  { file: "orders/[id]/refund.post.ts", method: "POST", url: `/orders/${ID}/refund`, allowed: ["issue-refunds"] },
   { file: "orders/[id]/tracking.put.ts", method: "PUT", url: `/orders/${ID}/tracking`, allowed: ["manage-order-fulfillment"] },
   { file: "orders/[id]/delivery-corrections.post.ts", method: "POST", url: `/orders/${ID}/delivery-corrections`, allowed: ["manage-order-fulfillment"] },
   { file: "shop-settings/index.get.ts", method: "GET", url: "/shop-settings", allowed: ["view-shop-settings"] },
