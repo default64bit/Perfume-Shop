@@ -104,6 +104,20 @@ async function asShopper(page: Page, path: string) {
 }
 const toast = (page: Page, text: string) => expect(page.locator("[data-sonner-toast]", { hasText: text }).first()).toBeVisible();
 
+test("the Open tab's Previous/Next bar is joined to the last table on screen, collapsed or expanded", async ({ page }) => {
+  await admin.signIn(page);
+  await queue(page);
+  const bar = page.locator("[data-slot='table-pagination']");
+  // Collapsed: it closes the needs-review table's own border.
+  await expect(page.locator("[data-slot='needs-review'] .rounded-md.border:has([data-slot='table-pagination']):has(table)")).toHaveCount(1);
+  await expect(bar).toHaveCount(1);
+  // Expanded: it moves to the low-risk table, still inside that table's border.
+  await page.locator("[data-slot='low-risk-toggle']").click();
+  await expect(page.locator("[data-slot='low-risk'] .rounded-md.border:has([data-slot='table-pagination']):has(table)")).toHaveCount(1);
+  await expect(page.locator("[data-slot='needs-review'] [data-slot='table-pagination']")).toHaveCount(0);
+  await expect(bar).toHaveCount(1);
+});
+
 test("Open lists the cases that may have kept money first and a collapsed 'Likely returned automatically' group; the badge counts needs-review only (P1)", async ({ page }) => {
   await admin.signIn(page);
   await queue(page);

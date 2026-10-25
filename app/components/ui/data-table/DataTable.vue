@@ -93,5 +93,7 @@ const range = computed(() => {
       @previous="table.previousPage()"
       @next="table.nextPage()"
     />
+    <!-- A footer the page owns (a pager that spans several tables), joined to this table's border like the built-in one. -->
+    <slot name="footer" />
   </div>
 </template>

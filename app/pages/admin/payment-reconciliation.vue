@@ -209,6 +209,9 @@ const reviewColumns = computed(() => columnsFor("review"));
 const lowColumns = computed(() => columnsFor("low"));
 const resolvedColumns = computed(() => columnsFor("resolved"));
 
+// The Open tab pages both groups together, so its one Previous/Next bar joins the last table that is showing (the
+// low-risk one when it is open and has rows, else the needs-review one); with neither on screen it stands alone.
+const pagerIn = computed<"review" | "low" | null>(() => (lowOpen.value && lowRiskRows.value.length ? "low" : reviewRows.value.length ? "review" : null));
 const range = computed(() => ({ from: (state.value.page - 1) * ADMIN_PAGE_SIZE + 1, to: Math.min(state.value.page * ADMIN_PAGE_SIZE, total.value) }));
 const typeLabel = (reason: ReconciliationReason) => t(`admin.reconciliation.types.${camel(reason)}`);
 const subjectLabel = (value: ReconciliationSubjectFilter) => t(`admin.reconciliation.filters.subjects.${value}`);
@@ -257,7 +260,11 @@ const subjectLabel = (value: ReconciliationSubjectFilter) => t(`admin.reconcilia
           <section class="flex flex-col gap-2" data-slot="needs-review" aria-labelledby="needs-review-title">
             <h2 id="needs-review-title" class="text-sm font-semibold">{{ t("admin.reconciliation.needsReview.title") }}</h2>
             <div v-if="reviewRows.length" class="overflow-x-auto">
-              <DataTable :columns="reviewColumns" :data="reviewRows" :page-size="ADMIN_PAGE_SIZE" clickable-rows @row-click="(row: ReconciliationListItem) => openFromRow(row.id)" />
+              <DataTable :columns="reviewColumns" :data="reviewRows" :page-size="ADMIN_PAGE_SIZE" clickable-rows @row-click="(row: ReconciliationListItem) => openFromRow(row.id)">
+                <template v-if="pagerIn === 'review'" #footer>
+                  <DataTablePagination :from="range.from" :to="range.to" :total="total" :can-previous="state.page > 1" :can-next="state.page * ADMIN_PAGE_SIZE < total" @previous="replaceState({ ...state, page: state.page - 1 })" @next="replaceState({ ...state, page: state.page + 1 })" />
+                </template>
+              </DataTable>
             </div>
             <div v-else-if="hasFilters" class="rounded-md border"><DataTableEmpty :title="t('admin.reconciliation.noResults.title')" :description="t('admin.reconciliation.noResults.description')"><Button type="button" variant="outline" @click="clearFilters">{{ t("admin.reconciliation.clearFilters") }}</Button></DataTableEmpty></div>
             <div v-else class="rounded-md border"><DataTableEmpty :title="t('admin.reconciliation.empty.open')" :description="t('admin.reconciliation.empty.openHint')" /></div>
@@ -279,14 +286,18 @@ const subjectLabel = (value: ReconciliationSubjectFilter) => t(`admin.reconcilia
                   <Button type="button" size="sm" variant="ghost" @click="selected = []">{{ t("admin.reconciliation.bulk.clear") }}</Button>
                 </div>
                 <div v-if="lowRiskRows.length" class="overflow-x-auto">
-                  <DataTable :columns="lowColumns" :data="lowRiskRows" :page-size="ADMIN_PAGE_SIZE" clickable-rows @row-click="(row: ReconciliationListItem) => openFromRow(row.id)" />
+                  <DataTable :columns="lowColumns" :data="lowRiskRows" :page-size="ADMIN_PAGE_SIZE" clickable-rows @row-click="(row: ReconciliationListItem) => openFromRow(row.id)">
+                    <template v-if="pagerIn === 'low'" #footer>
+                      <DataTablePagination :from="range.from" :to="range.to" :total="total" :can-previous="state.page > 1" :can-next="state.page * ADMIN_PAGE_SIZE < total" @previous="replaceState({ ...state, page: state.page - 1 })" @next="replaceState({ ...state, page: state.page + 1 })" />
+                    </template>
+                  </DataTable>
                 </div>
                 <p v-else class="text-muted-foreground text-sm" data-slot="low-risk-empty">{{ t("admin.reconciliation.lowRisk.emptyPage") }}</p>
               </template>
             </div>
           </section>
 
-          <DataTablePagination v-if="total > 0" class="rounded-md border" :from="range.from" :to="range.to" :total="total" :can-previous="state.page > 1" :can-next="state.page * ADMIN_PAGE_SIZE < total" @previous="replaceState({ ...state, page: state.page - 1 })" @next="replaceState({ ...state, page: state.page + 1 })" />
+          <DataTablePagination v-if="total > 0 && pagerIn === null" class="rounded-md border" :from="range.from" :to="range.to" :total="total" :can-previous="state.page > 1" :can-next="state.page * ADMIN_PAGE_SIZE < total" @previous="replaceState({ ...state, page: state.page - 1 })" @next="replaceState({ ...state, page: state.page + 1 })" />
         </div>
 
         <!-- Resolved -->
