@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { classifyTelegramResponse, createTelegramChannel } from "../../../server/notifications/admin-channels";
+import type { BotApiResult } from "../../../server/notifications/telegram/client";
+import { resolveTelegramConfig } from "../../../server/notifications/telegram/config";
 import { attentionLinkFromSource, renderAttentionText } from "../../../shared/utils/attention-message";
 
 describe("Telegram answers become delivery results", () => {
@@ -17,30 +19,48 @@ describe("Telegram answers become delivery results", () => {
 });
 
 describe("the Telegram adapter", () => {
-  const channel = (fetchImpl: typeof fetch) => createTelegramChannel({ token: "123:secret", username: "shop_bot", fetch: fetchImpl, apiBaseUrl: "https://bot.test/" });
+  const config = resolveTelegramConfig({ NUXT_TELEGRAM_BOT_TOKEN: "123:secret", NUXT_TELEGRAM_BOT_USERNAME: "shop_bot" });
+  const channel = (result: BotApiResult, calls: { method: string; payload: unknown }[] = []) =>
+    createTelegramChannel(config, {
+      client: { call: async (method, payload) => (calls.push({ method, payload }), result), close: () => undefined },
+      pacer: { acquire: async () => undefined },
+    });
+  const ok: BotApiResult = { kind: "answer", answer: { status: 200, body: { ok: true } } };
 
-  it("posts sendMessage with the chat id and text, and never puts the token in a result", async () => {
-    const calls: { url: string; body: unknown }[] = [];
-    const result = await channel((async (url: string, init: RequestInit) => {
-      calls.push({ url, body: JSON.parse(String(init.body)) });
-      return new Response(JSON.stringify({ ok: true }), { status: 200 });
-    }) as never).send({ address: "42", text: "hello", eventKey: "review.awaiting_moderation" });
+  it("posts an HTML sendMessage with previews off, and never puts the token in a result", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- payloads are free-form JSON the tests read deeply
+    const calls: { method: string; payload: any }[] = [];
+    const result = await channel(ok, calls).send({ address: "42", text: "<b>x</b>", eventKey: "review.awaiting_moderation", locale: "en", link: null });
     expect(result).toEqual({ ok: true });
-    expect(calls).toEqual([{ url: "https://bot.test/bot123:secret/sendMessage", body: { chat_id: "42", text: "hello", disable_web_page_preview: true } }]);
+    expect(calls).toEqual([{ method: "sendMessage", payload: { chat_id: "42", text: "<b>x</b>", parse_mode: "HTML", link_preview_options: { is_disabled: true } } }]);
+  });
+
+  it("adds an Open in admin button for a public link, in the message language, and omits it for localhost or no link", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- payloads are free-form JSON the tests read deeply
+    const calls: { method: string; payload: any }[] = [];
+    const telegram = channel(ok, calls);
+    await telegram.send({ address: "42", text: "t", eventKey: "e", locale: "en", link: "https://shop.example.ir/en/admin/reviews?review=1" });
+    await telegram.send({ address: "42", text: "t", eventKey: "e", locale: "fa", link: "https://shop.example.ir/admin/reviews?review=1" });
+    await telegram.send({ address: "42", text: "t", eventKey: "e", locale: "en", link: "http://localhost:3000/en/admin" });
+    await telegram.send({ address: "42", text: "t", eventKey: "e", locale: "en", link: "http://127.0.0.1:3000/en/admin" });
+    expect(calls[0]!.payload.reply_markup).toEqual({ inline_keyboard: [[{ text: "Open in admin", url: "https://shop.example.ir/en/admin/reviews?review=1" }]] });
+    expect(calls[1]!.payload.reply_markup.inline_keyboard[0][0].text).toBe("باز کردن در پنل");
+    expect(calls[2]!.payload).not.toHaveProperty("reply_markup");
+    expect(calls[3]!.payload).not.toHaveProperty("reply_markup");
   });
 
   it("reports a network error as transient without its text", async () => {
-    const result = await channel((async () => {
-      throw new Error("connect ECONNREFUSED https://bot.test/bot123:secret/getMe");
-    }) as never).probe();
+    const result = await channel({ kind: "network_error" }).probe();
     expect(result).toEqual({ ok: false, permanent: false, category: "network_error" });
     expect(JSON.stringify(result)).not.toContain("secret");
   });
 
-  it("renders the text with the link on its own line, or without a link", () => {
-    const telegram = channel(fetch);
-    expect(telegram.render("review.awaiting_moderation", ["عطر", "Oud"], "en", "https://shop.test/en/admin/reviews?review=1")).toBe("A review of Oud is waiting for moderation.\nhttps://shop.test/en/admin/reviews?review=1");
-    expect(telegram.render("review.awaiting_moderation", ["عطر", "Oud"], "en", null)).toBe("A review of Oud is waiting for moderation.");
+  it("renders a bold title line and one detail line, escaped, with the link left to the button", () => {
+    const telegram = channel(ok);
+    expect(telegram.render("review.awaiting_moderation", ["عطر", "Oud & <b>"], "en", "https://shop.test/en/admin/reviews?review=1")).toBe(
+      "<b>Review waiting for moderation</b>\nA review of Oud &amp; &lt;b&gt; is waiting for moderation.",
+    );
+    expect(telegram.render("review.awaiting_moderation", ["عطر", "Oud"], "fa", null)).toBe("<b>نظر در انتظار بررسی</b>\nنظر جدیدی دربارهٔ عطر در انتظار بررسی است.");
   });
 });
 

@@ -114,6 +114,8 @@ export interface AttentionSource {
 }
 
 export interface AttentionDefinition<Ids> {
+  /** A short title: the inbox's Type select and the bold first line of an external message. Draft copy. */
+  title: Record<Locale, string>;
   /** Non-personal token names, at most three. Stored raw on the notification; the reader formats them for its locale. */
   tokens: readonly AttentionTokenName[];
   /** Draft copy with `{1}`..`{3}` for the tokens in `tokens`; a localized pair uses only the placeholder for its own locale. */
@@ -129,6 +131,7 @@ type DetailsIds = { orderId: string; refundId: string } | { caseId: string };
 
 export const ATTENTION_TYPES = {
   "order.awaiting_processing": {
+    title: { en: "Order waiting to be processed", fa: "سفارش منتظر پردازش" },
     tokens: ["orderNumber", "amount"],
     copy: { en: "Order {1} is paid and waiting to be processed ({2} Toman).", fa: "سفارش {1} پرداخت شده و منتظر پردازش است ({2} تومان)." },
     permission: () => "manage-order-fulfillment",
@@ -137,6 +140,7 @@ export const ATTENTION_TYPES = {
     source: (ids: { orderId: string }) => ({ type: "order", id: ids.orderId }),
   },
   "cancellation.requested": {
+    title: { en: "Cancellation requested", fa: "درخواست لغو" },
     tokens: ["orderNumber"],
     copy: { en: "A cancellation was requested for order {1}.", fa: "برای سفارش {1} درخواست لغو ثبت شده است." },
     permission: () => "review-cancellation-requests",
@@ -145,6 +149,7 @@ export const ATTENTION_TYPES = {
     source: (ids: { requestId: string; orderId: string }) => ({ type: "cancellation_request", id: ids.requestId }),
   },
   "refund.awaiting_completion": {
+    title: { en: "Refund waiting to be completed", fa: "بازگشت وجه در انتظار انجام" },
     tokens: ["orderNumber", "amount"],
     copy: { en: "Order {1} was cancelled. A refund of {2} Toman is waiting to be completed.", fa: "سفارش {1} لغو شد. بازگشت وجه {2} تومان در انتظار انجام است." },
     permission: () => "issue-refunds",
@@ -154,6 +159,7 @@ export const ATTENTION_TYPES = {
   },
   // A refund's details go to the refund panel; a reconciliation return's details go to the case.
   "refund.details_added": {
+    title: { en: "Return details added", fa: "ثبت اطلاعات بازگشت وجه" },
     tokens: ["orderNumber"],
     copy: { en: "The shopper added return details for order {1}.", fa: "خریدار اطلاعات بازگشت وجه سفارش {1} را ثبت کرد." },
     permission: (ids: DetailsIds): PermissionKey => ("caseId" in ids ? "resolve-payment-reconciliation" : "issue-refunds"),
@@ -162,6 +168,7 @@ export const ATTENTION_TYPES = {
     source: (ids: DetailsIds) => ("caseId" in ids ? { type: "payment_reconciliation_case", id: ids.caseId } : { type: "order_refund", id: ids.refundId }),
   },
   "reconciliation.needs_review": {
+    title: { en: "Payment needs review", fa: "پرداخت نیازمند بررسی" },
     tokens: ["caseType", "amount"],
     copy: { en: "A payment needs review ({1}): {2} Toman.", fa: "یک پرداخت نیازمند بررسی است ({1}): {2} تومان." },
     permission: () => "resolve-payment-reconciliation",
@@ -170,6 +177,7 @@ export const ATTENTION_TYPES = {
     source: (ids: { caseId: string }) => ({ type: "payment_reconciliation_case", id: ids.caseId }),
   },
   "review.awaiting_moderation": {
+    title: { en: "Review waiting for moderation", fa: "نظر در انتظار بررسی" },
     tokens: ["perfumeNameFa", "perfumeNameEn"],
     copy: { en: "A review of {2} is waiting for moderation.", fa: "نظر جدیدی دربارهٔ {1} در انتظار بررسی است." },
     permission: () => "moderate-reviews",

@@ -126,9 +126,15 @@ export default defineNuxtConfig({
     refundDestinationPreviousKeys: "",
     ipHashSecret: "",
     glitchtipServerDsn: "",
+    // The bot is optional (telegram-bot spec "Configuration"); the channel and the worker read these same
+    // NUXT_TELEGRAM_* variables from the environment, and bad values never block startup. No webhook secret: updates are polled.
     telegram: {
       botToken: "",
-      webhookSecret: "",
+      botUsername: "",
+      proxyUrl: "",
+      apiBaseUrl: "",
+      timeoutMs: "",
+      pollTimeoutSeconds: "",
     },
     sms: {
       // Blank = the dev adapter (mock) in local/test, disabled elsewhere; see effectiveSmsProvider.

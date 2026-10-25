@@ -107,7 +107,17 @@ async function attemptAdmin(row: OutboxRow, channel: AdminNotificationChannel, d
   const link = path && deps.siteUrl ? `${deps.siteUrl.replace(/\/$/, "")}${localizedPath(path, locale)}` : null;
   try {
     const text = channel.render(type, tokens, locale, link);
-    return await withTimeout(channel.send({ address: row.recipient, text, eventKey: row.eventKey }), deps.sendTimeoutMs ?? SEND_TIMEOUT_MS);
+    return await withTimeout(channel.send({ address: row.recipient, text, eventKey: row.eventKey, locale, link }), deps.sendTimeoutMs ?? SEND_TIMEOUT_MS);
+  } catch {
+    return { ok: false, permanent: false, category: "provider_error" };
+  }
+}
+
+/** A subscription system message (rebound, invalidated): no attention item and no recipient user, so no preference check. */
+async function attemptSystem(row: OutboxRow, channel: AdminNotificationChannel, deps: WorkerDeps): Promise<DeliveryResult> {
+  if (!row.recipient || !channel.sendSystem) return { ok: false, permanent: true, category: "payload_missing" };
+  try {
+    return await withTimeout(channel.sendSystem({ address: row.recipient, eventKey: row.eventKey, locale: row.locale ?? "fa" }), deps.sendTimeoutMs ?? SEND_TIMEOUT_MS);
   } catch {
     return { ok: false, permanent: false, category: "provider_error" };
   }
@@ -132,16 +142,40 @@ async function settle(row: OutboxRow, result: DeliveryResult, db: Db) {
   return "retry" as const;
 }
 
+/** A recipient that refused for good (a blocked bot, a missing chat) loses the subscription at that address. */
+async function endRejectedSubscription(row: OutboxRow, result: DeliveryResult, channel: AdminNotificationChannel, deps: WorkerDeps) {
+  if (result.ok || result.category !== "recipient_rejected" || !row.recipient || !channel.onRecipientRejected) return;
+  try {
+    await channel.onRecipientRejected(deps.db, row.recipient);
+  } catch {
+    deps.log?.({ level: "error", event: "subscription_end_failed", channel: channel.key });
+  }
+}
+
 export async function processDue(deps: WorkerDeps, limit = 20) {
   const rows = await claimDue(deps.db, deps.workerId, limit);
   const summary = { claimed: rows.length, delivered: 0, failed: 0, retry: 0, skipped: 0 };
   for (const row of rows) {
+    const channel = findChannel(deps.channels, row.channel);
+    // A row with no recipient user on an admin channel is a subscription system message: exempt from preferences, but
+    // it still waits for an operational channel.
+    if (!row.recipientUserId && channel) {
+      if ((await channelAvailability(deps.db, channel)) !== "operational") {
+        await markSkipped(deps.db, row.id, "channel_unavailable");
+        summary.skipped += 1;
+        continue;
+      }
+      const result = await attemptSystem(row, channel, deps);
+      summary[await settle(row, result, deps.db)] += 1;
+      await recordSend(deps.db, channel, result, deps.log ?? (() => {}));
+      await endRejectedSubscription(row, result, channel, deps);
+      continue;
+    }
     // Customer SMS (no recipient user) is never subject to channel health or skipping.
     if (!row.recipientUserId) {
       summary[await settle(row, await attempt(row, deps), deps.db)] += 1;
       continue;
     }
-    const channel = findChannel(deps.channels, row.channel);
     const reason = await skipReason(row, channel, deps);
     if (reason) {
       await markSkipped(deps.db, row.id, reason);
@@ -152,6 +186,7 @@ export async function processDue(deps: WorkerDeps, limit = 20) {
     // Settle first: a breaker trip closes every queued admin row, including this one when it is waiting to retry.
     summary[await settle(row, result, deps.db)] += 1;
     await recordSend(deps.db, channel!, result, deps.log ?? (() => {}));
+    await endRejectedSubscription(row, result, channel!, deps);
   }
   return summary;
 }

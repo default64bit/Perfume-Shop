@@ -20,6 +20,9 @@ function formatAttentionToken(name: string, value: string, locale: Locale): stri
   return value;
 }
 
+/** The short title of an attention type in a locale: the inbox's Type select and the first line of an external message. */
+export const attentionTitle = (type: AttentionType, locale: Locale): string => ATTENTION_TYPES[type].title[locale];
+
 /** The message text of an attention item for a locale, with its tokens formatted (no link, no personal data). */
 export function renderAttentionText(type: AttentionType, tokens: readonly string[], locale: Locale): string {
   const definition = ATTENTION_TYPES[type];

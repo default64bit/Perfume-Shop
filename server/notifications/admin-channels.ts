@@ -1,10 +1,15 @@
-import type { Executor } from "../database/types";
+import type { Db, Executor } from "../database/types";
 import type { Locale } from "../../shared/constants/database-enums";
 import { CREDENTIAL_FAILURE, type AdminChannelKey } from "../../shared/constants/admin-channels";
 import type { AttentionType } from "../../shared/constants/notification-catalog";
-import { renderAttentionText } from "../../shared/utils/attention-message";
+import { BOT_COPY } from "../../shared/constants/telegram-copy";
+import { attentionTitle, renderAttentionText } from "../../shared/utils/attention-message";
 import { activeChatIdFor } from "../repositories/admin-telegram-bindings.repository";
+import { stopBindingForRejectedChat } from "../services/telegram-binding.service";
 import type { DeliveryResult } from "./providers";
+import { createBotApiClient, type BotApiClient } from "./telegram/client";
+import { resolveTelegramConfig, type TelegramConfig, type TelegramEnv } from "./telegram/config";
+import { createPacer, type Pacer } from "./telegram/pacer";
 
 // The one contract every external admin channel implements (.specs/notifications/spec.md "Admin notification
 // channels"). The in-app inbox is not a channel: it is the base record every event writes. A later admin SMS or
@@ -18,6 +23,16 @@ export interface AdminChannelMessage {
   address: string;
   text: string;
   eventKey: string;
+  locale: Locale;
+  /** The absolute sign-in-gated link to the item, or null when the site has no public URL to give. */
+  link: string | null;
+}
+
+/** A message about the subscription itself (rebound, invalidated): no attention item, no preferences. */
+export interface AdminSystemMessage {
+  address: string;
+  eventKey: string;
+  locale: Locale;
 }
 
 export interface AdminNotificationChannel {
@@ -29,6 +44,10 @@ export interface AdminNotificationChannel {
   /** The message text for an attention event; at most the three non-personal tokens, plus the sign-in-gated link. */
   render(eventKey: AttentionType, tokens: readonly string[], locale: Locale, link: string | null): string;
   send(message: AdminChannelMessage): Promise<DeliveryResult>;
+  /** Sends one subscription system message; a channel without such messages leaves it out. */
+  sendSystem?(message: AdminSystemMessage): Promise<DeliveryResult>;
+  /** The recipient refused for good (a blocked bot, a missing chat): end the subscription at that address. */
+  onRecipientRejected?(db: Db, address: string): Promise<void>;
   /** The cheap request the worker repeats while the channel is degraded (Telegram `getMe`). */
   probe(): Promise<DeliveryResult>;
   /** Where an admin without a binding goes to connect, when the channel has such a place. */
@@ -39,17 +58,24 @@ export type AdminChannelRegistry = readonly AdminNotificationChannel[];
 
 // ---- Telegram -------------------------------------------------------------------------------------------------
 
-export interface TelegramChannelConfig {
-  token?: string;
-  username?: string;
-  /** The kill switch `NUXT_ADMIN_CHANNEL_TELEGRAM_ENABLED`; only the literal `false` turns the channel off. */
-  enabled?: string;
-  apiBaseUrl?: string;
-  timeoutMs?: number;
-  fetch?: typeof fetch;
+const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** A link Telegram can show as a button: the site's own public origin. A localhost or IP-literal URL is rejected by Telegram. */
+export function isPublicButtonUrl(link: string): boolean {
+  try {
+    const url = new URL(link);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return false;
+    const host = url.hostname.toLowerCase();
+    return !(host === "localhost" || host.endsWith(".localhost") || /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.startsWith("["));
+  } catch {
+    return false;
+  }
 }
 
-const DEFAULT_API_BASE = "https://api.telegram.org";
+export interface TelegramChannelDeps {
+  client?: BotApiClient;
+  pacer?: Pacer;
+}
 
 /** Maps a Bot API answer to a delivery result. Never keeps Telegram's description text: it can echo the chat or token. */
 export function classifyTelegramResponse(status: number, body: unknown): DeliveryResult {
@@ -64,62 +90,49 @@ export function classifyTelegramResponse(status: number, body: unknown): Deliver
   return { ok: false, permanent: true, category: "unexpected_response" };
 }
 
-export function createTelegramChannel(config: TelegramChannelConfig): AdminNotificationChannel {
-  const token = (config.token ?? "").trim();
-  const username = (config.username ?? "").replace(/^@/, "").trim();
-  const base = (config.apiBaseUrl ?? "").trim().replace(/\/$/, "") || DEFAULT_API_BASE;
-  const doFetch = config.fetch ?? fetch;
+export function createTelegramChannel(config: TelegramConfig, deps: TelegramChannelDeps = {}): AdminNotificationChannel {
+  const client = deps.client ?? createBotApiClient({ token: config.token, apiBaseUrl: config.apiBaseUrl, proxyUrl: config.proxyUrl, timeoutMs: config.timeoutMs });
+  const pacer = deps.pacer ?? createPacer();
 
   async function call(method: string, payload?: Record<string, unknown>): Promise<DeliveryResult> {
-    try {
-      const response = await doFetch(`${base}/bot${token}/${method}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(payload ?? {}),
-        signal: AbortSignal.timeout(config.timeoutMs ?? 10_000),
-      });
-      const body = await response.json().catch(() => null);
-      return classifyTelegramResponse(response.status, body);
-    } catch {
-      // A network error or timeout: transient, and never persist its text (it can contain the token in the URL).
-      return { ok: false, permanent: false, category: "network_error" };
-    }
+    const result = await client.call(method, payload);
+    // A transport failure is transient, and its text is never kept (it can contain the token in the URL).
+    if (result.kind === "network_error") return { ok: false, permanent: false, category: "network_error" };
+    return classifyTelegramResponse(result.answer.status, result.answer.body);
+  }
+
+  async function sendMessage(chatId: string, payload: Record<string, unknown>): Promise<DeliveryResult> {
+    await pacer.acquire(chatId);
+    return call("sendMessage", { chat_id: chatId, link_preview_options: { is_disabled: true }, ...payload });
   }
 
   return {
     key: "telegram",
-    availability: () => {
-      if (config.enabled?.trim().toLowerCase() === "false") return "disabled";
-      // A token without a username is a configuration error the spec treats as not configured.
-      return token && username ? "operational" : "not_configured";
-    },
+    availability: () => config.state,
     addressFor: async (db, adminUserId) => {
       const chatId = await activeChatIdFor(db, adminUserId);
       return chatId === null ? null : String(chatId);
     },
-    render: (eventKey, tokens, locale, link) => {
-      const text = renderAttentionText(eventKey, tokens, locale);
-      return link ? `${text}\n${link}` : text;
-    },
-    send: (message) => call("sendMessage", { chat_id: message.address, text: message.text, disable_web_page_preview: true }),
+    // A bold title line and one detail line from the shared per-type copy; the link travels as a button, not as text.
+    render: (eventKey, tokens, locale) => `<b>${escapeHtml(attentionTitle(eventKey, locale))}</b>\n${escapeHtml(renderAttentionText(eventKey, tokens, locale))}`,
+    send: (message) =>
+      sendMessage(message.address, {
+        text: message.text,
+        parse_mode: "HTML",
+        ...(message.link && isPublicButtonUrl(message.link) ? { reply_markup: { inline_keyboard: [[{ text: BOT_COPY[message.locale].openInAdmin, url: message.link }]] } } : {}),
+      }),
+    sendSystem: (message) => sendMessage(message.address, { text: message.eventKey === "telegram.rebound" ? BOT_COPY[message.locale].rebound : BOT_COPY[message.locale].invalidated }),
+    onRecipientRejected: (db, address) => stopBindingForRejectedChat(db, Number(address)),
     probe: () => call("getMe"),
-    connectUrl: () => (username ? `https://t.me/${username}?start=connect` : null),
+    connectUrl: () => (config.username ? `https://t.me/${config.username}?start=connect` : null),
   };
 }
 
 // ---- Registry -------------------------------------------------------------------------------------------------
 
 /** The v1 registry from deployment configuration. Read in the app and in the worker alike, so both agree. */
-export function createAdminChannelRegistry(env: Record<string, string | undefined> = process.env): AdminChannelRegistry {
-  return [
-    createTelegramChannel({
-      token: env.NUXT_TELEGRAM_BOT_TOKEN,
-      username: env.NUXT_TELEGRAM_BOT_USERNAME,
-      enabled: env.NUXT_ADMIN_CHANNEL_TELEGRAM_ENABLED,
-      apiBaseUrl: env.NUXT_TELEGRAM_API_BASE_URL,
-      timeoutMs: env.NUXT_TELEGRAM_TIMEOUT_MS ? Number(env.NUXT_TELEGRAM_TIMEOUT_MS) : undefined,
-    }),
-  ];
+export function createAdminChannelRegistry(env: TelegramEnv = process.env): AdminChannelRegistry {
+  return [createTelegramChannel(resolveTelegramConfig(env))];
 }
 
 let current: AdminChannelRegistry | null = null;

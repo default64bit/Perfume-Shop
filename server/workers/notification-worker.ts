@@ -5,7 +5,12 @@ import { Pool } from "pg";
 import * as schema from "../database/schema";
 import { purgeExpiredPayloads, processDue } from "../notifications/outbox";
 import { createExpiryTick } from "./expiry-tick";
-import { createAdminChannelRegistry } from "../notifications/admin-channels";
+import { createTelegramChannel } from "../notifications/admin-channels";
+import { createBot } from "../notifications/telegram/bot";
+import { createBotApiClient } from "../notifications/telegram/client";
+import { resolveTelegramConfig } from "../notifications/telegram/config";
+import { createPacer } from "../notifications/telegram/pacer";
+import { runTelegramBot } from "../notifications/telegram/poller";
 import { runProbes } from "../notifications/channel-health";
 import { effectiveSmsProvider, resolveSmsProvider, smsStartupWarning } from "../notifications/providers";
 
@@ -54,11 +59,32 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
   });
 }
 
-const channels = createAdminChannelRegistry();
+// The Telegram bot is optional: a missing or bad setup is logged by key (never by value) and the channel is simply
+// not configured. Neither this nor the poller below can stop the worker or its readiness.
+const telegram = resolveTelegramConfig();
+for (const message of telegram.errors) log({ level: "error", event: "config_error", channel: "telegram", message });
+const telegramClient = createBotApiClient({ token: telegram.token, apiBaseUrl: telegram.apiBaseUrl, proxyUrl: telegram.proxyUrl, timeoutMs: telegram.timeoutMs });
+const telegramPacer = createPacer();
+const channels = [createTelegramChannel(telegram, { client: telegramClient, pacer: telegramPacer })];
 for (const channel of channels) {
   const state = channel.availability();
   if (state !== "operational") log({ level: "info", event: "admin_channel_unavailable", channel: channel.key, state });
 }
+
+// Updates are received by long polling in their own concurrent loop, so the 2 s outbox loop below never waits on it.
+const stopPolling = new AbortController();
+const polling =
+  telegram.state === "operational"
+    ? runTelegramBot({
+        pool,
+        db,
+        config: telegram,
+        client: telegramClient,
+        bot: createBot({ db, client: telegramClient, siteUrl: process.env.NUXT_PUBLIC_SITE_URL, username: telegram.username, log, pacer: telegramPacer, hashSecret: process.env.NUXT_IP_HASH_SECRET }),
+        log,
+        signal: stopPolling.signal,
+      })
+    : Promise.resolve();
 
 const expiryTick = createExpiryTick({ db, now: () => new Date(), log });
 
@@ -81,5 +107,8 @@ while (!stopping) {
   }
   await new Promise((resolve) => setTimeout(resolve, POLL_MS));
 }
+stopPolling.abort();
+await Promise.race([polling, new Promise((resolve) => setTimeout(resolve, 5_000).unref())]);
+telegramClient.close();
 await pool.end();
 log({ level: "info", event: "stopped" });

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { BREAKER_THRESHOLD, CREDENTIAL_FAILURE } from "../../shared/constants/admin-channels";
 import { createTelegramChannel, setAdminChannels, type AdminNotificationChannel, type ConfiguredAvailability } from "../../server/notifications/admin-channels";
 import { runProbes } from "../../server/notifications/channel-health";
+import { resolveTelegramConfig } from "../../server/notifications/telegram/config";
 import { processDue } from "../../server/notifications/outbox";
 import type { DeliveryResult, SmsProvider } from "../../server/notifications/providers";
 import { recordNotificationEvent, resolveAttention } from "../../server/services/notification-events.service";
@@ -267,17 +268,18 @@ dbSuite("admin notification channels", () => {
   });
 
   describe("kill switch and not configured (N8)", () => {
-    const config = { token: "123:abc", username: "shop_bot" };
+    const env = { NUXT_TELEGRAM_BOT_TOKEN: "123:abc", NUXT_TELEGRAM_BOT_USERNAME: "shop_bot" };
+    const telegram = (extra: Record<string, string> = {}, base: Record<string, string> = env) => createTelegramChannel(resolveTelegramConfig({ ...base, ...extra }));
     it("reports the configured state without calling Telegram", () => {
-      expect(createTelegramChannel(config).availability()).toBe("operational");
-      expect(createTelegramChannel({ ...config, enabled: "false" }).availability()).toBe("disabled");
-      expect(createTelegramChannel({ ...config, enabled: "true" }).availability()).toBe("operational");
-      expect(createTelegramChannel({ username: "shop_bot" }).availability()).toBe("not_configured");
-      expect(createTelegramChannel({ token: "123:abc" }).availability()).toBe("not_configured");
+      expect(telegram().availability()).toBe("operational");
+      expect(telegram({ NUXT_ADMIN_CHANNEL_TELEGRAM_ENABLED: "false" }).availability()).toBe("disabled");
+      expect(telegram({ NUXT_ADMIN_CHANNEL_TELEGRAM_ENABLED: "true" }).availability()).toBe("operational");
+      expect(telegram({}, { NUXT_TELEGRAM_BOT_USERNAME: "shop_bot" }).availability()).toBe("not_configured");
+      expect(telegram({}, { NUXT_TELEGRAM_BOT_TOKEN: "123:abc" }).availability()).toBe("not_configured");
     });
     it("builds the bot link only when a username is configured", () => {
-      expect(createTelegramChannel(config).connectUrl?.()).toBe("https://t.me/shop_bot?start=connect");
-      expect(createTelegramChannel({ token: "x" }).connectUrl?.()).toBeNull();
+      expect(telegram().connectUrl?.()).toBe("https://t.me/shop_bot?start=connect");
+      expect(telegram({}, { NUXT_TELEGRAM_BOT_TOKEN: "x" }).connectUrl?.()).toBeNull();
     });
   });
 

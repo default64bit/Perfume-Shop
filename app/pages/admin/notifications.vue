@@ -9,6 +9,7 @@ import AdminInboxItem from "~/components/admin/AdminInboxItem.vue";
 import { useAdminInboxList, useInboxMutations } from "~/composables/admin/useAdminInbox";
 import { ADMIN_PAGE_SIZE } from "~~/shared/schemas/admin-list";
 import { parseInboxUrl, buildInboxUrlQuery, type InboxUrlState } from "~~/shared/utils/inbox-url";
+import { attentionTitle } from "~~/shared/utils/attention-message";
 import { visibleAttentionTypes } from "~~/shared/utils/inbox-types";
 import type { AttentionType } from "~~/shared/constants/notification-catalog";
 
@@ -17,7 +18,7 @@ import type { AttentionType } from "~~/shared/constants/notification-catalog";
 definePageMeta({});
 
 const ALL_TYPES = "__all__";
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const { session } = useAuthSession();
@@ -28,7 +29,7 @@ const replaceState = (next: InboxUrlState) => router.replace({ query: buildInbox
 const setState = (next: Partial<InboxUrlState>) => replaceState({ ...state.value, page: 1, ...next });
 
 const types = computed(() => visibleAttentionTypes(session.value?.loggedIn ? (session.value.user?.permissions ?? []) : []));
-const typeLabel = (type: AttentionType) => t(`admin.notifications.types.${type.replace(/[._](\w)/g, (_, c: string) => c.toUpperCase())}`);
+const typeLabel = (type: AttentionType) => attentionTitle(type, locale.value === "en" ? "en" : "fa");
 
 const list = useAdminInboxList(state);
 const { markAllRead } = useInboxMutations();

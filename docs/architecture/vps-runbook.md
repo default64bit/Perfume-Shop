@@ -15,7 +15,7 @@ Audience: the operator of the single production VPS. Design background: ADR-0020
 - Linux VPS with a public IPv4 address.
 - Docker Engine with the Compose plugin (`docker compose version` works).
 - `just` 1.43 or newer, `flock` (util-linux), `git`.
-- Node.js 24 with Corepack (the pinned pnpm 12 is activated by `corepack enable`). The deploy recipes run the smoke check and `backup-status` with host Node; they do not install dependencies.
+- Node.js 24.5 or newer (24.x) with Corepack (the pinned pnpm 12 is activated by `corepack enable`). The deploy recipes run the smoke check and `backup-status` with host Node; they do not install dependencies.
 - Firewall: allow SSH, TCP 80, TCP 443 and UDP 443 only. PostgreSQL, the RustFS S3 API/console and the GlitchTip port are bound to loopback and must never be opened.
 
 ## 2. DNS

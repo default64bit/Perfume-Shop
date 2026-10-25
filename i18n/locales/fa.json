@@ -2740,15 +2740,7 @@
       "emptyAll": "هنوز اعلانی نیست",
       "loadError": "بارگیری اعلان‌ها ممکن نشد.",
       "popoverError": "بارگیری اعلان‌ها ممکن نشد.",
-      "popoverEmpty": "چیزی نیاز به توجه شما ندارد.",
-      "types": {
-        "orderAwaitingProcessing": "سفارش منتظر پردازش",
-        "cancellationRequested": "درخواست لغو",
-        "refundAwaitingCompletion": "بازگشت وجه در انتظار انجام",
-        "refundDetailsAdded": "ثبت اطلاعات بازگشت وجه",
-        "reconciliationNeedsReview": "پرداخت نیازمند بررسی",
-        "reviewAwaitingModeration": "نظر در انتظار بررسی"
-      }
+      "popoverEmpty": "چیزی نیاز به توجه شما ندارد."
     }
   },
   "megaMenu": {

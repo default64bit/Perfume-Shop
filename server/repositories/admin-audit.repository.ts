@@ -2,7 +2,8 @@ import type { Executor } from "../database/types";
 import { adminAuditEvents } from "../database/schema";
 
 export interface NewAuditEvent {
-  actorUserId: string;
+  /** Null for the system actor (a bot-blocked unsubscribe, nobody signed in). */
+  actorUserId: string | null;
   action: string;
   entityType: string;
   entityId?: string | null;

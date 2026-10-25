@@ -20,7 +20,7 @@ Services: `app` (Nuxt), `notification-worker`, `postgres`, `rustfs` (S3 storage)
 ### Prerequisites
 
 - Docker Engine with the Compose plugin, and [`just`](https://github.com/casey/just) 1.43+.
-- Nothing else for running the app: Node and pnpm are **not** required on your machine for the dev workflow. (Node 24 + Corepack is only needed to run `lint`, `typecheck`, `test` and `build` directly on the host; the pinned pnpm is activated with `corepack enable`.)
+- Nothing else for running the app: Node and pnpm are **not** required on your machine for the dev workflow. (Node 24.5+ + Corepack is only needed to run `lint`, `typecheck`, `test` and `build` directly on the host; the pinned pnpm is activated with `corepack enable`.)
 
 ### First run
 
@@ -70,7 +70,7 @@ Production targets a single Linux VPS. The flow is: **merge to `master` → CI b
 
 ### 2. One-time server setup
 
-- A Linux VPS with Docker Engine + Compose plugin, `just` 1.43+, `flock` (util-linux), `git`, and Node 24 with Corepack (the deploy recipes use host Node for the smoke check and backup status; they do not install dependencies).
+- A Linux VPS with Docker Engine + Compose plugin, `just` 1.43+, `flock` (util-linux), `git`, and Node 24.5 or newer with Corepack (the deploy recipes use host Node for the smoke check and backup status; they do not install dependencies).
 - Firewall: allow SSH, TCP 80, TCP 443 and UDP 443 only. PostgreSQL, RustFS and GlitchTip ports are bound to loopback and must never be exposed.
 - DNS: point three hostnames at the VPS before the first deploy: the shop (`SITE_DOMAIN`), public media (`MEDIA_DOMAIN`) and error tracking (`ERRORS_DOMAIN`). Caddy obtains and renews Let's Encrypt certificates automatically; keep its Docker volumes.
 - Clone the repository on the server and check out the commit or tag you will deploy. The checkout supplies the justfile, Compose files, Caddyfile and scripts; the application itself comes from the registry image.
