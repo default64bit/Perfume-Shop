@@ -5,8 +5,11 @@
 // order, "Contact the shop" after shipment, the ended note for an order that ended unpaid. Cancel asks
 // inside the footer rather than in a second dialog (dialogs never stack). Any `409` means the order moved on:
 // the dialog and the list read again and say so. A failed action shows an inline footer error and is never
-// retried automatically.
+// retried automatically. "Request cancellation" (a paid or processing order, from the server's flag) replaces
+// the dialog's content with the request form as a second step with Back; a pending or rejected request and
+// the three-request limit are shown from the order's own data.
 import type { OrderState } from "~~/shared/constants/database-enums";
+import { CANCELLATION_REQUEST_LIMIT, type CancellationRequestBody } from "~~/shared/schemas/cancellation-requests";
 import { formatDate } from "~~/shared/utils/format-date";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -20,6 +23,7 @@ const detail = useProfileOrder(() => props.orderId);
 const refreshOrders = useRefreshOrders();
 const payment = usePaymentContinue(() => props.orderId);
 const orderCancel = useOrderCancel(() => props.orderId);
+const cancellationRequest = useCancellationRequest(() => props.orderId);
 const siteInfo = useSiteInfo();
 
 const order = detail.order;
@@ -29,6 +33,8 @@ const description = computed(() => (order.value ? formatDate(order.value.created
 const confirming = ref(false);
 const contactOpen = ref(false);
 const error = ref<"changed" | "failed" | "startFailed" | "inProgress" | null>(null);
+const step = ref<"detail" | "request">("detail");
+const requestError = ref<"failed" | "invalid" | null>(null);
 // Another order starts the footer afresh; a new state of this one only closes the question (its error,
 // "This order changed", is exactly what the new state explains).
 watch(
@@ -36,6 +42,8 @@ watch(
   () => {
     confirming.value = false;
     error.value = null;
+    step.value = "detail";
+    requestError.value = null;
   },
 );
 watch(
@@ -44,9 +52,15 @@ watch(
 );
 
 /** What the footer shows, from the flags and the state. */
-const footer = computed<"actions" | "help" | "ended" | null>(() => {
+const footer = computed<"actions" | "request" | "limit" | "help" | "ended" | null>(() => {
   const value = order.value;
   if (!value) return null;
+  if (step.value === "request") return null;
+  if (value.state === "paid" || value.state === "processing") {
+    if (value.flags.canRequestCancellation) return "request";
+    const request = value.cancellationRequest;
+    return request && request.status !== "pending" && request.count >= CANCELLATION_REQUEST_LIMIT ? "limit" : null;
+  }
   if (value.state === "pending_payment") return value.flags.canContinue || value.flags.canCancel ? "actions" : null;
   if (value.state === "shipped" || value.state === "delivered") return "help";
   if (value.state === "expired" || (value.state === "cancelled" && value.paymentLabel === "not_paid")) return "ended";
@@ -81,6 +95,19 @@ async function confirmCancel() {
   else error.value = "failed";
 }
 
+async function sendRequest(body: CancellationRequestBody) {
+  requestError.value = null;
+  const outcome = await cancellationRequest.send(body);
+  if (outcome.status === "sent") {
+    step.value = "detail";
+    error.value = null;
+    await refreshOrders();
+  } else if (outcome.status === "changed") {
+    step.value = "detail";
+    await changed();
+  } else requestError.value = outcome.status === "invalid" ? "invalid" : "failed";
+}
+
 const button =
   "rounded-shop-pill focus-visible:ring-shop-ring ring-offset-shop-popover inline-flex h-10.25 items-center justify-center px-5 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-offset-2";
 </script>
@@ -111,7 +138,9 @@ const button =
         <button type="button" data-slot="order-not-found-back" :class="[button, 'bg-shop-inverse text-shop-inverse-ink hover:opacity-90']" @click="emit('close')">{{ t("profile.orders.dialog.notFound.back") }}</button>
       </div>
       <InlineRetry v-else-if="detail.failed.value" :message="t('profile.orders.dialog.loadFailed')" @retry="detail.retry()" />
+      <OrderCancellationForm v-else-if="order && step === 'request'" :pending="cancellationRequest.sending.value" :error="requestError" @submit="sendRequest" @back="step = 'detail'" />
       <OrderDetailSections v-else-if="order" :order="order" />
+      <p v-if="error && !footer && step === 'detail'" data-slot="order-error" role="alert" class="text-shop-destructive mt-4 text-sm">{{ t(`profile.orders.dialog.errors.${error}`) }}</p>
     </div>
 
     <template v-if="footer" #footer>
@@ -130,6 +159,14 @@ const button =
             <ShopButton v-if="order.flags.canCancel" variant="outline" data-slot="order-cancel" @click="confirming = true">{{ t("profile.orders.dialog.actions.cancelOrder") }}</ShopButton>
           </div>
         </template>
+        <div v-else-if="footer === 'request'" class="flex flex-wrap gap-2">
+          <ShopButton variant="outline" data-slot="order-request-cancellation" @click="step = 'request'">{{ t("profile.orders.dialog.actions.requestCancellation") }}</ShopButton>
+        </div>
+        <p v-else-if="footer === 'limit'" data-slot="order-request-limit" class="text-shop-muted text-sm">
+          {{ t("profile.orders.dialog.actions.requestLimitNote") }}
+          <button v-if="siteInfo.visibility.value.contact" type="button" data-slot="order-contact" class="text-shop-ink focus-visible:ring-shop-ring rounded-sm font-medium underline outline-none focus-visible:ring-2" @click="contactOpen = true">{{ t("profile.orders.dialog.actions.requestLimit") }}</button>
+          <template v-else>{{ t("profile.orders.dialog.actions.requestLimit") }}</template>
+        </p>
         <p v-else-if="footer === 'help'" data-slot="order-help" class="text-shop-muted text-sm">
           {{ t("profile.orders.dialog.actions.needHelp") }}
           <button v-if="siteInfo.visibility.value.contact" type="button" data-slot="order-contact" class="text-shop-ink focus-visible:ring-shop-ring rounded-sm font-medium underline outline-none focus-visible:ring-2" @click="contactOpen = true">{{ t("profile.orders.dialog.actions.contact") }}</button>

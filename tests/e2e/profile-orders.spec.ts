@@ -169,7 +169,9 @@ test.describe("the order dialog", () => {
     await expect(page.locator("[data-slot='order-summary-total']")).toHaveText("200,000 Toman");
     await expect(page.locator("[data-slot='order-transaction']")).toContainText("Paid from wallet");
     await expect(page.locator("[data-slot='order-dates'] [data-key]")).toHaveText([/Placed/, /Paid/]);
-    await expect(dialog(page).locator("[data-slot='order-footer']")).toHaveCount(0);
+    // A paid order offers only Request cancellation (the request step has its own spec).
+    await expect(dialog(page).locator("[data-slot='order-footer']")).toHaveAttribute("data-kind", "request");
+    await expect(dialog(page).locator("[data-slot='order-footer'] button")).toHaveText("Request cancellation");
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/\/en\/profile\/orders\?state=paid$/);
     await expect(dialog(page)).toHaveCount(0);

@@ -603,7 +603,7 @@ suite("public catalog list", () => {
         expect(await order_({ sort: "bestseller" })).toEqual(["five-later", "five-once", "two-twice", "never"]);
       });
 
-      it("counts only orders with verified payment that are not fully refunded", async () => {
+      it("counts only orders with verified payment that are neither cancelled nor refunded", async () => {
         const b = await brand("B");
         const refunded = await perfume({ brandId: b, slug: "refunded", prices: [[s10, 1000]], publishedAt: new Date("2026-01-01T00:00:00Z") });
         const unpaid = await perfume({ brandId: b, slug: "unpaid", prices: [[s10, 1000]], publishedAt: new Date("2026-01-02T00:00:00Z") });
@@ -614,8 +614,8 @@ suite("public catalog list", () => {
         await order("pending_payment", null, [{ perfumeId: unpaid.id, sizeId: s10, quantity: 5 }]);
         await order("expired", null, [{ perfumeId: expired.id, sizeId: s10, quantity: 5 }]);
         await order("cancelled", null, [{ perfumeId: cancelledBefore.id, sizeId: s10, quantity: 5 }]);
-        await order("cancelled", ago(4 * HOUR), [{ perfumeId: cancelledAfter.id, sizeId: s10, quantity: 1 }]); // paid, cancelled, not yet refunded: still counts
-        expect(await order_({ sort: "bestseller" })).toEqual(["cancelled-after-paying", "cancelled-before", "expired", "unpaid", "refunded"]);
+        await order("cancelled", ago(4 * HOUR), [{ perfumeId: cancelledAfter.id, sizeId: s10, quantity: 1 }]); // paid, then cancelled: no longer a sale, even before the refund
+        expect(await order_({ sort: "bestseller" })).toEqual(["cancelled-before", "expired", "unpaid", "refunded", "cancelled-after-paying"]);
       });
     });
 

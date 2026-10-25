@@ -1,4 +1,4 @@
-import { and, eq, gte, ne, isNotNull, sql } from "drizzle-orm";
+import { and, eq, gte, isNotNull, notInArray, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
 import { catalogEvents, favorites, orderItems, orders, users } from "../database/schema";
 
@@ -19,8 +19,8 @@ export type RankingSort = "popular" | "bestseller" | "suggested";
  *
  * - popular: detail views x5 + search appearances x1 (fifths) in the 30 days before `now`; the
  *   latest such event;
- * - bestseller: bottle quantities in orders with verified payment (`paid_at` set) that are not
- *   fully refunded (state `refunded`); the latest such `paid_at`;
+ * - bestseller: bottle quantities in orders with verified payment (`paid_at` set) that are neither
+ *   cancelled nor refunded (a cancelled purchase is not a sale); the latest such `paid_at`;
  * - suggested: favorites of accounts that are not disabled; the latest such favorite.
  */
 export function rankingSubquery(db: Executor, sort: RankingSort, now: Date) {
@@ -45,7 +45,7 @@ export function rankingSubquery(db: Executor, sort: RankingSort, now: Date) {
         lastAt: sql<Date>`max(${orders.paidAt})`.as("last_at"),
       })
       .from(orderItems)
-      .innerJoin(orders, and(eq(orders.id, orderItems.orderId), isNotNull(orders.paidAt), ne(orders.state, "refunded")))
+      .innerJoin(orders, and(eq(orders.id, orderItems.orderId), isNotNull(orders.paidAt), notInArray(orders.state, ["cancelled", "refunded"])))
       .groupBy(orderItems.perfumeId)
       .as("ranking");
   }

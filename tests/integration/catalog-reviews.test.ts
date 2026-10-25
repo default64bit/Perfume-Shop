@@ -176,6 +176,9 @@ suite("public perfume reviews", () => {
       expect(await buyer((userId, perfumeId) => factory.order({ userId, perfumeId, bottleSizeId: sizeId, state: "pending_payment", paidAt: null }))).toBe(false);
       expect(await buyer((userId, perfumeId) => factory.order({ userId, perfumeId, bottleSizeId: sizeId, state: "cancelled", paidAt: null }))).toBe(false);
     });
+    it("is false when the order was cancelled after payment, refunded or not yet", async () => {
+      expect(await buyer((userId, perfumeId) => factory.order({ userId, perfumeId, bottleSizeId: sizeId, state: "cancelled", paidAt: new Date() }))).toBe(false);
+    });
     it("is false when the order was fully refunded", async () => {
       expect(await buyer((userId, perfumeId) => factory.order({ userId, perfumeId, bottleSizeId: sizeId, state: "refunded" }))).toBe(false);
     });

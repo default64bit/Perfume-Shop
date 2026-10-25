@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, isNotNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, isNotNull, notInArray, or, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
 import { orderItems, orders, reviews, users } from "../database/schema";
 import type { ReviewCursorPosition } from "../utils/review-cursor";
@@ -18,7 +18,7 @@ const timestampText = (value: ReturnType<typeof sql>) => sql<string>`to_char(${v
 
 /**
  * The Buyer badge, as one SQL expression over the `reviews` row: the author has an order containing
- * the perfume whose payment was verified (`paid_at` set) and that is not fully refunded. The storefront
+ * the perfume whose payment was verified (`paid_at` set) and that is neither cancelled nor refunded. The storefront
  * list and the admin moderation queue both use it, so the two never disagree.
  */
 export const buyerBadge = (db: Executor) =>
@@ -27,13 +27,13 @@ export const buyerBadge = (db: Executor) =>
       .select({ one: sql`1` })
       .from(orders)
       .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
-      .where(and(eq(orders.userId, reviews.userId), eq(orderItems.perfumeId, reviews.perfumeId), isNotNull(orders.paidAt), ne(orders.state, "refunded"))),
+      .where(and(eq(orders.userId, reviews.userId), eq(orderItems.perfumeId, reviews.perfumeId), isNotNull(orders.paidAt), notInArray(orders.state, ["cancelled", "refunded"]))),
   );
 
 /**
  * One keyset page of a perfume's verified reviews: `verified_at` descending, `created_at` descending,
  * then id. Buyer is true when the author has an order containing the perfume whose payment was
- * verified (`paid_at` set) and that is not fully refunded; it is computed here, never supplied.
+ * verified (`paid_at` set) and that is neither cancelled nor refunded; it is computed here, never supplied.
  */
 export async function listVerifiedReviews(db: Executor, perfumeId: string, cursor: ReviewCursorPosition | null, limit: number): Promise<PublicReviewRow[]> {
   const buyer = buyerBadge(db);

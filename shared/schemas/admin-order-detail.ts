@@ -136,6 +136,18 @@ export interface AdminOrderAllowedActions {
   correctDelivery: boolean;
 }
 
+/** One cancellation request of the order, as the request panel lists it. */
+export interface AdminOrderRequest {
+  id: string;
+  status: "pending" | "approved" | "rejected";
+  reason: string;
+  note: string | null;
+  requestedAt: string;
+  decidedByName: string | null;
+  decidedAt: string | null;
+  rejectionReason: string | null;
+}
+
 export interface AdminOrderDetail {
   id: string;
   orderNumber: number;
@@ -162,6 +174,10 @@ export interface AdminOrderDetail {
   tracking: { code: string; url: string | null } | null;
   /** The open cancellation request, which blocks Start processing and Mark shipped. */
   cancellationRequest: { id: string; reason: string; note: string | null; requestedAt: string } | null;
+  /** Every request of the order, newest first. */
+  cancellationRequests: AdminOrderRequest[];
+  /** Whether this admin may approve or reject the pending request; `ownOrder` when only because they bought the order. */
+  review: { canDecide: boolean; ownOrder: boolean };
   timeline: TimelineEntry[];
   /** True when the viewer holds `manage-order-fulfillment`; without it the page shows only Print and a note. */
   canFulfill: boolean;

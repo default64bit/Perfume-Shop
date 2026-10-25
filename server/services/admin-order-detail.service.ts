@@ -94,6 +94,8 @@ export async function getAdminOrderDetail({ db, mediaBaseUrl, now = () => new Da
   const adminActor = (id: string | null): TimelineEntry["actor"] => ({ kind: "admin", name: id ? (names.get(id) ?? null) : null });
 
   const pending = requests.find((request) => request.status === "pending");
+  // An admin never decides a request on an order they bought (super included).
+  const ownOrder = order.userId === actor.userId;
   const activeDestination: detail.Destination = corrections[0] ?? order;
   const original: detail.Destination = order;
 
@@ -213,6 +215,17 @@ export async function getAdminOrderDetail({ db, mediaBaseUrl, now = () => new Da
     },
     tracking: order.trackingCode && TRACKABLE.has(order.state) ? { code: order.trackingCode, url: trackingLink(prefix, order.trackingCode) } : null,
     cancellationRequest: pending ? { id: pending.id, reason: pending.reason, note: pending.note, requestedAt: pending.createdAt.toISOString() } : null,
+    cancellationRequests: requests.map((request) => ({
+      id: request.id,
+      status: request.status,
+      reason: request.reason,
+      note: request.note,
+      requestedAt: request.createdAt.toISOString(),
+      decidedByName: request.decidedBy ? (names.get(request.decidedBy) ?? null) : null,
+      decidedAt: request.decidedAt?.toISOString() ?? null,
+      rejectionReason: request.rejectionReason,
+    })),
+    review: { canDecide: Boolean(pending) && actor.has("review-cancellation-requests") && !ownOrder, ownOrder: actor.has("review-cancellation-requests") && ownOrder },
     timeline,
     canFulfill,
     allowedActions: allowedActions(order.state, canFulfill, Boolean(pending)),

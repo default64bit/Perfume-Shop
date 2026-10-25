@@ -171,19 +171,21 @@ dbSuite("admin reviews list", () => {
   });
 
   describe("Buyer badge", () => {
-    it("is true only for a paid, not fully refunded order containing that perfume by that author", async () => {
+    it("is true only for a paid order, neither cancelled nor refunded, containing that perfume by that author", async () => {
       const p = await fx.perfume({ brandId, nameEn: "Badge" });
       const other = await fx.perfume({ brandId, nameEn: "Elsewhere" });
       const paid = await factory.review({ perfumeId: p.id, status: "pending", createdAt: at(1) });
       const unpaid = await factory.review({ perfumeId: p.id, status: "pending", createdAt: at(2) });
       const refunded = await factory.review({ perfumeId: p.id, status: "pending", createdAt: at(3) });
       const otherPerfume = await factory.review({ perfumeId: p.id, status: "pending", createdAt: at(4) });
+      const cancelled = await factory.review({ perfumeId: p.id, status: "pending", createdAt: at(5) });
+      await factory.order({ userId: cancelled.userId, perfumeId: p.id, bottleSizeId: sizeId, state: "cancelled", paidAt: new Date() });
       await factory.order({ userId: paid.userId, perfumeId: p.id, bottleSizeId: sizeId });
       await factory.order({ userId: unpaid.userId, perfumeId: p.id, bottleSizeId: sizeId, state: "pending_payment", paidAt: null });
       await factory.order({ userId: refunded.userId, perfumeId: p.id, bottleSizeId: sizeId, state: "refunded" });
       await factory.order({ userId: otherPerfume.userId, perfumeId: other.id, bottleSizeId: sizeId });
       const buyers = Object.fromEntries((await list()).items.map((item) => [item.id, item.buyer]));
-      expect(buyers).toEqual({ [paid.id]: true, [unpaid.id]: false, [refunded.id]: false, [otherPerfume.id]: false });
+      expect(buyers).toEqual({ [paid.id]: true, [unpaid.id]: false, [refunded.id]: false, [otherPerfume.id]: false, [cancelled.id]: false });
     });
   });
 

@@ -11,6 +11,7 @@ import {
   type PaymentLabel,
   type StatusDateKey,
 } from "../../shared/schemas/profile-orders";
+import { CANCELLATION_REQUEST_LIMIT } from "../../shared/schemas/cancellation-requests";
 import { trackingLink } from "../../shared/utils/shop-settings";
 import type { Db } from "../database/types";
 import * as outcome from "../repositories/order-outcome.repository";
@@ -24,9 +25,6 @@ import { expireDueIntents } from "./payment-expiry.service";
 // The shopper's Orders list and order dialog (profile spec "Orders list", "Order dialog"). Both reads run
 // the lazy expiry of the owner's due orders first, never call the payment provider, and only ever see the
 // user's own orders: another user's order is `404`, indistinguishable from one that does not exist.
-
-/** At most this many cancellation requests per order (profile spec "Cancellation request from the dialog"). */
-export const CANCELLATION_REQUEST_LIMIT = 3;
 
 const notFound = () => new DomainError(404, "Not Found", "order_not_found");
 

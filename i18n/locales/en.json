@@ -529,7 +529,8 @@
       },
       "counts": {
         "pendingReviews": "{label}, {count} waiting for verification",
-        "ordersNeedingAction": "{label}, {count} need action"
+        "ordersNeedingAction": "{label}, {count} need action",
+        "pendingCancellationRequests": "{label}, {count} waiting"
       },
       "items": {
         "dashboard": "Dashboard",
@@ -2074,9 +2075,47 @@
           "reasons": {
             "changedMind": "Changed my mind",
             "orderedByMistake": "Ordered by mistake",
-            "deliveryTooSlow": "Delivery is too slow",
-            "wrongDetails": "Wrong details",
+            "deliveryTooSlow": "Delivery is taking too long",
+            "wrongDetails": "Wrong address or details",
             "other": "Other"
+          },
+          "titleMany": "Cancellation requests",
+          "status": {
+            "pending": "Pending",
+            "approved": "Approved",
+            "rejected": "Rejected"
+          },
+          "decidedBy": "Decided by {name} on {date}",
+          "decidedByAnon": "Decided on {date}",
+          "rejectionReason": "Rejection reason: {reason}",
+          "approve": "Approve",
+          "reject": "Reject",
+          "ownOrderNote": "Another admin must decide a request on your own order.",
+          "approveDialog": {
+            "title": "Cancel order {number}?",
+            "description": "This can't be undone. The refund of {amount} is handled next.",
+            "confirm": "Cancel order",
+            "keep": "Keep order"
+          },
+          "rejectDialog": {
+            "title": "Reject the cancellation request",
+            "description": "The shopper keeps the order and can ask again.",
+            "label": "Reason for the shopper",
+            "helper": "The shopper reads this exactly as written. It is not sent by text.",
+            "counter": "{count} / {max}",
+            "confirm": "Reject request",
+            "errors": {
+              "tooShort": "Write at least {min} characters.",
+              "tooLong": "That is too long.",
+              "controlCharacters": "Remove special characters.",
+              "required": "Required."
+            }
+          },
+          "toast": {
+            "approved": "Cancellation approved. The order is cancelled.",
+            "rejected": "Request rejected.",
+            "decided": "Another admin decided this request.",
+            "failed": "Something went wrong. Try again."
           }
         },
         "items": {
@@ -2284,6 +2323,44 @@
         "backToOrder": "Back to the order",
         "loadError": "The packing slip could not be loaded."
       }
+    },
+    "cancellationRequests": {
+      "tabsLabel": "Request status",
+      "tabs": {
+        "pending": "Pending",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "searchLabel": "Search requests",
+      "searchPlaceholder": "Phone or order number",
+      "clearSearch": "Clear search",
+      "loadError": "Cancellation requests could not be loaded.",
+      "empty": {
+        "pending": "No cancellation requests waiting",
+        "approved": "No approved requests",
+        "rejected": "No rejected requests"
+      },
+      "noResults": {
+        "title": "No requests match",
+        "description": "Try a different phone number or order number."
+      },
+      "columns": {
+        "requested": "Requested",
+        "order": "Order",
+        "customer": "Customer",
+        "state": "Order state",
+        "total": "Total",
+        "reason": "Reason",
+        "decidedBy": "Decided by",
+        "decidedAt": "Decided",
+        "rejectionReason": "Rejection reason"
+      },
+      "waiting": {
+        "minutes": "{n} min",
+        "hours": "{n} h",
+        "days": "{n} d"
+      },
+      "waitingLabel": "waiting {age}"
     }
   },
   "megaMenu": {
@@ -2697,13 +2774,39 @@
           "keepOrder": "Keep order",
           "needHelp": "Need help with this order?",
           "contact": "Contact the shop",
-          "ended": "Any charge is returned automatically."
+          "ended": "Any charge is returned automatically.",
+          "requestCancellation": "Request cancellation",
+          "requestLimitNote": "You've sent the most requests allowed for this order.",
+          "requestLimit": "Contact the shop about this order"
         },
         "errors": {
           "changed": "This order changed. Here's its current status.",
           "failed": "That didn't work. Try again.",
           "startFailed": "Couldn't start the payment. Nothing was charged.",
           "inProgress": "We're confirming a payment for this order. Try again in a minute."
+        },
+        "cancellationForm": {
+          "title": "Request cancellation",
+          "reasonLegend": "Why do you want to cancel?",
+          "reasons": {
+            "changedMind": "Changed my mind",
+            "orderedByMistake": "Ordered by mistake",
+            "deliveryTooSlow": "Delivery is taking too long",
+            "wrongDetails": "Wrong address or details",
+            "other": "Other"
+          },
+          "noteOptional": "Note (optional)",
+          "noteRequired": "Note (required)",
+          "counter": "{count} / {max}",
+          "confirmNote": "Once sent, a request can't be withdrawn.",
+          "submit": "Send request",
+          "back": "Back",
+          "errors": {
+            "reasonRequired": "Choose a reason.",
+            "noteRequired": "Add a note so the shop understands.",
+            "tooLong": "That note is too long.",
+            "controlCharacters": "Remove special characters."
+          }
         }
       }
     }

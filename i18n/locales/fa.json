@@ -529,7 +529,8 @@
       },
       "counts": {
         "pendingReviews": "{label}، {count} مورد در انتظار تأیید",
-        "ordersNeedingAction": "{label}، {count} مورد نیازمند اقدام"
+        "ordersNeedingAction": "{label}، {count} مورد نیازمند اقدام",
+        "pendingCancellationRequests": "{label}، {count} در انتظار"
       },
       "items": {
         "dashboard": "داشبورد",
@@ -2074,9 +2075,47 @@
           "reasons": {
             "changedMind": "نظرم عوض شد",
             "orderedByMistake": "اشتباهی سفارش دادم",
-            "deliveryTooSlow": "ارسال دیر است",
-            "wrongDetails": "اطلاعات اشتباه است",
+            "deliveryTooSlow": "ارسال بیش از حد طول کشیده است",
+            "wrongDetails": "نشانی یا اطلاعات اشتباه است",
             "other": "سایر"
+          },
+          "titleMany": "درخواست‌های لغو",
+          "status": {
+            "pending": "در انتظار",
+            "approved": "تأییدشده",
+            "rejected": "ردشده"
+          },
+          "decidedBy": "تصمیم توسط {name} در {date}",
+          "decidedByAnon": "تصمیم در {date}",
+          "rejectionReason": "دلیل رد: {reason}",
+          "approve": "تأیید",
+          "reject": "رد",
+          "ownOrderNote": "درخواست لغو سفارش خودتان را باید مدیر دیگری بررسی کند.",
+          "approveDialog": {
+            "title": "سفارش {number} لغو شود؟",
+            "description": "این کار قابل بازگشت نیست. بازگشت وجه {amount} در مرحلهٔ بعد انجام می‌شود.",
+            "confirm": "لغو سفارش",
+            "keep": "نگه داشتن سفارش"
+          },
+          "rejectDialog": {
+            "title": "رد درخواست لغو",
+            "description": "سفارش نزد خریدار می‌ماند و او می‌تواند دوباره درخواست دهد.",
+            "label": "دلیل برای خریدار",
+            "helper": "خریدار این متن را دقیقاً همان‌طور که نوشته‌اید می‌بیند. در پیامک فرستاده نمی‌شود.",
+            "counter": "{count} / {max}",
+            "confirm": "رد درخواست",
+            "errors": {
+              "tooShort": "دست‌کم {min} نویسه بنویسید.",
+              "tooLong": "این متن خیلی بلند است.",
+              "controlCharacters": "نویسه‌های خاص را حذف کنید.",
+              "required": "الزامی است."
+            }
+          },
+          "toast": {
+            "approved": "لغو تأیید شد. سفارش لغو شد.",
+            "rejected": "درخواست رد شد.",
+            "decided": "مدیر دیگری دربارهٔ این درخواست تصمیم گرفته است.",
+            "failed": "مشکلی پیش آمد. دوباره تلاش کنید."
           }
         },
         "items": {
@@ -2284,6 +2323,44 @@
         "backToOrder": "بازگشت به سفارش",
         "loadError": "بارگذاری برگهٔ بسته‌بندی ممکن نشد."
       }
+    },
+    "cancellationRequests": {
+      "tabsLabel": "وضعیت درخواست",
+      "tabs": {
+        "pending": "در انتظار",
+        "approved": "تأییدشده",
+        "rejected": "ردشده"
+      },
+      "searchLabel": "جستجوی درخواست‌ها",
+      "searchPlaceholder": "تلفن یا شمارهٔ سفارش",
+      "clearSearch": "پاک کردن جستجو",
+      "loadError": "بارگذاری درخواست‌های لغو ممکن نشد.",
+      "empty": {
+        "pending": "درخواست لغوی در انتظار نیست",
+        "approved": "درخواست تأییدشده‌ای نیست",
+        "rejected": "درخواست ردشده‌ای نیست"
+      },
+      "noResults": {
+        "title": "درخواستی مطابقت ندارد",
+        "description": "تلفن یا شمارهٔ سفارش دیگری را امتحان کنید."
+      },
+      "columns": {
+        "requested": "زمان درخواست",
+        "order": "سفارش",
+        "customer": "مشتری",
+        "state": "وضعیت سفارش",
+        "total": "مبلغ",
+        "reason": "دلیل",
+        "decidedBy": "تصمیم‌گیرنده",
+        "decidedAt": "زمان تصمیم",
+        "rejectionReason": "دلیل رد"
+      },
+      "waiting": {
+        "minutes": "{n} دقیقه",
+        "hours": "{n} ساعت",
+        "days": "{n} روز"
+      },
+      "waitingLabel": "{age} در انتظار"
     }
   },
   "megaMenu": {
@@ -2697,13 +2774,39 @@
           "keepOrder": "نگه داشتن سفارش",
           "needHelp": "برای این سفارش کمک می‌خواهید؟",
           "contact": "تماس با فروشگاه",
-          "ended": "هر مبلغی کسر شده باشد به‌طور خودکار برمی‌گردد."
+          "ended": "هر مبلغی کسر شده باشد به‌طور خودکار برمی‌گردد.",
+          "requestCancellation": "درخواست لغو",
+          "requestLimitNote": "برای این سفارش بیشترین تعداد درخواست مجاز را فرستاده‌اید.",
+          "requestLimit": "دربارهٔ این سفارش با فروشگاه تماس بگیرید"
         },
         "errors": {
           "changed": "این سفارش تغییر کرد. وضعیت فعلی آن را ببینید.",
           "failed": "انجام نشد. دوباره تلاش کنید.",
           "startFailed": "شروع پرداخت ممکن نبود. مبلغی کسر نشد.",
           "inProgress": "در حال تأیید پرداخت این سفارش هستیم. یک دقیقه دیگر دوباره تلاش کنید."
+        },
+        "cancellationForm": {
+          "title": "درخواست لغو سفارش",
+          "reasonLegend": "چرا می‌خواهید سفارش را لغو کنید؟",
+          "reasons": {
+            "changedMind": "نظرم عوض شد",
+            "orderedByMistake": "اشتباهی سفارش دادم",
+            "deliveryTooSlow": "ارسال بیش از حد طول کشیده است",
+            "wrongDetails": "نشانی یا اطلاعات اشتباه است",
+            "other": "سایر"
+          },
+          "noteOptional": "توضیح (اختیاری)",
+          "noteRequired": "توضیح (الزامی)",
+          "counter": "{count} / {max}",
+          "confirmNote": "پس از ارسال، درخواست قابل پس‌گرفتن نیست.",
+          "submit": "ارسال درخواست",
+          "back": "بازگشت",
+          "errors": {
+            "reasonRequired": "یک دلیل انتخاب کنید.",
+            "noteRequired": "برای اینکه فروشگاه متوجه شود توضیحی بنویسید.",
+            "tooLong": "این توضیح خیلی بلند است.",
+            "controlCharacters": "نویسه‌های خاص را حذف کنید."
+          }
         }
       }
     }

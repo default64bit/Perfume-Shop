@@ -105,9 +105,15 @@ export const orderNotCancellable = () => new DomainError(409, "Conflict", "order
 export const paymentInProgress = () => new DomainError(409, "Conflict", "payment_in_progress");
 /** A pending cancellation request blocks `paid -> processing` and `processing -> shipped`. */
 export const cancellationPending = () => new DomainError(409, "Conflict", "cancellation_pending");
+/** The order is not `paid` or `processing` (never paid, already shipped, or ended), so no cancellation request can be filed. */
+export const cancellationNotAllowed = () => new DomainError(409, "Conflict", "cancellation_not_allowed");
+export const cancellationRequestPending = () => new DomainError(409, "Conflict", "cancellation_request_pending");
+/** Three requests per order, rejected ones included; the shopper contacts the shop instead. */
+export const cancellationRequestLimit = () => new DomainError(409, "Conflict", "cancellation_request_limit");
 export const ownOrder = () => new DomainError(403, "Forbidden", "own_order");
 export const ownCase = () => new DomainError(403, "Forbidden", "own_case");
-export const requestAlreadyDecided = () => new DomainError(409, "Conflict", "request_already_decided");
+/** `current` names the decision already taken (its status and the deciding admin's name). */
+export const requestAlreadyDecided = (current?: Record<string, unknown>) => new DomainError(409, "Conflict", "request_already_decided", current ? { current } : {});
 export const refundAlreadyCompleted = () => new DomainError(409, "Conflict", "refund_already_completed");
 export const refundDestinationMissing = () => new DomainError(409, "Conflict", "refund_destination_missing");
 export const refundDestinationNotNeeded = () => new DomainError(409, "Conflict", "refund_destination_not_needed");

@@ -63,7 +63,7 @@ const ENDPOINTS: Endpoint[] = [
   { file: "products/[id]/archive.post.ts", method: "POST", url: `/products/${ID}/archive`, allowed: ["archive-products"] },
   { file: "products/[id]/restore.post.ts", method: "POST", url: `/products/${ID}/restore`, allowed: ["archive-products"] },
   { file: "products/[id]/availability.post.ts", method: "POST", url: `/products/${ID}/availability`, allowed: ["manage-product-availability"] },
-  { file: "nav-counts.get.ts", method: "GET", url: "/nav-counts", allowed: ["moderate-reviews", "view-orders"] },
+  { file: "nav-counts.get.ts", method: "GET", url: "/nav-counts", allowed: ["moderate-reviews", "view-orders", "review-cancellation-requests"] },
   { file: "orders/index.get.ts", method: "GET", url: "/orders", allowed: ["view-orders"] },
   { file: "orders/[id].get.ts", method: "GET", url: `/orders/${ID}`, allowed: ["view-orders"] },
   { file: "orders/[id]/transitions.post.ts", method: "POST", url: `/orders/${ID}/transitions`, allowed: ["manage-order-fulfillment"] },
@@ -74,6 +74,9 @@ const ENDPOINTS: Endpoint[] = [
   { file: "shop-settings/delivery.put.ts", method: "PUT", url: "/shop-settings/delivery", allowed: ["manage-delivery-settings"] },
   { file: "shop-settings/tracking.put.ts", method: "PUT", url: "/shop-settings/tracking", allowed: ["manage-delivery-settings"] },
   { file: "shop-settings/gift-wrap.put.ts", method: "PUT", url: "/shop-settings/gift-wrap", allowed: ["manage-gift-wrap-settings"] },
+  { file: "cancellation-requests/index.get.ts", method: "GET", url: "/cancellation-requests", allowed: ["review-cancellation-requests"] },
+  { file: "cancellation-requests/[id]/approve.post.ts", method: "POST", url: `/cancellation-requests/${ID}/approve`, allowed: ["review-cancellation-requests"] },
+  { file: "cancellation-requests/[id]/reject.post.ts", method: "POST", url: `/cancellation-requests/${ID}/reject`, allowed: ["review-cancellation-requests"] },
   { file: "wallets/index.get.ts", method: "GET", url: "/wallets", allowed: ["view-wallets"] },
   { file: "wallets/[userId].get.ts", method: "GET", url: `/wallets/${ID}`, allowed: ["view-wallets"] },
   // These need two keys, so no single permission qualifies (see the both-keys test below).

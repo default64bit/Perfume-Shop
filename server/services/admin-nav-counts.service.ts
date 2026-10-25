@@ -2,6 +2,7 @@ import type { Db } from "../database/types";
 import { ADMIN_NAV_COUNT_PERMISSIONS } from "../../shared/constants/admin-nav";
 import { adminNavCountsSchema, type AdminNavCounts } from "../../shared/schemas/admin-nav-counts";
 import { countNeedsAction } from "../repositories/admin-orders.repository";
+import { countPending as countPendingRequests } from "../repositories/cancellation-requests.repository";
 import { countPendingReviews } from "../repositories/admin-reviews.repository";
 import type { AdminActor } from "./authorization";
 
@@ -13,5 +14,6 @@ export async function getNavCounts({ db }: { db: Db }, actor: AdminActor): Promi
   const counts: AdminNavCounts = {};
   if (actor.has(ADMIN_NAV_COUNT_PERMISSIONS.pendingReviews)) counts.pendingReviews = await countPendingReviews(db);
   if (actor.has(ADMIN_NAV_COUNT_PERMISSIONS.ordersNeedingAction)) counts.ordersNeedingAction = await countNeedsAction(db);
+  if (actor.has(ADMIN_NAV_COUNT_PERMISSIONS.pendingCancellationRequests)) counts.pendingCancellationRequests = await countPendingRequests(db);
   return adminNavCountsSchema.parse(counts);
 }

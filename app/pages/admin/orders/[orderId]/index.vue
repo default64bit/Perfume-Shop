@@ -51,6 +51,17 @@ onMounted(() => {
   if (typeof previous === "string" && LIST_PATH.test(previous)) back.value = { to: previous, key: previous.includes("cancellation-requests") ? "backRequests" : "backOrders" };
 });
 
+// A queue row opens the order at its request panel (`#cancellation-request`): scroll there once the order is shown.
+watch(
+  () => order.value?.id,
+  async (loaded) => {
+    if (!loaded || route.hash !== "#cancellation-request") return;
+    await nextTick();
+    document.getElementById("cancellation-request")?.scrollIntoView({ block: "start", behavior: "auto" });
+  },
+  { immediate: true },
+);
+
 // --- the breadcrumb -------------------------------------------------------------------------------
 const breadcrumbs = useAdminBreadcrumbs();
 watchEffect(() =>
@@ -208,7 +219,7 @@ async function confirmCorrection(body: Record<string, unknown>) {
         <div class="grid items-start gap-4 @[900px]:grid-cols-[minmax(0,1fr)_22rem]">
           <div class="grid min-w-0 gap-4" data-slot="order-main">
             <AdminOrderNextStepCard :order="order" :pending="pending" @action="onPrimary" />
-            <AdminOrderRequestPanel v-if="order.cancellationRequest" :request="order.cancellationRequest" />
+            <AdminOrderRequestPanel v-if="order.cancellationRequests.length > 0" :requests="order.cancellationRequests" :review="order.review" :order-number="numberText" :total-toman="order.summary.totalToman" />
             <AdminOrderItemsCard :items="order.items" />
             <AdminOrderDeliveryCard :delivery="order.delivery" />
             <AdminOrderSummaryCard :summary="order.summary" />
