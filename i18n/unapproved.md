@@ -121,3 +121,7 @@ key from this list when it is approved.
 ## Admin notification channels and settings (orders effort slice 16)
 
 - every key under `admin.account.notifications` and `admin.shell.notificationSettings` in `fa` and `en`, and the reconciliation case-type labels used in external channel messages (`shared/utils/attention-message.ts`). The spec's sentences are used as written ("Your admin inbox always shows every notification you have access to.", "Send my notifications to Telegram", "Not connected", "Open the bot to connect", "Not available in this shop", "Temporarily unavailable since {time}. Your inbox still has everything.", "Message language", "Notification settings"); the rest, and all the Persian, are drafted by the implementer.
+
+## Admin inbox (orders effort slice 17)
+
+- every key under `admin.notifications` in `fa` and `en` (the bell label, Popover lines, Notifications page tabs, Type select labels, empty/error states, item menu). The spec's sentences are used as written ("Notifications, 3 unread", "Mark all as read", "View all", "Open", "Done", "Mark as read", "Mark as unread", "You're all caught up", "No notifications yet"); the rest, and all the Persian, are drafted by the implementer. The per-type labels in the Type select are the implementer's wording.

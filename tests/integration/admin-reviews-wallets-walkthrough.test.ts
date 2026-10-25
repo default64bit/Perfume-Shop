@@ -46,8 +46,8 @@ dbSuite("fresh-database walkthrough (admin reviews and wallets)", () => {
     expect((await getPerfumeReviews({ db: fx.db, slug: oud.slug })).items).toEqual([]);
 
     // 2. The moderator sees the badge count and "Pending (2)", oldest first, with the author's identity.
-    expect(await getNavCounts(deps, moderator)).toEqual({ pendingReviews: 2 });
-    expect(await getNavCounts(deps, walletAdmin)).toEqual({}); // not theirs to see
+    expect(await getNavCounts(deps, moderator)).toEqual({ inboxUnread: expect.any(Number), pendingReviews: 2 });
+    expect(await getNavCounts(deps, walletAdmin)).toEqual({ inboxUnread: expect.any(Number) }); // no queue count is theirs to see
     const queue = await listAdminReviews(deps, moderatorId, { status: "pending", page: 1 });
     expect(queue).toMatchObject({ total: 2, pendingCount: 2 });
     expect(queue.items.map((item) => item.perfume.name.en)).toEqual(["Walkthrough Oud", "Walkthrough Musk"]);
@@ -57,7 +57,7 @@ dbSuite("fresh-database walkthrough (admin reviews and wallets)", () => {
     // 3. The moderator verifies the first. It leaves the queue, the counts drop, and it is public.
     const verified = await moderateReview(deps, moderator, { actorUserId: moderatorId }, oudReview!.id, "verify");
     expect(verified).toMatchObject({ status: "verified", moderator: { id: moderatorId, name: "Mina Moderator" } });
-    expect(await getNavCounts(deps, moderator)).toEqual({ pendingReviews: 1 });
+    expect(await getNavCounts(deps, moderator)).toEqual({ inboxUnread: expect.any(Number), pendingReviews: 1 });
     // The list reads the database directly here, so the public cache window is bypassed.
     const publicList = await getPerfumeReviews({ db: fx.db, slug: oud.slug });
     expect(publicList.items.map((item) => item.body)).toEqual(["A deep, smoky oud."]);
@@ -72,7 +72,7 @@ dbSuite("fresh-database walkthrough (admin reviews and wallets)", () => {
 
     // 5. The shopper writes a new review for that perfume; it is pending, and the rejected one is final.
     await submitReview({ db: fx.db, userId: shopperId, perfumeId: musk.id, input: submitReviewSchema.parse({ ranking: 4, body: "Soft musk, no phone number this time." }) });
-    expect(await getNavCounts(deps, moderator)).toEqual({ pendingReviews: 1 });
+    expect(await getNavCounts(deps, moderator)).toEqual({ inboxUnread: expect.any(Number), pendingReviews: 1 });
     expect((await failure(moderateReview(deps, moderator, { actorUserId: moderatorId }, muskReview!.id, "verify")))?.data.code).toBe("invalid_transition");
     expect((await getAdminReview(deps, moderatorId, muskReview!.id)).status).toBe("rejected");
     const audit = await fx.q("SELECT action, reason, change_summary FROM admin_audit_events WHERE entity_type = 'review' ORDER BY created_at");

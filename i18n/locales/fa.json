@@ -2716,6 +2716,39 @@
         "saved": "تنظیمات اعلان ذخیره شد.",
         "saveFailed": "ذخیرهٔ تنظیمات ناموفق بود. لطفاً دوباره تلاش کنید."
       }
+    },
+    "notifications": {
+      "title": "اعلان‌ها",
+      "bell": "اعلان‌ها",
+      "bellUnread": "اعلان‌ها، {count} خوانده‌نشده",
+      "markAllRead": "همه را خوانده‌شده کن",
+      "viewAll": "مشاهدهٔ همه",
+      "open": "باز",
+      "done": "انجام‌شده",
+      "unreadDot": "خوانده‌نشده",
+      "markRead": "خوانده‌شده",
+      "markUnread": "خوانده‌نشده",
+      "actions": "اقدام‌ها برای: {title}",
+      "tabsLabel": "فیلتر اعلان‌ها",
+      "tabs": {
+        "unread": "خوانده‌نشده",
+        "all": "همه"
+      },
+      "typeLabel": "نوع",
+      "allTypes": "همهٔ نوع‌ها",
+      "emptyUnread": "همه‌چیز را دیده‌اید",
+      "emptyAll": "هنوز اعلانی نیست",
+      "loadError": "بارگیری اعلان‌ها ممکن نشد.",
+      "popoverError": "بارگیری اعلان‌ها ممکن نشد.",
+      "popoverEmpty": "چیزی نیاز به توجه شما ندارد.",
+      "types": {
+        "orderAwaitingProcessing": "سفارش منتظر پردازش",
+        "cancellationRequested": "درخواست لغو",
+        "refundAwaitingCompletion": "بازگشت وجه در انتظار انجام",
+        "refundDetailsAdded": "ثبت اطلاعات بازگشت وجه",
+        "reconciliationNeedsReview": "پرداخت نیازمند بررسی",
+        "reviewAwaitingModeration": "نظر در انتظار بررسی"
+      }
     }
   },
   "megaMenu": {

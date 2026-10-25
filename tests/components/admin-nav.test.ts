@@ -161,12 +161,12 @@ describe("admin navigation queue counts", () => {
     expect(reviewsLink(wrapper).attributes("aria-label")).toBeUndefined();
   });
 
-  it("makes no request and shows no item for an admin without the permission", async () => {
+  it("shows no item and no badge for an admin without the permission, yet still asks once for the bell's count", async () => {
     permissions = ["view-users"];
     const wrapper = await mountInProvider(AdminSidebar);
     expect(reviewsLink(wrapper).exists()).toBe(false);
     expect(badge(wrapper).exists()).toBe(false);
-    expect(navCountRequests).toBe(0);
+    expect(navCountRequests).toBe(1);
   });
 
   it("keeps the menu working with no badge when the request fails", async () => {

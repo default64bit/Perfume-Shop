@@ -2716,6 +2716,39 @@
         "saved": "Notification settings saved.",
         "saveFailed": "Couldn't save your settings. Please try again."
       }
+    },
+    "notifications": {
+      "title": "Notifications",
+      "bell": "Notifications",
+      "bellUnread": "Notifications, {count} unread",
+      "markAllRead": "Mark all as read",
+      "viewAll": "View all",
+      "open": "Open",
+      "done": "Done",
+      "unreadDot": "Unread",
+      "markRead": "Mark as read",
+      "markUnread": "Mark as unread",
+      "actions": "Actions for: {title}",
+      "tabsLabel": "Notification filter",
+      "tabs": {
+        "unread": "Unread",
+        "all": "All"
+      },
+      "typeLabel": "Type",
+      "allTypes": "All types",
+      "emptyUnread": "You're all caught up",
+      "emptyAll": "No notifications yet",
+      "loadError": "Couldn't load your notifications.",
+      "popoverError": "Couldn't load notifications.",
+      "popoverEmpty": "Nothing needs your attention.",
+      "types": {
+        "orderAwaitingProcessing": "Order waiting to be processed",
+        "cancellationRequested": "Cancellation requested",
+        "refundAwaitingCompletion": "Refund waiting to be completed",
+        "refundDetailsAdded": "Return details added",
+        "reconciliationNeedsReview": "Payment needs review",
+        "reviewAwaitingModeration": "Review waiting for moderation"
+      }
     }
   },
   "megaMenu": {

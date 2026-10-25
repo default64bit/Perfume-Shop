@@ -5,14 +5,15 @@ import { countNeedsAction } from "../repositories/admin-orders.repository";
 import { countPending as countPendingRequests } from "../repositories/cancellation-requests.repository";
 import { countPendingReviews } from "../repositories/admin-reviews.repository";
 import { countNeedsReview } from "../repositories/reconciliation-cases.repository";
+import { countInboxUnread } from "./admin-inbox.service";
 import type { AdminActor } from "./authorization";
 
 /**
- * The queue counts for the admin menu. Each count is computed, and included, only when the actor holds
+ * The bell's count (any admin) and the queue counts for the admin menu. Each queue count is computed, and included, only when the actor holds
  * the permission that owns it; a new queue adds one entry here and one in `ADMIN_NAV_COUNT_PERMISSIONS`.
  */
 export async function getNavCounts({ db }: { db: Db }, actor: AdminActor): Promise<AdminNavCounts> {
-  const counts: AdminNavCounts = {};
+  const counts: AdminNavCounts = { inboxUnread: await countInboxUnread({ db }, actor) };
   if (actor.has(ADMIN_NAV_COUNT_PERMISSIONS.pendingReviews)) counts.pendingReviews = await countPendingReviews(db);
   if (actor.has(ADMIN_NAV_COUNT_PERMISSIONS.ordersNeedingAction)) counts.ordersNeedingAction = await countNeedsAction(db);
   if (actor.has(ADMIN_NAV_COUNT_PERMISSIONS.pendingCancellationRequests)) counts.pendingCancellationRequests = await countPendingRequests(db);

@@ -11,7 +11,8 @@ const request: (url: string, options?: Record<string, unknown>) => Promise<unkno
 /**
  * The queue counts behind the menu badges: one query, fetched when the admin layout mounts,
  * refetched on window focus and on admin navigation once older than 30 seconds, never polled. It
- * runs only while `wanted` (a visible nav item has a `countKey`). A failure leaves no data, so no badge shows.
+ * runs only while `wanted`; every admin has the bell, so the layout always wants it. A failure leaves no
+ * data, so no badge shows.
  */
 export function useAdminNavCounts(wanted: Ref<boolean>) {
   const route = useRoute();
@@ -32,7 +33,7 @@ export function useAdminNavCounts(wanted: Ref<boolean>) {
       if (wanted.value) void queryClient.refetchQueries({ queryKey: ADMIN_NAV_COUNTS_KEY, stale: true });
     },
   );
-  return { counts: computed<AdminNavCounts>(() => (query.isError.value ? {} : (query.data.value ?? {}))) };
+  return { counts: computed<Partial<AdminNavCounts>>(() => (query.isError.value ? {} : (query.data.value ?? {}))) };
 }
 
 /** For mutations that change a count (a review moderation): refetch the badges now. */

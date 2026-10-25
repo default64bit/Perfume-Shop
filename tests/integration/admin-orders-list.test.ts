@@ -42,7 +42,7 @@ dbSuite("admin orders list", () => {
       expect(result.items.map((item) => item.id)).toEqual([oldest.id, refundPending.id, newest.id]);
       expect(result.total).toBe(3);
       expect(result.needsActionCount).toBe(3);
-      const admin = { has: () => true } as never;
+      const admin = { userId: crypto.randomUUID(), permissions: [], has: () => true } as never;
       expect((await getNavCounts({ db: fx.db }, admin)).ordersNeedingAction).toBe(3);
     });
 

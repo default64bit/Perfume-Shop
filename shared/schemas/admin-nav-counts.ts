@@ -1,8 +1,10 @@
 import { z } from "zod";
 import { toLocaleDigits, type DigitLocale } from "../utils/locale-digits";
 
-/** The counts the actor may see; a key is present only when the actor holds that queue's permission. */
+/** The counts the actor may see; a queue key is present only when the actor holds that queue's permission. */
 export const adminNavCountsSchema = z.object({
+  /** The bell's count: every admin gets it. */
+  inboxUnread: z.number().int().min(0),
   pendingReviews: z.number().int().min(0).optional(),
   ordersNeedingAction: z.number().int().min(0).optional(),
   pendingCancellationRequests: z.number().int().min(0).optional(),

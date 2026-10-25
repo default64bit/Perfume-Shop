@@ -21,12 +21,13 @@ describe("nav count badge text", () => {
 });
 
 describe("nav counts payload", () => {
-  it("accepts an empty object and a whole non-negative count", () => {
-    expect(adminNavCountsSchema.safeParse({}).success).toBe(true);
-    expect(adminNavCountsSchema.safeParse({ pendingReviews: 0 }).success).toBe(true);
+  it("always carries the bell's count and accepts a whole non-negative queue count", () => {
+    expect(adminNavCountsSchema.safeParse({}).success).toBe(false);
+    expect(adminNavCountsSchema.safeParse({ inboxUnread: 0 }).success).toBe(true);
+    expect(adminNavCountsSchema.safeParse({ inboxUnread: 0, pendingReviews: 0 }).success).toBe(true);
   });
 
   it("rejects a fractional, negative or non-numeric count", () => {
-    for (const bad of [1.5, -1, "3"]) expect(adminNavCountsSchema.safeParse({ pendingReviews: bad }).success).toBe(false);
+    for (const bad of [1.5, -1, "3"]) expect(adminNavCountsSchema.safeParse({ inboxUnread: 0, pendingReviews: bad }).success).toBe(false);
   });
 });

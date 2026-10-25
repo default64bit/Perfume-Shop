@@ -8,7 +8,7 @@ import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
 dbSuite("admin nav counts", () => {
   const fx = useCatalogFixtures();
   const factory = createReviewFactory((sql, params) => fx.q(sql, params));
-  const actor = (...permissions: string[]): AdminActor => ({ userId: "u", permissions, isSuper: false, has: (key) => permissions.includes(key) });
+  const actor = (...permissions: string[]): AdminActor => ({ userId: crypto.randomUUID(), permissions, isSuper: false, has: (key) => permissions.includes(key) });
   let perfumeId: string;
 
   beforeEach(async () => {
@@ -21,15 +21,15 @@ dbSuite("admin nav counts", () => {
     await fx.q("UPDATE users SET status = 'disabled' WHERE id = $1", [disabled.userId]);
     await factory.review({ perfumeId: draft.id, status: "pending" });
     for (const status of ["verified", "rejected", "hidden"] as const) await factory.review({ perfumeId, status });
-    expect(await getNavCounts({ db: fx.db }, actor("moderate-reviews"))).toEqual({ pendingReviews: 2 });
+    expect(await getNavCounts({ db: fx.db }, actor("moderate-reviews"))).toEqual({ inboxUnread: 0, pendingReviews: 2 });
   });
 
   it("is zero, present, when nothing is waiting", async () => {
-    expect(await getNavCounts({ db: fx.db }, actor("moderate-reviews"))).toEqual({ pendingReviews: 0 });
+    expect(await getNavCounts({ db: fx.db }, actor("moderate-reviews"))).toEqual({ inboxUnread: 0, pendingReviews: 0 });
   });
 
   it("omits a count the actor does not own the permission for", async () => {
     await factory.review({ perfumeId, status: "pending" });
-    expect(await getNavCounts({ db: fx.db }, actor("view-users"))).toEqual({});
+    expect(await getNavCounts({ db: fx.db }, actor("view-users"))).toEqual({ inboxUnread: 0 });
   });
 });
