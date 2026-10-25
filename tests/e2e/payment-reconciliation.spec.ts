@@ -165,7 +165,7 @@ test("filters and search live in the URL, and an empty result offers Clear (P2)"
   await expect(page).not.toHaveURL(/q=|subject=|type=/);
 });
 
-test("the Sheet opens from a row and from ?case=, explains the case, and an unknown id says it doesn't exist", async ({ page }) => {
+test("the Sheet opens from a row and from ?case=, explains the case, and an unknown id says it doesn't exist @cross-browser", async ({ page }) => {
   await admin.signIn(page);
   await queue(page);
   await caseButton(page, "credit").click();

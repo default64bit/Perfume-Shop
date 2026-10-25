@@ -94,7 +94,7 @@ const dialog = (page: Page) => page.locator("[data-slot='responsive-dialog']");
 const queueRows = (page: Page) => page.locator("tbody tr");
 const queue = (extra = "") => `/en/admin/cancellation-requests?q=${SHOPPER_LOCAL}${extra}`;
 
-test("the shopper files a request in a second step; it shows as under review with no withdraw (O6)", async ({ page }) => {
+test("the shopper files a request in a second step; it shows as under review with no withdraw (O6) @cross-browser", async ({ page }) => {
   await asShopper(page, `/en/profile/orders/${ids.form}`);
   await dialog(page).locator("[data-slot='order-request-cancellation']").click();
   const form = page.locator("[data-slot='order-cancellation-form']");

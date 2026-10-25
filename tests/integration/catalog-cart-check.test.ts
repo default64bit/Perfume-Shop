@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it, beforeEach } from "vitest";
+import { expect, it, beforeEach } from "vitest";
 import { checkCart } from "../../server/services/catalog-cart-check.service";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
 

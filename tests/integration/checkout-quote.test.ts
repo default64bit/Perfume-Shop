@@ -12,7 +12,11 @@ dbSuite("checkout quote", () => {
   const fx = useCatalogFixtures();
   const addressesFactory = () => createAddressFactory(fx.q);
   const walletFactory = () => createWalletFactory(fx.q);
-  const discountFactory = () => createDiscountFactory(fx.q);
+  // Codes are valid around the quote's fixed clock (`NOW`), not the wall clock, so the suite does not age.
+  const discountFactory = () => {
+    const factory = createDiscountFactory(fx.q);
+    return { ...factory, discount: (options: Parameters<typeof factory.discount>[0] = {}) => factory.discount({ startsAt: new Date(NOW.getTime() - 60_000), endsAt: new Date(NOW.getTime() + 30 * 86_400_000), ...options }) };
+  };
 
   let userId: string;
   let addressId: string;

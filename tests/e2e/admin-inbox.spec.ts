@@ -65,7 +65,7 @@ test("a visitor with no session cannot read the inbox (401)", async ({ request }
   expect((await request.get(`${base}/api/v1/admin/nav-counts`)).status()).toBe(401);
 });
 
-test("the bell shows the unread count in its name, and the Popover lists open items", async ({ page }) => {
+test("the bell shows the unread count in its name, and the Popover lists open items @cross-browser", async ({ page }) => {
   await seed();
   await seed({ minutesAgo: 30 });
   await seed({ resolved: true });

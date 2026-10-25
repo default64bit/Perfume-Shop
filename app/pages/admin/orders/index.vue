@@ -155,7 +155,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminOrderListItem>[]>(() 
           <Skeleton v-for="n in 5" :key="n" class="h-14 w-full" />
         </div>
         <div v-else class="overflow-x-auto" :class="list.isPlaceholderData.value ? 'opacity-60' : undefined">
-          <DataTable :columns="columns" :data="list.data.value?.items ?? []" :row-count="total" :page-size="ADMIN_PAGE_SIZE" :page="state.page" @update:page="(next: number) => replaceState({ ...state, page: next })">
+          <DataTable :columns="columns" :data="list.data.value?.items ?? []" :row-count="total" :page-size="ADMIN_PAGE_SIZE" :scroll-label="t('admin.orders.tabsLabel')" :page="state.page" @update:page="(next: number) => replaceState({ ...state, page: next })">
             <template #empty>
               <DataTableEmpty v-if="hasFilters" :title="t('admin.orders.noResults.title')" :description="t('admin.orders.noResults.description')">
                 <Button type="button" variant="outline" @click="clearFilters">{{ t("admin.orders.clearFilters") }}</Button>

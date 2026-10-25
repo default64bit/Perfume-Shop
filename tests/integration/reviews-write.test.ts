@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import { REVIEW_SUBMISSIONS_PER_HOUR, submitReviewSchema } from "../../shared/schemas/review-write";
 import { myReviewState, submitReview } from "../../server/services/reviews-write.service";
 import { createReviewFactory } from "../fixtures/review-factory";
@@ -7,12 +7,10 @@ import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
 
 dbSuite("review submission", () => {
   // Registered before the fixtures' own cleanup: reviews reference users, which that cleanup deletes.
-  let clear: () => Promise<unknown>;
   beforeEach(async () => {
-    await clear();
+    await fx.q("DELETE FROM reviews");
   });
   const fx = useCatalogFixtures();
-  clear = () => fx.q("DELETE FROM reviews");
   const factory = createReviewFactory((sql, params) => fx.q(sql, params));
   let brandId: string;
   const make = (extra: Partial<Parameters<typeof fx.perfume>[0]> = {}) => fx.perfume({ brandId, ...extra });

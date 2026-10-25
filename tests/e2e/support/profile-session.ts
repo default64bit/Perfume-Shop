@@ -18,7 +18,12 @@ export async function removeTestAccount(phone: string) {
     await client.query("DELETE FROM auth_sessions WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
     await client.query("DELETE FROM otp_send_events WHERE phone_e164 = $1 OR user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
     await client.query("DELETE FROM otp_challenges WHERE phone_e164 = $1 OR user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [phone]);
-    await client.query("DELETE FROM users WHERE phone_e164 = $1", [phone]);
+    try {
+      await client.query("DELETE FROM users WHERE phone_e164 = $1", [phone]);
+    } catch (error) {
+      // An account that another spec used as an admin is referenced by append-only audit events; it stays, with its sign-in data gone.
+      if (!["23001", "23503"].includes((error as { code?: string }).code ?? "")) throw error;
+    }
   } finally {
     await client.end();
   }

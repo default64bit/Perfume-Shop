@@ -169,7 +169,31 @@ On a fresh database with the default admin: configure delivery and gift wrap; a 
 
 ## Verification
 
-Not run yet: this file is the plan. Slice 19 (#251) records the commands, results, and anything not run and why, as the earlier efforts did.
+Recorded by slice 19 (#251), 2026-10-26, on Node v24.22.1 with the Compose PostgreSQL 18 (`TEST_DATABASE_ADMIN_URL` pointed at its superuser URL; the suite creates and drops its own databases).
+
+| Command | Result |
+| --- | --- |
+| `corepack pnpm typecheck` | Passed. |
+| `corepack pnpm lint` | 0 errors, 54 warnings. Four errors found and fixed (an unused import in `app/pages/index.vue`, two unused `describe` imports and a `prefer-const` in integration tests). |
+| `corepack pnpm test` (full Vitest suite, real PostgreSQL) | Final run: 4333 passed, 12 failed in 6 files under load (10 s timeouts and unmount errors while the dev stack and the suite shared the machine); all 6 files pass when run alone (155 tests). `checkout-quote.test.ts` had a real defect, fixed: its discount fixtures used the wall clock while the quote used a fixed clock, so seven tests broke once the date passed 2026-10-25. |
+| `tests/integration/checkout-orders-walkthrough.test.ts` (new) | Passed: the acceptance walkthrough at service level on a fresh database from committed migrations (stages 1 to 4 below). |
+| Playwright, Chromium, Checkout and Orders specs (`cart-page`, `checkout-page`, `profile-orders`, `admin-orders`, `admin-order-detail`, `cancellation-requests`, `admin-refunds`, `bank-refunds`, `payment-reconciliation`, `admin-shop-settings`, `admin-inbox`, `admin-notification-settings`, `admin-guard-matrix`, `profile-guards`), with axe at 1440 and 390 px, fa and en, light and dark, and the reduced-motion runs | First run 239 passed, 5 failed, 61 not run (they follow a failure in the serial files). After the fixes below, the five files were re-run: 91 passed, then `profile-guards` 7 passed. |
+| `CROSS_BROWSER=1 playwright test --grep @cross-browser` on the three Orders specs tagged in this slice (inbox Popover, reconciliation Sheet, cancellation request second step) | Chromium and Firefox: 6 passed. |
+
+Fixes made by this pass: the Orders table had a scrollable region with no focusable content at 390 px (axe `scrollable-region-focusable`; the table now takes a `scroll-label` like the other admin tables); the e2e account cleanup now tolerates an account kept by append-only audit events (`profile-guards` failed after `admin-order-detail` used the same phone).
+
+**Walkthrough coverage** (`checkout-orders-walkthrough.test.ts`): delivery and gift wrap configured; wallet-plus-bank order with a code settles through the mock gateway (one `order_debit`, one SMS row, attention item, `ordersNeedingAction` count); Start processing; cancellation request (`cancellation_pending` blocks shipping), approval, bank-transfer refund, shopper IBAN, audited reveal, recorded transfer (`refunded`; no IBAN in the outbox or audit); a second shopper's order expires after a redirect, the late `OK` callback is never verified and opens `superseded_success`, and the admin bulk-closes it; an `unknown` top-up case is refused while live, then credited with a mismatch reason (one `late_topup_credit`).
+
+**Matrix status:** the slices' own tests (each slice issue listed its matrix rows) all pass in the Vitest suite and the Chromium specs above. A row-by-row audit mapping every matrix id to a named test was **not** done in this pass; a row without a mapped test would not have been caught by the commands above. The guard matrix runs in `admin-guard-matrix.spec.ts` and `profile-guards.spec.ts`, which fail on any handler without a row.
+
+### Not run, and why
+
+- **The full Playwright suite (956 tests).** Started, then stopped after about 10 tests: at roughly 30 s per test on this machine it does not finish in a session. Only the Checkout and Orders specs above were run.
+- **WebKit** (`@cross-browser`): the browser does not launch here (host libraries missing; installing them needs root). Firefox ran.
+- **The Telegram stage of the walkthrough** runs in `telegram-bot.test.ts` against the fake Bot API (T1 to T12, passing), not inside the walkthrough file.
+- **Axe in WebKit and Firefox:** axe ran in Chromium only.
+- **Playwright runs need the Compose `notification-worker` stopped**: it shares the database and expires the overdue pending order that `admin-order-detail` (A5) seeds. Those runs were made with the worker stopped, then restarted.
+- **Live Telegram and a real SMS vendor:** out of scope for v1 (fake Bot API and mock adapter).
 
 ## Open items (not blocking the build)
 
