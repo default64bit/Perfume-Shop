@@ -36,6 +36,18 @@ export function authorizePermission(session: ResolvedSession | null, key: Permis
   };
 }
 
+/** Any admin, whatever their roles grant: for an admin's own pages and settings, which carry no permission key. */
+export function authorizeAdmin(session: ResolvedSession | null): AdminActor {
+  const valid = authorizeUser(session);
+  if (!valid.isAdmin) throw forbidden();
+  return {
+    userId: valid.userId,
+    isSuper: valid.isSuper,
+    permissions: valid.permissions,
+    has: (permission) => valid.permissions.includes(permission),
+  };
+}
+
 /** Like `authorizePermission`, but any one of several keys is enough (read-only lookups used by more than one page). */
 export function authorizeAnyPermission(session: ResolvedSession | null, keys: readonly PermissionKey[]): AdminActor {
   const valid = authorizeUser(session);

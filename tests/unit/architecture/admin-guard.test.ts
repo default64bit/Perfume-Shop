@@ -14,7 +14,8 @@ function walk(dir: string): string[] {
   });
 }
 
-const GUARD = /require(Any|All)?Permissions?\(/;
+// `requireAdmin` is the guard of an admin's own state (inbox, notification settings), which carries no permission key.
+const GUARD = /require(Any|All)?Permissions?\(|requireAdmin\(/;
 
 // Admin API paths are intentionally not hidden: every handler must answer 401/403 itself.
 describe("admin API guard (admin-shell spec)", () => {

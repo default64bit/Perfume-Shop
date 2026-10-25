@@ -516,7 +516,8 @@
       "pageError": "This page failed to load.",
       "retry": "Retry",
       "forbiddenToast": "You no longer have permission to do that.",
-      "menu": "Admin menu"
+      "menu": "Admin menu",
+      "notificationSettings": "Notification settings"
     },
     "nav": {
       "groups": {
@@ -2683,6 +2684,37 @@
           "duplicate": "Each case can be listed once.",
           "tooMany": "Choose at most 20 cases."
         }
+      }
+    },
+    "account": {
+      "notifications": {
+        "title": "Notification settings",
+        "inboxNote": "Your admin inbox always shows every notification you have access to.",
+        "loadError": "Couldn't load your notification settings.",
+        "badge": {
+          "connected": "Connected",
+          "notConnected": "Not connected",
+          "unavailable": "Not available",
+          "degraded": "Temporarily unavailable"
+        },
+        "channels": {
+          "telegram": "Telegram"
+        },
+        "send": {
+          "telegram": "Send my notifications to Telegram"
+        },
+        "notConnected": "Not connected",
+        "connect": "Open the bot to connect",
+        "unavailable": "Not available in this shop",
+        "degraded": "Temporarily unavailable since {time}. Your inbox still has everything.",
+        "language": {
+          "title": "Message language",
+          "help": "The language of the messages sent to your connected channels."
+        },
+        "save": "Save",
+        "saving": "Saving…",
+        "saved": "Notification settings saved.",
+        "saveFailed": "Couldn't save your settings. Please try again."
       }
     }
   },

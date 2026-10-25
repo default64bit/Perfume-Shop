@@ -22,6 +22,8 @@ interface Endpoint {
   url: string;
   /** Permissions of which any one lets the request past the guard. */
   allowed: string[];
+  /** An admin's own state: any admin passes, whatever their roles grant, and a non-admin is refused. */
+  anyAdmin?: boolean;
 }
 
 const BRANDS = "manage-brands";
@@ -117,6 +119,8 @@ const ENDPOINTS: Endpoint[] = [
   { file: "reviews/[id]/verify.post.ts", method: "POST", url: `/reviews/${ID}/verify`, allowed: ["moderate-reviews"] },
   { file: "reviews/[id]/reject.post.ts", method: "POST", url: `/reviews/${ID}/reject`, allowed: ["moderate-reviews"] },
   { file: "reviews/[id]/hide.post.ts", method: "POST", url: `/reviews/${ID}/hide`, allowed: ["moderate-reviews"] },
+  { file: "account/notification-settings.get.ts", method: "GET", url: "/account/notification-settings", allowed: [], anyAdmin: true },
+  { file: "account/notification-settings.put.ts", method: "PUT", url: "/account/notification-settings", allowed: [], anyAdmin: true },
   { file: "media/[id]/file.get.ts", method: "GET", url: `/media/${ID}/file`, allowed: ["view-products", BRANDS, NOTES, "manage-product-images"] },
   // The upload is gated by the permission of the record it is for.
   { file: "media.post.ts", method: "POST", url: "/media?purpose=brand", allowed: [BRANDS] },
@@ -172,7 +176,10 @@ test("an admin without any qualifying permission is refused everywhere (403)", a
   await outsider.signIn(page);
   await gotoHydrated(page, "/en");
   const result = await statuses(page);
-  expect(Object.entries(result).filter(([, status]) => status !== 403)).toEqual([]);
+  // An admin's own settings carry no permission key, so even this outsider passes their guard.
+  const own = new Set(ENDPOINTS.filter((endpoint) => endpoint.anyAdmin).map((endpoint) => `${endpoint.method} ${endpoint.url}`));
+  expect(Object.entries(result).filter(([key, status]) => !own.has(key) && status !== 403)).toEqual([]);
+  expect([...own].filter((key) => result[key] === 403)).toEqual([]);
 });
 
 for (const permission of HOLDERS) {
@@ -180,7 +187,7 @@ for (const permission of HOLDERS) {
     await accounts.get(permission)!.signIn(page);
     await gotoHydrated(page, "/en");
     const result = await statuses(page);
-    const wrong = ENDPOINTS.filter((endpoint) => (result[`${endpoint.method} ${endpoint.url}`] !== 403) !== endpoint.allowed.includes(permission)).map(
+    const wrong = ENDPOINTS.filter((endpoint) => (result[`${endpoint.method} ${endpoint.url}`] !== 403) !== (endpoint.anyAdmin === true || endpoint.allowed.includes(permission))).map(
       (endpoint) => `${endpoint.method} ${endpoint.url} → ${result[`${endpoint.method} ${endpoint.url}`]}`,
     );
     expect(wrong).toEqual([]);

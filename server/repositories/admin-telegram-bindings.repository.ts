@@ -14,3 +14,13 @@ export async function invalidateActiveForAdmin(db: Executor, adminUserId: string
     .returning({ id: adminTelegramBindings.id });
   return row?.id ?? null;
 }
+
+/** The chat id of the admin's active binding, or null when they have none. */
+export async function activeChatIdFor(db: Executor, adminUserId: string): Promise<number | null> {
+  const [row] = await db
+    .select({ chatId: adminTelegramBindings.chatId })
+    .from(adminTelegramBindings)
+    .where(and(eq(adminTelegramBindings.adminUserId, adminUserId), eq(adminTelegramBindings.status, "active")))
+    .limit(1);
+  return row?.chatId ?? null;
+}

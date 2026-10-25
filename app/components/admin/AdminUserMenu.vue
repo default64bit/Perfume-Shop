@@ -8,6 +8,7 @@ const { t, locale } = useI18n();
 const { user } = useAuthSession();
 const signOut = useSignOut();
 
+const settingsPath = computed(() => localizedPath("/admin/account/notifications", locale.value === "en" ? "en" : "fa"));
 const home = computed(() => localizedPath("/", locale.value === "en" ? "en" : "fa"));
 const name = computed(() => [user.value?.givenName, user.value?.familyName].filter(Boolean).join(" ").trim() || t("admin.shell.userFallback"));
 
@@ -43,6 +44,9 @@ async function onSignOut() {
     <DropdownMenuContent align="end" class="w-52">
       <DropdownMenuLabel data-slot="admin-user-label" class="truncate">{{ name }}</DropdownMenuLabel>
       <DropdownMenuSeparator />
+      <DropdownMenuItem as-child>
+        <NuxtLink :to="settingsPath">{{ t("admin.shell.notificationSettings") }}</NuxtLink>
+      </DropdownMenuItem>
       <DropdownMenuItem @select="backToShop">{{ t("admin.shell.backToShop") }}</DropdownMenuItem>
       <DropdownMenuItem @select="onSignOut">{{ t("admin.shell.signOut") }}</DropdownMenuItem>
     </DropdownMenuContent>

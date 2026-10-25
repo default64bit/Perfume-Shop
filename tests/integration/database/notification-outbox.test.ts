@@ -6,7 +6,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import * as schema from "../../../server/database/schema";
 import { claimDue, processDue, purgeExpiredPayloads } from "../../../server/notifications/outbox";
-import { disabledTelegramSender, resolveSmsProvider, type SmsProvider } from "../../../server/notifications/providers";
+import { resolveSmsProvider, type SmsProvider } from "../../../server/notifications/providers";
 
 const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
 const suite = adminUrl ? describe : describe.skip;
@@ -35,7 +35,7 @@ async function enqueue(extra: Record<string, unknown> = {}) {
   return result.rows[0].id as string;
 }
 const rowOf = async (id: string) => (await pool.query("SELECT * FROM notification_outbox WHERE id = $1", [id])).rows[0];
-const deps = (sms: SmsProvider, workerId = "w1") => ({ db, sms, telegram: disabledTelegramSender, workerId, sendTimeoutMs: 300 });
+const deps = (sms: SmsProvider, workerId = "w1") => ({ db, sms, channels: [], workerId, sendTimeoutMs: 300 });
 const ok: SmsProvider = { send: async () => ({ ok: true }) };
 
 suite("notification outbox worker", () => {

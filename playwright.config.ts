@@ -46,7 +46,8 @@ export default defineConfig({
         url: `${baseURL}/api/health/live`,
         // The sign-in flow is tested end to end with the mock SMS adapter (test mode fills the code). The
         // site URL is this server's own origin, which the request-origin (CSRF) guard compares against.
-        env: { NUXT_SMS_PROVIDER: "mock", E2E_BUILD_DIR: e2eBuildDir, NUXT_PUBLIC_SITE_URL: baseURL },
+        // A placeholder bot makes the Telegram admin channel "operational" for the settings page; nothing here calls Telegram (no worker runs).
+        env: { NUXT_SMS_PROVIDER: "mock", E2E_BUILD_DIR: e2eBuildDir, NUXT_PUBLIC_SITE_URL: baseURL, NUXT_TELEGRAM_BOT_TOKEN: "e2e-placeholder-token", NUXT_TELEGRAM_BOT_USERNAME: "perfume_e2e_bot" },
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
       },

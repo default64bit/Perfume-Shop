@@ -59,11 +59,13 @@ describe("admin shell", () => {
   });
 
   describe("user menu", () => {
-    it("shows the name and offers Back to shop and Sign out", async () => {
+    it("shows the name and offers Notification settings, Back to shop and Sign out", async () => {
       const wrapper = await mount(AdminUserMenu);
       await openMenu(wrapper);
       expect(document.querySelector('[role="menu"]')!.textContent).toContain("Sara Rad");
-      expect(items()).toHaveLength(2);
+      expect(items()).toHaveLength(3);
+      expect(items()[0]!.textContent).toContain("تنظیمات اعلان");
+      expect(items()[0]!.getAttribute("href") ?? items()[0]!.querySelector("a")?.getAttribute("href")).toBe("/admin/account/notifications");
     });
 
     it("shows a generic label, never an empty string, when the given name is null", async () => {
@@ -78,7 +80,7 @@ describe("admin shell", () => {
     it("Back to shop is a hard navigation to the localized home", async () => {
       const wrapper = await mount(AdminUserMenu);
       await openMenu(wrapper);
-      items()[0]!.click();
+      items()[1]!.click();
       await settle();
       expect(navigateToMock).toHaveBeenCalledWith("/", { external: true });
     });
@@ -86,7 +88,7 @@ describe("admin shell", () => {
     it("sign out hard-navigates home and queues the success toast for the storefront", async () => {
       const wrapper = await mount(AdminUserMenu);
       await openMenu(wrapper);
-      items()[1]!.click();
+      items()[2]!.click();
       await settle();
       expect(navigateToMock).toHaveBeenCalledWith("/", { external: true });
       expect(sessionStorage.getItem("flash-toast")).toBe("signedOut");
@@ -97,7 +99,7 @@ describe("admin shell", () => {
       logoutStatus = 500;
       const wrapper = await mount(AdminUserMenu);
       await openMenu(wrapper);
-      items()[1]!.click();
+      items()[2]!.click();
       await settle();
       expect(navigateToMock).not.toHaveBeenCalled();
       expect(toastError).toHaveBeenCalledTimes(1);

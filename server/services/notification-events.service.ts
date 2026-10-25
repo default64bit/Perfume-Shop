@@ -1,5 +1,6 @@
 import type { Tx } from "../database/types";
 import * as repository from "../repositories/notification-events.repository";
+import { fanOutAdminChannels } from "./admin-channel-fanout.service";
 import {
   ATTENTION_TYPES,
   attentionDedupeKey,
@@ -72,14 +73,17 @@ async function recordAttention(tx: Tx, event: AttentionEventInput): Promise<Reco
     if (value === undefined || value === "") throw new Error(`Attention ${type} needs a ${name} token`);
     return String(value);
   });
+  const requiredPermission = attentionPermission(type, ids);
   const inserted = await repository.insertAttention(tx, {
     type,
-    requiredPermission: attentionPermission(type, ids),
+    requiredPermission,
     sourceEntityType: source.type,
     sourceEntityId: source.id,
     tokens,
     dedupeKey: attentionDedupeKey(type, ids),
   });
+  // A replay inserted nothing, so it queues nothing; a new item reaches each admin's chosen external channels.
+  if (inserted !== undefined) await fanOutAdminChannels(tx, { id: inserted, type, requiredPermission, sourceEntityType: source.type, sourceEntityId: source.id, tokens });
   return { created: inserted !== undefined };
 }
 

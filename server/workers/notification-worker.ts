@@ -5,7 +5,9 @@ import { Pool } from "pg";
 import * as schema from "../database/schema";
 import { purgeExpiredPayloads, processDue } from "../notifications/outbox";
 import { createExpiryTick } from "./expiry-tick";
-import { disabledTelegramSender, effectiveSmsProvider, resolveSmsProvider, smsStartupWarning } from "../notifications/providers";
+import { createAdminChannelRegistry } from "../notifications/admin-channels";
+import { runProbes } from "../notifications/channel-health";
+import { effectiveSmsProvider, resolveSmsProvider, smsStartupWarning } from "../notifications/providers";
 
 // Notification outbox worker (separate Compose process). Delivers queued SMS/Telegram rows after the business
 // transaction committed; a transport failure never changes order/payment/refund state. Its second duty is the
@@ -52,6 +54,12 @@ for (const signal of ["SIGTERM", "SIGINT"] as const) {
   });
 }
 
+const channels = createAdminChannelRegistry();
+for (const channel of channels) {
+  const state = channel.availability();
+  if (state !== "operational") log({ level: "info", event: "admin_channel_unavailable", channel: channel.key, state });
+}
+
 const expiryTick = createExpiryTick({ db, now: () => new Date(), log });
 
 log({ level: "info", event: "started", workerId });
@@ -60,7 +68,8 @@ while (!stopping) {
   heartbeat();
   await expiryTick(); // never throws: a failure is logged and the notification loop carries on
   try {
-    const summary = await processDue({ db, sms, telegram: disabledTelegramSender, workerId });
+    await runProbes(db, channels, log); // a degraded channel is tried again every five minutes; nothing is replayed
+    const summary = await processDue({ db, sms, channels, workerId, log, siteUrl: process.env.NUXT_PUBLIC_SITE_URL });
     if (summary.claimed) log({ level: "info", event: "batch", ...summary });
     if (Date.now() - lastPurge > PURGE_EVERY_MS) {
       lastPurge = Date.now();
