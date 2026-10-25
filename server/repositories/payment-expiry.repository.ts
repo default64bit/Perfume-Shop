@@ -5,21 +5,23 @@ import { paymentAttempts, paymentIntents, paymentReconciliationCases } from "../
 export interface DueIntent {
   id: string;
   kind: "order" | "wallet_topup";
+  userId: string;
+  /** The order an `order` intent pays for. */
+  orderId: string | null;
 }
 
 export interface ExpiryScope {
   userId?: string;
   intentId?: string;
+  orderId?: string;
 }
 
 /**
- * Open top-ups past their deadline, locked for this transaction (`SKIP LOCKED`: one a callback or a
- * concurrent run holds is picked up on the next run). Not due while the current attempt's single
- * verification was taken within the grace period and has no recorded outcome. Only top-ups for now:
- * expiring an order's payment must also release its wallet hold and discount reservation, which the
- * Orders effort adds to this service.
+ * Open intents of one kind past their deadline, locked for this transaction (`SKIP LOCKED`: one a
+ * callback, a cancel or a concurrent run holds is picked up on the next run). Not due while the current
+ * attempt's single verification was taken within the grace period and has no recorded outcome.
  */
-export async function lockDueIntents(db: Executor, now: Date, graceSeconds: number, limit: number, scope: ExpiryScope): Promise<DueIntent[]> {
+export async function lockDueIntents(db: Executor, now: Date, graceSeconds: number, limit: number, scope: ExpiryScope, kind: DueIntent["kind"]): Promise<DueIntent[]> {
   const verifying = db
     .select({ one: sql`1` })
     .from(paymentAttempts)
@@ -33,16 +35,17 @@ export async function lockDueIntents(db: Executor, now: Date, graceSeconds: numb
       ),
     );
   return db
-    .select({ id: paymentIntents.id, kind: paymentIntents.kind })
+    .select({ id: paymentIntents.id, kind: paymentIntents.kind, userId: paymentIntents.userId, orderId: paymentIntents.orderId })
     .from(paymentIntents)
     .where(
       and(
         eq(paymentIntents.status, "open"),
-        eq(paymentIntents.kind, "wallet_topup"),
+        eq(paymentIntents.kind, kind),
         lte(paymentIntents.deadlineAt, now),
         sql`NOT EXISTS (${verifying})`,
         ...(scope.userId ? [eq(paymentIntents.userId, scope.userId)] : []),
         ...(scope.intentId ? [eq(paymentIntents.id, scope.intentId)] : []),
+        ...(scope.orderId ? [eq(paymentIntents.orderId, scope.orderId)] : []),
       ),
     )
     .orderBy(asc(paymentIntents.deadlineAt))
@@ -99,9 +102,9 @@ export async function unresolvedCurrentAttempts(db: Executor, intentIds: string[
 }
 
 /** One case per attempt: an attempt that already has one (any reason, open or resolved) keeps it. */
-export async function openExpiryCase(db: Executor, values: { intentId: string; attemptId: string; amountToman: number; reason: "no_callback" | "unknown" }) {
+export async function openExpiryCase(db: Executor, values: { intentId: string; intentKind: "order" | "wallet_topup"; attemptId: string; amountToman: number; reason: "no_callback" | "unknown" }) {
   await db
     .insert(paymentReconciliationCases)
-    .values({ paymentIntentId: values.intentId, paymentAttemptId: values.attemptId, intentKind: "wallet_topup", expectedAmountToman: values.amountToman, reason: values.reason })
+    .values({ paymentIntentId: values.intentId, paymentAttemptId: values.attemptId, intentKind: values.intentKind, expectedAmountToman: values.amountToman, reason: values.reason })
     .onConflictDoNothing({ target: paymentReconciliationCases.paymentAttemptId });
 }

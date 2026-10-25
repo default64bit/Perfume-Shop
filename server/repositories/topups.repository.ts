@@ -147,6 +147,20 @@ export async function hasVerificationInProgress(db: Executor, intentId: string):
   return rows.length > 0;
 }
 
+/**
+ * True while the current attempt's single verification is taken and nothing was recorded for it (still
+ * `redirected`): a payment may be settling this very moment, so the order cannot be cancelled. An attempt
+ * with any recorded outcome, `unknown` included, is not in flight.
+ */
+export async function hasVerificationAwaitingOutcome(db: Executor, intentId: string): Promise<boolean> {
+  const rows = await db
+    .select({ id: paymentAttempts.id })
+    .from(paymentAttempts)
+    .where(and(eq(paymentAttempts.intentId, intentId), eq(paymentAttempts.isCurrent, true), eq(paymentAttempts.status, "redirected"), isNotNull(paymentAttempts.verificationStartedAt)))
+    .limit(1);
+  return rows.length > 0;
+}
+
 export async function markRedirected(db: Executor, id: string, values: { authority: string; at: Date }) {
   await db.update(paymentAttempts).set({ status: "redirected", isCurrent: true, authority: values.authority, redirectedAt: values.at }).where(eq(paymentAttempts.id, id));
 }

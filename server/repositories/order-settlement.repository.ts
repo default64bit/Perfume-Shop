@@ -1,6 +1,6 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
-import { discountReservations, orders } from "../database/schema";
+import { discountCodes, discountReservations, orders } from "../database/schema";
 import type { OrderState } from "../../shared/constants/database-enums";
 
 export interface SettlableOrder {
@@ -31,4 +31,19 @@ export async function consumeReservation(tx: Executor, orderId: string): Promise
     .where(and(eq(discountReservations.orderId, orderId), eq(discountReservations.status, "reserved")))
     .returning({ id: discountReservations.id });
   return rows.length > 0;
+}
+
+/**
+ * The order's reserved redemption is released, once: the code's global slot and the shopper's one use are
+ * free again. A consumed one is permanent and an order without a code has none, so those change nothing.
+ */
+export async function releaseReservation(tx: Executor, orderId: string): Promise<boolean> {
+  const [row] = await tx
+    .update(discountReservations)
+    .set({ status: "released", resolvedAt: sql`now()` })
+    .where(and(eq(discountReservations.orderId, orderId), eq(discountReservations.status, "reserved")))
+    .returning({ discountCodeId: discountReservations.discountCodeId });
+  if (!row) return false;
+  await tx.update(discountCodes).set({ usedCount: sql`${discountCodes.usedCount} - 1` }).where(eq(discountCodes.id, row.discountCodeId));
+  return true;
 }

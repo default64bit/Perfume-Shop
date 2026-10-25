@@ -15,6 +15,7 @@ export interface CheckoutHandlerDeps {
     placeOrder: (userId: string, input: CheckoutOrderRequest, correlationId?: string) => Promise<{ replay: boolean; order: OrderCreatedResponse }>;
     paymentOutcome: (userId: string, orderId: string) => Promise<PaymentOutcomeResponse>;
     continuePayment: (userId: string, orderId: string) => Promise<{ redirectUrl: string }>;
+    cancelOrder: (userId: string, orderId: string, correlationId?: string) => Promise<void>;
   };
 }
 
@@ -58,6 +59,13 @@ export function createCheckoutHandlers({ resolveSession, checkout }: CheckoutHan
     continuePayment: defineEventHandler(async (event): Promise<{ redirectUrl: string }> => {
       const { userId } = await user(event);
       return checkout.continuePayment(userId, orderId(event));
+    }),
+    /** The owner cancels a pending order; another shopper's order is `404`, one that cannot be cancelled `409`. */
+    cancelOrder: defineEventHandler(async (event): Promise<{ status: "cancelled" }> => {
+      const { userId } = await user(event);
+      const requestId = typeof event.context.requestId === "string" ? event.context.requestId : undefined;
+      await checkout.cancelOrder(userId, orderId(event), requestId);
+      return { status: "cancelled" };
     }),
   };
 }

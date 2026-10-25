@@ -460,6 +460,19 @@
         "startFailed": "Couldn't start the payment. Nothing was charged.",
         "failed": "We couldn't reach the bank. Nothing was charged. Try again.",
         "notPayable": "This order can't be paid any more."
+      },
+      "cancelOrder": "Cancel order",
+      "cancelledAnnounce": "Order cancelled",
+      "cancelConfirm": {
+        "title": "Cancel this order?",
+        "body": "Funds on hold go back to your wallet.",
+        "keep": "Keep order",
+        "confirm": "Cancel order"
+      },
+      "cancelErrors": {
+        "inProgress": "We're confirming a payment for this order. Try again in a minute.",
+        "notCancellable": "This order can't be cancelled any more.",
+        "failed": "We couldn't cancel the order. Try again."
       }
     }
   },

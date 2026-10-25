@@ -85,3 +85,7 @@ key from this list when it is approved.
 ## Paying at the bank (orders effort slice 7)
 
 - every new key under `checkout.result` in `fa` and `en`: `notStarted`, `notCompleted`, `underReview`, `replaced`, `tryAgain`, `continuePayment` and `continueErrors` (the spec's sentences split into a title and a body, "Pay by {time}", and the lines shown when Try again fails). The Persian is drafted by the implementer; `checkout.errors.bank` was removed.
+
+## Pending orders: expiry, continue payment and cancel (orders effort slice 8)
+
+- every new key under `checkout.result` in `fa` and `en`: `cancelOrder`, `cancelledAnnounce`, `cancelConfirm` (title, body, keep, confirm) and `cancelErrors` (`inProgress`, `notCancellable`, `failed`). The spec's sentences are "Cancel this order? Funds on hold go back to your wallet." (split into a title and a body) and "We're confirming a payment for this order. Try again in a minute."; the rest, and all the Persian, are drafted by the implementer.

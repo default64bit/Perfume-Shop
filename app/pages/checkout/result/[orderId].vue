@@ -23,6 +23,18 @@ async function continuePayment() {
     await result.refresh();
   }
 }
+// Cancel order: the server decides (a payment being checked, an order that already moved on) and the card
+// shows the answer; whatever the answer, the order is read again so the card shows it as it is now.
+const orderCancel = useOrderCancel(orderId);
+const cancelError = ref<"inProgress" | "notCancellable" | "failed" | null>(null);
+const cancelled = ref(false);
+async function cancelOrder() {
+  cancelError.value = null;
+  const outcome = await orderCancel.cancel();
+  if (outcome.status === "cancelled") cancelled.value = true;
+  else cancelError.value = outcome.status === "in_progress" ? "inProgress" : outcome.status === "not_cancellable" ? "notCancellable" : "failed";
+  if (outcome.status !== "failed") await result.refresh();
+}
 useHead({ title: () => t("checkout.result.title"), meta: [{ name: "robots", content: "noindex" }] });
 
 const outcome = computed(() => {
@@ -43,8 +55,12 @@ const outcome = computed(() => {
       :refreshing="result.refreshing.value"
       :continuing="payment.starting.value"
       :continue-error="continueError"
+      :cancelling="orderCancel.cancelling.value"
+      :cancel-error="cancelError"
+      :cancelled="cancelled"
       @refresh="result.refresh()"
       @continue="continuePayment()"
+      @cancel="cancelOrder()"
     />
     <section v-else-if="result.notFound.value" data-slot="result-not-found" class="bg-shop-surface border-shop-line rounded-shop-panel shadow-shop-md mx-auto flex w-full max-w-md flex-col items-center gap-4 border p-8 text-center">
       <h1 class="text-shop-ink text-2xl font-semibold">{{ t("checkout.result.notFound.title") }}</h1>

@@ -12,8 +12,17 @@ import { formatToman } from "~~/shared/utils/mega-menu";
 // "Pop + draw" for a paid order: the green circle springs in and the tick draws itself; every other
 // outcome only pops its icon. Under reduced motion the icon simply appears (the tick already drawn) and a
 // polite live region says "Order placed".
-const props = defineProps<{ outcome: PaymentOutcomeResponse & { orderId: string }; refreshing?: boolean; continuing?: boolean; continueError?: "startFailed" | "failed" | "notPayable" | null }>();
-const emit = defineEmits<{ refresh: []; continue: [] }>();
+const props = defineProps<{
+  outcome: PaymentOutcomeResponse & { orderId: string };
+  refreshing?: boolean;
+  continuing?: boolean;
+  continueError?: "startFailed" | "failed" | "notPayable" | null;
+  cancelling?: boolean;
+  cancelError?: "inProgress" | "notCancellable" | "failed" | null;
+  /** The shopper just cancelled this order: the polite live region says so. */
+  cancelled?: boolean;
+}>();
+const emit = defineEmits<{ refresh: []; continue: []; cancel: [] }>();
 const { t, locale } = useI18n();
 const routes = useShopRoutes();
 const reduced = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -41,6 +50,10 @@ const body = computed(() => {
 });
 const title = computed(() => (paid.value ? t("checkout.result.title") : t(`checkout.result.${kind.value}.title`)));
 const failure = computed(() => (props.continueError ? t(`checkout.result.continueErrors.${props.continueError}`) : null));
+const cancelFailure = computed(() => (props.cancelError ? t(`checkout.result.cancelErrors.${props.cancelError}`) : null));
+const cancelOpen = ref(false);
+const canCancel = computed(() => props.outcome.canCancel && (kind.value === "notStarted" || kind.value === "notCompleted"));
+const announcement = computed(() => (paid.value ? t("checkout.result.announce") : props.cancelled ? t("checkout.result.cancelledAnnounce") : ""));
 const canTry = computed(() => props.outcome.canContinue && (kind.value === "notStarted" || kind.value === "notCompleted"));
 const itemName = (item: PaymentOutcomeResponse["items"][number]) => (lang.value === "en" ? item.perfumeNameEn : item.perfumeNameFa) || item.perfumeNameFa;
 
@@ -70,11 +83,12 @@ const outlineLink = `${linkBase} bg-shop-surface text-shop-ink border-shop-line 
       <IconAlertTriangle v-else-if="kind === 'notStarted' || kind === 'notCompleted'" :size="36" />
       <IconCircleX v-else :size="36" />
     </span>
-    <p data-slot="result-live" role="status" aria-live="polite" class="sr-only">{{ paid ? t("checkout.result.announce") : "" }}</p>
+    <p data-slot="result-live" role="status" aria-live="polite" class="sr-only">{{ announcement }}</p>
     <span data-slot="result-tag" class="bg-shop-soft text-shop-ink rounded-shop-pill px-3 py-1 text-xs font-medium">{{ t("checkout.result.tag", { number: digits(outcome.orderNumber) }) }}</span>
     <h1 id="checkout-result-title" class="text-shop-ink text-2xl font-semibold">{{ title }}</h1>
     <p data-slot="result-body" class="text-shop-muted text-sm">{{ body }}</p>
     <p v-if="failure" data-slot="result-continue-error" role="alert" class="text-shop-destructive text-sm">{{ failure }}</p>
+    <p v-if="cancelFailure" data-slot="result-cancel-error" role="alert" class="text-shop-destructive text-sm">{{ cancelFailure }}</p>
 
     <div data-slot="result-actions" class="mt-2 flex flex-wrap items-center justify-center gap-2">
       <template v-if="paid">
@@ -87,7 +101,8 @@ const outlineLink = `${linkBase} bg-shop-surface text-shop-ink border-shop-line 
       </template>
       <template v-else-if="kind === 'notStarted' || kind === 'notCompleted'">
         <ShopButton v-if="canTry" data-slot="result-pay-again" :loading="continuing" @click="emit('continue')">{{ kind === "notStarted" ? t("checkout.result.tryAgain") : t("checkout.result.continuePayment") }}</ShopButton>
-        <NuxtLink :to="routes.order(outcome.orderId)" data-slot="result-view-order" :class="canTry ? outlineLink : primaryLink">{{ t("checkout.result.viewOrder") }}</NuxtLink>
+        <ShopButton v-if="canCancel" variant="outline" data-slot="result-cancel" :loading="cancelling" @click="cancelOpen = true">{{ t("checkout.result.cancelOrder") }}</ShopButton>
+        <NuxtLink :to="routes.order(outcome.orderId)" data-slot="result-view-order" :class="canTry || canCancel ? outlineLink : primaryLink">{{ t("checkout.result.viewOrder") }}</NuxtLink>
       </template>
       <template v-else-if="kind === 'underReview'">
         <NuxtLink :to="routes.order(outcome.orderId)" data-slot="result-view-order" :class="primaryLink">{{ t("checkout.result.viewOrder") }}</NuxtLink>
@@ -109,6 +124,7 @@ const outlineLink = `${linkBase} bg-shop-surface text-shop-ink border-shop-line 
         </li>
       </ul>
     </details>
+    <CheckoutCancelDialog v-model:open="cancelOpen" @confirm="emit('cancel')" />
   </section>
 </template>
 

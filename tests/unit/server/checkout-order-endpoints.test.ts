@@ -30,6 +30,7 @@ function setup(resolved: ResolvedSession | null = session()) {
     placeOrder: vi.fn(async (_userId: string, _input: CheckoutOrderRequest, _correlationId?: string) => ({ replay: false, order: created })),
     paymentOutcome: vi.fn(async (_userId: string, _orderId: string) => outcome),
     continuePayment: vi.fn(async (_userId: string, _orderId: string) => ({ redirectUrl: "https://bank.test/pay/A1" })),
+    cancelOrder: vi.fn(async (_userId: string, _orderId: string, _correlationId?: string) => undefined),
   };
   const handlers = createCheckoutHandlers({ resolveSession: async () => resolved, checkout: api });
   const app = createApp({ onError: async (error, event) => void (await apiErrorHandler(error, event)) });
@@ -37,6 +38,7 @@ function setup(resolved: ResolvedSession | null = session()) {
   router.post("/api/v1/me/orders", handlers.placeOrder);
   router.get("/api/v1/me/orders/:id/payment-outcome", handlers.paymentOutcome);
   router.post("/api/v1/me/orders/:id/payment/redirect", handlers.continuePayment);
+  router.post("/api/v1/me/orders/:id/cancel", handlers.cancelOrder);
   app.use(router);
   const web = toWebHandler(app);
   return {
@@ -44,6 +46,7 @@ function setup(resolved: ResolvedSession | null = session()) {
     post: (payload: unknown) => web(new Request("http://x/api/v1/me/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) })),
     outcome: (id: string) => web(new Request(`http://x/api/v1/me/orders/${id}/payment-outcome`)),
     again: (id: string) => web(new Request(`http://x/api/v1/me/orders/${id}/payment/redirect`, { method: "POST" })),
+    cancel: (id: string) => web(new Request(`http://x/api/v1/me/orders/${id}/cancel`, { method: "POST" })),
   };
 }
 
@@ -150,5 +153,36 @@ describe("POST /api/v1/me/orders/{id}/payment/redirect", () => {
     const limited = await again(O);
     expect(limited.status).toBe(409);
     expect((await limited.json()).data.code).toBe("order_redirect_limit");
+  });
+});
+
+describe("POST /api/v1/me/orders/{id}/cancel", () => {
+  it("answers a guest with 401 and cancels nothing", async () => {
+    const { api, cancel } = setup(null);
+    expect((await cancel(O)).status).toBe(401);
+    expect(api.cancelOrder).not.toHaveBeenCalled();
+  });
+
+  it("cancels the session user's order, no-store", async () => {
+    const { api, cancel } = setup();
+    const res = await cancel(O);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(await res.json()).toEqual({ status: "cancelled" });
+    expect(api.cancelOrder).toHaveBeenCalledWith(U, O, undefined);
+  });
+
+  it("answers anything that is not an order id with 404 and passes the service's refusals through", async () => {
+    const { api, cancel } = setup();
+    expect((await cancel("nope")).status).toBe(404);
+    expect(api.cancelOrder).not.toHaveBeenCalled();
+    for (const code of ["payment_in_progress", "order_not_cancellable"]) {
+      api.cancelOrder.mockRejectedValueOnce(new DomainError(409, "Conflict", code));
+      const refused = await cancel(O);
+      expect(refused.status).toBe(409);
+      expect((await refused.json()).data.code).toBe(code);
+    }
+    api.cancelOrder.mockRejectedValueOnce(new DomainError(404, "Not Found", "order_not_found"));
+    expect((await cancel(O)).status).toBe(404);
   });
 });

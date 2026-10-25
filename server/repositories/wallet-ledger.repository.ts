@@ -128,3 +128,13 @@ export async function consumeHold(db: Executor, holdId: string): Promise<boolean
     .returning({ id: walletHolds.id });
   return rows.length > 0;
 }
+
+/** An active hold is given back (its funds are available again) exactly once. */
+export async function releaseHold(db: Executor, holdId: string): Promise<boolean> {
+  const rows = await db
+    .update(walletHolds)
+    .set({ status: "released", resolvedAt: sql`now()` })
+    .where(and(eq(walletHolds.id, holdId), eq(walletHolds.status, "active")))
+    .returning({ id: walletHolds.id });
+  return rows.length > 0;
+}

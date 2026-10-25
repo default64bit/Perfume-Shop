@@ -546,6 +546,70 @@ test.describe("paying at the bank", () => {
     expect(again.status()).toBe(409);
   });
 
+  test("Cancel order on the result card asks first, then ends the order and gives the held funds back (C14)", async ({ page }) => {
+    await sendToTheBank(page);
+    await gatewayButton(page, "Cancel at the gateway (NOK)").click();
+    await page.waitForURL(/\/en\/checkout\/result\//);
+    await waitForHydration(page);
+    await page.locator("[data-slot='result-cancel']").click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("Cancel this order?");
+    await expect(dialog).toContainText("Funds on hold go back to your wallet.");
+    await dialog.getByRole("button", { name: "Keep order" }).click();
+    expect((await orderRows())[0]).toMatchObject({ state: "pending_payment" });
+    await page.locator("[data-slot='result-cancel']").click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Cancel order" }).click();
+    await expect(page.locator("h1")).toHaveText("This order is no longer payable");
+    await expect(page.locator("[data-slot='result-cancel']")).toHaveCount(0);
+    await expect(page.locator("[data-slot='result-live']")).toHaveText("Order cancelled");
+    const [order] = await orderRows();
+    expect(order.state).toBe("cancelled");
+    expect((await pool.query("SELECT status FROM wallet_holds WHERE order_id = $1", [order.id])).rows).toEqual([{ status: "released" }]);
+    expect((await pool.query("SELECT posted_balance_toman, held_total_toman FROM wallet_accounts WHERE user_id = $1", [order.user_id])).rows).toEqual([{ posted_balance_toman: "100000", held_total_toman: "0" }]);
+    expect((await pool.query("SELECT status FROM payment_intents WHERE order_id = $1", [order.id])).rows).toEqual([{ status: "cancelled" }]);
+    expect((await pool.query("SELECT to_state, actor_type FROM order_state_history WHERE order_id = $1 ORDER BY created_at, id", [order.id])).rows).toEqual([
+      { to_state: "pending_payment", actor_type: "user" },
+      { to_state: "cancelled", actor_type: "user" },
+    ]);
+  });
+
+  test("a payment that arrives after the shopper cancelled is recorded, never taken, and the order stays cancelled (C13)", async ({ page, request }) => {
+    await sendToTheBank(page);
+    const authority = page.url().split("/").pop()!;
+    const [order] = await orderRows();
+    const cancelled = await page.request.post(`/api/v1/me/orders/${order.id}/cancel`, { headers: SAME_ORIGIN });
+    expect(cancelled.status()).toBe(200);
+    expect(cancelled.headers()["cache-control"]).toBe("private, no-store");
+    expect(await cancelled.json()).toEqual({ status: "cancelled" });
+    const again = await page.request.post(`/api/v1/me/orders/${order.id}/cancel`, { headers: SAME_ORIGIN });
+    expect(again.status()).toBe(409);
+    expect((await again.json()).data.code).toBe("order_not_cancellable");
+    const late = await request.get(`/api/v1/payments/callback/mock?Authority=${authority}&Status=OK`, { maxRedirects: 0 });
+    expect(late.status()).toBe(302);
+    expect(late.headers().location).toBe(`/en/checkout/result/${order.id}`);
+    expect((await orderRows())[0]).toMatchObject({ state: "cancelled", paid_at: null });
+    expect((await pool.query("SELECT c.reason FROM payment_reconciliation_cases c JOIN payment_intents i ON i.id = c.payment_intent_id WHERE i.order_id = $1", [order.id])).rows).toEqual([{ reason: "superseded_success" }]);
+    expect((await pool.query("SELECT count(*)::int AS n FROM wallet_ledger_entries WHERE order_id = $1", [order.id])).rows[0].n).toBe(0);
+    await gotoHydrated(page, `/en/checkout/result/${order.id}`);
+    await expect(page.locator("h1")).toHaveText("This order is no longer payable");
+  });
+
+  test("an order past its deadline is ended by the next read: expired, funds back, an ended card (C13)", async ({ page }) => {
+    await sendToTheBank(page);
+    const [order] = await orderRows();
+    await pool.query("UPDATE payment_intents SET deadline_at = now() - interval '1 minute' WHERE order_id = $1", [order.id]);
+    await gotoHydrated(page, `/en/checkout/result/${order.id}`);
+    await expect(page.locator("h1")).toHaveText("This order is no longer payable");
+    expect((await orderRows())[0]).toMatchObject({ state: "expired" });
+    expect((await pool.query("SELECT status FROM wallet_holds WHERE order_id = $1", [order.id])).rows).toEqual([{ status: "released" }]);
+    expect((await pool.query("SELECT held_total_toman FROM wallet_accounts WHERE user_id = $1", [order.user_id])).rows).toEqual([{ held_total_toman: "0" }]);
+    expect((await pool.query("SELECT to_state, actor_type FROM order_state_history WHERE order_id = $1 ORDER BY created_at, id", [order.id])).rows.at(-1)).toEqual({ to_state: "expired", actor_type: "system" });
+    expect((await pool.query("SELECT c.reason FROM payment_reconciliation_cases c JOIN payment_intents i ON i.id = c.payment_intent_id WHERE i.order_id = $1", [order.id])).rows).toEqual([{ reason: "no_callback" }]);
+    const redirect = await page.request.post(`/api/v1/me/orders/${order.id}/payment/redirect`, { headers: SAME_ORIGIN });
+    expect(redirect.status()).toBe(409);
+    expect((await redirect.json()).data.code).toBe("order_not_payable");
+  });
+
   test("coming back without paying shows the order as being checked, with a Refresh that never polls", async ({ page }) => {
     await sendToTheBank(page);
     const [order] = await orderRows();
@@ -577,7 +641,7 @@ test.describe("paying at the bank", () => {
     expect(replay).toMatchObject({ orderId: placed.orderId, status: "pending_payment" });
     expect(replay.redirectUrl).toBeUndefined();
     const outcome = await (await request.get(`/api/v1/me/orders/${placed.orderId}/payment-outcome`)).json();
-    expect(outcome).toMatchObject({ outcome: "pending", canContinue: true, canCancel: false, startFailed: false, payableTotalToman: 200_000, walletToman: 0 });
+    expect(outcome).toMatchObject({ outcome: "pending", canContinue: true, canCancel: true, startFailed: false, payableTotalToman: 200_000, walletToman: 0 });
   });
 });
 

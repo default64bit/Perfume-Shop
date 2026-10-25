@@ -17,6 +17,8 @@ let failure: { status: number; code: string } | null;
 let reads: number;
 let continueResult: { status: number; code?: string; redirectUrl?: string };
 let continues: number;
+let cancelResult: { status: number; code?: string };
+let cancels: number;
 
 registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: true, user: { givenName: "Sara", familyName: "Rad", isAdmin: false, permissions: [] } }));
 registerEndpoint("/api/v1/public/site-info", () => ({ hasFaqs: false }));
@@ -32,6 +34,15 @@ registerEndpoint(`/api/v1/me/orders/${ID}/payment/redirect`, {
     continues += 1;
     if (continueResult.status !== 200) throw createError({ statusCode: continueResult.status, statusMessage: "x", data: { code: continueResult.code } });
     return { redirectUrl: continueResult.redirectUrl };
+  },
+});
+
+registerEndpoint(`/api/v1/me/orders/${ID}/cancel`, {
+  method: "POST",
+  handler: () => {
+    cancels += 1;
+    if (cancelResult.status !== 200) throw createError({ statusCode: cancelResult.status, statusMessage: "x", data: { code: cancelResult.code } });
+    return { status: "cancelled" };
   },
 });
 
@@ -79,6 +90,8 @@ describe("checkout result page", () => {
     failure = null;
     reads = 0;
     continues = 0;
+    cancels = 0;
+    cancelResult = { status: 200 };
     continueResult = { status: 200, redirectUrl: "/dev/mock-gateway/MOCK-000002-xyz" };
     navigateToMock.mockReset();
     reducedMotion = false;
@@ -200,6 +213,104 @@ describe("checkout result page", () => {
       await settle();
       expect(reads).toBe(2);
       expect(text("h1")).toBe("This order is no longer payable");
+    });
+
+    describe("cancelling the order", () => {
+      const dialog = () => document.body.querySelector<HTMLElement>("[role='alertdialog']");
+      const button = (label: string) => [...document.body.querySelectorAll<HTMLButtonElement>("[role='alertdialog'] button")].find((b) => b.textContent?.trim() === label);
+
+      it("offers Cancel order beside Continue payment, and asks before doing anything", async () => {
+        outcome = waiting({ canCancel: true });
+        await openResult();
+        expect(text("[data-slot='result-cancel']")).toBe("Cancel order");
+        expect($("[data-slot='result-pay-again']")).not.toBeNull();
+        $("[data-slot='result-cancel']")!.click();
+        await settle();
+        expect(dialog()?.textContent).toContain("Cancel this order?");
+        expect(dialog()?.textContent).toContain("Funds on hold go back to your wallet.");
+        expect(cancels).toBe(0);
+        button("Keep order")!.click();
+        await settle();
+        expect(cancels).toBe(0);
+        expect(dialog()).toBeNull();
+        expect(text("h1")).toBe("Payment not completed");
+      });
+
+      it("confirming cancels, reads the order again and shows it as ended, announcing the cancel", async () => {
+        outcome = waiting({ canCancel: true });
+        await openResult();
+        $("[data-slot='result-cancel']")!.click();
+        await settle();
+        outcome = paid({ outcome: "ended", canCancel: false, walletToman: 0 });
+        button("Cancel order")!.click();
+        await settle(200);
+        expect(cancels).toBe(1);
+        expect(reads).toBe(2);
+        expect(text("h1")).toBe("This order is no longer payable");
+        expect($("[data-slot='result-cancel']")).toBeNull();
+        expect(text("[data-slot='result-live']")).toBe("Order cancelled");
+        expect(navigateToMock).not.toHaveBeenCalled();
+      });
+
+      it("a payment being confirmed says to try again in a minute and reads the order again", async () => {
+        outcome = waiting({ canCancel: true });
+        await openResult();
+        $("[data-slot='result-cancel']")!.click();
+        await settle();
+        cancelResult = { status: 409, code: "payment_in_progress" };
+        outcome = paid({ outcome: "pending", canCancel: false, walletToman: 0 });
+        button("Cancel order")!.click();
+        await settle(200);
+        expect(reads).toBe(2);
+        expect(text("h1")).toBe("Checking your payment...");
+        expect(text("[data-slot='result-cancel-error']")).toBe("We're confirming a payment for this order. Try again in a minute.");
+      });
+
+      it("an order that cannot be cancelled any more says so, and a failed request says to try again", async () => {
+        outcome = waiting({ canCancel: true });
+        await openResult();
+        $("[data-slot='result-cancel']")!.click();
+        await settle();
+        cancelResult = { status: 500, code: "internal_error" };
+        button("Cancel order")!.click();
+        await settle(200);
+        expect(text("[data-slot='result-cancel-error']")).toBe("We couldn't cancel the order. Try again.");
+        expect(reads).toBe(1);
+        $("[data-slot='result-cancel']")!.click();
+        await settle();
+        cancelResult = { status: 409, code: "order_not_cancellable" };
+        outcome = paid({ outcome: "ended", canCancel: false, walletToman: 0 });
+        button("Cancel order")!.click();
+        await settle(200);
+        expect(reads).toBe(2);
+        expect(text("h1")).toBe("This order is no longer payable");
+      });
+
+      it("has no Cancel order when the server says it cannot be cancelled (under review keeps only View order)", async () => {
+        outcome = waiting({ canCancel: false });
+        await openResult();
+        expect($("[data-slot='result-cancel']")).toBeNull();
+      });
+
+      it("a payment that could not start can be cancelled too", async () => {
+        outcome = waiting({ startFailed: true, canCancel: true });
+        await openResult();
+        expect(text("[data-slot='result-cancel']")).toBe("Cancel order");
+      });
+
+      it("has no axe violations with the confirm open (en and fa)", async () => {
+        for (const locale of ["en", "fa"] as const) {
+          outcome = waiting({ canCancel: true });
+          await openResult(locale);
+          $("[data-slot='result-cancel']")!.click();
+          await settle();
+          expect(dialog()).not.toBeNull();
+          // The page behind a modal is aria-hidden by design; the dialog itself is what is checked.
+          expect(await axeViolations(dialog()!)).toEqual([]);
+          mounted.splice(0).forEach((w) => w.unmount());
+          document.body.innerHTML = "";
+        }
+      });
     });
 
     it("a payment under review needs nothing more from the shopper, and has no retry", async () => {

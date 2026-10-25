@@ -2,7 +2,7 @@ import { createCheckoutHandlers } from "../services/checkout.handlers";
 import { placeOrder } from "../services/checkout-order.service";
 import { quoteCheckout } from "../services/checkout-quote.service";
 import { getPaymentOutcome } from "../services/order-outcome.service";
-import { continueOrderPayment } from "../services/order-payment.service";
+import { cancelPendingOrder, continueOrderPayment } from "../services/order-payment.service";
 import type { RedirectDeps } from "../services/payment-redirect.service";
 import { usePaymentProvider } from "./payments";
 import { resolveAuthSession } from "./auth-session";
@@ -23,5 +23,6 @@ export const checkoutHandlers = createCheckoutHandlers({
     placeOrder: (userId, input, correlationId) => placeOrder({ db: useDb(), userId, payment, ...(correlationId ? { correlationId } : {}) }, input),
     paymentOutcome: (userId, orderId) => getPaymentOutcome({ db: useDb(), userId, orderId }),
     continuePayment: (userId, orderId) => continueOrderPayment({ db: useDb(), userId, orderId, payment }),
+    cancelOrder: (userId, orderId, correlationId) => cancelPendingOrder({ db: useDb(), userId, orderId, ...(correlationId ? { correlationId } : {}) }),
   },
 });

@@ -1,12 +1,13 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockGatewayState, createMockPaymentProvider, type MockScenario } from "../../server/payments/mock-provider";
 import type { InitiateRequest, PaymentProvider, PaymentResult, VerifyRequest } from "../../server/payments/types";
 import { handlePaymentCallback } from "../../server/services/payment-callback.service";
 import { placeOrder } from "../../server/services/checkout-order.service";
 import { quoteCheckout } from "../../server/services/checkout-quote.service";
 import { getPaymentOutcome } from "../../server/services/order-outcome.service";
-import { continueOrderPayment } from "../../server/services/order-payment.service";
+import { cancelPendingOrder, continueOrderPayment } from "../../server/services/order-payment.service";
+import { expireDueIntents } from "../../server/services/payment-expiry.service";
 import type { CheckoutQuoteRequest } from "../../shared/schemas/checkout-quote";
 import { createAddressFactory } from "../fixtures/address-factory";
 import { createDiscountFactory } from "../fixtures/discount-factory";
@@ -14,8 +15,8 @@ import { createWalletFactory } from "../fixtures/wallet-factory";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
 
 // Paying an order at the bank and settling it (checkout spec "Order creation", "First bank redirect", "Callback,
-// settlement and the result page"; payments spec "Order payment flow"; matrix C11 and C12), through the mock adapter
-// and real PostgreSQL.
+// settlement and the result page", "Continue payment and cancel"; payments spec "Order payment flow"; matrix C11 to
+// C14), through the mock adapter and real PostgreSQL.
 dbSuite("paying an order at the bank", () => {
   const fx = useCatalogFixtures();
   const CALLBACK = "https://shop.test/api/v1/payments/callback/mock";
@@ -477,9 +478,11 @@ dbSuite("paying an order at the bank", () => {
       clock = new Date(T0.getTime() + 25 * 60_000);
       await returnFromGateway(order.authority);
       expect(verifyCalls).toHaveLength(0);
-      expect((await orderRow(order.orderId)).state).toBe("pending_payment");
+      // Never settled; the lazy expiry that follows the callback ends the order and frees the funds.
+      expect((await orderRow(order.orderId)).state).toBe("expired");
       expect((await casesOf(order.orderId)).map((c) => c.reason)).toEqual(["superseded_success"]);
       expect(await debits(order.orderId)).toHaveLength(0);
+      expect(await holdRow(order.orderId)).toMatchObject({ status: "released" });
     });
 
     it("an unknown authority lands on the wallet page and touches nothing", async () => {
@@ -502,6 +505,358 @@ dbSuite("paying an order at the bank", () => {
       expect((await casesOf(order.orderId)).map((c) => c.reason)).toEqual(["late_success"]);
       expect(await debits(order.orderId)).toHaveLength(0);
       expect(await count("notification_outbox")).toBe(0);
+    });
+  });
+
+  // Pending orders (slice 8): expiry, the shopper's cancel, and a payment that arrives after the order ended (matrix C13, C14).
+  const minutesAfter = (n: number) => new Date(T0.getTime() + n * 60_000);
+  const expire = (scope = {}) => expireDueIntents({ db: fx.db, now: () => clock }, scope);
+  const cancel = (orderId: string, as = userId) => cancelPendingOrder({ db: fx.db, userId: as, orderId, now: () => clock, correlationId: "req-cancel" });
+  const holdRow = async (orderId: string) => (await fx.q("SELECT * FROM wallet_holds WHERE order_id = $1", [orderId]))[0];
+  const reservationRow = async (orderId: string) => (await fx.q("SELECT * FROM discount_reservations WHERE order_id = $1", [orderId]))[0];
+  const usedCount = async (id: string) => Number((await fx.q("SELECT used_count FROM discount_codes WHERE id = $1", [id]))[0].used_count);
+  const historyOf = (orderId: string) => fx.q("SELECT from_state, to_state, actor_type, actor_user_id, reason FROM order_state_history WHERE order_id = $1 ORDER BY created_at, id", [orderId]);
+
+  describe("expiry of a pending order", () => {
+    it("expires at the deadline and not a moment before: order and intent expired (actor system), attempt superseded, hold and reservation released, a no_callback case", async () => {
+      await fund(300_000);
+      const { code, id } = await createDiscountFactory(fx.q).discount({ code: "TEN", percentage: 10, maxRedemptions: 5 });
+      const order = await atTheBank({ discountCode: code });
+      expect(await usedCount(id)).toBe(1);
+
+      clock = new Date(minutesAfter(25).getTime() - 1);
+      expect(await expire()).toEqual({ expired: 0, noCallbackCases: 0, unknownCases: 0 });
+      expect((await orderRow(order.orderId)).state).toBe("pending_payment");
+
+      clock = minutesAfter(25);
+      expect(await expire()).toEqual({ expired: 1, noCallbackCases: 1, unknownCases: 0 });
+      expect((await orderRow(order.orderId)).state).toBe("expired");
+      expect((await intentOf(order.orderId)).status).toBe("expired");
+      expect(await historyOf(order.orderId)).toEqual([
+        { from_state: null, to_state: "pending_payment", actor_type: "user", actor_user_id: userId, reason: null },
+        { from_state: "pending_payment", to_state: "expired", actor_type: "system", actor_user_id: null, reason: "payment_deadline" },
+      ]);
+      const [attempt] = await attemptsOf(order.orderId);
+      expect(attempt).toMatchObject({ status: "superseded", is_current: false });
+      // The funds and the code are free again, whatever the bank may still report.
+      expect(await holdRow(order.orderId)).toMatchObject({ status: "released", resolved_at: expect.any(Date) });
+      expect(await walletRow()).toMatchObject({ posted_balance_toman: "300000", held_total_toman: "0" });
+      expect(await reservationRow(order.orderId)).toMatchObject({ status: "released", resolved_at: expect.any(Date) });
+      expect(await usedCount(id)).toBe(0);
+      expect(await debits(order.orderId)).toHaveLength(0);
+      const cases = await casesOf(order.orderId);
+      expect(cases).toHaveLength(1);
+      expect(cases[0]).toMatchObject({ reason: "no_callback", status: "open", intent_kind: "order", payment_attempt_id: attempt.id });
+      expect(await outcomeOf(order.orderId)).toMatchObject({ outcome: "ended", canContinue: false, canCancel: false, deadlineAt: null });
+    });
+
+    it("is idempotent: a second run, and a run in parallel, change nothing more and open no second case", async () => {
+      await fund(300_000);
+      const order = await atTheBank();
+      clock = minutesAfter(26);
+      const runs = await Promise.all([expire(), expire()]);
+      expect(runs.reduce((sum, run) => sum + run.expired, 0)).toBe(1);
+      expect(await expire()).toEqual({ expired: 0, noCallbackCases: 0, unknownCases: 0 });
+      expect(await casesOf(order.orderId)).toHaveLength(1);
+      expect((await historyOf(order.orderId)).filter((row) => row.to_state === "expired")).toHaveLength(1);
+      expect(await walletRow()).toMatchObject({ held_total_toman: "0" });
+    });
+
+    it("expires several due orders, each with its own hold released", async () => {
+      await fund(300_000);
+      const first = await atTheBank({ lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 400_000 }] });
+      const second = await atTheBank({ lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 400_000 }] });
+      clock = minutesAfter(26);
+      expect(await expire()).toMatchObject({ expired: 2 });
+      expect((await orderRow(first.orderId)).state).toBe("expired");
+      expect((await orderRow(second.orderId)).state).toBe("expired");
+      expect(await walletRow()).toMatchObject({ posted_balance_toman: "300000", held_total_toman: "0" });
+    });
+
+    it("opens no case for an attempt the bank already reported as failed", async () => {
+      const order = await atTheBank();
+      await returnFromGateway(order.authority, "NOK");
+      clock = minutesAfter(26);
+      expect(await expire()).toEqual({ expired: 1, noCallbackCases: 0, unknownCases: 0 });
+      expect((await orderRow(order.orderId)).state).toBe("expired");
+      expect(await casesOf(order.orderId)).toHaveLength(0);
+    });
+
+    it("leaves an order alone while a verification claimed before the deadline is within its 120 s grace, then opens an unknown case", async () => {
+      await fund(300_000);
+      const order = await atTheBank();
+      // A verification was taken just before the deadline and has no recorded outcome.
+      await fx.q("UPDATE payment_attempts SET verification_started_at = $1, callback_received_at = $1 WHERE intent_id = (SELECT id FROM payment_intents WHERE order_id = $2)", [new Date(minutesAfter(25).getTime() - 1000), order.orderId]);
+      clock = new Date(minutesAfter(25).getTime() + 60_000);
+      expect(await expire()).toEqual({ expired: 0, noCallbackCases: 0, unknownCases: 0 });
+      expect((await orderRow(order.orderId)).state).toBe("pending_payment");
+      expect(await holdRow(order.orderId)).toMatchObject({ status: "active" });
+      clock = new Date(minutesAfter(25).getTime() + 125_000);
+      expect(await expire()).toEqual({ expired: 1, noCallbackCases: 0, unknownCases: 1 });
+      expect((await casesOf(order.orderId)).map((row) => row.reason)).toEqual(["unknown"]);
+      expect(await holdRow(order.orderId)).toMatchObject({ status: "released" });
+    });
+
+    it("does not touch a paid order, whether the bank or the wallet paid it", async () => {
+      const paying = await atTheBank();
+      script(paying.authority, "success");
+      await returnFromGateway(paying.authority);
+      await fund(2_000_000);
+      const walletPaid = await quoteAndPlace();
+      expect(walletPaid.status).toBe("paid");
+      clock = minutesAfter(60);
+      expect(await expire()).toEqual({ expired: 0, noCallbackCases: 0, unknownCases: 0 });
+      expect((await orderRow(walletPaid.orderId)).state).toBe("paid");
+      expect((await orderRow(paying.orderId)).state).toBe("paid");
+    });
+
+    it("runs lazily on the shopper's reads and actions: the result read, continue and cancel", async () => {
+      await fund(300_000);
+      const read = await atTheBank();
+      clock = minutesAfter(26);
+      expect(await outcomeOf(read.orderId)).toMatchObject({ outcome: "ended", canContinue: false, canCancel: false });
+      expect((await orderRow(read.orderId)).state).toBe("expired");
+      expect(await holdRow(read.orderId)).toMatchObject({ status: "released" });
+
+      clock = T0;
+      const again = await atTheBank();
+      clock = minutesAfter(26);
+      expect(await failure(continueOrderPayment({ db: fx.db, userId, orderId: again.orderId, payment }))).toMatchObject({ statusCode: 409, data: { code: "order_not_payable" } });
+      expect((await orderRow(again.orderId)).state).toBe("expired");
+
+      clock = T0;
+      const third = await atTheBank();
+      clock = minutesAfter(26);
+      expect(await failure(cancel(third.orderId))).toMatchObject({ statusCode: 409, data: { code: "order_not_cancellable" } });
+      expect((await orderRow(third.orderId)).state).toBe("expired");
+    });
+
+    it("does not expire another shopper's order when a stranger reads it", async () => {
+      const order = await atTheBank();
+      clock = minutesAfter(26);
+      const stranger = await fx.user();
+      expect(await failure(getPaymentOutcome({ db: fx.db, userId: stranger, orderId: order.orderId, now: () => clock }))).toMatchObject({ statusCode: 404 });
+      expect((await orderRow(order.orderId)).state).toBe("pending_payment");
+    });
+  });
+
+  describe("a payment that arrives after the order ended (C13)", () => {
+    it("after expiry: recorded, never verified, superseded_success on OK, the order unchanged, the ended outcome", async () => {
+      await fund(300_000);
+      const order = await atTheBank();
+      script(order.authority, "success");
+      clock = minutesAfter(26);
+      await expire();
+      const redirect = await returnFromGateway(order.authority);
+      expect(redirect.location).toBe(`/en/checkout/result/${order.orderId}`);
+      expect(verifyCalls).toHaveLength(0);
+      expect((await orderRow(order.orderId)).state).toBe("expired");
+      // The earlier no_callback case is upgraded in place, never a second one.
+      expect((await casesOf(order.orderId)).map((row) => row.reason)).toEqual(["superseded_success"]);
+      expect(await debits(order.orderId)).toHaveLength(0);
+      expect(await holdRow(order.orderId)).toMatchObject({ status: "released" });
+      expect(await count("notification_outbox")).toBe(0);
+      expect(await outcomeOf(order.orderId)).toMatchObject({ outcome: "ended" });
+    });
+
+    it("after the shopper cancelled: recorded, never verified, superseded_success on OK, the order stays cancelled", async () => {
+      const order = await atTheBank();
+      script(order.authority, "success");
+      await cancel(order.orderId);
+      await returnFromGateway(order.authority);
+      expect(verifyCalls).toHaveLength(0);
+      expect((await orderRow(order.orderId)).state).toBe("cancelled");
+      expect((await casesOf(order.orderId)).map((row) => row.reason)).toEqual(["superseded_success"]);
+      expect(await outcomeOf(order.orderId)).toMatchObject({ outcome: "ended" });
+    });
+
+    it("a NOK after the order ended opens no case and verifies nothing", async () => {
+      const order = await atTheBank();
+      await cancel(order.orderId);
+      await returnFromGateway(order.authority, "NOK");
+      expect(verifyCalls).toHaveLength(0);
+      expect((await casesOf(order.orderId)).map((row) => row.reason)).toEqual(["no_callback"]);
+    });
+
+    it("a verification claimed before the deadline still completes after it, within the grace", async () => {
+      await fund(300_000);
+      const order = await atTheBank();
+      script(order.authority, "success");
+      clock = new Date(minutesAfter(25).getTime() - 1000);
+      tamper = (result) => {
+        clock = new Date(minutesAfter(25).getTime() + 30_000); // the verification outlived the deadline
+        return result;
+      };
+      await returnFromGateway(order.authority);
+      expect(verifyCalls).toHaveLength(1);
+      expect((await orderRow(order.orderId)).state).toBe("paid");
+      expect(await debits(order.orderId)).toHaveLength(1);
+      expect(await casesOf(order.orderId)).toHaveLength(0);
+    });
+  });
+
+  describe("the shopper cancels a pending order (C14)", () => {
+    it("cancels in one transaction: order (actor user) and intent cancelled, attempt superseded, hold and reservation released once", async () => {
+      await fund(300_000);
+      const { code, id } = await createDiscountFactory(fx.q).discount({ code: "TEN", percentage: 10, maxRedemptions: 5 });
+      const order = await atTheBank({ discountCode: code });
+      expect(await walletRow()).toMatchObject({ held_total_toman: "300000" });
+      expect(await outcomeOf(order.orderId)).toMatchObject({ canCancel: true });
+
+      await cancel(order.orderId);
+      expect((await orderRow(order.orderId)).state).toBe("cancelled");
+      expect((await intentOf(order.orderId)).status).toBe("cancelled");
+      expect(await historyOf(order.orderId)).toEqual([
+        { from_state: null, to_state: "pending_payment", actor_type: "user", actor_user_id: userId, reason: null },
+        { from_state: "pending_payment", to_state: "cancelled", actor_type: "user", actor_user_id: userId, reason: "shopper_cancelled" },
+      ]);
+      expect((await attemptsOf(order.orderId))[0]).toMatchObject({ status: "superseded", is_current: false });
+      expect(await holdRow(order.orderId)).toMatchObject({ status: "released", resolved_at: expect.any(Date) });
+      expect(await walletRow()).toMatchObject({ posted_balance_toman: "300000", held_total_toman: "0" });
+      expect(await reservationRow(order.orderId)).toMatchObject({ status: "released" });
+      expect(await usedCount(id)).toBe(0);
+      expect(await debits(order.orderId)).toHaveLength(0);
+      // The redirected attempt never returned: a case stays visible, holding nothing.
+      expect((await casesOf(order.orderId)).map((row) => row.reason)).toEqual(["no_callback"]);
+      expect(await outcomeOf(order.orderId)).toMatchObject({ outcome: "ended", canCancel: false, canContinue: false });
+    });
+
+    it("frees the code for the shopper's next order and the funds for the next quote", async () => {
+      await fund(300_000);
+      const { code } = await createDiscountFactory(fx.q).discount({ code: "ONCE", percentage: 10, maxRedemptions: 1 });
+      const order = await atTheBank({ discountCode: code });
+      expect((await quote({ discountCode: code })).discountError).toEqual({ code: "discount_already_used" });
+      await cancel(order.orderId);
+      expect((await quote({ discountCode: code })).discount).toMatchObject({ code: "ONCE" });
+      expect(await quote()).toMatchObject({ walletContributionToman: 300_000 });
+    });
+
+    it("frees one of the three open-order slots", async () => {
+      const lines = [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 400_000 }];
+      const a = await atTheBank({ lines });
+      await atTheBank({ lines });
+      await atTheBank({ lines });
+      expect(await failure(quoteAndPlace({ lines }))).toMatchObject({ statusCode: 409, data: { code: "order_open_limit" } });
+      await cancel(a.orderId);
+      expect((await quoteAndPlace({ lines })).status).toBe("pending_payment");
+    });
+
+    it("cancels an order whose payment never started, with no attempt to supersede and no case", async () => {
+      failInitiate = true;
+      const order = await quoteAndPlace();
+      expect(order.paymentStartFailed).toBe(true);
+      await cancel(order.orderId);
+      expect((await orderRow(order.orderId)).state).toBe("cancelled");
+      expect(await casesOf(order.orderId)).toHaveLength(0);
+    });
+
+    it("cancels an order after a failed bank return without opening a case", async () => {
+      const order = await atTheBank();
+      await returnFromGateway(order.authority, "NOK");
+      expect(await outcomeOf(order.orderId)).toMatchObject({ outcome: "not_completed", canCancel: true });
+      await cancel(order.orderId);
+      expect((await orderRow(order.orderId)).state).toBe("cancelled");
+      expect(await casesOf(order.orderId)).toHaveLength(0);
+    });
+
+    it("is allowed while the payment is under review (an unknown outcome has been recorded) and releases the funds anyway", async () => {
+      await fund(300_000);
+      const order = await atTheBank();
+      script(order.authority, "unknown");
+      await returnFromGateway(order.authority);
+      expect(await outcomeOf(order.orderId)).toMatchObject({ outcome: "under_review", canCancel: true });
+      await cancel(order.orderId);
+      expect((await orderRow(order.orderId)).state).toBe("cancelled");
+      expect(await holdRow(order.orderId)).toMatchObject({ status: "released" });
+      // The case stays, separate from the released funds.
+      expect((await casesOf(order.orderId)).map((row) => [row.reason, row.status])).toEqual([["unknown", "open"]]);
+    });
+
+    it("refuses a second cancel, a paid order, a wallet-paid order and another shopper's order", async () => {
+      await fund(300_000);
+      const order = await atTheBank();
+      await cancel(order.orderId);
+      expect(await failure(cancel(order.orderId))).toMatchObject({ statusCode: 409, data: { code: "order_not_cancellable" } });
+      expect(await walletRow()).toMatchObject({ held_total_toman: "0" });
+
+      const paid = await atTheBank();
+      script(paid.authority, "success");
+      await returnFromGateway(paid.authority);
+      expect(await failure(cancel(paid.orderId))).toMatchObject({ statusCode: 409, data: { code: "order_not_cancellable" } });
+      const pending = await atTheBank();
+
+      await fx.q("UPDATE wallet_accounts SET posted_balance_toman = 5000000 WHERE user_id = $1", [userId]);
+      const walletPaid = await quoteAndPlace();
+      expect(walletPaid.status).toBe("paid");
+      expect(await failure(cancel(walletPaid.orderId))).toMatchObject({ statusCode: 409, data: { code: "order_not_cancellable" } });
+
+      const stranger = await fx.user();
+      expect(await failure(cancel(pending.orderId, stranger))).toMatchObject({ statusCode: 404 });
+      expect((await orderRow(pending.orderId)).state).toBe("pending_payment");
+    });
+
+    it("answers 409 payment_in_progress while a verification is claimed, and the payment then settles", async () => {
+      await fund(300_000);
+      const order = await atTheBank();
+      script(order.authority, "success");
+      verifyDelayMs = 150;
+      const returning = returnFromGateway(order.authority);
+      await vi.waitFor(() => expect(verifyCalls).toHaveLength(1));
+      expect(await outcomeOf(order.orderId)).toMatchObject({ canCancel: false });
+      expect(await failure(cancel(order.orderId))).toMatchObject({ statusCode: 409, data: { code: "payment_in_progress" } });
+      await returning;
+      expect((await orderRow(order.orderId)).state).toBe("paid");
+      expect(await debits(order.orderId)).toHaveLength(1);
+      expect(await holdRow(order.orderId)).toMatchObject({ status: "consumed" });
+    });
+
+    it("a cancel racing a callback: it settles first, or the payment goes to reconciliation after, never both", async () => {
+      await fund(300_000);
+      for (let round = 0; round < 6; round += 1) {
+        await fx.q("UPDATE wallet_accounts SET posted_balance_toman = 300000 WHERE user_id = $1", [userId]);
+        const order = await atTheBank();
+        script(order.authority, "success");
+        const [callback, cancelled] = await Promise.allSettled([returnFromGateway(order.authority), cancel(order.orderId)]);
+        expect(callback.status).toBe("fulfilled");
+        const state = (await orderRow(order.orderId)).state;
+        const reasons = (await casesOf(order.orderId)).map((row) => row.reason);
+        if (state === "paid") {
+          expect(cancelled.status).toBe("rejected");
+          expect((cancelled as PromiseRejectedResult).reason).toMatchObject({ statusCode: 409 });
+          expect(reasons).toEqual([]);
+          expect(await debits(order.orderId)).toHaveLength(1);
+        } else {
+          expect(state).toBe("cancelled");
+          expect(cancelled.status).toBe("fulfilled");
+          expect(reasons).toEqual(["superseded_success"]);
+          expect(await debits(order.orderId)).toHaveLength(0);
+          expect(await holdRow(order.orderId)).toMatchObject({ status: "released" });
+        }
+        // Whoever won, the order is not left half-way.
+        expect(["paid", "cancelled"]).toContain(state);
+        expect(await walletRow()).toMatchObject({ held_total_toman: "0" });
+      }
+    });
+
+    it("two parallel cancels release the hold once", async () => {
+      await fund(300_000);
+      const order = await atTheBank();
+      const results = await Promise.allSettled([cancel(order.orderId), cancel(order.orderId)]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      expect((results.find((r) => r.status === "rejected") as PromiseRejectedResult).reason).toMatchObject({ statusCode: 409, data: { code: "order_not_cancellable" } });
+      expect(await walletRow()).toMatchObject({ posted_balance_toman: "300000", held_total_toman: "0" });
+    });
+
+    it("continue payment after 3 redirects is refused with order_redirect_limit, and cancel still works", async () => {
+      const order = await atTheBank();
+      await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment });
+      await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment });
+      expect(await failure(continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment }))).toMatchObject({ statusCode: 409, data: { code: "order_redirect_limit" } });
+      expect(await outcomeOf(order.orderId)).toMatchObject({ canContinue: false, canCancel: true });
+      await cancel(order.orderId);
+      expect((await orderRow(order.orderId)).state).toBe("cancelled");
+      // Only the current attempt is a candidate: the first two were superseded long before.
+      expect((await casesOf(order.orderId)).map((row) => row.reason)).toEqual(["no_callback"]);
     });
   });
 });

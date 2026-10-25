@@ -76,7 +76,7 @@ dbSuite("payment-intent expiry", () => {
       expect(await cases(id)).toHaveLength(1);
     });
 
-    it("leaves settled, cancelled and already expired top-ups and order payments alone", async () => {
+    it("leaves settled, cancelled and already expired payments alone", async () => {
       const f = createWalletFactory(fx.q);
       const userId = await fx.user();
       const due = minutes(-5);
@@ -84,10 +84,10 @@ dbSuite("payment-intent expiry", () => {
         settled: await f.intent({ userId, status: "settled", deadlineAt: due }),
         cancelled: await f.intent({ userId, status: "cancelled", deadlineAt: due }),
         expired: await f.intent({ userId, status: "expired", deadlineAt: due }),
-        order: await f.intent({ userId, kind: "order", status: "open", deadlineAt: due }),
+        settledOrder: await f.intent({ userId, kind: "order", status: "settled", deadlineAt: due }),
       };
       expect(await run()).toEqual({ expired: 0, noCallbackCases: 0, unknownCases: 0 });
-      for (const [name, id] of Object.entries(ids)) expect((await intentRow(id)).status, name).toBe(name === "order" ? "open" : name);
+      for (const [name, id] of Object.entries(ids)) expect((await intentRow(id)).status, name).toBe(name === "settledOrder" ? "settled" : name);
     });
 
     it("works through more than one batch", async () => {
