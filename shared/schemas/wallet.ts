@@ -23,7 +23,7 @@ export interface WalletResponse {
 }
 
 /**
- * One posted ledger entry. The amount is signed (debits are negative). `orderNumber` is set for order
+ * One posted ledger entry. The amount is signed (debits are negative). `orderId` and `orderNumber` are set for order
  * payments and refunds, `reason` only for an adjustment; the admin's identity is never included.
  */
 export interface WalletTransaction {
@@ -31,6 +31,8 @@ export interface WalletTransaction {
   type: WalletLedgerType;
   amountToman: number;
   createdAt: string;
+  /** The order an order payment or refund belongs to (the row links to its dialog), or null. */
+  orderId: string | null;
   orderNumber: number | null;
   reason: string | null;
 }

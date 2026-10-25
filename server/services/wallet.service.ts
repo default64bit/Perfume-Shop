@@ -65,6 +65,7 @@ export async function listWalletTransactions({ db, userId, cursor }: Base & { cu
         type: row.type,
         amountToman: row.amountToman,
         createdAt: row.createdAt.toISOString(),
+        orderId: row.orderId,
         orderNumber: row.orderNumber,
         reason: row.reason,
       }),

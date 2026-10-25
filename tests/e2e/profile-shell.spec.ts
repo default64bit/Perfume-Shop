@@ -98,14 +98,14 @@ for (const locale of ["en", "fa"] as const) {
       }
     });
 
-    test("Orders keeps its link and opens the normal 404 with no stub page", async ({ page }) => {
+    test("Orders keeps its link and opens its own page inside the profile shell", async ({ page }) => {
       await openProfile(page, locale);
       await expect(link(page, 3)).toHaveAttribute("href", `${prefix}/profile/orders`);
       const response = await page.goto(`${prefix}/profile/orders`);
-      expect(response?.status()).toBe(404);
-      await expect(page.locator('[data-page="profile"]')).toHaveCount(0);
+      expect(response?.status()).toBe(200);
+      await expect(page.locator('[data-page="profile"]')).toHaveCount(1);
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-      // Following the link in the app lands on the same error page.
+      // Following the link in the app lands on the same page.
       await openProfileFromClient(page, prefix);
     });
 
@@ -210,6 +210,6 @@ async function openProfileFromClient(page: Page, prefix: string) {
   // Until the viewport is known both navigation sets are in the DOM; one remains afterwards.
   await expect(nav(page)).toHaveCount(1);
   await page.locator('[data-slot="profile-nav"] a[data-section="orders"]').click();
-  await expect(page.locator('[data-page="profile"]')).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(page).toHaveURL(new RegExp(`${prefix}/profile/orders$`));
+  await expect(page.locator('[data-page="profile"] [data-section="orders"] h1')).toBeVisible();
 }

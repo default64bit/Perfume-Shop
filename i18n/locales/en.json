@@ -2069,7 +2069,8 @@
     "helper": {
       "addresses": "Checkout selects one of these. One address is the default.",
       "wallet": "The balance changes only after a payment is verified.",
-      "favorites": "A favorite is the perfume, not a bottle size."
+      "favorites": "A favorite is the perfume, not a bottle size.",
+      "orders": "Choose a state, or All. Open an order to see its payment."
     },
     "error": {
       "message": "We couldn't load this section.",
@@ -2264,6 +2265,125 @@
       "removeFailed": "We couldn't remove that favorite. It's back in your list.",
       "showMore": "Show more",
       "moreFailed": "We couldn't load more favorites."
+    },
+    "orders": {
+      "filterLabel": "Filter orders by state",
+      "states": {
+        "all": "All",
+        "pendingPayment": "Pending payment",
+        "paid": "Paid",
+        "processing": "Processing",
+        "shipped": "Shipped",
+        "delivered": "Delivered",
+        "expired": "Expired",
+        "cancelled": "Cancelled",
+        "refunded": "Refunded"
+      },
+      "payment": {
+        "awaitingPayment": "Awaiting payment",
+        "underReview": "Under review",
+        "paid": "Paid",
+        "notPaid": "Not paid",
+        "refundPending": "Refund pending",
+        "refundDetailsNeeded": "Refund details needed",
+        "refunded": "Refunded"
+      },
+      "card": {
+        "order": "Order {number}",
+        "payBy": "Pay by {time}",
+        "moreItems": "+{count} more items",
+        "itemMeta": "{ml} ml · {count}",
+        "price": "{amount} Toman"
+      },
+      "ariaList": "Your orders",
+      "loading": "Loading your orders",
+      "loadFailed": "We couldn't load your orders.",
+      "moreFailed": "We couldn't load more orders.",
+      "showMore": "Show more",
+      "empty": {
+        "title": "No orders yet",
+        "description": "Orders you place will appear here.",
+        "browse": "Browse the shop"
+      },
+      "noMatch": {
+        "title": "No {state} orders",
+        "showAll": "Show all orders"
+      },
+      "dialog": {
+        "title": "Order {number}",
+        "titleLoading": "Order",
+        "close": "Close",
+        "loading": "Loading the order",
+        "notFound": {
+          "title": "Order not found",
+          "body": "This order doesn't exist or isn't yours.",
+          "back": "Back to orders"
+        },
+        "loadFailed": "We couldn't load this order.",
+        "retry": "Retry",
+        "items": "Items",
+        "imageUnavailable": "Image unavailable",
+        "yourDetails": "Your details",
+        "name": "Name",
+        "phone": "Phone",
+        "phoneNote": "Order updates are texted to this number",
+        "telephone": "Telephone",
+        "delivery": "Delivery",
+        "recipient": "Recipient",
+        "corrected": "Updated by the shop on {date}",
+        "giftWrap": "Gift wrap included",
+        "tracking": "Tracking",
+        "trackingCode": "Tracking code",
+        "copy": "Copy",
+        "copied": "Copied",
+        "track": "Track your parcel",
+        "summary": "Summary",
+        "merchandise": "Merchandise",
+        "discount": "Discount ({code})",
+        "giftWrapFee": "Gift wrap",
+        "deliveryFee": "Delivery",
+        "free": "Free",
+        "total": "Total",
+        "transactions": "Transactions",
+        "hold": "{amount} Toman is on hold from your wallet",
+        "bankPending": "Payment at the bank",
+        "paidWallet": "Paid from wallet",
+        "paidBank": "Paid at the bank",
+        "ref": "ref {reference}",
+        "refundWallet": "Refunded to wallet",
+        "refundBank": "Refunded by bank transfer",
+        "refundPending": "Refund pending",
+        "returned": "Returned by the shop",
+        "dates": "Status dates",
+        "dateKeys": {
+          "placed": "Placed",
+          "paid": "Paid",
+          "shipped": "Shipped",
+          "delivered": "Delivered",
+          "cancelled": "Cancelled",
+          "refunded": "Refunded",
+          "expired": "Expired"
+        },
+        "cancellation": {
+          "requested": "Cancellation requested on {date}. The shop is reviewing it.",
+          "rejected": "Your cancellation request was declined: {reason}"
+        },
+        "actions": {
+          "continuePayment": "Continue payment",
+          "cancelOrder": "Cancel order",
+          "cancelQuestion": "Cancel this order? Funds on hold go back to your wallet.",
+          "keepOrder": "Keep order",
+          "needHelp": "Need help with this order?",
+          "contact": "Contact the shop",
+          "ended": "Any charge is returned automatically."
+        },
+        "errors": {
+          "changed": "This order changed. Here's its current status.",
+          "failed": "That didn't work. Try again.",
+          "startFailed": "Couldn't start the payment. Nothing was charged.",
+          "inProgress": "We're confirming a payment for this order. Try again in a minute."
+        }
+      }
     }
   }
 }

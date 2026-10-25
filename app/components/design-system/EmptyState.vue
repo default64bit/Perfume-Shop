@@ -1,18 +1,19 @@
 <script setup lang="ts">
 // Storefront empty state (Figma `Empty state` 170:513): an icon, a title, one explanatory line and
 // optional actions. Purely visual; the caller owns the copy and what the actions do.
-// A `kind` (addresses, favorites, wallet) draws the profile variant as Figma shows it: a 96 px muted
+// A `kind` (addresses, favorites, wallet, orders) draws the profile variant as Figma shows it: a 96 px muted
 // disc with a 40 px outline glyph above a 320 px wide stack. Without a `kind` it is the generic
 // layout that takes its own icon in the `icon` slot (the cart and the shop use it).
-import { IconHeart, IconMapPin, IconWallet } from "@tabler/icons-vue";
+import { IconHeart, IconMapPin, IconPackage, IconWallet } from "@tabler/icons-vue";
 import type { Component } from "vue";
 
-const props = defineProps<{ kind?: "addresses" | "favorites" | "wallet"; title: string; description?: string }>();
+const props = defineProps<{ kind?: "addresses" | "favorites" | "wallet" | "orders"; title: string; description?: string }>();
 
 const KIND_ICONS: Record<NonNullable<typeof props.kind>, Component> = {
   addresses: IconMapPin,
   favorites: IconHeart,
   wallet: IconWallet,
+  orders: IconPackage,
 };
 const kindIcon = computed(() => (props.kind ? KIND_ICONS[props.kind] : undefined));
 </script>

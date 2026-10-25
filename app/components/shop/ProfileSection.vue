@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // One profile section: the page's single `h1` (focusable so a page can move focus to it), the
-// one-line helper (Account has none; Orders has no page yet), and the section's content. A failed
+// one-line helper (Account has none), and the section's content. A failed
 // section query shows an inline Retry here and never touches the shell around it (profile spec
 // "Profile shell and section navigation"): the heading stays, the content slot is replaced.
 import type { ProfileSection } from "~~/shared/utils/nav";
 
-const props = defineProps<{ section: Exclude<ProfileSection, "orders">; error?: boolean }>();
+const props = defineProps<{ section: ProfileSection; error?: boolean }>();
 const emit = defineEmits<{ retry: [] }>();
 
 const { t } = useI18n();

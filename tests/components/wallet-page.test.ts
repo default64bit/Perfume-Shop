@@ -35,6 +35,7 @@ const entry = (n: number, overrides: Partial<WalletTransaction> = {}): WalletTra
   type: "topup_credit",
   amountToman: 1_000 + n,
   createdAt: new Date(Date.UTC(2026, 9, 23, 8, 5) - n * 60_000).toISOString(),
+  orderId: null,
   orderNumber: null,
   reason: null,
   ...overrides,
@@ -157,8 +158,8 @@ describe.each(["en", "fa"] as const)("Transaction history (%s)", (locale) => {
   it("labels each type, shows the signed amount with its direction as text and colour, and the reference", async () => {
     entries = [
       entry(1, { type: "adjustment", amountToman: -10_000, reason: "Duplicate promo credit" }),
-      entry(2, { type: "refund_credit", amountToman: 200_000, orderNumber: 100_007 }),
-      entry(3, { type: "order_debit", amountToman: -200_000, orderNumber: 100_007 }),
+      entry(2, { type: "refund_credit", amountToman: 200_000, orderId: "0190a000-0000-7000-8000-0000000000aa", orderNumber: 100_007 }),
+      entry(3, { type: "order_debit", amountToman: -200_000, orderId: "0190a000-0000-7000-8000-0000000000aa", orderNumber: 100_007 }),
       entry(4, { type: "late_topup_credit", amountToman: 120_000 }),
       entry(5, { type: "topup_credit", amountToman: 500_000 }),
     ];
@@ -180,6 +181,10 @@ describe.each(["en", "fa"] as const)("Transaction history (%s)", (locale) => {
     expect(list[0]!.find('[data-slot="transaction-reference"]').text()).toBe("Duplicate promo credit");
     expect(list[1]!.find('[data-slot="transaction-reference"]').text()).toBe(i18n().t("profile.wallet.transactions.order", { number: digitsOf("100007", locale) }));
     expect(list[3]!.find('[data-slot="transaction-reference"]').exists()).toBe(false);
+    // An order row's reference opens that order's dialog; an adjustment's reason is plain text (O7).
+    const link = list[1]!.find('a[data-slot="transaction-reference"]');
+    expect(link.attributes("href")).toBe(`${locale === "en" ? "/en" : ""}/profile/orders/0190a000-0000-7000-8000-0000000000aa`);
+    expect(list[0]!.find('a[data-slot="transaction-reference"]').exists()).toBe(false);
   });
 
   it("shows the date and time in the business time zone: Gregorian in en, Jalali with Persian digits in fa", async () => {

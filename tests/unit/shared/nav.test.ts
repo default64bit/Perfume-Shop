@@ -99,6 +99,8 @@ describe("activeProfileSection", () => {
       ["/profile/addresses", "addresses"],
       ["/profile/wallet", "wallet"],
       ["/profile/orders", "orders"],
+      ["/profile/orders/0190a000-0000-7000-8000-0000000000cc", "orders"],
+      ["/en/profile/orders/0190a000-0000-7000-8000-0000000000cc?state=paid", "orders"],
       ["/profile/favorites", "favorites"],
       ["/en/profile", "account"],
       ["/en/profile/wallet/", "wallet"],
@@ -108,7 +110,7 @@ describe("activeProfileSection", () => {
   });
 
   it("is null outside the profile and for unknown sub-paths", () => {
-    for (const path of ["/", "/shop", "/en/cart", "/profile-x", "/profile/unknown", "/en/profile/wallet/extra"]) {
+    for (const path of ["/", "/shop", "/en/cart", "/profile-x", "/profile/unknown", "/en/profile/wallet/extra", "/profile/orders/a/b", "/profile/wallet/0190a000-0000-7000-8000-0000000000cc"]) {
       expect(activeProfileSection(path), path).toBeNull();
     }
   });

@@ -92,9 +92,14 @@ test("a guest is sent to sign-in from every profile path, in both locales, uncac
   await guest.dispose();
 });
 
-test("the signed-in Orders path is the normal 404 with no profile page behind it", async () => {
+test("the signed-in Orders paths are the profile page, and a path below an order is the normal 404", async () => {
   const user = await signedIn(PHONE_A);
   for (const path of ["/profile/orders", "/en/profile/orders", "/profile/orders/anything"]) {
+    const response = await user.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(200);
+    expect(await response.text(), path).toContain('data-page="profile"');
+  }
+  for (const path of ["/profile/orders/a/b"]) {
     const response = await user.get(path, { maxRedirects: 0 });
     expect(response.status(), path).toBe(404);
     expect(await response.text(), path).not.toContain('data-page="profile"');

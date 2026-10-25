@@ -89,3 +89,7 @@ key from this list when it is approved.
 ## Pending orders: expiry, continue payment and cancel (orders effort slice 8)
 
 - every new key under `checkout.result` in `fa` and `en`: `cancelOrder`, `cancelledAnnounce`, `cancelConfirm` (title, body, keep, confirm) and `cancelErrors` (`inProgress`, `notCancellable`, `failed`). The spec's sentences are "Cancel this order? Funds on hold go back to your wallet." (split into a title and a body) and "We're confirming a payment for this order. Try again in a minute."; the rest, and all the Persian, are drafted by the implementer.
+
+## Profile orders (orders effort slice 9)
+
+- every key under `profile.orders` and `profile.helper.orders` in `fa` and `en` (the state pills and payment labels, the card, the empty, no-match and error states, and every dialog section, transaction line, status date, action and error). The spec's sentences are used as written ("Order updates are texted to this number", "Updated by the shop on {date}", "Need help with this order?", "Any charge is returned automatically.", "This order changed. Here's its current status.", the cancellation lines); the rest, and all the Persian, are drafted by the implementer. Inferred: the "Image unavailable" placeholder wording, "Track your parcel", the bank row's "Payment at the bank" caption and "Status dates" heading.

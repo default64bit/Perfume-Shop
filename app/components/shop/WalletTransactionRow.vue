@@ -2,7 +2,8 @@
 // One posted ledger entry (Figma `Wallet transaction` 116:406; wallet spec "Wallet transaction
 // history is auditable"): its type, the date and time in the business time zone (Jalali in fa), the
 // reference where there is one (the order number, or an adjustment's written reason, never who made
-// it) and the signed amount with its direction as text and colour. Holds are not entries.
+// it) and the signed amount with its direction as text and colour. An order row's reference links to
+// the order dialog. Holds are not entries.
 import { IconTrendingDown, IconTrendingUp } from "@tabler/icons-vue";
 import type { WalletTransaction } from "~~/shared/schemas/wallet";
 import { formatDateTime } from "~~/shared/utils/format-date";
@@ -11,6 +12,7 @@ import { signedAmount, walletTypeKey } from "~~/shared/utils/wallet";
 
 const props = defineProps<{ transaction: WalletTransaction }>();
 const { t, locale } = useI18n();
+const routes = useShopRoutes();
 const digits = computed(() => (locale.value === "en" ? "en" : "fa"));
 
 const amount = computed(() =>
@@ -62,7 +64,14 @@ const reference = computed(() => {
         }}</time>
         <template v-if="reference">
           ·
-          <span data-slot="transaction-reference">{{
+          <NuxtLink
+            v-if="transaction.orderId"
+            :to="routes.order(transaction.orderId)"
+            data-slot="transaction-reference"
+            class="focus-visible:ring-shop-ring rounded-sm underline outline-none focus-visible:ring-2"
+            >{{ reference }}</NuxtLink
+          >
+          <span v-else data-slot="transaction-reference">{{
             reference
           }}</span></template
         >

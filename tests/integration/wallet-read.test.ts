@@ -302,11 +302,11 @@ dbSuite("wallet reads", () => {
       const adjustment = await f.post({ accountId, type: "adjustment", amountToman: -10_000, reason: "Duplicate promo credit", createdAt: minutes(-10) });
       const { items } = await history(userId);
       expect(items).toEqual([
-        { id: adjustment.id, type: "adjustment", amountToman: -10_000, createdAt: minutes(-10).toISOString(), orderNumber: null, reason: "Duplicate promo credit" },
-        { id: refund.id, type: "refund_credit", amountToman: 200_000, createdAt: minutes(-20).toISOString(), orderNumber: refund.orderNumber, reason: null },
-        { id: debit.id, type: "order_debit", amountToman: -200_000, createdAt: minutes(-30).toISOString(), orderNumber: debit.orderNumber, reason: null },
-        { id: late.id, type: "late_topup_credit", amountToman: 120_000, createdAt: minutes(-40).toISOString(), orderNumber: null, reason: null },
-        { id: topup.id, type: "topup_credit", amountToman: 500_000, createdAt: minutes(-50).toISOString(), orderNumber: null, reason: null },
+        { id: adjustment.id, type: "adjustment", amountToman: -10_000, createdAt: minutes(-10).toISOString(), orderId: null, orderNumber: null, reason: "Duplicate promo credit" },
+        { id: refund.id, type: "refund_credit", amountToman: 200_000, createdAt: minutes(-20).toISOString(), orderId: refund.orderId, orderNumber: refund.orderNumber, reason: null },
+        { id: debit.id, type: "order_debit", amountToman: -200_000, createdAt: minutes(-30).toISOString(), orderId: debit.orderId, orderNumber: debit.orderNumber, reason: null },
+        { id: late.id, type: "late_topup_credit", amountToman: 120_000, createdAt: minutes(-40).toISOString(), orderId: null, orderNumber: null, reason: null },
+        { id: topup.id, type: "topup_credit", amountToman: 500_000, createdAt: minutes(-50).toISOString(), orderId: null, orderNumber: null, reason: null },
       ]);
       expect(debit.orderNumber).toBeGreaterThanOrEqual(100_001);
     });
@@ -321,7 +321,7 @@ dbSuite("wallet reads", () => {
       const serialized = JSON.stringify(items);
       expect(serialized).not.toContain(adjustment.actorUserId!);
       expect(serialized).not.toMatch(/actor|admin|idempotency|balanceAfter|paymentIntent|walletAccount|userId/i);
-      for (const item of items) expect(Object.keys(item).sort()).toEqual(["amountToman", "createdAt", "id", "orderNumber", "reason", "type"]);
+      for (const item of items) expect(Object.keys(item).sort()).toEqual(["amountToman", "createdAt", "id", "orderId", "orderNumber", "reason", "type"]);
     });
 
     it("never returns a hold as a history row", async () => {

@@ -97,6 +97,7 @@ export interface LedgerRow {
   createdAt: Date;
   /** The key the cursor continues from: microsecond-precise ISO text. */
   createdAtKey: string;
+  orderId: string | null;
   orderNumber: number | null;
   reason: string | null;
 }
@@ -116,6 +117,7 @@ export async function ledgerPage(db: Executor, userId: string, after: WalletCurs
       amountToman: walletLedgerEntries.amountToman,
       createdAt: walletLedgerEntries.createdAt,
       createdAtKey: timestampText(walletLedgerEntries.createdAt),
+      orderId: walletLedgerEntries.orderId,
       orderNumber: orders.orderNumber,
       // The written reason is shown for an adjustment only.
       reason: sql<string | null>`CASE WHEN ${walletLedgerEntries.type} = 'adjustment' THEN ${walletLedgerEntries.reason} END`,

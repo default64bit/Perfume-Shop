@@ -49,7 +49,9 @@ export const PROFILE_SECTION_SEGMENT: Record<ProfileSection, string> = {
  */
 export function activeProfileSection(path: string): ProfileSection | null {
   const segments = barePath(path).split("/").filter(Boolean);
-  if (segments[0] !== "profile" || segments.length > 2) return null;
+  if (segments[0] !== "profile") return null;
+  // An order's dialog (`/profile/orders/{id}`) belongs to Orders; no other section has a third segment.
+  if (segments.length > 3 || (segments.length === 3 && segments[1] !== "orders")) return null;
   const rest = segments[1] ?? "";
   return PROFILE_SECTIONS.find((section) => PROFILE_SECTION_SEGMENT[section] === rest) ?? null;
 }

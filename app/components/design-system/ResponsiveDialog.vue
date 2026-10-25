@@ -23,6 +23,8 @@ const props = defineProps<{
   description: string;
   /** Accessible name of the close button (already localized by the caller). */
   closeLabel: string;
+  /** The body scrolls and may hold nothing focusable (read-only content): make it a focusable, named region so the keyboard can scroll it. */
+  readonlyBody?: boolean;
   class?: HTMLAttributes["class"];
 }>();
 const emit = defineEmits<{ "update:open": [value: boolean] }>();
@@ -103,7 +105,14 @@ function focusFirstField(event: Event) {
             </button>
           </DialogClose>
         </div>
-        <div data-slot="responsive-dialog-body" class="min-h-0 flex-1 overflow-y-auto" :class="mode === 'drawer' ? 'px-4 pb-4' : 'mt-4'">
+        <div
+          data-slot="responsive-dialog-body"
+          class="focus-visible:ring-shop-ring min-h-0 flex-1 overflow-y-auto outline-none focus-visible:ring-2"
+          :class="mode === 'drawer' ? 'px-4 pb-4' : 'mt-4'"
+          :tabindex="readonlyBody ? 0 : undefined"
+          :role="readonlyBody ? 'region' : undefined"
+          :aria-label="readonlyBody ? title : undefined"
+        >
           <slot />
         </div>
         <footer

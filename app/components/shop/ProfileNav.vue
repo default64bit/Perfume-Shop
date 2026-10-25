@@ -2,8 +2,8 @@
 // Profile section navigation (profile spec "Profile shell and section navigation"). On `lg` and up a
 // sidebar card at inline-start; below it a sticky row of pills under the logo bar that is a
 // touch-draggable shadcn carousel (free drag, direction follows the locale) with the active pill
-// scrolled into view. Every item is a link, `aria-current="page"` marks the active one, and the
-// Orders link stays even though its page answers the normal 404 until the Orders effort ships.
+// scrolled into view. Every item is a link and `aria-current="page"` marks the active one (Orders stays
+// active while one of its order dialogs is open).
 // The server cannot know the viewport (profile pages are SSR), so both sets render until hydration
 // and CSS shows the right one; afterwards only the matching set stays in the DOM (see `chromeSets`).
 import { IconHeart, IconMapPin, IconPackage, IconUser, IconWallet } from "@tabler/icons-vue";
