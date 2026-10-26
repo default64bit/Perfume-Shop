@@ -39,7 +39,7 @@ function comparable(html: string): string {
   let text = html.replace(new RegExp(` rel="${REL}"`, "g"), "");
   for (const [pattern, replacement] of ENTITIES) text = text.replace(pattern, replacement);
   return text
-    .replace(/[\s ]+/g, " ")
+    .replace(/[\s\u00a0]+/g, " ")
     .replace(/>\s+</g, "><")
     .trim();
 }
@@ -59,6 +59,6 @@ export function sanitizeRichText(input: string): SanitizedRichText {
 /** The visible text of a stored body, for the "has something to read" check. */
 export function richTextToPlain(html: string): string {
   return sanitizeHtml(html, { allowedTags: [], allowedAttributes: {} })
-    .replace(/&nbsp;| /g, " ")
+    .replace(/&nbsp;|\u00a0/g, " ")
     .trim();
 }
