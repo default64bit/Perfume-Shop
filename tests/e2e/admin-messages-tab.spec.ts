@@ -16,6 +16,7 @@ test.describe.configure({ mode: "serial", timeout: 90_000 });
 
 let editor: AdminAccount;
 let outsider: AdminAccount;
+let viewer: AdminAccount;
 let pool: pg.Pool;
 let handlerId: string;
 
@@ -63,17 +64,20 @@ const message = async (o: Seed = {}) => {
 test.beforeAll(async () => {
   editor = await createAdminAccount("+989125550421", { permissions: ["manage-shop-content"] });
   outsider = await createAdminAccount("+989125550422", { permissions: ["view-orders"] });
+  viewer = await createAdminAccount("+989125550423", { permissions: ["manage-shop-content", "view-users"] });
   pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   handlerId = (await pool.query("SELECT id FROM users WHERE phone_e164 = $1", [editor.phone])).rows[0].id;
   await pool.query("UPDATE users SET given_name = 'Hana', family_name = 'Admin' WHERE id = $1", [handlerId]);
 });
 test.afterAll(async () => {
+  await pool?.query("DELETE FROM notifications WHERE dedupe_key LIKE 'e2e-msg:%'");
   await pool?.query("DELETE FROM contact_messages WHERE token_id LIKE 'e2e-token-%'");
   await pool?.end();
-  for (const account of [editor, outsider]) await account?.cleanup();
+  for (const account of [editor, outsider, viewer]) await account?.cleanup();
 });
 test.beforeEach(async () => {
   counter = 0;
+  await pool.query("DELETE FROM notifications WHERE dedupe_key LIKE 'e2e-msg:%' OR type = 'contact.message_waiting'");
   await pool.query("DELETE FROM contact_messages");
 });
 
@@ -336,7 +340,7 @@ test.describe("the menu badge and the inbox", () => {
     expect(link).toBe(`/admin/shop-content?tab=messages&message=${id}`);
     await editor.signIn(page);
     await open(page, `/en${link}`);
-    await expect(page.getByRole("tab", { name: "Messages" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator('[data-slot="tab-messages"]')).toHaveAttribute("aria-selected", "true");
     await expect(rows(page).first()).toContainText("Inbox");
   });
 });
@@ -367,6 +371,226 @@ test.describe("load states", () => {
   });
 });
 
+
+const sheet = (page: Page) => page.locator('[data-slot="message-sheet"]');
+const handledAuditCount = async () => Number((await pool.query("SELECT count(*) FROM admin_audit_events WHERE action = 'contact_message.mark_handled'")).rows[0].count);
+/** The inbox item the submit writes, with its real dedupe key. */
+const inboxItem = async (id: string) =>
+  (await pool.query(
+    "INSERT INTO notifications (type, required_permission, source_entity_type, source_entity_id, tokens, dedupe_key) VALUES ('contact.message_waiting', 'manage-shop-content', 'contact_message', $1, ARRAY[]::text[], $2) RETURNING id",
+    [id, `attention:contact-message:${id}`],
+  )).rows[0].id as string;
+
+test.describe("the message Sheet and Mark as handled", () => {
+  test("a click on a row opens the whole message: name, tel link, text as text, time, language, note; Escape closes and returns focus", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const id = await message({ givenName: "Sara", familyName: "Noor", phone: "+989125550931", body: "Line one\nLine two <b>bold?</b>", minute: 1 });
+    await editor.signIn(page);
+    await open(page);
+    await rows(page).first().locator("td").nth(1).click();
+    await expect(page).toHaveURL(new RegExp(`message=${id}`));
+    await expect(sheet(page)).toBeVisible();
+    await expect(sheet(page).locator('[data-slot="message-name"]')).toHaveText("Sara Noor");
+    const phone = sheet(page).locator('[data-slot="message-phone"]');
+    await expect(phone).toHaveText("0912 555 0931");
+    await expect(phone).toHaveAttribute("href", "tel:+989125550931");
+    await expect(phone).toHaveAttribute("dir", "ltr");
+    const body = sheet(page).locator('[data-slot="message-body"]');
+    await expect(body).toHaveText("Line one\nLine two <b>bold?</b>");
+    await expect(body).toHaveCSS("white-space", "pre-wrap");
+    await expect(body.locator("b")).toHaveCount(0);
+    await expect(sheet(page)).toContainText(/1 Sep\w* 2026, 13:3\d/);
+    await expect(sheet(page).locator('[data-slot="message-language"]')).toHaveText("English");
+    await expect(sheet(page).locator('[data-slot="message-retention-note"]')).toHaveText("Personal details are removed 180 days after a message is handled.");
+    await expect(sheet(page).locator('[data-slot="message-handled"]')).toHaveCount(0);
+    await sheet(page).locator('[data-slot="message-copy"]').click();
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Phone number copied." })).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("09125550931");
+    await page.keyboard.press("Escape");
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(page).not.toHaveURL(/message=/);
+    await expect(page.locator(`[data-message-open="${id}"]`)).toBeFocused();
+  });
+
+  test("the Sheet comes from the inline-end side and is full width on a phone", async ({ page }) => {
+    await message();
+    await editor.signIn(page);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page);
+    await rows(page).first().locator("button").first().click();
+    await expect(sheet(page)).toBeVisible();
+    await expect.poll(async () => (await sheet(page).boundingBox())!.x + (await sheet(page).boundingBox())!.width).toBeGreaterThan(1270);
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await rows(page).first().locator("button").first().click();
+    const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth);
+    await expect.poll(async () => (await sheet(page).boundingBox())!.width).toBeGreaterThanOrEqual(viewportWidth - 12);
+  });
+
+  test("Persian: the Sheet is mirrored with Persian digits and the Persian language label", async ({ page }) => {
+    await message({ phone: "+989125550931" });
+    await editor.signIn(page);
+    await open(page, "/admin/shop-content?tab=messages");
+    await rows(page).first().locator("button").first().click();
+    await expect(sheet(page).locator('[data-slot="message-phone"]')).toHaveText("۰۹۱۲ ۵۵۵ ۰۹۳۱");
+    await expect(sheet(page).locator('[data-slot="message-language"]')).toHaveText("انگلیسی");
+  });
+
+  test("Mark as handled asks first; Cancel keeps it new; Confirm moves it to Handled, audits once and updates the badge", async ({ page }) => {
+    const id = await message({ givenName: "Zed", body: "please call" });
+    await message({ givenName: "Other" });
+    const before = await handledAuditCount();
+    await editor.signIn(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    await expect(page.locator('[data-slot="admin-nav-count"]')).toHaveText("2");
+    await panel(page).locator(`[data-message-open="${id}"]`).click();
+    await sheet(page).locator('[data-slot="message-handle"]').click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("Mark this message as handled? It moves to Handled and leaves every admin's inbox. This can't be undone.");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    expect((await pool.query("SELECT status FROM contact_messages WHERE id = $1", [id])).rows[0].status).toBe("new");
+    expect(await handledAuditCount()).toBe(before);
+    await sheet(page).locator('[data-slot="message-handle"]').click();
+    await page.getByRole("alertdialog").locator('[data-slot="message-confirm"]').click();
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Message marked as handled." })).toBeVisible();
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(rows(page)).toHaveCount(1);
+    await expect(panel(page).getByRole("tab", { name: "New (1)" })).toBeVisible();
+    await expect(page.locator('[data-slot="admin-nav-count"]')).toHaveText("1");
+    const row = (await pool.query("SELECT status, handled_by, handled_at FROM contact_messages WHERE id = $1", [id])).rows[0];
+    expect([row.status, row.handled_by, row.handled_at !== null]).toEqual(["handled", handlerId, true]);
+    expect(await handledAuditCount()).toBe(before + 1);
+    await panel(page).getByRole("tab", { name: "Handled" }).click();
+    await expect(rows(page).first()).toContainText("Zed");
+    await expect(rows(page).first()).toContainText("Hana Admin");
+  });
+
+  test("handling resolves the inbox item for everyone without changing any read state", async ({ page }) => {
+    const id = await message();
+    const itemId = await inboxItem(id);
+    await pool.query("INSERT INTO admin_notification_reads (notification_id, admin_user_id) VALUES ($1, $2)", [itemId, handlerId]);
+    const reads = async () => (await pool.query("SELECT admin_user_id FROM admin_notification_reads WHERE notification_id = $1", [itemId])).rows;
+    const readsBefore = await reads();
+    await editor.signIn(page);
+    await open(page, `${PATH}&message=${id}`);
+    await expect(sheet(page)).toBeVisible();
+    expect((await pool.query("SELECT resolved_at FROM notifications WHERE id = $1", [itemId])).rows[0].resolved_at).toBeNull();
+    expect(await reads()).toEqual(readsBefore); // opening it reads nothing
+    await sheet(page).locator('[data-slot="message-handle"]').click();
+    await page.getByRole("alertdialog").locator('[data-slot="message-confirm"]').click();
+    await expect(sheet(page)).toHaveCount(0);
+    expect((await pool.query("SELECT resolved_at FROM notifications WHERE id = $1", [itemId])).rows[0].resolved_at).not.toBeNull();
+    expect(await reads()).toEqual(readsBefore);
+  });
+
+  test("a handled message shows who handled it and when, and has no action", async ({ page }) => {
+    const id = await message({ handledMinute: 30 });
+    await editor.signIn(page);
+    await open(page, `${PATH}&status=handled&message=${id}`);
+    await expect(sheet(page).locator('[data-slot="message-handled"]')).toContainText("Hana Admin");
+    await expect(sheet(page).locator('[data-slot="message-handled"]')).toContainText(/1 Sep\w* 2026, 14:\d\d/);
+    await expect(sheet(page).locator('[data-slot="message-footer"]')).toHaveCount(0);
+  });
+
+  test("a purged message shows only its metadata and when the details were removed, with no action", async ({ page }) => {
+    const id = await message({ purged: true });
+    await editor.signIn(page);
+    await open(page, `${PATH}&message=${id}`);
+    await expect(sheet(page).locator('[data-slot="message-purged"]')).toHaveText(/Personal details removed on 1 Sep\w* 2026/);
+    await expect(sheet(page).locator('[data-slot="message-name"]')).toHaveCount(0);
+    await expect(sheet(page).locator('[data-slot="message-phone"]')).toHaveCount(0);
+    await expect(sheet(page).locator('[data-slot="message-body"]')).toHaveCount(0);
+    await expect(sheet(page).locator('[data-slot="message-language"]')).toBeVisible();
+    await expect(sheet(page).locator('[data-slot="message-footer"]')).toHaveCount(0);
+  });
+
+  test("a deep link to a handled message switches the list to Handled; one to a new message stays on New", async ({ page }) => {
+    const done = await message({ handledMinute: 5, givenName: "Done" });
+    const waiting = await message({ givenName: "Waiting" });
+    await editor.signIn(page);
+    await open(page, `${PATH}&message=${done}`);
+    await expect(panel(page).locator('[data-slot="messages-tab-handled"]')).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(/status=handled/);
+    await expect(sheet(page)).toBeVisible();
+    await expect(rows(page).first()).toContainText("Done");
+    await page.keyboard.press("Escape");
+    await open(page, `${PATH}&message=${waiting}`);
+    await expect(panel(page).locator('[data-slot="messages-tab-new"]')).toHaveAttribute("aria-selected", "true");
+    await expect(sheet(page)).toBeVisible();
+  });
+
+  test("the inbox link for a new message opens it", async ({ page }) => {
+    const id = await message({ givenName: "FromInbox" });
+    await editor.signIn(page);
+    await open(page, `/en${attentionLink("contact.message_waiting", { messageId: id })}`);
+    await expect(sheet(page).locator('[data-slot="message-name"]')).toContainText("FromInbox");
+  });
+
+  test("an unknown message shows its own state; a slow one shows its own skeleton", async ({ page }) => {
+    await editor.signIn(page);
+    await open(page, `${PATH}&message=${crypto.randomUUID()}`);
+    await expect(sheet(page).locator('[data-slot="message-missing"]')).toHaveText("This message no longer exists");
+    const id = await message();
+    await page.route(`**${API}/${id}`, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await route.continue();
+    });
+    await page.goto(`${PATH}&message=${id}`);
+    await expect(sheet(page).locator('[data-slot="message-loading"]')).toBeVisible();
+    await expect(sheet(page).locator('[data-slot="message-name"]')).toBeVisible();
+  });
+
+  test("a failed load shows an error with Retry", async ({ page }) => {
+    const id = await message();
+    await editor.signIn(page);
+    await page.route(`**${API}/${id}`, (route) => route.abort("failed"));
+    await gotoHydrated(page, `${PATH}&message=${id}`);
+    await expect(sheet(page).locator('[data-slot="message-error"]')).toBeVisible();
+    await page.unroute(`**${API}/${id}`);
+    await sheet(page).locator('[data-slot="message-error"]').getByRole("button", { name: "Try again" }).click();
+    await expect(sheet(page).locator('[data-slot="message-name"]')).toBeVisible();
+  });
+
+  test("a signed-in sender links to the user page only for a viewer who may open it", async ({ page }) => {
+    const id = await message({ signedIn: true });
+    await editor.signIn(page);
+    await open(page, `${PATH}&message=${id}`);
+    await expect(sheet(page).locator('[data-slot="message-signed-in"]')).toContainText("Signed-in customer");
+    await expect(sheet(page).locator('[data-slot="message-user-link"]')).toHaveCount(0);
+    await viewer.signIn(page);
+    await open(page, `${PATH}&message=${id}`);
+    const userId = (await pool.query("SELECT user_id FROM contact_messages WHERE id = $1", [id])).rows[0].user_id;
+    await expect(sheet(page).locator('[data-slot="message-user-link"]')).toHaveAttribute("href", `/en/admin/users/${userId}`);
+  });
+
+  test("the API: 401 and 403 with private no-store, 404 for an unknown or malformed id, and a repeat handle audits once", async ({ page, request }) => {
+    const id = await message();
+    for (const [method, path] of [["get", `${API}/${id}`], ["post", `${API}/${id}/handle`]] as const) {
+      const guest = await request.fetch(`${origin()}${path}`, { method, headers: { "sec-fetch-site": "same-origin" } });
+      expect([guest.status(), guest.headers()["cache-control"]]).toEqual([401, "private, no-store"]);
+    }
+    await outsider.signIn(page);
+    await gotoHydrated(page, "/en");
+    const same = { "sec-fetch-site": "same-origin" };
+    expect((await page.request.get(`${origin()}${API}/${id}`)).status()).toBe(403);
+    expect((await page.request.post(`${origin()}${API}/${id}/handle`, { headers: same })).status()).toBe(403);
+    expect((await pool.query("SELECT status FROM contact_messages WHERE id = $1", [id])).rows[0].status).toBe("new");
+    await editor.signIn(page);
+    await gotoHydrated(page, "/en");
+    expect((await page.request.get(`${origin()}${API}/${crypto.randomUUID()}`)).status()).toBe(404);
+    expect((await page.request.get(`${origin()}${API}/not-an-id`)).status()).toBe(404);
+    expect((await page.request.post(`${origin()}${API}/${crypto.randomUUID()}/handle`, { headers: same })).status()).toBe(404);
+    const before = await handledAuditCount();
+    const first = await page.request.post(`${origin()}${API}/${id}/handle`, { headers: same });
+    const second = await page.request.post(`${origin()}${API}/${id}/handle`, { headers: same });
+    expect([first.status(), second.status()]).toEqual([200, 200]);
+    expect(await second.json()).toEqual(await first.json());
+    expect(first.headers()["cache-control"]).toBe("private, no-store");
+    expect(await handledAuditCount()).toBe(before + 1);
+  });
+});
+
 for (const locale of ["fa", "en"] as const) {
   for (const scheme of ["light", "dark"] as const) {
     for (const [size, viewport] of [["1440", { width: 1440, height: 900 }], ["390", { width: 390, height: 844 }]] as const) {
@@ -388,6 +612,10 @@ for (const locale of ["fa", "en"] as const) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
         await open(page, `${prefix}/admin/shop-content?tab=messages&status=handled`);
         await scan("handled");
+        const first = (await pool.query("SELECT id FROM contact_messages WHERE status = 'new' ORDER BY created_at LIMIT 1")).rows[0].id;
+        await open(page, `${prefix}/admin/shop-content?tab=messages&message=${first}`);
+        await expect(sheet(page).locator('[data-slot="message-name"]')).toBeVisible();
+        await scan("sheet");
         await open(page, `${prefix}/admin/shop-content?tab=messages&q=zzzz`);
         await expect(panel(page).locator("[data-slot=messages-table]")).toBeVisible();
         await scan("filtered");

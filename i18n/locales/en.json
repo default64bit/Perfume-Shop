@@ -2178,7 +2178,36 @@
           "description": "Try a different name, phone number or word."
         },
         "loadError": "The messages could not be loaded.",
-        "tableLabel": "Contact messages"
+        "tableLabel": "Contact messages",
+        "sheet": {
+          "title": "Contact message",
+          "description": "What the sender wrote.",
+          "sender": "Sender",
+          "phone": "Phone",
+          "copy": "Copy",
+          "copied": "Phone number copied.",
+          "copyFailed": "Couldn't copy the phone number.",
+          "text": "Message",
+          "account": "Account",
+          "received": "Received",
+          "language": "Language",
+          "handledBy": "Handled by",
+          "handle": "Mark as handled",
+          "purgedOn": "Personal details removed on {date}",
+          "retention": "Personal details are removed 180 days after a message is handled.",
+          "missing": "This message no longer exists",
+          "loadError": "The message could not be loaded."
+        },
+        "confirm": {
+          "title": "Mark as handled?",
+          "description": "Mark this message as handled? It moves to Handled and leaves every admin's inbox. This can't be undone.",
+          "cancel": "Cancel",
+          "action": "Mark as handled"
+        },
+        "toast": {
+          "handled": "Message marked as handled.",
+          "failed": "The message could not be marked as handled. Try again."
+        }
       }
     },
     "orders": {
@@ -3032,6 +3061,7 @@
         "reviewHide": "Review hidden",
         "shopAboutUpdate": "About page updated",
         "shopContactUpdate": "Contact details updated",
+        "contactMessageMarkHandled": "Contact message handled",
         "contactMessagePurge": "Contact messages purged",
         "userCreate": "User created",
         "userUpdate": "User details updated",

@@ -192,3 +192,47 @@ export async function countNewUnpurged(db: Executor): Promise<number> {
     .where(and(eq(contactMessages.status, "new"), isNull(contactMessages.personalPurgedAt)));
   return row?.total ?? 0;
 }
+
+// --- one message: the Sheet and Mark as handled -------------------------------------------------------------------
+
+export interface MessageDetailRow extends Omit<MessageListRow, "excerpt" | "signedIn"> {
+  body: string | null;
+  userId: string | null;
+}
+
+/** One message with its handler's name, or undefined for an unknown id. */
+export async function findMessage(db: Executor, id: string): Promise<MessageDetailRow | undefined> {
+  const t = contactMessages;
+  const [row] = await db
+    .select({
+      id: t.id,
+      status: t.status,
+      givenName: t.givenName,
+      familyName: t.familyName,
+      phoneE164: t.phoneE164,
+      body: t.body,
+      userId: t.userId,
+      locale: t.locale,
+      createdAt: t.createdAt,
+      handledAt: t.handledAt,
+      handlerId: handlers.id,
+      handlerGivenName: handlers.givenName,
+      handlerFamilyName: handlers.familyName,
+      personalPurgedAt: t.personalPurgedAt,
+    })
+    .from(t)
+    .leftJoin(handlers, eq(handlers.id, t.handledBy))
+    .where(eq(t.id, id))
+    .limit(1);
+  return row;
+}
+
+/** Locks one message until the transaction ends, so two admins cannot both handle it. */
+export async function lockMessage(tx: Executor, id: string): Promise<{ id: string; status: ContactMessageStatus } | undefined> {
+  const [row] = await tx.select({ id: contactMessages.id, status: contactMessages.status }).from(contactMessages).where(eq(contactMessages.id, id)).for("update").limit(1);
+  return row;
+}
+
+export async function applyHandled(tx: Executor, id: string, by: { handledBy: string; at: Date }): Promise<void> {
+  await tx.update(contactMessages).set({ status: "handled", handledBy: by.handledBy, handledAt: by.at }).where(eq(contactMessages.id, id));
+}

@@ -42,3 +42,11 @@ export interface AdminContactMessageList {
   /** Every message in each status, whatever the search: the inner tab shows the New count. */
   counts: { new: number; handled: number };
 }
+
+/** One message in full, for the Sheet: the list item plus the whole text and the sender's account (for the user link). */
+export interface AdminContactMessageDetail extends Omit<AdminContactMessageItem, "excerpt"> {
+  /** The whole text, line breaks kept; shown as text, never HTML. Null once the personal details are purged. */
+  body: string | null;
+  /** The sender's account when they were signed in; the client links to it only when the viewer may open it. */
+  userId: string | null;
+}
