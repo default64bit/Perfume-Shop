@@ -39,9 +39,10 @@ const lastChanged = computed(() => (settings.value?.updatedByName ? t("admin.sho
       </div>
       <template v-else>
         <AdminCheckoutClosedAlert v-if="!settings.deliveryConfigured" />
-        <ShopSettingsDeliveryCard :settings="settings" :can-edit="canManageDelivery" :last-changed="lastChanged" />
-        <ShopSettingsGiftWrapCard :settings="settings" :can-edit="canManageGiftWrap" :last-changed="lastChanged" />
-        <ShopSettingsTrackingCard :settings="settings" :can-edit="canManageDelivery" :last-changed="lastChanged" />
+        <p v-if="lastChanged" class="text-muted-foreground text-sm" data-slot="last-changed">{{ lastChanged }}</p>
+        <ShopSettingsDeliveryCard :settings="settings" :can-edit="canManageDelivery" />
+        <ShopSettingsGiftWrapCard :settings="settings" :can-edit="canManageGiftWrap" />
+        <ShopSettingsTrackingCard :settings="settings" :can-edit="canManageDelivery" />
       </template>
     </div>
   </AdminPageHeader>

@@ -30,7 +30,7 @@ Each slice is vertical (schema, API, UI and tests where it has them) and ends gr
 | --- | --- | --- | --- | --- |
 | 1 | #233 | **Order foundations:** migration 1; the central transition function (strict path, `cancellation_pending` guard, no admin cancel, history with actor); the new `DomainError` codes; order, intent, attempt, case, request and refund factories | (unit) | none |
 | 2 | #234 | **Notification foundations:** migration 2; `recordNotificationEvent` / `resolveAttention`; SMS and attention catalogs with fa/en copy; token formatting; new SMS template config | N1–N3 | none |
-| 3 | #235 | **Shop settings page:** API and the three cards, revision, `409 stale_settings`, audit, checkout-closed alert | S1–S6 | 1 |
+| 3 | #235 | **Shop settings page:** API and the three cards, revision, `409 stale_settings`, audit, checkout-closed alert | S1–S9 | 1 |
 | 4 | #236 | **Cart page:** public checkout-settings read, `/cart`, dropdown footer, phone drawer removed | C1–C2 | 3 |
 | 5 | #237 | **Checkout page with the live quote:** quote service and fingerprint, gateway limits, all cards, Recipient, address dialog, discount motion | C3–C4 | 1, 4 |
 | 6 | #238 | **Place a wallet-only order:** creation transaction, replay, open-order and hourly limits, wallet-only settlement with notification rows, cart clearing, paid result card | C5–C10 | 2, 5 |
@@ -78,6 +78,9 @@ Layers as for earlier efforts: unit, component, real-PostgreSQL integration (ski
 | S4 | Shop settings | Concurrent saves | `409 stale_settings`; one audit entry |
 | S5 | Shop settings | Tracking validation | Absolute http/https, ≤ 500, no whitespace; preview correct |
 | S6 | Shop settings | Audit | Old/new values and revision; no entry for a no-op save |
+| S7 | Shop settings | Orders-page checkout alert | Shown while delivery is unconfigured; links to Shop settings only with `view-shop-settings`; gone once delivery is saved |
+| S8 | Shop settings | Status read | `GET …/status` answers `view-orders` or `view-shop-settings` holders with only `deliveryConfigured`; guest 401, others 403 |
+| S9 | Shop settings | Accessibility | Page, alert, validation error and confirm dialog pass axe in `fa` RTL and `en` LTR, both colour schemes, 390 and 1440 px |
 | O1 | Profile orders | Pills and URL | Each state filters; unknown value → All |
 | O2 | Profile orders | Show more | No gaps or duplicates across batches |
 | O3 | Profile orders | Payment labels | Every state and the under-review/refund variants map as specified |

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 
 // The frame of one Shop settings card (admin-shop-settings spec "Page and cards"): title, status badge,
-// the fields, the last editor, and its own Save. A card the admin may not edit has no Save and says so.
+// the fields and its own Save (the last editor is one line on the page, not per card). A card the admin may not edit has no Save and says so.
 // `stale` is the "someone else changed these settings" notice, shown until the next edit.
 defineProps<{
   id: string;
@@ -16,7 +16,6 @@ defineProps<{
   dirty: boolean;
   saving: boolean;
   stale: boolean;
-  lastChanged: string | null;
 }>();
 defineEmits<{ save: [] }>();
 const { t } = useI18n();
@@ -36,8 +35,7 @@ const { t } = useI18n();
         <p v-if="stale" role="alert" class="text-sm font-medium" data-slot="stale-notice">{{ t("admin.shopSettings.stale") }}</p>
         <slot />
       </CardContent>
-      <CardFooter class="mt-4 flex flex-wrap items-center justify-between gap-2">
-        <p class="text-muted-foreground text-xs" data-slot="last-changed">{{ lastChanged ?? "" }}</p>
+      <CardFooter class="mt-4 flex flex-wrap items-center justify-end gap-2">
         <Button v-if="canEdit" type="submit" :disabled="!dirty || saving">{{ saving ? t("admin.shopSettings.saving") : t("admin.shopSettings.save") }}</Button>
         <p v-else class="text-muted-foreground text-sm" data-slot="read-only">{{ t("admin.shopSettings.readOnly") }}</p>
       </CardFooter>

@@ -7,10 +7,10 @@ import { gotoHydrated } from "./support/page";
 import { removeTestAccount, signInThroughApi } from "./support/profile-session";
 import { expect, test } from "./support/test";
 
-// The Shop settings page through the real server (admin-shop-settings spec, matrix S1-S6): the guard
-// matrix of its five endpoints, the three cards end to end (save, gift-wrap confirm, tracking preview,
-// stale save), the checkout-closed alert on Shop settings and Orders, a read-only viewer, and axe in both
-// locales, both colour schemes and two screen sizes. The settings are one shared row, so each test starts
+// The Shop settings page through the real server (admin-shop-settings spec, matrix S1-S9): the guard
+// matrix of its five endpoints (S1, S8), the three cards end to end (clearing S2, revision S3, stale save S4,
+// tracking S5, audit S6), the checkout-closed alert on Shop settings and Orders (S7), a read-only viewer (S1),
+// and axe in both locales, both colour schemes and two screen sizes (S9). The settings are one shared row, so each test starts
 // from a known empty row and the run restores the original afterwards. Colour contrast is left out of the
 // scans like the other admin specs: the admin surface keeps the stock shadcn tokens (breadcrumb, muted text).
 dotenv.config({ quiet: true });
@@ -124,7 +124,7 @@ test.describe("guards (S1)", () => {
     }
   });
 
-  test("the status endpoint answers view-orders and view-shop-settings holders, and only says whether delivery is configured", async ({ page }) => {
+  test("the status endpoint answers view-orders and view-shop-settings holders, and only says whether delivery is configured (S8)", async ({ page }) => {
     for (const account of [ordersOnly, viewer]) {
       await account.signIn(page);
       await gotoHydrated(page, "/en");
@@ -155,7 +155,7 @@ test.describe("guards (S1)", () => {
 });
 
 test.describe("the page", () => {
-  test("shows the closed-checkout alert on Shop settings and Orders, and clears both once delivery is saved (S2, S3)", async ({ page }) => {
+  test("shows the closed-checkout alert on Shop settings and Orders, and clears both once delivery is saved (S7)", async ({ page }) => {
     await full.signIn(page);
     await open(page, "/en/admin/orders");
     await expect(alertOf(page)).toContainText("Checkout is closed until the delivery fee and free-delivery threshold are set");
@@ -171,7 +171,9 @@ test.describe("the page", () => {
     await expect(card(page, "delivery").locator('[data-slot="status-badge"]')).toHaveText("Configured");
     await expect(alertOf(page)).toHaveCount(0);
     await expect(page.locator("#shop-settings-fee")).toHaveValue("50,000");
-    await expect(card(page, "delivery").locator('[data-slot="last-changed"]')).toContainText("Last changed by");
+    await expect(page.locator('[data-slot="last-changed"]')).toHaveCount(1);
+    await expect(page.locator('[data-slot="last-changed"]')).toContainText("Last changed by");
+    await expect(page.locator('[data-slot^="shop-settings-"] [data-slot="last-changed"]')).toHaveCount(0);
 
     await gotoHydrated(page, "/en/admin/orders");
     await expect(page.locator("h1")).toBeVisible();
@@ -182,14 +184,14 @@ test.describe("the page", () => {
     expect(audit.rows[0]?.action).toBe("shop_settings.update_delivery");
   });
 
-  test("an Orders-only admin sees the warning without a link", async ({ page }) => {
+  test("an Orders-only admin sees the warning without a link (S7)", async ({ page }) => {
     await ordersOnly.signIn(page);
     await open(page, "/en/admin/orders");
     await expect(alertOf(page)).toBeVisible();
     await expect(alertOf(page).getByRole("link")).toHaveCount(0);
   });
 
-  test("turns gift wrap on, then off only after the confirm (S4)", async ({ page }) => {
+  test("turns gift wrap on, then off only after the confirm (S2)", async ({ page }) => {
     await full.signIn(page);
     await open(page);
     await page.locator("#shop-settings-gift-wrap-fee").fill("30000");
@@ -207,7 +209,7 @@ test.describe("the page", () => {
     expect((await pool.query("SELECT gift_wrap_fee_toman FROM shop_settings WHERE id = 1")).rows[0]!.gift_wrap_fee_toman).toBeNull();
   });
 
-  test("previews and saves the tracking prefix, rejects a bad one, and clears it freely", async ({ page }) => {
+  test("previews and saves the tracking prefix, rejects a bad one, and clears it freely (S2, S5)", async ({ page }) => {
     await full.signIn(page);
     await open(page);
     await page.locator("#shop-settings-tracking-prefix").fill("ftp://x");
@@ -222,7 +224,7 @@ test.describe("the page", () => {
     await expect(card(page, "tracking").locator('[data-slot="status-badge"]')).toHaveText("Not configured: codes show without a link");
   });
 
-  test("a save after someone else changed the settings shows the notice and the current values, writing nothing (S5)", async ({ page }) => {
+  test("a save after someone else changed the settings shows the notice and the current values, writing nothing (S4)", async ({ page }) => {
     await full.signIn(page);
     await open(page);
     await page.locator("#shop-settings-fee").fill("10000");
@@ -233,6 +235,63 @@ test.describe("the page", () => {
     await expect(page.locator("#shop-settings-fee")).toHaveValue("70,000");
     await expect(page.locator("#shop-settings-threshold")).toHaveValue("3,000,000");
     expect((await pool.query("SELECT delivery_fee_toman::int AS delivery_fee_toman FROM shop_settings WHERE id = 1")).rows[0]!.delivery_fee_toman).toBe(70000);
+  });
+
+  test("a save on one card resets the others: silently when untouched, with the stale notice when holding edits (S4)", async ({ page }) => {
+    await pool.query("UPDATE shop_settings SET gift_wrap_fee_toman = 30000 WHERE id = 1");
+    await full.signIn(page);
+    await open(page);
+    await page.locator("#shop-settings-gift-wrap-fee").fill("45000");
+    await page.locator("#shop-settings-fee").fill("50000");
+    await page.locator("#shop-settings-threshold").fill("2000000");
+    await card(page, "delivery").getByRole("button", { name: "Save" }).click();
+    await expect(card(page, "delivery").locator('[data-slot="status-badge"]')).toHaveText("Configured");
+    await expect(card(page, "gift-wrap").locator('[data-slot="stale-notice"]')).toContainText("Someone else changed these settings");
+    await expect(page.locator("#shop-settings-gift-wrap-fee")).toHaveValue("30,000");
+    await expect(card(page, "tracking").locator('[data-slot="stale-notice"]')).toHaveCount(0);
+  });
+
+  test("unconfigured amount fields show no 0 placeholder (S2)", async ({ page }) => {
+    await full.signIn(page);
+    await open(page);
+    for (const id of ["#shop-settings-fee", "#shop-settings-threshold", "#shop-settings-gift-wrap-fee"]) {
+      await expect(page.locator(id)).toHaveValue("");
+      await expect(page.locator(id)).not.toHaveAttribute("placeholder", /./);
+    }
+  });
+
+  test("the revision rises only when an amount really changes (S3)", async ({ page }) => {
+    const revision = async () => Number((await pool.query("SELECT revision FROM shop_settings WHERE id = 1")).rows[0]!.revision);
+    await full.signIn(page);
+    await open(page);
+    const start = await revision();
+    await page.locator("#shop-settings-fee").fill("50000");
+    await page.locator("#shop-settings-threshold").fill("2000000");
+    await card(page, "delivery").getByRole("button", { name: "Save" }).click();
+    await expect(card(page, "delivery").locator('[data-slot="status-badge"]')).toHaveText("Configured");
+    expect(await revision()).toBe(start + 1);
+    await page.locator("#shop-settings-tracking-prefix").fill("https://tracking.post.ir/q=");
+    await card(page, "tracking").getByRole("button", { name: "Save" }).click();
+    await expect(card(page, "tracking").locator('[data-slot="status-badge"]')).toHaveText("Configured");
+    expect(await revision()).toBe(start + 1);
+  });
+
+  test("each save audits its changed fields, and a save that changes nothing writes no entry (S6)", async ({ page }) => {
+    const entries = async () => (await pool.query("SELECT action FROM admin_audit_events WHERE action LIKE 'shop_settings.%' AND created_at > $1 ORDER BY created_at", [since])).rows.map((row) => row.action);
+    const since = new Date();
+    await full.signIn(page);
+    await open(page);
+    await page.locator("#shop-settings-gift-wrap-fee").fill("30000");
+    await card(page, "gift-wrap").getByRole("button", { name: "Save" }).click();
+    await expect(card(page, "gift-wrap").locator('[data-slot="status-badge"]')).toHaveText("On");
+    expect(await entries()).toEqual(["shop_settings.update_gift_wrap"]);
+    const noop = await page.request.fetch(`${origin()}${BASE}/gift-wrap`, {
+      method: "PUT",
+      headers: { "content-type": "application/json", ...SAME_ORIGIN },
+      data: { giftWrapFeeToman: 30000, expectedUpdatedAt: (await (await page.request.get(`${origin()}${BASE}`)).json()).updatedAt },
+    });
+    expect(noop.status()).toBe(200);
+    expect(await entries()).toEqual(["shop_settings.update_gift_wrap"]);
   });
 
   test("a viewer sees the settings read-only (S1)", async ({ page }) => {
@@ -255,7 +314,7 @@ test.describe("the page", () => {
 for (const locale of ["fa", "en"] as const) {
   for (const scheme of ["light", "dark"] as const) {
     for (const [size, viewport] of [["1440", { width: 1440, height: 900 }], ["390", { width: 390, height: 844 }]] as const) {
-      test(`${locale} · ${scheme} · ${size}px: Shop settings and the Orders alert pass axe (S6)`, async ({ page }) => {
+      test(`${locale} · ${scheme} · ${size}px: Shop settings and the Orders alert pass axe (S9)`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: scheme });
         await page.setViewportSize(viewport);
         await full.signIn(page);

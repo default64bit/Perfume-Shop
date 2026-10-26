@@ -9,7 +9,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import type { AdminShopSettings } from "~~/shared/schemas/admin-shop-settings";
 import { axeViolations } from "./support/axe";
 
-const { toastSuccess, toastError } = vi.hoisted(() => ({ toastSuccess: vi.fn(), toastError: vi.fn() }));
+const { toastSuccess, toastError, flags } = vi.hoisted(() => ({ toastSuccess: vi.fn(), toastError: vi.fn(), flags: { failLoad: false } }));
 vi.mock("vue-sonner", () => ({ toast: { success: toastSuccess, error: toastError } }));
 
 const settingsOf = (over: Partial<AdminShopSettings> = {}): AdminShopSettings => ({
@@ -31,7 +31,13 @@ let permissions: string[] = [];
 let conflictWith: AdminShopSettings | null = null;
 const requests: { method: string; url: string; body?: Record<string, unknown> }[] = [];
 registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: true, user: { givenName: "Sara", familyName: null, isAdmin: true, permissions } }));
-registerEndpoint("/api/v1/admin/shop-settings", { method: "GET", handler: () => store });
+registerEndpoint("/api/v1/admin/shop-settings", {
+  method: "GET",
+  handler: () => {
+    if (flags.failLoad) throw createError({ statusCode: 500 });
+    return store;
+  },
+});
 registerEndpoint("/api/v1/admin/shop-settings/status", { method: "GET", handler: () => ({ deliveryConfigured: store.deliveryConfigured }) });
 const save = (path: string, apply: (body: Record<string, unknown>) => Partial<AdminShopSettings>) =>
   registerEndpoint(`/api/v1/admin/shop-settings/${path}`, {
@@ -74,7 +80,7 @@ async function type(selector: string, value: string) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
   await settle();
 }
-const saveButton = (id: string) => byText(card(id), "button", "Save") as HTMLButtonElement | undefined;
+const saveButton = (id: string) => card(id).querySelector<HTMLButtonElement>('button[type="submit"]') ?? undefined;
 const press = async (button: HTMLElement | undefined) => {
   button!.click();
   await settle();
@@ -86,6 +92,7 @@ beforeEach(() => {
   store = settingsOf();
   permissions = [...ALL_KEYS, "view-orders"];
   conflictWith = null;
+  flags.failLoad = false;
   requests.length = 0;
   toastSuccess.mockReset();
   toastError.mockReset();
@@ -114,12 +121,74 @@ describe("Shop settings page", () => {
     expect((document.querySelector("#shop-settings-fee") as HTMLInputElement).value).toBe("50,000");
     expect((document.querySelector("#shop-settings-threshold") as HTMLInputElement).value).toBe("2,000,000");
     expect(document.querySelector('[data-slot="checkout-closed-alert"]')).toBeNull();
-    expect(card("delivery").querySelector('[data-slot="last-changed"]')?.textContent).toMatch(/^Last changed by Mina Rad, /);
+    const lines = document.querySelectorAll('[data-slot="last-changed"]');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]!.textContent).toMatch(/^Last changed by Mina Rad, /);
+    expect(document.querySelector('[data-slot^="shop-settings-"] [data-slot="last-changed"]')).toBeNull();
   });
 
-  it("shows no last editor when none is known", async () => {
+  it("shows no last editor line when none is known", async () => {
     await mount(ShopSettingsPage);
-    expect(card("delivery").querySelector('[data-slot="last-changed"]')?.textContent).toBe("");
+    expect(document.querySelector('[data-slot="last-changed"]')).toBeNull();
+  });
+
+  it("shows empty amount fields without a 0 placeholder, and a configured 0 fee as 0", async () => {
+    await mount(ShopSettingsPage);
+    for (const id of ["#shop-settings-fee", "#shop-settings-threshold", "#shop-settings-gift-wrap-fee"]) {
+      const input = document.querySelector<HTMLInputElement>(id)!;
+      expect(input.value, id).toBe("");
+      expect(input.getAttribute("placeholder"), id).toBeNull();
+    }
+    expect(document.querySelector<HTMLInputElement>("#shop-settings-tracking-prefix")!.placeholder).toBe("https://tracking.post.ir/q=");
+    mounted.splice(0).forEach((wrapper) => wrapper.unmount());
+    store = configured({ deliveryFeeToman: 0 });
+    useNuxtApp().$queryClient.clear();
+    await mount(ShopSettingsPage);
+    expect((document.querySelector("#shop-settings-fee") as HTMLInputElement).value).toBe("0");
+  });
+
+  it("shows the skeleton while loading and an error with Retry on failure", async () => {
+    flags.failLoad = true;
+    await mount(ShopSettingsPage);
+    expect(document.body.textContent).toContain("The shop settings could not be loaded");
+    const retry = byText(document.body, "button", "Try again");
+    expect(retry).toBeDefined();
+    flags.failLoad = false;
+    await press(retry);
+    expect(card("delivery")).not.toBeNull();
+  });
+
+  it("resets an untouched card silently, and a card with unsaved edits with the stale notice, when another card saves (RTL and LTR)", async () => {
+    for (const route of ["/en/admin/shop-settings", "/admin/shop-settings"]) {
+      mounted.splice(0).forEach((wrapper) => wrapper.unmount());
+      useNuxtApp().$queryClient.clear();
+      store = configured({ giftWrapFeeToman: 30_000 });
+      await mount(ShopSettingsPage, route);
+      await type("#shop-settings-gift-wrap-fee", "45,000");
+      await type("#shop-settings-fee", "60,000");
+      await type("#shop-settings-threshold", "2,500,000");
+      await press(saveButton("delivery"));
+      expect(card("gift-wrap").querySelector('[data-slot="stale-notice"]'), route).not.toBeNull();
+      expect((document.querySelector("#shop-settings-gift-wrap-fee") as HTMLInputElement).value, route).toBe("30,000");
+      expect(card("tracking").querySelector('[data-slot="stale-notice"]'), route).toBeNull();
+      expect(card("delivery").querySelector('[data-slot="stale-notice"]'), route).toBeNull();
+      expect(card("gift-wrap").querySelector('[data-slot="stale-notice"]')!.textContent, route).toContain(route.startsWith("/en") ? "Someone else changed these settings" : "شخص دیگری این تنظیمات را تغییر داده است");
+    }
+  });
+
+  it("keeps the stale notice until the card is edited again, and a conflict on one card flags another card's edits", async () => {
+    store = configured({ giftWrapFeeToman: 30_000 });
+    await mount(ShopSettingsPage);
+    await type("#shop-settings-gift-wrap-fee", "45,000");
+    conflictWith = configured({ giftWrapFeeToman: 30_000, deliveryFeeToman: 70_000, updatedAt: "2026-10-24T10:30:00.000Z" });
+    await type("#shop-settings-tracking-prefix", "https://tracking.post.ir/q=");
+    await press(saveButton("tracking"));
+    expect(card("tracking").querySelector('[data-slot="stale-notice"]')).not.toBeNull();
+    expect(card("gift-wrap").querySelector('[data-slot="stale-notice"]')).not.toBeNull();
+    await settle();
+    expect(card("gift-wrap").querySelector('[data-slot="stale-notice"]')).not.toBeNull();
+    await type("#shop-settings-gift-wrap-fee", "46,000");
+    expect(card("gift-wrap").querySelector('[data-slot="stale-notice"]')).toBeNull();
   });
 
   it("lets a viewer read everything but edit nothing: fields disabled, no Save, a read-only note (S1)", async () => {
@@ -155,7 +224,7 @@ describe("Shop settings page", () => {
       expect(toastSuccess).toHaveBeenCalledWith("Settings saved");
       expect(badge("delivery")).toBe("Configured");
       expect(document.querySelector('[data-slot="checkout-closed-alert"]')).toBeNull();
-      expect(card("delivery").querySelector('[data-slot="last-changed"]')?.textContent).toMatch(/Mina Rad/);
+      expect(document.querySelector('[data-slot="last-changed"]')?.textContent).toMatch(/Mina Rad/);
       expect(saveButton("delivery")!.disabled).toBe(true);
     });
 

@@ -11,7 +11,7 @@ import { errorKey, TRACKING_EXAMPLE_CODE, trackingLink } from "~~/shared/utils/s
 
 // Order tracking: the Iran Post URL prefix. The link of an order is the prefix plus its URL-encoded
 // code; nothing is fetched or checked. Clearing it is allowed freely: codes then show without a link.
-const props = defineProps<{ settings: AdminShopSettings; canEdit: boolean; lastChanged: string | null }>();
+const props = defineProps<{ settings: AdminShopSettings; canEdit: boolean }>();
 const { t, locale } = useI18n();
 const digits = computed(() => (locale.value === "en" ? "en" : "fa"));
 const { tracking, explain } = useShopSettingsMutations();
@@ -20,10 +20,17 @@ const prefix = ref(props.settings.trackingUrlPrefix ?? "");
 const errorCode = ref<string | null>(null);
 const stale = ref(false);
 
+// See the delivery card. The typed prefix is compared as it would be saved (trimmed), so our own save of a
+// padded value does not count as a change made by someone else.
 watch(
-  () => props.settings.updatedAt,
-  () => {
-    prefix.value = props.settings.trackingUrlPrefix ?? "";
+  () => props.settings,
+  (next, previous) => {
+    if (next.updatedAt === previous.updatedAt) return;
+    const typedNow = trackingSaveSchema.shape.trackingUrlPrefix.safeParse(prefix.value);
+    const edited = prefix.value !== (previous.trackingUrlPrefix ?? "");
+    const landed = typedNow.success && typedNow.data === next.trackingUrlPrefix;
+    if (edited && !landed) stale.value = true;
+    prefix.value = next.trackingUrlPrefix ?? "";
     errorCode.value = null;
   },
 );
@@ -69,7 +76,6 @@ async function save() {
     :dirty="dirty"
     :saving="tracking.isPending.value"
     :stale="stale"
-    :last-changed="lastChanged"
     @save="save"
   >
     <div class="grid gap-1.5">

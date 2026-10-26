@@ -12,7 +12,7 @@ import { formatToman } from "~~/shared/utils/mega-menu";
 
 // Delivery: the fee and the free-delivery threshold, saved together. Once configured it can be changed
 // but never cleared, so an empty field is an error, not a way to close the shop.
-const props = defineProps<{ settings: AdminShopSettings; canEdit: boolean; lastChanged: string | null }>();
+const props = defineProps<{ settings: AdminShopSettings; canEdit: boolean }>();
 const { t, locale } = useI18n();
 const digits = computed(() => (locale.value === "en" ? "en" : "fa"));
 const { delivery, explain } = useShopSettingsMutations();
@@ -23,12 +23,18 @@ const threshold = ref(text(props.settings.freeDeliveryThresholdToman));
 const errors = ref<Record<string, string>>({});
 const stale = ref(false);
 
-// A new version (our own save, or the current values after a conflict) replaces what is typed.
+// A new version (our own save, another card's save, or the current values after a conflict) replaces what
+// is typed. A card holding edits that match neither the old nor the new values was reset under the admin,
+// so it says so; an untouched card, or one whose save just landed, resets silently.
 watch(
-  () => props.settings.updatedAt,
-  () => {
-    fee.value = text(props.settings.deliveryFeeToman);
-    threshold.value = text(props.settings.freeDeliveryThresholdToman);
+  () => props.settings,
+  (next, previous) => {
+    if (next.updatedAt === previous.updatedAt) return;
+    const edited = fee.value !== text(previous.deliveryFeeToman) || threshold.value !== text(previous.freeDeliveryThresholdToman);
+    const landed = fee.value === text(next.deliveryFeeToman) && threshold.value === text(next.freeDeliveryThresholdToman);
+    if (edited && !landed) stale.value = true;
+    fee.value = text(next.deliveryFeeToman);
+    threshold.value = text(next.freeDeliveryThresholdToman);
     errors.value = {};
   },
 );
@@ -78,13 +84,12 @@ async function save() {
     :dirty="dirty"
     :saving="delivery.isPending.value"
     :stale="stale"
-    :last-changed="lastChanged"
     @save="save"
   >
     <div class="grid gap-1.5">
       <Label for="shop-settings-fee">{{ t("admin.shopSettings.delivery.fee") }}</Label>
       <InputGroup>
-        <AdminPriceInput id="shop-settings-fee" v-model="fee" placeholder="0" :disabled="!canEdit" :aria-invalid="Boolean(message('fee'))" :aria-describedby="`shop-settings-fee-help${message('fee') ? ' shop-settings-fee-error' : ''}`" />
+        <AdminPriceInput id="shop-settings-fee" v-model="fee" :disabled="!canEdit" :aria-invalid="Boolean(message('fee'))" :aria-describedby="`shop-settings-fee-help${message('fee') ? ' shop-settings-fee-error' : ''}`" />
         <InputGroupAddon align="inline-end">{{ t("profile.wallet.unit") }}</InputGroupAddon>
       </InputGroup>
       <p id="shop-settings-fee-help" class="text-muted-foreground text-sm">{{ t("admin.shopSettings.delivery.feeHelp") }}</p>
@@ -93,7 +98,7 @@ async function save() {
     <div class="grid gap-1.5">
       <Label for="shop-settings-threshold">{{ t("admin.shopSettings.delivery.threshold") }}</Label>
       <InputGroup>
-        <AdminPriceInput id="shop-settings-threshold" v-model="threshold" placeholder="0" :disabled="!canEdit" :aria-invalid="Boolean(message('threshold'))" :aria-describedby="`shop-settings-threshold-help${message('threshold') ? ' shop-settings-threshold-error' : ''}`" />
+        <AdminPriceInput id="shop-settings-threshold" v-model="threshold" :disabled="!canEdit" :aria-invalid="Boolean(message('threshold'))" :aria-describedby="`shop-settings-threshold-help${message('threshold') ? ' shop-settings-threshold-error' : ''}`" />
         <InputGroupAddon align="inline-end">{{ t("profile.wallet.unit") }}</InputGroupAddon>
       </InputGroup>
       <p id="shop-settings-threshold-help" class="text-muted-foreground text-sm">{{ t("admin.shopSettings.delivery.thresholdHelp") }}</p>

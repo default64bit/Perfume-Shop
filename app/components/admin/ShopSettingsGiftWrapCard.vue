@@ -13,7 +13,7 @@ import { formatToman } from "~~/shared/utils/mega-menu";
 
 // Gift wrap: a fee turns it on, and clearing the fee turns it off, after a confirm. Gift wrap never
 // blocks checkout, so "Off" is a normal state, not a warning.
-const props = defineProps<{ settings: AdminShopSettings; canEdit: boolean; lastChanged: string | null }>();
+const props = defineProps<{ settings: AdminShopSettings; canEdit: boolean }>();
 const { t, locale } = useI18n();
 const digits = computed(() => (locale.value === "en" ? "en" : "fa"));
 const { giftWrap, explain } = useShopSettingsMutations();
@@ -24,10 +24,13 @@ const errorCode = ref<string | null>(null);
 const stale = ref(false);
 const confirmingOff = ref(false);
 
+// See the delivery card: only a card holding edits that were not just saved shows the stale notice.
 watch(
-  () => props.settings.updatedAt,
-  () => {
-    fee.value = text(props.settings.giftWrapFeeToman);
+  () => props.settings,
+  (next, previous) => {
+    if (next.updatedAt === previous.updatedAt) return;
+    if (fee.value !== text(previous.giftWrapFeeToman) && fee.value !== text(next.giftWrapFeeToman)) stale.value = true;
+    fee.value = text(next.giftWrapFeeToman);
     errorCode.value = null;
   },
 );
@@ -80,13 +83,12 @@ function confirmOff() {
     :dirty="dirty"
     :saving="giftWrap.isPending.value"
     :stale="stale"
-    :last-changed="lastChanged"
     @save="save"
   >
     <div class="grid gap-1.5">
       <Label for="shop-settings-gift-wrap-fee">{{ t("admin.shopSettings.giftWrap.fee") }}</Label>
       <InputGroup>
-        <AdminPriceInput id="shop-settings-gift-wrap-fee" v-model="fee" placeholder="0" :disabled="!canEdit" :aria-invalid="Boolean(error)" :aria-describedby="`shop-settings-gift-wrap-help${error ? ' shop-settings-gift-wrap-error' : ''}`" />
+        <AdminPriceInput id="shop-settings-gift-wrap-fee" v-model="fee" :disabled="!canEdit" :aria-invalid="Boolean(error)" :aria-describedby="`shop-settings-gift-wrap-help${error ? ' shop-settings-gift-wrap-error' : ''}`" />
         <InputGroupAddon align="inline-end">{{ t("profile.wallet.unit") }}</InputGroupAddon>
       </InputGroup>
       <p id="shop-settings-gift-wrap-help" class="text-muted-foreground text-sm">{{ t("admin.shopSettings.giftWrap.feeHelp") }}</p>
