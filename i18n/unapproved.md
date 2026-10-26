@@ -130,23 +130,13 @@ key from this list when it is approved.
 
 - everything the bot says in `shared/constants/telegram-copy.ts` (greeting, share button, replies, help, system messages, command descriptions, the Open in admin button) and the short attention-type titles in `shared/constants/notification-catalog.ts`, in `fa` and `en`. The spec's sentences are used as written ("You'll get admin notifications here. Choose what you get in Notification settings.", "This number can't receive admin notifications here.", "Please share your own contact with the button.", "Notifications stopped. Send /start to connect again.", "Connected", "Not connected", "Too many attempts. Try again later.", "This chat was disconnected because notifications were connected to another Telegram account.", "Admin notifications stopped for this chat.", "Open in admin"); the rest, and all the Persian, are drafted by the implementer.
 
-## Audit log feed (admin-audit-log slice 1)
+## Audit log page (admin-audit-log)
 
-- every key under `admin.auditLog` in `fa` (the 61 action labels `actions.*`, `groups.*`, `outcome.*`,
-  `actor.system`, `changes.count`, `reason`, `feedLabel`, `empty`, `loadError`, `retry`)
+Every Persian string under `admin.auditLog.*` is an agent draft awaiting owner approval:
 
-## Audit log paging and Details panel (admin-audit-log slices 2-3)
-
-- in `fa`: `admin.auditLog.navLabel`, `previous`, `next`, every key under `details` and `fields`
-
-## Audit log event sentences (admin-audit-log slice 4)
-
-- in `fa`: every key under `admin.auditLog.sentences` and `admin.auditLog.targets`
-
-## Audit log filters (admin-audit-log slice 5)
-
-- in `fa`: every key under `admin.auditLog.filters`
-
-## Audit log Open links and entity chip (admin-audit-log slice 6)
-
-- in `fa`: `admin.auditLog.details.open.*` and `admin.auditLog.filters.chip.*`
+- `actions.*` (the 61 action labels), `groups.*`, `outcome.*`, `actor.system`, `changes.count`, `reason`, `feedLabel`,
+  `empty`, `loadError`, `retry`, `navLabel`, `previous`, `next`
+- `details.*` (toggle, loading, error, retry, none, showAll, key, group, entity, requestId, noRequestId, from/value/added/removed,
+  yes/no/empty, and `details.open.*`) and `fields.*`
+- `sentences.*` (the 15 event sentences and their variants) and `targets.*`
+- `filters.*` (search, group, actor, days, clear, noMatch, and `filters.chip.*`)

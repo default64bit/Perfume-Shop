@@ -14,6 +14,8 @@ test.describe.configure({ mode: "serial", timeout: 90_000 });
 
 let holder: AdminAccount;
 let outsider: AdminAccount;
+let linker: AdminAccount;
+let holderId: string;
 let pool: pg.Pool;
 const origin = () => new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").origin;
 const URL_PATH = "/api/v1/admin/audit-log";
@@ -22,7 +24,24 @@ const UNKNOWN = "e2e.unknown_key";
 test.beforeAll(async () => {
   holder = await createAdminAccount("+989125550411", { permissions: ["view-audit-log"] });
   outsider = await createAdminAccount("+989125550412", { permissions: ["view-orders"] });
+  linker = await createAdminAccount("+989125550413", { permissions: ["view-audit-log", "view-users"] });
   pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  holderId = (await pool.query("SELECT id FROM users WHERE phone_e164 = '+989125550411'")).rows[0].id;
+  // Events for the Open link (the holder's own, existing account) and for a record that no longer exists, and a 14-entry price change.
+  const GHOST_USER = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61";
+  await pool.query(
+    "INSERT INTO admin_audit_events (actor_user_id, action, entity_type, entity_id, outcome, change_summary, created_at) SELECT NULL, 'user.promote', 'user', $1, 'success', '{}', '2099-10-24T20:36:00Z' WHERE NOT EXISTS (SELECT 1 FROM admin_audit_events WHERE action = 'user.promote' AND entity_id = $1)",
+    [holderId],
+  );
+  await pool.query(
+    "INSERT INTO admin_audit_events (actor_user_id, action, entity_type, entity_id, outcome, change_summary, created_at) SELECT NULL, 'user.disable', 'user', $1, 'success', '{}', '2099-10-24T20:35:00Z' WHERE NOT EXISTS (SELECT 1 FROM admin_audit_events WHERE action = 'user.disable' AND entity_id = $1)",
+    [GHOST_USER],
+  );
+  const prices = Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`perfume-${i}`, { from: 1000 + i, to: 2000 + i }]));
+  await pool.query(
+    "INSERT INTO admin_audit_events (actor_user_id, action, entity_type, entity_id, outcome, change_summary, created_at) SELECT NULL, 'bottle-size.prices', 'bottle_size', NULL, 'success', $1, '2099-10-24T20:55:00Z' WHERE NOT EXISTS (SELECT 1 FROM admin_audit_events WHERE action = 'bottle-size.prices' AND created_at = '2099-10-24T20:55:00Z')",
+    [JSON.stringify({ prices })],
+  );
   // Two instants that share a UTC date but fall on adjacent Tehran days, far in the future so they head the feed.
   const seeded = Number((await pool.query("SELECT count(*)::int AS n FROM admin_audit_events WHERE action = 'e2e.page'")).rows[0].n) > 0;
   // A failed event, as the unreadable-destination reveal records it (the page must render the outcome whichever way it arrived).
@@ -40,7 +59,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => {
   await pool?.end();
-  for (const account of [holder, outsider]) await account?.cleanup();
+  for (const account of [holder, outsider, linker]) await account?.cleanup();
 });
 
 test("the list read answers 401 to a guest, 403 without the key, 200 to a holder, always private no-store", async ({ page, request }) => {
@@ -123,7 +142,7 @@ test("clicking a card opens its Details panel with one detail request, text insi
   await holder.signIn(page);
   await gotoHydrated(page, "/en/admin/audit-log");
   const requests: string[] = [];
-  page.on("request", (req) => req.url().includes(`${URL_PATH}/`) && requests.push(req.url()));
+  page.on("request", (req) => req.url().includes(`${URL_PATH}/`) && !req.url().endsWith("/actors") && requests.push(req.url()));
   const card = page.locator('[data-slot="audit-event"]').filter({ hasText: "e2e.page" }).first();
   await expect(card).toBeVisible();
   const toggle = card.locator('[data-slot="details-toggle"]');
@@ -208,8 +227,7 @@ test("lists events under Tehran day headings, newest first, with the outcome bad
   await expect(page.locator('[data-slot="audit-event"]').first()).toBeVisible();
   const headings = await page.locator('[data-slot="audit-day"] h3').allTextContents();
   expect(headings.slice(0, 2)).toEqual(["25 Oct 2099", "24 Oct 2099"]);
-  const first = page.locator('[data-slot="audit-day"]').first().locator('[data-slot="audit-event"]').first();
-  await expect(first).toContainText("Telegram alerts stopped");
+  const first = page.locator('[data-slot="audit-day"]').first().locator('[data-slot="audit-event"]').filter({ hasText: "Telegram alerts stopped" }).first();
   await expect(first).toContainText("System");
   await expect(first.locator('[data-slot="time"]')).toHaveText("00:10");
   const unknown = page.locator('[data-slot="audit-event"]', { has: page.locator('[data-slot="raw-action"]', { hasText: UNKNOWN }) }).first();
@@ -227,4 +245,180 @@ for (const locale of ["fa", "en"] as const) {
     const results = await new AxeBuilder({ page }).disableRules(["color-contrast"]).analyze();
     expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
   });
+}
+
+// --- the verification pass (admin-audit-log "Verification and acceptance") ------------------------------------------------
+
+const GHOST_USER = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a61";
+const cardOf = (page: import("@playwright/test").Page, text: string) => page.locator('[data-slot="audit-event"]').filter({ hasText: text }).first();
+const noHorizontalScroll = (page: import("@playwright/test").Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+const axeClean = async (page: import("@playwright/test").Page, name: string) => {
+  const results = await new AxeBuilder({ page }).disableRules(["color-contrast"]).analyze();
+  expect(results.violations.map((v) => `${name} — ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+};
+
+test("opens and closes a card by keyboard and by click, and Show all reveals the 14 price changes in place", async ({ page }) => {
+  await holder.signIn(page);
+  await gotoHydrated(page, "/en/admin/audit-log");
+  const card = cardOf(page, "Bottle size prices changed");
+  const toggle = card.locator('[data-slot="details-toggle"]');
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(card.locator('[data-slot="details-rows"] li')).toHaveCount(5);
+  await card.locator('[data-slot="show-all"]').click();
+  await expect(card.locator('[data-slot="details-rows"] li')).toHaveCount(14);
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await toggle.focus();
+  await page.keyboard.press("Space");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(card.locator('[data-slot="details-panel"]')).toHaveAttribute("inert", "");
+  await toggle.click();
+  await expect(card.locator('[data-slot="details-rows"] li')).toHaveCount(5);
+});
+
+test("honours reduced motion: the panel has no transition", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await holder.signIn(page);
+  await gotoHydrated(page, "/en/admin/audit-log");
+  expect(await cardOf(page, "Bottle size prices changed").locator('[data-slot="details-panel"]').evaluate((el) => getComputedStyle(el).transitionProperty)).toBe("none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await gotoHydrated(page, "/en/admin/audit-log");
+  expect(await cardOf(page, "Bottle size prices changed").locator('[data-slot="details-panel"]').evaluate((el) => getComputedStyle(el).transitionDuration)).toBe("0.3s");
+});
+
+test("the Open link needs the page's permission and an existing record", async ({ page }) => {
+  await holder.signIn(page);
+  await gotoHydrated(page, "/en/admin/audit-log");
+  const promoted = cardOf(page, "promoted");
+  await promoted.locator('[data-slot="details-toggle"]').click();
+  await expect(promoted.locator('[data-slot="detail-key"]')).toHaveText("user.promote");
+  await expect(promoted.locator('[data-slot="open-link"]')).toHaveCount(0);
+
+  await linker.signIn(page);
+  await gotoHydrated(page, "/en/admin/audit-log");
+  const withLink = page.locator('[data-slot="audit-event"]').filter({ hasText: "promoted" }).first();
+  await withLink.locator('[data-slot="details-toggle"]').click();
+  await expect(withLink.locator('[data-slot="open-link"]')).toHaveAttribute("href", `/en/admin/users/${holderId}`);
+  const gone = page.locator('[data-slot="audit-event"]').filter({ hasText: "disabled the account of a user" }).first();
+  await gone.locator('[data-slot="details-toggle"]').click();
+  await expect(gone.locator('[data-slot="detail-key"]')).toHaveText("user.disable");
+  await expect(gone.locator('[data-slot="open-link"]')).toHaveCount(0);
+});
+
+test("every filter and the chip round-trip through the URL and survive a reload", async ({ page }) => {
+  await holder.signIn(page);
+  const url = `/en/admin/audit-log?q=req-x&group=sales&actor=system&from=2099-10-24&to=2099-10-25&entityType=order&entityId=${GHOST_USER}`;
+  await gotoHydrated(page, url);
+  const expectFilters = async () => {
+    const search = new URL(page.url()).searchParams;
+    expect(Object.fromEntries(search)).toEqual({ q: "req-x", group: "sales", actor: "system", from: "2099-10-24", to: "2099-10-25", entityType: "order", entityId: GHOST_USER });
+    await expect(page.getByRole("searchbox")).toHaveValue("req-x");
+    await expect(page.locator('[data-slot="audit-chip"]')).toBeVisible();
+    await expect(page.locator('[data-slot="audit-clear"]')).toBeVisible();
+  };
+  await expectFilters();
+  await page.reload();
+  await expect(page.locator('[data-slot="audit-chip"]')).toBeVisible();
+  await expectFilters();
+  await page.locator('[data-slot="audit-clear"]').click();
+  await expect(page).toHaveURL(/\/admin\/audit-log$/);
+});
+
+test("the page's reads leave the audit table unchanged, and all three endpoints are private no-store", async ({ page }) => {
+  const count = async () => Number((await pool.query("SELECT count(*)::int AS n FROM admin_audit_events")).rows[0].n);
+  const before = await count();
+  await holder.signIn(page);
+  await gotoHydrated(page, "/en/admin/audit-log");
+  await expect(page.locator('[data-slot="audit-event"]').first()).toBeVisible();
+  await gotoHydrated(page, "/en/admin/audit-log?group=catalog");
+  await expect(page.locator('[data-slot="audit-event"]').first()).toBeVisible();
+  await gotoHydrated(page, "/en/admin/audit-log");
+  await page.locator('[data-slot="audit-next"]').click();
+  await expect(page).toHaveURL(/cursor=/);
+  await gotoHydrated(page, "/en/admin/audit-log");
+  for (const text of ["Bottle size prices changed", "promoted", "Telegram alerts stopped"]) await cardOf(page, text).locator('[data-slot="details-toggle"]').click();
+  await expect(page.locator('[data-slot="detail-key"]')).toHaveCount(3);
+  const id = (await pool.query("SELECT id FROM admin_audit_events WHERE action = 'e2e.page' LIMIT 1")).rows[0].id as string;
+  for (const path of ["", "/actors", `/${id}`]) {
+    const response = await page.request.get(`${origin()}${URL_PATH}${path}`);
+    expect([response.status(), response.headers()["cache-control"]], path).toEqual([200, "private, no-store"]);
+  }
+  expect(await count()).toBe(before);
+});
+
+test("the loading, empty, filtered-empty, error and detail-failure states", async ({ page }) => {
+  await holder.signIn(page);
+  // Loading: the list read is held back.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(`**${URL_PATH}`, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const navigation = gotoHydrated(page, "/en/admin/audit-log");
+  await expect(page.locator('[data-slot="audit-skeleton"] > li')).toHaveCount(5);
+  release();
+  await navigation;
+  await expect(page.locator('[data-slot="audit-event"]').first()).toBeVisible();
+  await page.unroute(`**${URL_PATH}`);
+  // Empty: no events at all.
+  await page.route(`**${URL_PATH}`, (route) => route.fulfill({ json: { items: [], targets: { user: {}, role: {}, order: {}, perfume: {} }, nextCursor: null, previousCursor: null } }));
+  await gotoHydrated(page, "/en/admin/audit-log");
+  await expect(page.locator('[data-slot="audit-empty"]')).toContainText("No audit events yet.");
+  await expect(page.locator('[data-slot="audit-clear"]')).toHaveCount(0);
+  // Filtered-empty.
+  await gotoHydrated(page, "/en/admin/audit-log?q=nothing");
+  await expect(page.locator('[data-slot="audit-empty"]')).toContainText("No events match these filters.");
+  await page.unroute(`**${URL_PATH}`);
+  // Error with Retry.
+  let failing = true;
+  await page.route(`**${URL_PATH}`, (route) => (failing ? route.fulfill({ status: 500, json: { statusCode: 500, data: { code: "internal-error" } } }) : route.continue()));
+  await gotoHydrated(page, "/en/admin/audit-log");
+  await expect(page.getByRole("alert")).toContainText("The audit log could not be loaded.");
+  failing = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator('[data-slot="audit-event"]').first()).toBeVisible();
+  await page.unroute(`**${URL_PATH}`);
+  // A detail request failure stays in the panel.
+  await page.route(`**${URL_PATH}/*`, (route) => route.fulfill({ status: 500, json: { statusCode: 500, data: { code: "internal-error" } } }));
+  const card = cardOf(page, "Telegram alerts stopped");
+  await card.locator('[data-slot="details-toggle"]').click();
+  await expect(card.locator('[data-slot="details-error"]')).toContainText("The details could not be loaded.");
+  await expect(page.locator('[data-slot="audit-event"]').first()).toBeVisible();
+});
+
+for (const locale of ["fa", "en"] as const) {
+  for (const scheme of ["light", "dark"] as const) {
+    for (const [size, viewport] of [["1440", { width: 1440, height: 900 }], ["390", { width: 390, height: 844 }]] as const) {
+      test(`${locale} · ${scheme} · ${size}px: the feed, an open panel and every state pass axe with no horizontal scroll`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.setViewportSize(viewport);
+        await holder.signIn(page);
+        const prefix = locale === "en" ? "/en" : "";
+        const open = async (query = "") => {
+          await gotoHydrated(page, `${prefix}/admin/audit-log${query}`);
+          await expect(page.locator("html")).toHaveAttribute("dir", locale === "fa" ? "rtl" : "ltr");
+        };
+        await open();
+        await expect(page.locator('[data-slot="audit-event"]').first()).toBeVisible();
+        await axeClean(page, "feed");
+        expect(await noHorizontalScroll(page)).toBe(true);
+        const prices = page.locator('[data-slot="audit-event"]').filter({ has: page.locator('[data-slot="details-toggle"]') }).first();
+        await prices.locator('[data-slot="details-toggle"]').click();
+        await expect(prices.locator('[data-slot="details-content"]')).toBeVisible();
+        await axeClean(page, "open panel");
+        expect(await noHorizontalScroll(page)).toBe(true);
+        await open(`?entityType=order&entityId=${GHOST_USER}&group=sales`);
+        await expect(page.locator('[data-slot="audit-empty"]')).toBeVisible();
+        await axeClean(page, "filtered empty with chip");
+        expect(await noHorizontalScroll(page)).toBe(true);
+        await page.route(`**${URL_PATH}`, (route) => route.fulfill({ status: 500, json: { statusCode: 500, data: { code: "internal-error" } } }));
+        await open();
+        await expect(page.getByRole("alert")).toBeVisible();
+        await axeClean(page, "error");
+        await page.unroute(`**${URL_PATH}`);
+      });
+    }
+  }
 }
