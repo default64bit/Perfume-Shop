@@ -329,3 +329,7 @@ _Avoid_: event type, permission
 **Action group**:
 The admin-panel menu group (Catalog, Sales, Merchandising, People, System) an action key is filed under on the Audit log page. An action key the page does not know is shown raw under "Other".
 _Avoid_: category
+
+**Event sentence**:
+The one-line reading of an audit event on the Audit log page ("Sara Ahmadi changed the delivery fee from 50,000 to 60,000 Toman"). Only some actions have one; the rest show their label and a change count.
+_Avoid_: description, message

@@ -3,7 +3,8 @@ import { flushPromises } from "@vue/test-utils";
 import { mockNuxtImport, mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import { createError, getQuery } from "h3";
 import App from "~/app.vue";
-import type { OrderDetail, OrderListItem, OrderListResponse } from "~~/shared/schemas/profile-orders";
+import { ORDER_STATES } from "~~/shared/constants/database-enums";
+import type { OrderCountsResponse, OrderDetail, OrderListItem, OrderListResponse } from "~~/shared/schemas/profile-orders";
 import { axeViolations } from "./support/axe";
 
 const { navigateToMock } = vi.hoisted(() => ({ navigateToMock: vi.fn() }));
@@ -40,6 +41,10 @@ registerEndpoint("/api/v1/me/orders", (event) => {
   const start = query.cursor ? Number(Buffer.from(query.cursor, "base64url").toString()) : 0;
   const page = matching.slice(start, start + 10);
   return { items: page, nextCursor: start + 10 < matching.length ? Buffer.from(String(start + 10)).toString("base64url") : null } satisfies OrderListResponse;
+});
+registerEndpoint("/api/v1/me/orders/counts", () => {
+  const byState = Object.fromEntries(ORDER_STATES.map((state) => [state, all.filter((order) => order.state === state).length]));
+  return { total: all.length, byState } as OrderCountsResponse;
 });
 registerEndpoint(`/api/v1/me/orders/${ID}`, () => {
   detailReads += 1;
@@ -119,6 +124,9 @@ async function open(path = "/profile/orders", locale: "fa" | "en" = "en", deskto
 const $ = (selector: string) => document.body.querySelector<HTMLElement>(selector);
 const $$ = (selector: string) => [...document.body.querySelectorAll<HTMLElement>(selector)];
 const text = (selector: string) => $(selector)?.textContent?.replace(/\s+/g, " ").trim();
+/** A filter pill's label without its count chip. */
+const pillLabel = (pill: HTMLElement) => [...pill.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join("").trim();
+const chipOf = (pill: HTMLElement) => pill.querySelector("[data-slot='count-chip']")?.textContent?.trim() ?? null;
 const dialog = () => $("[data-slot='responsive-dialog']");
 const i18n = () => useNuxtApp().$i18n;
 const path = () => useRouter().currentRoute.value.fullPath;
@@ -162,6 +170,8 @@ describe("the orders list", () => {
     expect(first!.querySelector("[data-slot='order-pay-by']")!.textContent).toMatch(/^Pay by \d\d:\d\d$/);
     expect(first!.querySelector("[data-slot='order-tile']")!.textContent).toContain("Perfume 1");
     expect(first!.querySelector("[data-slot='order-tile']")!.textContent).toContain("50 ml · 2");
+    // The line's subtotal carries the Toman unit like the total does.
+    expect(first!.querySelector("[data-slot='order-tile']")!.textContent).toContain("100,000 Toman");
     expect($$("[data-slot='order-card']")[1]!.querySelector("[data-slot='order-pay-by']")).toBeNull();
     // The whole card is one link to the dialog and there are no actions on it.
     expect(first!.querySelectorAll("a")).toHaveLength(1);
@@ -180,24 +190,55 @@ describe("the orders list", () => {
   it("has the All pill and the eight states as links, All with no parameter, the active one marked (O1)", async () => {
     await open("/profile/orders?state=paid");
     const pills = $$("[data-slot='order-filter'] a");
-    expect(pills.map((pill) => pill.textContent!.trim())).toEqual(["All", "Pending payment", "Paid", "Processing", "Shipped", "Delivered", "Expired", "Cancelled", "Refunded"]);
+    expect(pills.map(pillLabel)).toEqual(["All", "Pending payment", "Paid", "Processing", "Shipped", "Delivered", "Expired", "Cancelled", "Refunded"]);
     expect(pills[0]!.getAttribute("href")).toBe("/en/profile/orders");
     expect(pills[2]!.getAttribute("href")).toBe("/en/profile/orders?state=paid");
-    expect(pills.filter((pill) => pill.getAttribute("aria-current")).map((pill) => pill.textContent!.trim())).toEqual(["Paid"]);
+    expect(pills.filter((pill) => pill.getAttribute("aria-current")).map(pillLabel)).toEqual(["Paid"]);
     expect(listCalls[0]).toEqual({ state: "paid" });
+  });
+
+  it("shows a count chip on All and on each state that has orders, none at zero, and the total on the nav's Orders item", async () => {
+    all = [card(1, { state: "paid" }), card(2, { state: "paid" }), card(3, { state: "shipped" })];
+    await open();
+    const pills = $$("[data-slot='order-filter'] a");
+    expect(pills.map((pill) => [pillLabel(pill), chipOf(pill)])).toEqual([
+      ["All", "3"],
+      ["Pending payment", null],
+      ["Paid", "2"],
+      ["Processing", null],
+      ["Shipped", "1"],
+      ["Delivered", null],
+      ["Expired", null],
+      ["Cancelled", null],
+      ["Refunded", null],
+    ]);
+    expect(chipOf($("[data-slot='profile-nav'] a[data-section='orders']")!)).toBe("3");
+    expect(chipOf($("[data-slot='profile-nav'] a[data-section='wallet']")!)).toBeNull();
+  });
+
+  it("shows no chip on the nav or the pills when the shopper has no orders", async () => {
+    all = [];
+    await open();
+    expect($$("[data-slot='count-chip']")).toHaveLength(0);
+  });
+
+  it("writes the counts in Persian digits in fa", async () => {
+    all = [card(1, { state: "paid" }), card(2, { state: "paid" })];
+    await open("/profile/orders", "fa");
+    expect($$("[data-slot='order-filter'] [data-slot='count-chip']").map((chip) => chip.textContent!.trim())).toEqual(["۲", "۲"]);
   });
 
   it("reads an unknown state as All", async () => {
     await open("/profile/orders?state=nonsense");
     expect(listCalls[0]).toEqual({});
-    expect($$("[data-slot='order-filter'] a[aria-current]").map((pill) => pill.textContent!.trim())).toEqual(["All"]);
+    expect($$("[data-slot='order-filter'] a[aria-current]").map(pillLabel)).toEqual(["All"]);
   });
 
   it("filters: choosing a pill asks for that state only", async () => {
     all = [card(1, { state: "paid" }), card(2, { state: "shipped" })];
     await open();
     expect($$("[data-slot='order-card']")).toHaveLength(2);
-    const shipped = $$("[data-slot='order-filter'] a").find((pill) => pill.textContent!.trim() === "Shipped")!;
+    const shipped = $$("[data-slot='order-filter'] a").find((pill) => pillLabel(pill) === "Shipped")!;
     expect(shipped.getAttribute("href")).toBe("/en/profile/orders?state=shipped");
     await useRouter().push(shipped.getAttribute("href")!);
     await settle(150);

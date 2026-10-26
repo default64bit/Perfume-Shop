@@ -1,6 +1,6 @@
 import { defineEventHandler, getQuery, getRouterParams, setResponseHeader, type H3Event } from "h3";
 import { z } from "zod";
-import { profileOrdersQuerySchema, type OrderDetail, type OrderListResponse } from "../../shared/schemas/profile-orders";
+import { profileOrdersQuerySchema, type OrderCountsResponse, type OrderDetail, type OrderListResponse } from "../../shared/schemas/profile-orders";
 import type { OrderState } from "../../shared/constants/database-enums";
 import { DomainError, validationFailed } from "../utils/domain-errors";
 import { authorizeUser } from "./authorization";
@@ -11,6 +11,7 @@ export interface ProfileOrdersHandlerDeps {
   orders: {
     list: (userId: string, input: { state?: OrderState; cursor?: string }) => Promise<OrderListResponse>;
     get: (userId: string, orderId: string) => Promise<OrderDetail>;
+    counts: (userId: string) => Promise<OrderCountsResponse>;
   };
 }
 
@@ -33,6 +34,10 @@ export function createProfileOrdersHandlers({ resolveSession, orders }: ProfileO
       const query = profileOrdersQuerySchema.safeParse(getQuery(event));
       if (!query.success) throw validationFailed(Object.fromEntries(query.error.issues.map((issue) => [String(issue.path[0] ?? "query"), ["invalid"]])));
       return orders.list(userId, { ...(query.data.state ? { state: query.data.state } : {}), ...(query.data.cursor ? { cursor: query.data.cursor } : {}) });
+    }),
+    counts: defineEventHandler(async (event): Promise<OrderCountsResponse> => {
+      const { userId } = await user(event);
+      return orders.counts(userId);
     }),
     get: defineEventHandler(async (event): Promise<OrderDetail> => {
       const { userId } = await user(event);

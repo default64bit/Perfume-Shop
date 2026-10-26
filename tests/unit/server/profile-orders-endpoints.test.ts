@@ -5,28 +5,32 @@ import apiErrorHandler from "../../../server/error-handler";
 import { createProfileOrdersHandlers } from "../../../server/services/profile-orders.handlers";
 import type { ResolvedSession } from "../../../server/services/session.service";
 import { DomainError } from "../../../server/utils/domain-errors";
-import type { OrderDetail, OrderListResponse } from "../../../shared/schemas/profile-orders";
+import type { OrderCountsResponse, OrderDetail, OrderListResponse } from "../../../shared/schemas/profile-orders";
 
 const U = "0190a000-0000-7000-8000-000000000001";
 const O = "0190a000-0000-7000-8000-0000000000cc";
 const session = (): ResolvedSession => ({ sessionId: "s", userId: U, isAdmin: false, isSuper: false, permissions: [], givenName: null, familyName: null });
 const page: OrderListResponse = { items: [], nextCursor: null };
+const counts: OrderCountsResponse = { total: 3, byState: { pending_payment: 0, paid: 2, processing: 0, shipped: 1, delivered: 0, expired: 0, cancelled: 0, refunded: 0 } };
 const order = { id: O, orderNumber: 100007 } as OrderDetail;
 
 function setup(resolved: ResolvedSession | null = session()) {
   const api = {
     list: vi.fn(async (_userId: string, _input: { state?: string; cursor?: string }) => page),
     get: vi.fn(async (_userId: string, _orderId: string) => order),
+    counts: vi.fn(async (_userId: string) => counts),
   };
   const handlers = createProfileOrdersHandlers({ resolveSession: async () => resolved, orders: api as never });
   const app = createApp({ onError: async (error, event) => void (await apiErrorHandler(error, event)) });
   const router = createRouter();
   router.get("/api/v1/me/orders", handlers.list);
+  router.get("/api/v1/me/orders/counts", handlers.counts);
   router.get("/api/v1/me/orders/:id", handlers.get);
   app.use(router);
   const web = toWebHandler(app);
   return {
     api,
+    counts: () => web(new Request("http://x/api/v1/me/orders/counts")),
     list: (query = "") => web(new Request(`http://x/api/v1/me/orders${query}`)),
     get: (id: string) => web(new Request(`http://x/api/v1/me/orders/${id}`)),
   };
@@ -61,6 +65,23 @@ describe("GET /api/v1/me/orders", () => {
     const { api, list } = setup();
     api.list.mockRejectedValueOnce(new DomainError(400, "Bad Request", "validation_failed"));
     expect((await list("?cursor=abc")).status).toBe(400);
+  });
+});
+
+describe("GET /api/v1/me/orders/counts", () => {
+  it("answers a guest with 401 and reads nothing", async () => {
+    const { api, counts: read } = setup(null);
+    expect((await read()).status).toBe(401);
+    expect(api.counts).not.toHaveBeenCalled();
+  });
+
+  it("counts the session user's orders, no-store", async () => {
+    const { api, counts: read } = setup();
+    const res = await read();
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(await res.json()).toEqual(counts);
+    expect(api.counts).toHaveBeenCalledWith(U);
   });
 });
 

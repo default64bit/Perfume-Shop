@@ -45,7 +45,7 @@ const number = computed(() => t("profile.orders.card.order", { number: digits(pr
         <span class="flex min-w-0 flex-col">
           <span class="text-shop-ink truncate text-sm font-medium">{{ nameOf(line) }}</span>
           <span class="text-shop-muted text-xs">{{ t("profile.orders.card.itemMeta", { ml: digits(line.sizeMl), count: digits(line.quantity) }) }}</span>
-          <span class="text-shop-ink text-xs">{{ formatToman(line.lineSubtotalToman, lang) }}</span>
+          <span class="text-shop-ink text-xs">{{ amount(line.lineSubtotalToman) }}</span>
         </span>
       </li>
       <li v-if="order.moreItems > 0" data-slot="order-more" class="text-shop-muted self-center text-sm">{{ t("profile.orders.card.moreItems", { count: digits(order.moreItems) }) }}</li>

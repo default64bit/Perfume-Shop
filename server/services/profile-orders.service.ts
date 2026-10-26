@@ -1,8 +1,9 @@
-import type { OrderState } from "../../shared/constants/database-enums";
+import { ORDER_STATES, type OrderState } from "../../shared/constants/database-enums";
 import {
   ORDER_CARD_TILES,
   ORDER_LIST_PAGE_SIZE,
   STATUS_DATE_KEYS,
+  type OrderCountsResponse,
   type OrderDetail,
   type OrderLine,
   type OrderListItem,
@@ -106,6 +107,15 @@ export async function listProfileOrders({ db, userId, mediaBaseUrl, state, curso
     }),
     nextCursor: rows.length > ORDER_LIST_PAGE_SIZE && last ? encodeOrdersCursor({ createdAt: last.createdAtKey, id: last.id }) : null,
   };
+}
+
+/** How many orders the user has in total and in each state, after the lazy expiry so an overdue order counts as expired. */
+export async function countProfileOrders({ db, userId, now = () => new Date() }: Pick<Base, "db" | "userId" | "now">): Promise<OrderCountsResponse> {
+  await expireDueIntents({ db, now }, { userId });
+  const rows = await repository.orderCountsByState(db, userId);
+  const byState = Object.fromEntries(ORDER_STATES.map((state) => [state, 0])) as Record<OrderState, number>;
+  for (const row of rows) byState[row.state] = row.count;
+  return { total: rows.reduce((sum, row) => sum + row.count, 0), byState };
 }
 
 const DATE_STATES: Partial<Record<OrderState, StatusDateKey>> = { shipped: "shipped", delivered: "delivered", cancelled: "cancelled", refunded: "refunded", expired: "expired" };

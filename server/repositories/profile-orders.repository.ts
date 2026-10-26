@@ -57,6 +57,15 @@ export async function orderPage(db: Executor, userId: string, state: OrderState 
     .limit(limit);
 }
 
+/** How many of the user's orders are in each state; a state with none is absent. */
+export async function orderCountsByState(db: Executor, userId: string): Promise<{ state: OrderState; count: number }[]> {
+  return db
+    .select({ state: orders.state, count: sql<number>`count(*)::int` })
+    .from(orders)
+    .where(eq(orders.userId, userId))
+    .groupBy(orders.state);
+}
+
 export interface LineRow {
   orderId: string;
   perfumeNameFa: string;

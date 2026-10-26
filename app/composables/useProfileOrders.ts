@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/vue-query";
 import type { OrderState } from "~~/shared/constants/database-enums";
-import type { OrderDetail, OrderListItem, OrderListResponse } from "~~/shared/schemas/profile-orders";
+import type { OrderCountsResponse, OrderDetail, OrderListItem, OrderListResponse } from "~~/shared/schemas/profile-orders";
 import { parseApiError } from "~~/shared/utils/api-error-client";
 
 export const PROFILE_ORDERS_KEY = ["profile-orders"] as const;
@@ -59,6 +59,23 @@ export function useProfileOrders(state: MaybeRefOrGetter<OrderState | null>) {
     retry: () => query.refetch(),
     showMore: () => query.fetchNextPage(),
   };
+}
+
+/**
+ * How many orders the shopper has in total and in each state, for the chips of the profile nav and the Orders
+ * filter. Fetched in the browser only (the chips fill in after the page shows), under the orders key so any
+ * order action that refreshes the orders refreshes the counts too. A failed read just leaves the chips out.
+ */
+export function useOrderCounts() {
+  const query = useQuery({
+    queryKey: [...PROFILE_ORDERS_KEY, "counts"],
+    queryFn: () => $fetch<OrderCountsResponse>("/api/v1/me/orders/counts", { headers: { accept: "application/json" } }),
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    retry: false,
+  });
+  return computed(() => query.data.value ?? null);
 }
 
 export const profileOrderKey = (orderId: string) => [...PROFILE_ORDERS_KEY, "detail", orderId] as const;

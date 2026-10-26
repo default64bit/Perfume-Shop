@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from "vitest";
-import { getProfileOrder, listProfileOrders } from "../../server/services/profile-orders.service";
+import { countProfileOrders, getProfileOrder, listProfileOrders } from "../../server/services/profile-orders.service";
 import { listWalletTransactions } from "../../server/services/wallet.service";
 import { createOrderFactory } from "../fixtures/order-factory";
 import { createWalletFactory } from "../fixtures/wallet-factory";
@@ -130,6 +130,30 @@ dbSuite("profile orders", () => {
       expect(byId.get(cancelled.id)).toMatchObject({ paymentLabel: "refund_pending" });
       expect(byId.get(needsDetails.id)).toMatchObject({ paymentLabel: "refund_details_needed" });
       expect(byId.get(refunded.id)).toMatchObject({ paymentLabel: "refunded" });
+    });
+  });
+
+  describe("the counts", () => {
+    it("counts only the user's own orders in total and per state, with 0 for a state that has none", async () => {
+      const f = orders();
+      const userId = await f.user();
+      await f.order({ userId, state: "paid" });
+      await f.order({ userId, state: "paid" });
+      await f.order({ userId, state: "shipped" });
+      await f.order({ state: "paid" });
+      const counts = await countProfileOrders({ db: fx.db, userId, now: () => NOW });
+      expect(counts.total).toBe(3);
+      expect(counts.byState).toEqual({ pending_payment: 0, paid: 2, processing: 0, shipped: 1, delivered: 0, expired: 0, cancelled: 0, refunded: 0 });
+    });
+
+    it("expires an overdue pending order first, so it counts as expired", async () => {
+      const f = orders();
+      const userId = await f.user();
+      const order = await f.order({ userId, createdAt: minutes(-60) });
+      await f.orderIntent({ orderId: order.id });
+      const counts = await countProfileOrders({ db: fx.db, userId, now: () => NOW });
+      expect(counts.byState).toMatchObject({ pending_payment: 0, expired: 1 });
+      expect(counts.total).toBe(1);
     });
   });
 

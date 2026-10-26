@@ -47,6 +47,12 @@ export interface OrderListItem {
   moreItems: number;
 }
 
+/** `GET /api/v1/me/orders/counts`: all of the shopper's orders and how many are in each state (a state with none is 0). */
+export interface OrderCountsResponse {
+  total: number;
+  byState: Record<OrderState, number>;
+}
+
 export interface OrderListResponse {
   items: OrderListItem[];
   nextCursor: string | null;

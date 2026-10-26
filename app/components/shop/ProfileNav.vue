@@ -3,7 +3,8 @@
 // sidebar card at inline-start; below it a sticky row of pills under the logo bar that is a
 // touch-draggable shadcn carousel (free drag, direction follows the locale) with the active pill
 // scrolled into view. Every item is a link and `aria-current="page"` marks the active one (Orders stays
-// active while one of its order dialogs is open).
+// active while one of its order dialogs is open). The Orders item carries a chip with the shopper's
+// total orders, left out at zero.
 // The server cannot know the viewport (profile pages are SSR), so both sets render until hydration
 // and CSS shows the right one; afterwards only the matching set stays in the DOM (see `chromeSets`).
 import { IconHeart, IconMapPin, IconPackage, IconUser, IconWallet } from "@tabler/icons-vue";
@@ -35,6 +36,7 @@ const HREFS: Record<ProfileSection, () => string> = {
 };
 
 const active = computed(() => activeProfileSection(route.path));
+const orderCounts = useOrderCounts();
 const items = computed(() =>
   PROFILE_SECTIONS.map((section) => ({
     section,
@@ -42,6 +44,7 @@ const items = computed(() =>
     to: HREFS[section](),
     icon: ICONS[section],
     active: active.value === section,
+    count: section === "orders" ? (orderCounts.value?.total ?? 0) : 0,
   })),
 );
 const activeIndex = computed(() => items.value.findIndex((item) => item.active));
@@ -78,6 +81,7 @@ const activeClass = "bg-shop-inverse text-shop-inverse-ink";
     >
       <component :is="item.icon" aria-hidden="true" :size="18" />
       {{ item.label }}
+      <CountChip v-if="item.count > 0" :count="item.count" :active="item.active" class="ms-auto" />
     </NuxtLink>
   </nav>
 
@@ -111,6 +115,7 @@ const activeClass = "bg-shop-inverse text-shop-inverse-ink";
           >
             <component :is="item.icon" aria-hidden="true" :size="18" />
             {{ item.label }}
+            <CountChip v-if="item.count > 0" :count="item.count" :active="item.active" />
           </NuxtLink>
         </CarouselItem>
       </CarouselContent>

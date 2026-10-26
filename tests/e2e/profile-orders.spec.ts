@@ -112,7 +112,7 @@ test.describe("the orders list", () => {
     await expect(first.locator("[data-slot='order-total']")).toHaveText("205,000 Toman");
     await expect(first.locator("[data-slot='order-pay-by']")).toContainText("Pay by");
     await expect(cards(page).nth(1)).toHaveAttribute("data-state", "paid");
-    await expect(cards(page).nth(1).locator("[data-slot='order-payment']")).toHaveText("Paid");
+    await expect(cards(page).nth(1).locator("[data-slot='order-payment']")).toHaveText(/^Paid/);
   });
 
   test("a state pill filters through the URL, and Back and All return", async ({ page }) => {
@@ -120,14 +120,14 @@ test.describe("the orders list", () => {
     await page.locator("[data-slot='order-filter'] [data-variant='wrap']").getByRole("link", { name: "Paid", exact: true }).click();
     await expect(page).toHaveURL(/\/en\/profile\/orders\?state=paid$/);
     await expect(cards(page)).toHaveCount(1);
-    await expect(page.locator("[data-slot='order-filter'] [data-variant='wrap'] a[aria-current='true']")).toHaveText("Paid");
+    await expect(page.locator("[data-slot='order-filter'] [data-variant='wrap'] a[aria-current='true']")).toHaveText(/^Paid/);
     await page.locator("[data-slot='order-filter'] [data-variant='wrap']").getByRole("link", { name: "Refunded", exact: true }).click();
     await expect(page.locator("[data-slot='empty-state'] h2")).toHaveText("No Refunded orders");
     await page.locator("[data-slot='orders-show-all']").click();
     await expect(page).toHaveURL(/\/en\/profile\/orders$/);
     await expect(cards(page)).toHaveCount(10);
     await gotoHydrated(page, "/en/profile/orders?state=bogus");
-    await expect(page.locator("[data-slot='order-filter'] [data-variant='wrap'] a[aria-current='true']")).toHaveText("All");
+    await expect(page.locator("[data-slot='order-filter'] [data-variant='wrap'] a[aria-current='true']")).toHaveText(/^All/);
   });
 
   test("Show more pages 10, 20 and 24 with no duplicates, then the button is gone (O2)", async ({ page }) => {
@@ -165,7 +165,7 @@ test.describe("the order dialog", () => {
     await expect(page).toHaveURL(new RegExp(`/en/profile/orders/${paid}\\?state=paid$`));
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page).getByRole("heading", { level: 3 })).toHaveText(["Items", "Your details", "Delivery", "Summary", "Transactions", "Status dates"]);
-    await expect(page.locator("[data-slot='order-detail-payment']")).toHaveText("Paid");
+    await expect(page.locator("[data-slot='order-detail-payment']")).toHaveText(/^Paid/);
     await expect(page.locator("[data-slot='order-summary-total']")).toHaveText("200,000 Toman");
     await expect(page.locator("[data-slot='order-transaction']")).toContainText("Paid from wallet");
     await expect(page.locator("[data-slot='order-dates'] [data-key]")).toHaveText([/Placed/, /Paid/]);
@@ -181,7 +181,7 @@ test.describe("the order dialog", () => {
   test("a direct visit shows the list behind the dialog on All", async ({ page }) => {
     await gotoHydrated(page, `/en/profile/orders/${pending}`);
     await expect(dialog(page)).toBeVisible();
-    await expect(page.locator("[data-slot='order-filter'] [data-variant='wrap'] a[aria-current='true']")).toHaveText("All");
+    await expect(page.locator("[data-slot='order-filter'] [data-variant='wrap'] a[aria-current='true']")).toHaveText(/^All/);
     await expect(cards(page)).toHaveCount(10);
     await expect(page.locator("[data-slot='order-footer'] [data-slot='order-continue']")).toHaveText("Continue payment");
     await expect(page.locator("[data-slot='order-footer'] [data-slot='order-cancel']")).toHaveText("Cancel order");
