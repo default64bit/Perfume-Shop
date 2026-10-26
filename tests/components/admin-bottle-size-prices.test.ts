@@ -146,6 +146,14 @@ describe("Bottle size price panel", () => {
     expect(toastSuccess).toHaveBeenCalledWith("1 price saved.");
     expect(input(1).value).toBe("");
     expect(byText("button", "Save prices")!.hasAttribute("disabled")).toBe(true);
+
+    // Several entries go in one save, and the confirmation counts them.
+    await type(input(1), "90000");
+    await type(input(2), "95000");
+    byText("button", "Save prices")!.click();
+    await settle();
+    expect(puts()[1]!.body).toEqual({ prices: { [row(1).perfumeId]: 90_000, [row(2).perfumeId]: 95_000 } });
+    expect(toastSuccess).toHaveBeenCalledWith("2 prices saved.");
   });
 
   it("shows the typed price grouped in thousands, sends plain digits, and keeps the caret after the same digit", async () => {
@@ -161,16 +169,6 @@ describe("Bottle size price panel", () => {
     byText("button", "Save prices")!.click();
     await settle();
     expect(puts()[0]!.body).toEqual({ prices: { [row(1).perfumeId]: 1_234_567 } });
-  });
-
-  it("sends several entries in one save and counts them", async () => {
-    await mount();
-    await type(input(1), "90000");
-    await type(input(2), "95000");
-    byText("button", "Save prices")!.click();
-    await settle();
-    expect(puts()[0]!.body).toEqual({ prices: { [row(1).perfumeId]: 90_000, [row(2).perfumeId]: 95_000 } });
-    expect(toastSuccess).toHaveBeenCalledWith("2 prices saved.");
   });
 
   it("refuses a zero price next to its field without sending anything", async () => {
@@ -292,7 +290,7 @@ describe("Bottle size price panel", () => {
   });
 
   // The leave guard (onBeforeRouteUpdate / onBeforeRouteLeave) needs the page to be rendered by the router view,
-  // so it is covered in the browser spec (tests/e2e/admin-bottle-sizes.spec.ts).
+  // so its asking path is covered in the browser spec (tests/e2e/admin-bottle-sizes.spec.ts).
   it("does not ask when nothing was entered", async () => {
     await mount();
     byText("button", "All perfumes")!.click();

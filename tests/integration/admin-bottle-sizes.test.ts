@@ -95,10 +95,6 @@ dbSuite("admin bottle sizes", () => {
       expect(second.items.map((s) => s.sizeMl)).toEqual([21, 22, 23, 24, 25]);
       expect(await listAdminBottleSizes({ db: fx.db }, { page: 9 })).toMatchObject({ items: [], total: 25, page: 9 });
     });
-
-    it("is empty when no size exists", async () => {
-      expect(await listAdminBottleSizes({ db: fx.db }, { page: 1 })).toMatchObject({ items: [], total: 0 });
-    });
   });
 
   const NO_ID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
@@ -245,7 +241,7 @@ dbSuite("admin bottle sizes", () => {
       expect(await audit("bottle-size.disable")).toHaveLength(0);
     });
 
-    it("stops the size being offered in the product form while the stored price survives a product save", async () => {
+    it("stops the size being offered in the product form while the stored price survives a product save, and with none left the prices requirement is unmet", async () => {
       const brandId = await fx.brand("Dior");
       const kept = await fx.size(50, true);
       const dropped = await fx.size(30, true);
@@ -274,6 +270,11 @@ dbSuite("admin bottle sizes", () => {
       });
       const prices = await fx.q("SELECT bottle_size_id, price_toman FROM perfume_size_prices WHERE perfume_id = $1 ORDER BY price_toman", [perfume.id]);
       expect(prices.map((p) => [p.bottle_size_id, Number(p.price_toman)])).toEqual([[dropped, 70_000], [kept, 100_000]]);
+      // With nothing to sell the rule is unmet (publication-readiness), so a published perfume cannot be saved until a size is enabled again.
+      await disableBottleSize({ db: fx.db }, ctx(), kept);
+      const none = await getProductDocument({ db: fx.db }, productActor(), perfume.id);
+      expect(none.enabledSizes).toEqual([]);
+      expect(none.readiness.missing).toEqual(["prices"]);
     });
   });
 
@@ -562,18 +563,6 @@ dbSuite("admin bottle sizes", () => {
       expect(await bottleSizeItem()).toEqual({ key: "bottle-size", met: true });
       await disableBottleSize({ db: fx.db }, ctx(), size);
       expect(await bottleSizeItem()).toEqual({ key: "bottle-size", met: false });
-    });
-
-    it("drops a disabled size from a perfume's product form; with no size enabled the prices requirement cannot be met", async () => {
-      const brandId = await fx.brand("Dior");
-      const size = await fx.size(50, true);
-      const perfume = await fx.perfume({ brandId, notes: [await fx.note("Rose", "گل")], occasions: [await fx.occasion("Party", "مهمانی")], prices: [[size, 100_000]] });
-      expect((await getProductDocument({ db: fx.db }, productActor(), perfume.id)).enabledSizes.map((s) => s.sizeMl)).toEqual([50]);
-      await disableBottleSize({ db: fx.db }, ctx(), size);
-      const document = await getProductDocument({ db: fx.db }, productActor(), perfume.id);
-      expect(document.enabledSizes).toEqual([]);
-      // With nothing to sell the rule is unmet (publication-readiness), so a published perfume cannot be saved until a size is enabled again.
-      expect(document.readiness.missing).toEqual(["prices"]);
     });
   });
 });

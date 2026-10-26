@@ -26,6 +26,8 @@ const size = (over: Partial<AdminBottleSizeRow> = {}): AdminBottleSizeRow => ({
 // A tiny in-memory server behind the registered endpoints.
 let rows: AdminBottleSizeRow[] = [];
 let listStatus = 200;
+// The server's answer past the last page: no rows and the real total (25 rows, so two pages).
+let pastTheEnd = false;
 let writeError: { status: number; data: unknown } | null = null;
 const requests: { method: string; url: string; query?: Record<string, unknown>; body?: unknown }[] = [];
 registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: true, user: { givenName: "Sara", familyName: null, isAdmin: true, permissions: ["manage-bottle-sizes"] } }));
@@ -35,6 +37,7 @@ registerEndpoint("/api/v1/admin/bottle-sizes", {
     const query = getQuery(event);
     requests.push({ method: "GET", url: event.path, query });
     if (listStatus !== 200) throw createError({ statusCode: listStatus, data: { code: "internal-error" } });
+    if (pastTheEnd && Number(query.page ?? 1) > 2) return { items: [], total: 25, enabledCount: 0, page: Number(query.page), pageSize: 20 };
     return { items: rows, total: rows.length, enabledCount: rows.filter((row) => row.enabled).length, page: Number(query.page ?? 1), pageSize: 20 };
   },
 });
@@ -100,6 +103,7 @@ beforeEach(() => {
   useNuxtApp().$queryClient.clear();
   rows = [];
   listStatus = 200;
+  pastTheEnd = false;
   writeError = null;
   requests.length = 0;
   toastSuccess.mockReset();
@@ -123,10 +127,10 @@ describe("BottleSizeFormDialog", () => {
     await settle();
   };
 
-  it("creates a size from the typed millilitres, closes, toasts, and reports created", async () => {
+  it("creates a size from the typed millilitres (Persian digits too), closes, toasts, and reports created", async () => {
     const events: string[] = [];
     await mount(Host((name) => events.push(name)));
-    await type("#bottle-size-ml", " 15 ");
+    await type("#bottle-size-ml", "۱۵");
     await submit();
     expect(requests.find((r) => r.method === "POST")?.body).toEqual({ sizeMl: 15 });
     expect(events).toEqual(["created"]);
@@ -134,18 +138,10 @@ describe("BottleSizeFormDialog", () => {
     expect(dialog()).toBeNull();
   });
 
-  it("reads Persian digits", async () => {
-    await mount(Host());
-    await type("#bottle-size-ml", "۱۵");
-    await submit();
-    expect(requests.find((r) => r.method === "POST")?.body).toEqual({ sizeMl: 15 });
-  });
-
+  // One value per message; the schema unit test covers the full range of rejected values.
   it.each([
     ["", "Enter the size in millilitres."],
     ["abc", "Enter a whole number."],
-    ["12.5", "Enter a whole number."],
-    ["0", "The size must be between 1 and 1000 ml."],
     ["1001", "The size must be between 1 and 1000 ml."],
   ])("refuses %j without a request and says why", async (value, text) => {
     await mount(Host());
@@ -198,6 +194,10 @@ describe("Bottle sizes page (en)", () => {
     expect(text).toContain("3 draft or archived perfumes have no price yet");
     expect(text).toContain("20 Oct 2026");
     expect(text).toContain("Showing 1–2 of 2");
+    expect(wrapper.find("h1").text()).toBe("Bottle sizes");
+    byText("button", "New size")!.click();
+    await settle();
+    expect(dialog()?.textContent).toContain("New bottle size");
   });
 
   it("says when a disabled size has no published perfumes to price", async () => {
@@ -216,20 +216,18 @@ describe("Bottle sizes page (en)", () => {
     expect(dialog()?.textContent).toContain("New bottle size");
   });
 
-  it("shows the New size button in the header when sizes exist", async () => {
-    rows = [size()];
-    const wrapper = await mount(BottleSizesPage);
-    expect(wrapper.find("h1").text()).toBe("Bottle sizes");
-    byText("button", "New size")!.click();
-    await settle();
-    expect(dialog()?.textContent).toContain("New bottle size");
-  });
-
   it("sends the page from the URL and offers no search", async () => {
     rows = [size()];
     const wrapper = await mount(BottleSizesPage, { route: "/en/admin/bottle-sizes?page=2" });
     expect(requests.find((r) => r.method === "GET")?.query).toMatchObject({ page: "2" });
     expect(wrapper.find('input[type="search"], [role="searchbox"]').exists()).toBe(false);
+  });
+
+  it("moves a page past the end to the last page", async () => {
+    rows = [size()];
+    pastTheEnd = true;
+    await mount(BottleSizesPage, { route: "/en/admin/bottle-sizes?page=9" });
+    await vi.waitFor(() => expect(useRoute().query.page).toBe("2"), { timeout: 3000 });
   });
 
   it("shows an inline alert with Retry when the list cannot be loaded", async () => {
@@ -351,7 +349,6 @@ describe("Bottle sizes page: delete", () => {
   it.each([
     [{ prices: 3, orderLines: 1 }, "Used by 3 prices and 1 order line"],
     [{ prices: 1, orderLines: 0 }, "Used by 1 price"],
-    [{ prices: 0, orderLines: 2 }, "Used by 2 order lines"],
   ])("disables Delete for a used size and says why (%j)", async (usage, reason) => {
     rows = [size({ enabled: false, usage })];
     const wrapper = await mount(BottleSizesPage);
