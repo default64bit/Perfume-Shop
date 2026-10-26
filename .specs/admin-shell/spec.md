@@ -4,7 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-Covers the `/admin` and `/en/admin` surface as a *shell* (including title-only placeholder pages for every declared destination): the route and its guard, the admin API guard, the layout (sidebar, top bar, user menu, breadcrumb, error and loading handling), the typed navigation config and its permission gating, the placeholder Dashboard, the replacement of the `app/components/panel/*` scaffold, and the isolation of the admin surface from the storefront. Feature pages inside the admin (products, orders, users, ...) are owned by their own specs and plug into this shell by creating a page at a declared route name. Admin editing UIs for contact, socials, FAQ, About and policies stay in `shop-content`.
+Covers the `/admin` and `/en/admin` surface as a *shell* (including title-only placeholder pages for every declared destination): the route and its guard, the admin API guard, the layout (sidebar, top bar, user menu, breadcrumb, error and loading handling), the typed navigation config and its permission gating, the placeholder Dashboard, the replacement of the `app/components/panel/*` scaffold, and the isolation of the admin surface from the storefront. Feature pages inside the admin (products, orders, users, ...) are owned by their own specs and plug into this shell by creating a page at a declared route name. Admin editing UIs for contact, socials, FAQ, About and policies stay in `shop-content`; the Shop content page itself is specified in `.specs/admin-shop-content/spec.md`.
 
 Source decisions: GitHub issues #15 (rendering), #16 (auth API and session payload), #18 (surface, theme, tokens, fonts), #19 (language and theme switches), #22 (admin shell guard, layout, nav contract), all under map issue #10.
 
@@ -436,6 +436,7 @@ Registered counts:
 | `ordersNeedingAction` | Orders | `view-orders` | `paid` orders plus refund-pending orders (the Needs action tab) | `.specs/admin-orders/spec.md` |
 | `pendingCancellationRequests` | Cancellation requests | `review-cancellation-requests` | requests in `pending` | `.specs/admin-cancellation-requests/spec.md` |
 | `openReconciliationCases` | Payment reconciliation | `view-payment-reconciliation` | open needs-review cases (`unknown`, `late_success`, `amount_mismatch`, `duplicate_success`) | `.specs/admin-payment-reconciliation/spec.md` |
+| `newContactMessages` | Shop content | `manage-shop-content` | contact messages in `new` that are not yet purged | `.specs/admin-shop-content/spec.md` |
 
 `inboxUnread` (any admin) is returned by the same endpoint but drives the top-bar bell, not a nav item.
 

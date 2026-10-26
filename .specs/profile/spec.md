@@ -157,7 +157,7 @@ The wallet pages are specified in `.specs/wallet/spec.md` and appear at `/profil
 - `paid`/`processing` with no open request → **Request cancellation**;
 - cancelled after payment with a bank refund and no destination → **Add refund details** (`.specs/refunds/spec.md`);
 - an ended order whose reconciliation case asked for details → **Add return details**;
-- `shipped`/`delivered` → "Need help with this order? **Contact the shop**" opening the footer Contact dialog, or the sentence alone when no contact is configured;
+- `shipped`/`delivered` → "Need help with this order? **Contact the shop**", always shown, opening the contact dialog (`FooterContactDialog`, kept so the shopper stays in context). The dialog lists the configured contact details and always ends with a "Send a message" link to the Contact page that carries the order number as a query value (digits only, otherwise ignored); the Contact page pre-fills its message with a short editable line such as "About order 1000007: " (client-side only; it never changes what the server stores). The earlier rule "or the sentence alone when no contact is configured" no longer applies (`.specs/contact-page/spec.md`);
 - expired or unpaid cancelled → "Any charge is returned automatically." and no action.
 
 A failed action shows an inline footer error and is never retried automatically. Any `409` (`cancellation_not_allowed`, `order_not_cancellable`, `order_not_payable`, …) shows "This order changed. Here's its current status." and refetches the dialog and the list. The detail shows a skeleton while loading and a Retry on a failed read.

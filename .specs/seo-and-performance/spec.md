@@ -7,17 +7,17 @@ Phase: **v1**. This feature is included in the first release.
 
 ## Purpose
 
-Server rendering, images, pagination, indexes, structured data, and Core Web Vitals for public perfume pages, including the about page. Relocated from constitution 1.0.0 Principle VIII. The landing page uses the rendering mode in constitution Principle VIII.
+Server rendering, images, pagination, indexes, structured data, and Core Web Vitals for public perfume pages, including the about and contact pages. Relocated from constitution 1.0.0 Principle VIII. The landing page uses the rendering mode in constitution Principle VIII.
 
 ## Requirements
 
 ### Requirement: Server-rendered catalog pages
 
-Product, category, and about pages MUST be server-rendered (Nuxt SSR) for both SEO and first-paint speed. The landing page follows constitution Principle VIII.
+Product, category, about and contact pages MUST be server-rendered (Nuxt SSR) for both SEO and first-paint speed. The landing page follows constitution Principle VIII.
 
 #### Scenario: Product page is requested
 
-- **WHEN** a client requests a product, category, or about page
+- **WHEN** a client requests a product, category, about or contact page
 - **THEN** Nuxt server-renders that page
 
 ### Requirement: Responsive images
@@ -76,6 +76,20 @@ The first batch of up to 24 results MUST be server-rendered for every valid `/sh
 
 - **WHEN** `/shop?q=oud` or `/shop?priceMin=100000` is requested
 - **THEN** the page is server-rendered with its first batch and `Cache-Control: no-store`
+
+### Requirement: About and Contact pages
+
+`/about`, `/en/about`, `/contact` and `/en/contact` are SEO pages (ADR-0023): server-rendered, shared-cached with `swr: 60`, with identical bytes for every visitor (no session, user name or per-visitor value in the HTML). The route-rule table (`SEO_PAGES` in `shared/utils/route-rules.ts`) lists a `contact` page beside `about`, and its mirror test covers both locales. Each page emits a localized `<title>` and description, Open Graph title and description, a canonical URL and the reciprocal `fa`/`en` `hreflang` pair; neither page emits schema.org markup in v1. The About page returns HTTP 404 with `noindex` while About has never been saved (`.specs/about-page/spec.md`); the Contact page is always indexable. The sitemap lists the Contact pair always and the About pair only while About is published (inferred default, recorded as unconfirmed in the decision log). The About hero image is the largest above-the-fold element: it is rendered eagerly with high fetch priority, explicit width and height and a reserved box, so it causes no layout shift. The Contact page reads site-info during server rendering so its details come with the first HTML (no skeleton and no layout shift).
+
+#### Scenario: Contact page is requested by two visitors
+
+- **WHEN** two different visitors, one signed in, request `/contact`
+- **THEN** both receive the same cached HTML with no session data
+
+#### Scenario: About was never saved
+
+- **WHEN** a crawler requests `/about` before About is first saved
+- **THEN** the response is HTTP 404 with `noindex` and the page is not in the sitemap
 
 ### Requirement: Perfume structured data details
 

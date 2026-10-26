@@ -97,6 +97,7 @@ The admin dashboard MUST surface work requiring attention and MUST provide an in
 - Uncertain or late payment results requiring reconciliation.
 - Approved refunds not yet recorded as completed.
 - Reviews awaiting moderation.
+- Contact messages waiting for a reply.
 
 The attention catalog (one `notifications` row each, created and resolved in the same transaction as the source change; Dashboard counts stay in the deferred Dashboard effort):
 
@@ -108,8 +109,9 @@ The attention catalog (one `notifications` row each, created and resolved in the
 | `refund.details_added` | shopper first submits refund or return details | `issue-refunds` (refund) / `resolve-payment-reconciliation` (return) | refund or return recorded | refund panel / `?case=<id>` | `attention:details:refund:<refundId>` or `…:case:<caseId>` |
 | `reconciliation.needs_review` | an `unknown`, `late_success`, `amount_mismatch` or `duplicate_success` case opens | `resolve-payment-reconciliation` | case resolved | `/admin/payment-reconciliation?case=<id>` | `attention:case:<caseId>` |
 | `review.awaiting_moderation` | review submitted (pending) | `moderate-reviews` | verified or rejected | `/admin/reviews?review=<id>` | `attention:review:<reviewId>` |
+| `contact.message_waiting` | a contact message is stored (in the same transaction as the message) | `manage-shop-content` | the message is marked handled | `/admin/shop-content?tab=messages&message=<id>` | `attention:contact-message:<messageId>` |
 
-A later change of refund details creates no new item. Reviews already pending when this ships get no backfill. Each row carries at most three **non-personal** `tokens` (order number, amount, case type, perfume name) from which the inbox and external channels render text.
+A later change of refund details creates no new item. Reviews already pending when this ships get no backfill. The `contact.message_waiting` item has source type `contact_message` and **no tokens at all**: tokens must be non-personal, so the sender's name, phone and text never appear in the inbox row, the outbox payload or the Telegram alert. Its draft copy is `en` "A contact message is waiting for a reply." with a Persian equivalent, its inbox title is "Contact message waiting", and the external Telegram message uses exactly that generic sentence plus the Open in admin link (all draft and unapproved). Opening the message in the admin does not mark the inbox item read; only clicking the inbox item does, and marking the message handled resolves the item for every admin. A purge of personal details never reopens or deletes the item. Each row carries at most three **non-personal** `tokens` (order number, amount, case type, perfume name) from which the inbox and external channels render text.
 
 Each actionable item MUST link to the relevant admin record and show current status. Read/unread state MUST be per admin: marking a notification read by one admin MUST NOT mark it read for another admin. The unread count in each admin's inbox MUST be calculated independently. Marking read MUST NOT close or resolve the underlying business task. Resolving an underlying task MUST update its source record and remove it from the unresolved dashboard queue. Notifications MUST be linked to a stable source-event/record so repeated delivery does not create duplicate logical entries.
 

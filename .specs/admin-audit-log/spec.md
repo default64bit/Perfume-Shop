@@ -151,9 +151,18 @@ Counts: Catalog 20, Sales 15, Merchandising 8, People 10, System 8 = 61.
 
 **Unknown keys.** An event whose key is not in the registry is never hidden: its card shows the raw key in monospace as the label, the actor and the change count, with the group name **Other** («سایر») in the Details panel instead of a group. An event with an unknown key is returned only when no Action group filter is chosen.
 
-**Future keys.** FAQ, About, policy and contact/social keys (`.specs/shop-content/spec.md`) are not named by any spec and not written by any code yet. The future Shop content effort adds its keys to the registry under **Merchandising** with `en` and `fa` labels; until then they show as Other. That requirement is listed under Open items.
+**Shop content keys.** The Shop content effort (`.specs/admin-shop-content/spec.md`) adds four keys under **Merchandising**; they join the registry when that effort is built (the registry then holds 65 keys: Merchandising 12), and until the code writes them they are not stored:
 
-**Registry test.** A unit test fails if any entry lacks a group among the five, or a non-empty label in `en.json` or `fa.json`; it also fails if the key set no longer contains the 61 keys above. The Action group filter is derived from the registry (a group selects its exact keys); no key list is duplicated elsewhere.
+| Group | Key | `en` label | `fa` label (drafted, unapproved) |
+| --- | --- | --- | --- |
+| Merchandising | `shop_about.update` | About page updated | صفحهٔ درباره ما ویرایش شد |
+| Merchandising | `shop_contact.update` | Contact details updated | اطلاعات تماس ویرایش شد |
+| Merchandising | `contact_message.mark_handled` | Contact message handled | پیام تماس رسیدگی‌شده ثبت شد |
+| Merchandising | `contact_message.purge` | Contact message details removed | اطلاعات شخصی پیام‌های تماس حذف شد |
+
+Their entities are `shop_about` (id `1`), `shop_contact` (id `1`) and `contact_message`; the purge is written by the system actor with counts only. Their safe summaries never contain text (see the Shop content spec); the Open link of a `contact_message.mark_handled` event goes to the Messages tab with `message=<id>`, and About and Contact events link to their tab. **Future keys.** FAQ and policy keys (`.specs/shop-content/spec.md`) are not named by any spec and not written by any code yet; the future effort that builds them adds its keys to the registry under **Merchandising** with `en` and `fa` labels; until then they show as Other.
+
+**Registry test.** A unit test fails if any entry lacks a group among the five, or a non-empty label in `en.json` or `fa.json`; it also fails if the key set no longer contains the 61 keys above (the four Shop content keys are additional). The Action group filter is derived from the registry (a group selects its exact keys); no key list is duplicated elsewhere.
 
 #### Scenario: Unknown key
 
@@ -541,5 +550,5 @@ Promoted to v1 only when the owner says so.
 ## Open items and hand-offs
 
 - **Recording `denied` and `failed` events** (`.specs/audit-log/spec.md`, "Failed attempts are recorded safely"): implemented; the page shows them with the red dot and the outcome badge. Its outcome filter is still a Later item.
-- **Shop content keys:** the future Shop content effort adds its FAQ, About, policy and contact/social keys, **Merchandising** group and labels to the registry.
+- **Shop content keys:** the four About, Contact and contact-message keys above join the registry when the Shop content effort is built (`.specs/admin-shop-content/spec.md`); the FAQ and policy keys are added by the later effort that builds those pages.
 - Owner copy approval for the new `admin.auditLog.*` strings.

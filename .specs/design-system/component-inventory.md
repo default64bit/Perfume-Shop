@@ -153,6 +153,32 @@ These admin compositions are built from `components/ui/` primitives on stock sha
 | Order detail Reconciliation panel | admin-default | `AdminOrderReconciliationPanel` over `ui/card` | `admin-orders` | built (orders effort slice 15) |
 | Product form (tabs, cards, Classification cards with icons, detail rows, prices input group, image rows) | admin-default | `components/admin/` | `admin-products` | decided (Variant B prototype) |
 
+### Shop content components (wayfinder map GitHub #273: About page, Contact page and admin Shop content)
+
+Statuses stay `discovered` or `decided`; nothing here is `verified`. The Figma file is `CC2UAvtrSVZeDoH9pWni5m`, page "Landing": `About / Light` `159:8764`, `About / Dark` `159:8839` and `About point` `159:8761` (desktop only; About and Contact drawn on one page). Visual decisions come from the throwaway prototypes on branches `prototype/about-page` (variant D) and `prototype/contact-page` (variant D), used as reference only. Specs: `.specs/about-page/spec.md`, `.specs/contact-page/spec.md`.
+
+| Figma page/component | Surface | Variants/states to cover | Responsive / RTL / dark requirements | Intended Vue path | Status | Gaps / source reference |
+|---|---|---|---|---|---|---|
+| About header (`159:8764`: eyebrow "The house", H1, two paragraphs, grey image) | storefront | with image, without image; excerpt as lead; motion-safe entrance (fade and rise 20 px, 700 ms) | two columns from `lg`, text then image below; mirrors in RTL; dark via tokens | `components/shop/AboutHeader.vue` | decided | A1, A2, A3 |
+| Arch hero image (not drawn) | storefront | 3:4 portrait arch (fully rounded top, 2 rem bottom radius, 1 px `line` border), centred cover crop, clip wipe bottom to top 1100 ms ease-out, static under reduced motion and before hydration; eager with high fetch priority and a reserved box | at most about 24 rem wide below `lg`; dark: image placeholder is not drawn | `components/shop/AboutHeroImage.vue` | decided | A2, A6 |
+| About point cards (`159:8761`) | storefront | replaced by the numbered ruled list: 1 px top rule, muted two-digit locale index, title, muted line; 0 to 3 items; rise and fade 700 ms staggered 90 ms | columns equal the item count from `lg`, one column below | `components/shop/AboutHighlights.vue` | decided | A1 |
+| About body (not drawn) | storefront | sticky muted label (4 columns) and rich body (8 columns, up to `2xl`); larger first paragraph; H2, H3, lists, underlined links | stacks below `lg`; sanitized HTML is rendered as stored | `components/shop/AboutBody.vue` | decided | A4 |
+| About closing row (not drawn) | storefront | top border, fixed lead question and a "Contact the shop" link | mirrors in RTL | within `app/pages/about.vue` | decided | A5 |
+| About "not available yet" (not drawn) | storefront | shared empty state, one line and "Back to home"; HTTP 404 and `noindex` | centred | `components/design-system/EmptyState.vue` (existing) | decided | A5 |
+| Contact details stack (`159:8764` "Reach the shop" card, replaced) | storefront | email and phone large with hours line, address with maps link, messaging pills with arrow disc, "Follow" social links; each group omitted when empty | two columns 6 + 6 from `lg`; arrow flips in RTL; email and phone always left-to-right | `components/shop/ContactDetails.vue` | decided | K1, K2 |
+| Contact form card (`159:8764` form, moved to inline-end) | storefront | idle, field errors, sending, success, rate limited, too fast, failed; signed-in pre-fill; counter turning destructive past 1,000 | surface card, 1 px `line`, panel radius; fields use `TextField`; mirrors in RTL | `components/shop/ContactForm.vue`, `composables/useContactMessage.ts` | decided | K3, K4 |
+| Status block (not drawn) | storefront | success disc with a short pop, title, line, outline "Send another message"; warning and destructive alert variants | `motion-safe` pop | `components/shop/ContactStatus.vue` | decided | K3 |
+| Inverse pill with arrow disc (not drawn as a component) | storefront | pill link and submit button, hover, focus, disabled, loading | arrow disc flips in RTL | `components/design-system/ShopButton.vue` variant (new) or `ArrowPill.vue` | discovered | K2 |
+| Footer Contact link and order-dialog message link | storefront | plain footer link; "Send a message" link at the end of the contact dialog | existing footer and dialog patterns | `components/shop/SiteFooter.vue`, `FooterContactDialog.vue` | decided | storefront-shell |
+| Admin Shop content page (tabs About, Contact, Messages; dirty dot; stale notice) | admin-default | per-tab Save, skeleton, error with Retry, "Last changed by", status badges, View page links | one column on phones with a scrolling tab list; explicit `dir` on bilingual fields | `pages/admin/shop-content.vue` over `ui/tabs`, `ui/card`, `ui/badge`, `ui/alert`, `ui/button` | decided | `.specs/admin-shop-content/spec.md` |
+| Admin rich-text editor (toolbar H2, H3, lists, link, undo, redo) | admin-default | focus, disabled, link dialog with inline error, per-language | client-only, own CSS, accessible toolbar names | `components/admin/AdminRichTextEditor.vue` over `ui/toggle`, `ui/dialog` | decided | ADR-0028 |
+| Admin About fields (excerpt counter, hero field with arch preview, highlight rows) | admin-default | add, remove, up/down, limits; both alts required once an image exists | Persian first, English beside it | `components/admin/AdminAboutForm.vue`, `AdminImageField` (existing) | decided | `.specs/admin-shop-content/spec.md` |
+| Admin Contact fields and link lists | admin-default | optional fields, duplicate label error, up/down and Remove, 6 and 8 row caps | same | `components/admin/AdminContactForm.vue`, `AdminLinkListField.vue` | decided | same |
+| Admin Messages table and Sheet | admin-default | New and Handled tabs, search, filtered-empty, skeleton, error, purged row, Mark as handled confirmation, "no longer exists" | Sheet full width on phones | `components/admin/AdminContactMessages.vue`, `AdminContactMessageSheet.vue` over `ui/data-table`, `ui/sheet`, `ui/alert-dialog` | decided | like Reviews |
+| Inbox type `contact.message_waiting` | admin-default | message-circle icon, teal tint (`bg-teal-500/15 text-teal-600 dark:bg-teal-400/20 dark:text-teal-400`) | per `inbox-icons.ts` | `app/components/admin/inbox-icons.ts` | decided | admin-notifications |
+
+Token notes: only existing `Shop` variables are used (no new variable). The About H1 size (a very large display size with tight leading), the highlight index size and the Contact large-value size are recorded as inferred from the prototypes, not read from Figma, and are mapped to the existing text-size and `--shop-*` scale at build.
+
 ## Token mapping inventory
 
 Source: Figma collection `Shop` (id `VariableCollectionId:8:3`), modes `Light` (default) and
@@ -252,6 +278,21 @@ Kicker `#8a847c` fails AA at 11 px; replaced by `muted`.
 | P9 | Two dialog chrome styles and a 12/32/.12 shadow | One shell, `--shop-shadow-xl`, shared scrim |
 | P10 | Dark Addresses-Empty twin misplaces the Add address pill | Follow the Light frame |
 | P11 | Sign out unreachable on phones (no avatar menu) | Footer Account column Sign out (shell spec) |
+
+**Shop content gaps (map GitHub #273: About page, Contact page)**
+
+| Id | Gap | Resolution |
+|---|---|---|
+| A1 | Figma draws a boxed row of three "About point" cards and no 0, 1 or 2 variants | Replaced by a numbered ruled list (0 to 3 items) chosen after the prototype |
+| A2 | The hero is a grey rectangle of about 4:3 | A 3:4 portrait arch with a clip wipe (prototype variant B's image on variant A's layout); no variants stored, CSS cover crop |
+| A3 | About and Contact are drawn on one page | Separate pages (owner decision); the Contact section moves to `/contact` |
+| A4 | No body styling beyond two paragraphs; H3 style not drawn | Sticky-label reading layout, larger lead paragraph, H2 styled, **H3 style still open: complete from the H2 style at build** |
+| A5 | No unavailable state, closing row, mobile, no-image or RTL frames | Completed from the empty state, the storefront tokens and logical properties; Persian copy unapproved |
+| A6 | No dark-mode image treatment and no hero placeholder | The image shows as uploaded in both modes; with no image nothing is reserved; a real photo's dark treatment stays an open item |
+| K1 | No Contact-only frame; the form is at the left | Form at the inline-end in a surface card; details stack at the inline-start following the owner's reference |
+| K2 | Details drawn as a "Reach the shop" card with phone and address only | Email, phone with hours, address with maps link, messaging pills and social links, each omitted when unconfigured; pill and arrow disc inferred |
+| K3 | No form states (errors, sending, success, rate limited, too fast, failed) | Completed from the shop's field, alert and toast patterns; no counts or references shown |
+| K4 | No mobile, dark or RTL Contact frames | Stack details then form below `lg`; storefront tokens; logical properties and a flipped arrow in RTL |
 
 ## Explicit comparison checklist
 

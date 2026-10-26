@@ -20,7 +20,7 @@ A **bell** icon button in the admin top bar (before the language switch) shows a
 
 ### Requirement: What an item shows
 
-A large icon per type, each type in its own colour (soft tinted background, readable in light and dark); the title rendered from type + `tokens` in the admin's current UI locale (for example "Order ۱۰۰۰۰۷ is paid and waiting for processing"); a relative time with the exact date and time in a tooltip (`Asia/Tehran`, active calendar); an **Open** or **Done** badge from `resolved_at`; an unread dot. Clicking marks it read and opens its link. A **⋯** menu offers **Mark as read** / **Mark as unread**.
+A large icon per type, each type in its own colour (soft tinted background, readable in light and dark; the contact message type uses a message-circle icon with a teal tint); the title rendered from type + `tokens` in the admin's current UI locale (for example "Order ۱۰۰۰۰۷ is paid and waiting for processing"); a relative time with the exact date and time in a tooltip (`Asia/Tehran`, active calendar); an **Open** or **Done** badge from `resolved_at`; an unread dot. Clicking marks it read and opens its link. The contact message type reads "Contact message waiting" with the generic sentence "A contact message is waiting for a reply." and no tokens; its link opens the Messages tab of Shop content on that message, and opening the message there does not mark the item read (`.specs/admin-shop-content/spec.md`). A **⋯** menu offers **Mark as read** / **Mark as unread**.
 
 ### Requirement: Unread count and visibility
 
