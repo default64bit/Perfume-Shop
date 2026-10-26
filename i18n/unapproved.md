@@ -153,3 +153,5 @@ Registered when the specs were written (ticket "Shop content: specs and decision
 - **Audit labels:** About page updated, Contact details updated, Contact message handled, Contact message details removed (and their Persian drafts in `.specs/admin-audit-log/spec.md`).
 
 Added by the contact tickets so far: the `admin.auditLog.actions.shopAboutUpdate` label (fa «صفحهٔ درباره ما ویرایش شد») and the `admin.auditLog.actions.shopContactUpdate` label (fa «اطلاعات تماس ویرایش شد»), and the `contact.message_waiting` title and sentence in `shared/constants/notification-catalog.ts` (fa «پیام تماس در انتظار پاسخ» / «یک پیام تماس منتظر پاسخ است.»), both locales drafted.
+
+Added by the Shop content admin page ticket: the whole `admin.shopContent` namespace in both locales (tab label, "Last changed by", "Someone else changed this" and its Reload and disabled-save texts, the discard dialog, field and limit errors, link-row labels and button names, the Contact card titles and descriptions, the Configured / Not configured badge, "View Persian page" and "View English page"). The Persian is drafted.

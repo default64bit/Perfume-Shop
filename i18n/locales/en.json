@@ -1967,6 +1967,100 @@
         "noLink": "No link: tracking codes show without a link."
       }
     },
+    "shopContent": {
+      "tabs": {
+        "label": "Shop content sections",
+        "contact": "Contact"
+      },
+      "unsaved": "Unsaved changes",
+      "lastChanged": "Last changed by {name}, {time}",
+      "retry": "Try again",
+      "save": "Save",
+      "saving": "Saving…",
+      "viewPage": {
+        "fa": "View Persian page",
+        "en": "View English page"
+      },
+      "languages": {
+        "fa": "Persian",
+        "en": "English"
+      },
+      "discard": {
+        "title": "Discard unsaved changes?",
+        "description": "What you typed on this page and did not save will be lost.",
+        "stay": "Keep editing",
+        "leave": "Discard"
+      },
+      "toast": {
+        "invalid": "Some fields need attention.",
+        "failed": "The changes could not be saved. Try again."
+      },
+      "stale": {
+        "title": "Someone else changed this",
+        "description": "Reload to see their version. What you typed stays here until you reload.",
+        "reload": "Reload",
+        "saveDisabled": "Saving is off until you reload."
+      },
+      "errors": {
+        "required": "This field is required.",
+        "tooLong": "Use at most {max} characters.",
+        "tooShort": "Use at least {min} characters.",
+        "tooMany": "At most {max} links.",
+        "duplicate": "This label is already used in this list.",
+        "unknown": "This value is not accepted.",
+        "invalid": {
+          "email": "Enter a valid email address.",
+          "phone": "Use digits, spaces, + - and parentheses, with at least 3 digits.",
+          "url": "Enter a full web address starting with http:// or https://, without spaces.",
+          "text": "Remove characters that are not allowed."
+        }
+      },
+      "links": {
+        "platform": "Platform label",
+        "url": "Link address",
+        "moveUp": "Move link {n} up",
+        "moveDown": "Move link {n} down",
+        "remove": "Remove link {n}",
+        "empty": "No links yet.",
+        "add": "Add link",
+        "count": "{count} of {max}"
+      },
+      "contact": {
+        "title": "Contact details",
+        "description": "Shown on the Contact page, in the footer and in the order dialog's contact dialog. Every field is optional; an empty field is not shown.",
+        "configured": "Configured",
+        "notConfigured": "Not configured: the Contact page shows only the form",
+        "loadError": "The contact details could not be loaded.",
+        "toast": {
+          "saved": "Contact details saved"
+        },
+        "emailPhone": {
+          "title": "Email and phone",
+          "description": "Shoppers can write or call the shop."
+        },
+        "email": "Email",
+        "phone": "Phone",
+        "phoneHelp": "Shown exactly as you type it.",
+        "hours": {
+          "title": "Business hours",
+          "description": "One text per language, with line breaks kept."
+        },
+        "address": {
+          "title": "Address",
+          "description": "One text per language, with line breaks kept."
+        },
+        "mapsUrl": "Maps link",
+        "mapsHelp": "Shown only while an address is set for the visitor's language.",
+        "messaging": {
+          "title": "Messaging links",
+          "description": "Chat apps shoppers can use to reach the shop (at most 6). The label is shown as the link text."
+        },
+        "social": {
+          "title": "Social links",
+          "description": "Social profiles (at most 8). The label is shown as the link text."
+        }
+      }
+    },
     "orders": {
       "tabsLabel": "Order list",
       "tabs": {
