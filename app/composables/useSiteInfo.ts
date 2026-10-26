@@ -36,6 +36,10 @@ export function useSiteInfo() {
   return {
     info,
     isLoading: computed(() => query.isPending.value),
+    /** Settles when the read has (even when it failed): pages that must not shift await it, then render what arrived. */
+    settled: async () => {
+      if (enabled) await query.suspense().catch(() => undefined);
+    },
     visibility: computed(() => siteInfoVisibility(info.value)),
   };
 }

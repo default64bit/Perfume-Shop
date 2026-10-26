@@ -492,20 +492,25 @@ describe("the dialog's actions follow the server's flags (O5)", () => {
     expect(text("[data-slot='order-error']")).toBe("This order changed. Here's its current status.");
   });
 
-  it("a shipped or delivered order offers Contact the shop, and only the sentence when no contact is configured", async () => {
+  it("a shipped or delivered order always offers Contact the shop; its dialog ends with a Send a message link carrying the order number", async () => {
     detail = orderDetail({ state: "shipped", paymentLabel: "paid", payBy: null, transactions: [], flags: flags({}) });
     await open(`/profile/orders/${ID}`);
     expect(text("[data-slot='order-help']")).toBe("Need help with this order? Contact the shop");
     $("[data-slot='order-contact']")!.click();
     await settle();
     expect(text("[role='dialog'][data-state='open'] a[href^='tel:']")).toBeTruthy();
+    const send = document.querySelector("[data-slot='contact-dialog-send']")!;
+    expect(send.getAttribute("href")).toMatch(/^(\/en)?\/contact\?order=\d+$/);
     mounted.splice(0).forEach((w) => w.unmount());
     document.body.innerHTML = "";
     useNuxtApp().$queryClient.clear();
     siteInfo = { hasFaqs: false };
     await open(`/profile/orders/${ID}`);
-    expect(text("[data-slot='order-help']")).toBe("Need help with this order?");
-    expect($("[data-slot='order-contact']")).toBeNull();
+    expect(text("[data-slot='order-help']")).toBe("Need help with this order? Contact the shop");
+    $("[data-slot='order-contact']")!.click();
+    await settle();
+    expect(document.querySelector("[data-slot='contact-dialog-send']")).not.toBeNull();
+    expect(document.querySelector("[role='dialog'][data-state='open'] a[href^='tel:']")).toBeNull();
   });
 
   it("an expired order shows the ended note and no action", async () => {

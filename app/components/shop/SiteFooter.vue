@@ -6,7 +6,6 @@ const { t } = useI18n();
 const routes = useShopRoutes();
 const dialog = useSignInDialog();
 const siteInfo = useSiteInfo();
-const contactOpen = ref(false);
 const signOutOpen = ref(false);
 
 const visibility = siteInfo.visibility;
@@ -42,12 +41,8 @@ const linkClass = "hover:text-shop-ink underline-offset-4 hover:underline";
             <li v-if="loading" aria-hidden="true"><span class="bg-shop-soft block h-5 w-24 motion-safe:animate-pulse rounded" /></li>
             <template v-else>
               <li v-if="visibility.faq"><NuxtLink :to="routes.faq()" :class="linkClass">{{ t("footer.faq") }}</NuxtLink></li>
-              <li v-if="visibility.contact">
-                <button type="button" data-slot="footer-contact" :class="[linkClass, 'text-start']" @click="contactOpen = true">
-                  {{ t("footer.contact") }}
-                </button>
-              </li>
             </template>
+            <li><NuxtLink :to="routes.contact()" data-slot="footer-contact" :class="linkClass">{{ t("footer.contact") }}</NuxtLink></li>
           </ul>
         </nav>
 
@@ -86,6 +81,5 @@ const linkClass = "hover:text-shop-ink underline-offset-4 hover:underline";
       </div>
     </div>
     <SignOutConfirm v-model:open="signOutOpen" />
-    <FooterContactDialog v-model:open="contactOpen" :info="siteInfo.info.value" />
   </footer>
 </template>

@@ -29,6 +29,7 @@ export interface PageRule {
 export const SEO_PAGES: readonly PageRule[] = [
   { name: "landing", path: "/" },
   { name: "about", path: "/about" },
+  { name: "contact", path: "/contact" },
   { name: "policy", path: "/policies/**" },
   { name: "shop", path: "/shop/**", ownCache: true },
   { name: "perfume", path: "/perfume/**" },

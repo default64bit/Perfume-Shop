@@ -196,16 +196,15 @@ const button =
         </div>
         <p v-else-if="footer === 'limit'" data-slot="order-request-limit" class="text-shop-muted text-sm">
           {{ t("profile.orders.dialog.actions.requestLimitNote") }}
-          <button v-if="siteInfo.visibility.value.contact" type="button" data-slot="order-contact" class="text-shop-ink focus-visible:ring-shop-ring rounded-sm font-medium underline outline-none focus-visible:ring-2" @click="contactOpen = true">{{ t("profile.orders.dialog.actions.requestLimit") }}</button>
-          <template v-else>{{ t("profile.orders.dialog.actions.requestLimit") }}</template>
+          <button type="button" data-slot="order-contact" class="text-shop-ink focus-visible:ring-shop-ring rounded-sm font-medium underline outline-none focus-visible:ring-2" @click="contactOpen = true">{{ t("profile.orders.dialog.actions.requestLimit") }}</button>
         </p>
         <p v-else-if="footer === 'help'" data-slot="order-help" class="text-shop-muted text-sm">
           {{ t("profile.orders.dialog.actions.needHelp") }}
-          <button v-if="siteInfo.visibility.value.contact" type="button" data-slot="order-contact" class="text-shop-ink focus-visible:ring-shop-ring rounded-sm font-medium underline outline-none focus-visible:ring-2" @click="contactOpen = true">{{ t("profile.orders.dialog.actions.contact") }}</button>
+          <button type="button" data-slot="order-contact" class="text-shop-ink focus-visible:ring-shop-ring rounded-sm font-medium underline outline-none focus-visible:ring-2" @click="contactOpen = true">{{ t("profile.orders.dialog.actions.contact") }}</button>
         </p>
         <p v-else-if="footer === 'ended'" data-slot="order-ended" class="text-shop-muted text-sm">{{ t("profile.orders.dialog.actions.ended") }}</p>
       </div>
     </template>
   </ResponsiveDialog>
-  <FooterContactDialog v-model:open="contactOpen" :info="siteInfo.info.value" />
+  <FooterContactDialog v-model:open="contactOpen" :info="siteInfo.info.value" :order-number="order?.orderNumber" />
 </template>

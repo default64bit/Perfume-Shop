@@ -137,7 +137,7 @@ describe("apiCacheControlFor", () => {
 
 describe("isSharedCachedPagePath", () => {
   it.each([
-    "/", "/en", "/en/", "/about", "/en/about", "/shop", "/shop/", "/en/shop",
+    "/", "/en", "/en/", "/about", "/en/about", "/contact", "/en/contact", "/shop", "/shop/", "/en/shop",
     "/perfume/oud-royal", "/en/perfume/oud-royal", "/policies/privacy",
   ])("%s is shared-cached", (path) => {
     expect(isSharedCachedPagePath(path)).toBe(true);

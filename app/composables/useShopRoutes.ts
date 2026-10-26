@@ -25,6 +25,8 @@ export function useShopRoutes() {
     /** The Popular sort, optionally narrowed by a landing tab's single filter. */
     shopPopular: (filter?: PopularFilter) => catalog.popular(filter),
     about: () => localePath("/about"),
+    /** The Contact page; an order number (digits only) makes it pre-fill an editable line about that order. */
+    contact: (orderNumber?: number | string) => (orderNumber === undefined ? localePath("/contact") : `${localePath("/contact")}?order=${encodeURIComponent(String(orderNumber))}`),
     /** The FAQ is a landing-page anchor; there is no `/faq` route. */
     faq: () => {
       const home = localePath("/");

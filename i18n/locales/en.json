@@ -476,6 +476,74 @@
       }
     }
   },
+  "contact": {
+    "page": {
+      "eyebrow": "Get in touch",
+      "title": "Contact",
+      "lead": "Send a message to the shop. Card details are never entered here."
+    },
+    "details": {
+      "email": "Email",
+      "phone": "Phone",
+      "hours": "Business hours",
+      "address": "Address",
+      "maps": "Open in maps",
+      "follow": "Follow"
+    },
+    "form": {
+      "region": "Send a message",
+      "givenName": "Given name",
+      "familyName": "Family name",
+      "phone": "Phone",
+      "phoneHelper": "A mobile number or a landline with its area code.",
+      "message": "Message",
+      "counter": "{count} / {max}",
+      "honeypot": "Leave this field empty",
+      "signedInNote": "We filled in your details. You can change them.",
+      "orderLine": "About order {number}: ",
+      "send": "Send",
+      "footnote": "We answer outside the app, by phone or message.",
+      "errors": {
+        "givenName": {
+          "required": "Enter your given name.",
+          "invalid": "Remove the special characters from your given name."
+        },
+        "familyName": {
+          "required": "Enter your family name.",
+          "invalid": "Remove the special characters from your family name."
+        },
+        "phone": {
+          "required": "Enter your phone number.",
+          "invalid": "Enter a valid mobile number or a landline with its area code."
+        },
+        "message": {
+          "required": "Write your message.",
+          "invalid": "Remove the special characters from your message."
+        },
+        "tooLong": "Use at most {max} characters.",
+        "tooShort": "Write at least {min} characters."
+      },
+      "success": {
+        "title": "Message sent",
+        "body": "Thank you. The shop will answer you by phone or message.",
+        "again": "Send another message"
+      },
+      "notices": {
+        "rate_limited": {
+          "title": "Please try again later",
+          "body": "You have sent several messages recently. Try again a little later."
+        },
+        "too_fast": {
+          "title": "That was quick",
+          "body": "Please send your message once more."
+        },
+        "failed": {
+          "title": "The message could not be sent",
+          "body": "Check your connection and try again. Your text is still here."
+        }
+      }
+    }
+  },
   "footer": {
     "label": "Site footer",
     "aboutTitle": "About the house",
@@ -499,7 +567,8 @@
     "contactHours": "Business hours",
     "contactAddress": "Address",
     "contactMessaging": "Messaging",
-    "settings": "Display settings"
+    "settings": "Display settings",
+    "contactSend": "Send a message"
   },
   "admin": {
     "dashboard": {
