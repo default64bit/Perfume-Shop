@@ -1,6 +1,6 @@
 # audit-log: recording denied and failed attempts (plan)
 
-Status: **confirmed by the owner on 2026-10-26** (all five questions answered as recommended). Specifies `.specs/audit-log/spec.md` "Failed attempts are recorded safely". Written from the code on `develop` at `1e56a47` and `research/audit-events-catalog` (`research/audit-events-catalog.md` sections 2, 4 and 8). Spec and decision only: no app code or migration is part of this change.
+Status: **confirmed by the owner on 2026-10-26 and implemented** (all five questions answered as recommended). Specifies `.specs/audit-log/spec.md` "Failed attempts are recorded safely". Written from the code on `develop` at `1e56a47` and `research/audit-events-catalog` (`research/audit-events-catalog.md` sections 2, 4 and 8). Implemented without a migration; the tests below exist (unit, integration, e2e).
 
 ## Why one choke point
 

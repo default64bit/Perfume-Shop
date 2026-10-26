@@ -217,28 +217,55 @@ test("an admin without any qualifying permission is refused everywhere (403)", a
   const own = new Set(ENDPOINTS.filter((endpoint) => endpoint.anyAdmin).map((endpoint) => `${endpoint.method} ${endpoint.url}`));
   expect(Object.entries(result).filter(([key, status]) => !own.has(key) && status !== 403)).toEqual([]);
   expect([...own].filter((key) => result[key] === 403)).toEqual([]);
+});
 
-  // Refused mutations left `denied` events for this admin under their registry actions. The per-actor cap (20 per rolling 24
-  // hours, then one marker) bounds how many of the ~55 distinct refusals are written, and an earlier run in the window or a
-  // repeat within 15 minutes writes nothing, so the check is on what was written: only expected actions, never more than the cap.
-  const refused = ENDPOINTS.filter((endpoint) => endpoint.method !== "GET" && !own.has(`${endpoint.method} ${endpoint.url}`));
-  const expected = new Set(refused.map((endpoint) => findAdminOperation(endpoint.method, `/api/v1/admin${endpoint.url.split("?")[0]}`)?.operation.action));
-  expect(expected.has(undefined)).toBe(false);
+const uniqueId = (index: number) => `0190a1b2-c3d4-7e5f-8a9b-${String(index + 1).padStart(12, "0")}`;
+
+// Every mutating endpoint an admin without its permission is refused on leaves exactly one `denied` event (audit-log spec
+// "Failed attempts are recorded safely"): under its registry action, the id it was called with, the reason and the required
+// keys. Each endpoint is called with its own id so the 15-minute dedupe never merges two, and an admin is given at most the
+// per-actor cap (20) of distinct refusals, so the endpoints are spread over as many fresh admins as that takes.
+test("each refused mutation leaves exactly one denied row", async ({ page }) => {
+  const mutating = ENDPOINTS.filter((endpoint) => endpoint.method !== "GET" && !endpoint.anyAdmin).map((endpoint, index) => ({ ...endpoint, url: endpoint.url.replace(ID, uniqueId(index)) }));
+  const expectedKey = (endpoint: { method: string; url: string }) => {
+    const matched = findAdminOperation(endpoint.method, `/api/v1/admin${endpoint.url.split("?")[0]}`)!;
+    const idParam = matched.operation.idParam;
+    return `${matched.operation.action}|${matched.operation.fixedId ?? (idParam ? matched.params[idParam] : "null")}`;
+  };
+  // Endpoints that share a key (three media uploads) are one refusal to the dedupe, so they go to the same admin and count once.
+  const byKey = new Map<string, typeof mutating>();
+  for (const endpoint of mutating) byKey.set(expectedKey(endpoint), [...(byKey.get(expectedKey(endpoint)) ?? []), endpoint]);
+  const keys = [...byKey.keys()];
+  expect(keys.length).toBeGreaterThan(40);
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  const accounts: AdminAccount[] = [];
   try {
-    const rows = (
-      await pool.query(
-        "SELECT action, change_summary->>'reasonCode' AS reason, correlation_id FROM admin_audit_events e JOIN users u ON u.id = e.actor_user_id WHERE u.phone_e164 = $1 AND e.created_at > now() - interval '24 hours' AND e.outcome = 'denied'",
-        [OUTSIDER_PHONE],
-      )
-    ).rows;
-    const real = rows.filter((row) => row.action !== "audit.attempts_suppressed");
-    expect(real.length).toBeGreaterThan(0);
-    expect(real.length).toBeLessThanOrEqual(20);
-    expect(real.every((row) => expected.has(row.action) && row.reason === "missing_permission" && row.correlation_id)).toBe(true);
-    expect(rows.length - real.length).toBeLessThanOrEqual(1);
+    for (let start = 0; start < keys.length; start += 20) {
+      const chunk = keys.slice(start, start + 20);
+      const phone = `+98912555${String(7000 + Math.floor(Math.random() * 2999))}`;
+      const account = await createAdminAccount(phone, { permissions: ["manage-shop-content"] });
+      accounts.push(account);
+      await account.signIn(page);
+      await gotoHydrated(page, "/en");
+      const statusesOf = await page.evaluate(async (endpoints) => {
+        const result: number[] = [];
+        for (const endpoint of endpoints) {
+          const response = await fetch(`/api/v1/admin${endpoint.url}`, { method: endpoint.method, headers: { "content-type": "application/json" }, body: endpoint.method === "DELETE" ? undefined : JSON.stringify({ noteIds: "not-a-list" }) });
+          result.push(response.status);
+        }
+        return result;
+      }, chunk.flatMap((key) => byKey.get(key)!.map(({ method, url }) => ({ method, url }))));
+      expect(statusesOf.every((status) => status === 403)).toBe(true);
+      const rows = (
+        await pool.query("SELECT action, entity_id, change_summary->>'reasonCode' AS reason, change_summary->>'method' AS method, correlation_id FROM admin_audit_events e JOIN users u ON u.id = e.actor_user_id WHERE u.phone_e164 = $1 AND e.outcome = 'denied'", [phone])
+      ).rows;
+      expect(rows.map((row) => `${row.action}|${row.entity_id ?? "null"}`).sort()).toEqual([...chunk].sort());
+      expect(rows.every((row) => row.reason === "missing_permission" && row.correlation_id)).toBe(true);
+    }
+    expect(accounts.length).toBeGreaterThan(1);
   } finally {
     await pool.end();
+    for (const account of accounts) await account.cleanup();
   }
 });
 

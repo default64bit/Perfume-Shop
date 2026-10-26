@@ -45,7 +45,7 @@ Every wallet adjustment MUST include a mandatory reason and record the signed in
 
 ### Requirement: Failed attempts are recorded safely
 
-> **Status: confirmed by the owner on 2026-10-26** (see `.specs/decision-log.md`, "Audit log: denied and failed attempts"). Implementation is tracked by the dependent tickets; until it lands, stored events are all `success`. Rationale and the implementation impact are in `.specs/audit-log/plan.md`.
+> **Status: confirmed by the owner on 2026-10-26 and implemented** (see `.specs/decision-log.md`, "Audit log: denied and failed attempts"). Rationale and the implementation impact are in `.specs/audit-log/plan.md`.
 
 The application MUST attempt to record the refused and failed attempts listed below as audit events with `outcome = denied` or `outcome = failed`. The success path stays fail-closed (mutation and event in one transaction); this requirement is the best-effort side: a failure to write one of these events MUST NOT change the answer to the request, so it can never turn a denied request into an allowed one.
 
@@ -59,7 +59,7 @@ The application MUST attempt to record the refused and failed attempts listed be
 | `super_required` | A non-super admin tried to act on, or grant, the super role | account disable/enable/demote, role assignment |
 | `default_admin_protected` | The admin tried to disable or demote the default admin (409, recorded as a refusal of a protected account; **question 3**) | account disable/demote, role assignment |
 
-**What is recorded (`failed`).** An admin who held the permission asked to reveal a refund destination that exists but cannot be returned (it cannot be decrypted or no key is configured, `500 refund_destination_unreadable`): `reasonCode = unreadable`, entity as for the reveal, no value (**question 1**). No other failure is recorded in v1: validation (`400`), not found (`404`), state conflicts (`409`, `422`), throttling (`429`) and unexpected server errors (`5xx`, already in the structured log and GlitchTip with the same correlation id) are not audit events (**question 2**).
+**What is recorded (`failed`).** An admin who held the permission asked to reveal a refund destination that exists but cannot be returned (it cannot be decrypted or no key is configured, `500 refund_destination_unreadable`): `reasonCode = unreadable`, entity as for the reveal, no value. No other failure is recorded in v1: validation (`400`), not found (`404`), state conflicts (`409`, `422`), throttling (`429`) and unexpected server errors (`5xx`, already in the structured log and GlitchTip with the same correlation id) are not audit events.
 
 **What is never recorded.** Requests without a valid session (`401`), requests from a signed-in account that is not an admin (`403` before any permission is considered), and admin page navigation (`404`). These produce only the existing redacted structured log line. A refused request that names an account or record that does not exist is indistinguishable from one that does (see "No account-existence signal").
 
@@ -89,7 +89,7 @@ The application MUST attempt to record the refused and failed attempts listed be
 
 **Not changed.** `auditedTransaction` and `AuditEntry` stay success-only: a mutation can never be written as `denied` or `failed` inside its own transaction, because a refusal rolls that transaction back. No migration is needed: the `outcome` enum and `insertAuditEvent` already accept both values.
 
-**Current state (wayfinder map GitHub #252):** the `outcome` column already allows `success`, `denied` and `failed`, but no code writes the last two: `auditedTransaction` records every event as `success`, and permission guards throw before any audit code runs. Until a separate recording change is decided and built, the log holds only `success` events. The Audit log page (`.specs/admin-audit-log/spec.md`) already renders a red dot and an outcome badge on any non-`success` event, so recording them needs no page change; its outcome filter is a Later item.
+**Current state:** implemented. `success` events are written by `auditedTransaction` in the mutation's own transaction. `denied` events (permission, form-section, own-record, super-required and default-admin refusals) and the one `failed` event (an unreadable refund destination) are recorded from the API error handler through the operation registry, with the 15-minute dedupe and the 20-per-24-hours cap. The Audit log page (`.specs/admin-audit-log/spec.md`) renders a red dot and an outcome badge on any non-`success` event; its outcome filter is a Later item.
 
 ### Requirement: Audit log page
 

@@ -25,6 +25,10 @@ test.beforeAll(async () => {
   pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   // Two instants that share a UTC date but fall on adjacent Tehran days, far in the future so they head the feed.
   const seeded = Number((await pool.query("SELECT count(*)::int AS n FROM admin_audit_events WHERE action = 'e2e.page'")).rows[0].n) > 0;
+  // A failed event, as the unreadable-destination reveal records it (the page must render the outcome whichever way it arrived).
+  await pool.query(
+    "INSERT INTO admin_audit_events (actor_user_id, action, entity_type, outcome, change_summary, created_at) SELECT NULL, 'e2e.failed_reveal', 'e2e', 'failed', '{\"reasonCode\":\"unreadable\"}', '2099-10-24T20:30:00Z' WHERE NOT EXISTS (SELECT 1 FROM admin_audit_events WHERE action = 'e2e.failed_reveal')",
+  );
   if (!seeded) {
   await pool.query(
     "INSERT INTO admin_audit_events (actor_user_id, action, entity_type, outcome, change_summary, reason, created_at) VALUES (NULL, $1, 'e2e', 'denied', NULL, 'late evening', '2099-10-24T20:20:00Z'), (NULL, 'telegram-binding.stop', 'telegram_binding', 'success', '{}', NULL, '2099-10-24T20:40:00Z')",
@@ -87,6 +91,32 @@ test("pages with Next and Previous, and a tampered cursor restarts at the newest
   await gotoHydrated(page, "/en/admin/audit-log?cursor=garbage");
   await expect(cards).toHaveCount(20);
   await expect(page).not.toHaveURL(/cursor=/);
+});
+
+test("recorded denied and failed events show a red dot and an outcome badge, success events a neutral dot", async ({ page }) => {
+  await holder.signIn(page);
+  await gotoHydrated(page, "/en/admin/audit-log");
+  const cards = page.locator('[data-slot="audit-event"]');
+  const denied = cards.filter({ has: page.locator('[data-slot="raw-action"]', { hasText: UNKNOWN }) }).first();
+  const failed = cards.filter({ has: page.locator('[data-slot="raw-action"]', { hasText: "e2e.failed_reveal" }) }).first();
+  await expect(denied.locator('[data-slot="outcome-badge"]')).toHaveText("Denied");
+  await expect(failed.locator('[data-slot="outcome-badge"]')).toHaveText("Failed");
+  for (const card of [denied, failed]) await expect(card.locator('[data-slot="audit-dot"]')).toHaveClass(/bg-destructive/);
+  const success = cards.filter({ hasText: "Telegram alerts stopped" }).first();
+  await expect(success.locator('[data-slot="outcome-badge"]')).toHaveCount(0);
+  await expect(success.locator('[data-slot="audit-dot"]')).not.toHaveClass(/bg-destructive/);
+});
+
+test("a real refusal recorded by the server shows on the page as a Denied card for its action", async ({ page }) => {
+  await outsider.signIn(page);
+  await gotoHydrated(page, "/en");
+  const refused = await page.request.fetch(`${origin()}/api/v1/admin/brands/0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a60`, { method: "DELETE", headers: { "sec-fetch-site": "same-origin", "content-type": "application/json" } });
+  expect(refused.status()).toBe(403);
+  await holder.signIn(page);
+  await gotoHydrated(page, "/en/admin/audit-log?q=0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a60");
+  const card = page.locator('[data-slot="audit-event"]').first();
+  await expect(card).toContainText("Brand deleted");
+  await expect(card.locator('[data-slot="outcome-badge"]')).toHaveText("Denied");
 });
 
 test("clicking a card opens its Details panel with one detail request, text inside does not close it, the card header does", async ({ page }) => {

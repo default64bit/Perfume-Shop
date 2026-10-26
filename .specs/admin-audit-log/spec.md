@@ -57,7 +57,7 @@ Each card shows, in this order:
 
 The actor is the actor's given and family name; an actor without a name is shown by phone number (local form, `dir="ltr"`, as on Shop settings); an event with no actor (the system actor) reads **System** («سیستم»). All dynamic text (names, reasons, tracking codes, keys) is rendered as plain text, never as HTML, and isolated with `<bdi>` so mixed-script values do not reorder the sentence in RTL.
 
-Today the application writes only `success` events (`auditedTransaction` hard-codes it); recording `denied` and `failed` events is a separate follow-up (see Open items). The page must still render such rows correctly if they exist.
+`success` events are written in the mutation's own transaction; `denied` and `failed` events are recorded from the API error handler (`.specs/audit-log/spec.md`, "Failed attempts are recorded safely", implemented). The page renders them with the red dot and badge.
 
 #### Scenario: Denied event
 
@@ -540,6 +540,6 @@ Promoted to v1 only when the owner says so.
 
 ## Open items and hand-offs
 
-- **Recording `denied` and `failed` events** (`.specs/audit-log/spec.md`, "Failed attempts are recorded safely"): no code writes them today, so the badge is exercised by fixtures only. How to record them (where the guard throws, what a refused write may contain, how a logging failure never turns a denial into an allow) is a separate decision.
+- **Recording `denied` and `failed` events** (`.specs/audit-log/spec.md`, "Failed attempts are recorded safely"): implemented; the page shows them with the red dot and the outcome badge. Its outcome filter is still a Later item.
 - **Shop content keys:** the future Shop content effort adds its FAQ, About, policy and contact/social keys, **Merchandising** group and labels to the registry.
 - Owner copy approval for the new `admin.auditLog.*` strings.
