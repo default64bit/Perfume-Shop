@@ -1,7 +1,8 @@
 import type { Db } from "../database/types";
-import { AUDIT_PAGE_SIZE, type AdminAuditEvent, type AdminAuditList, type AdminAuditListItem } from "../../shared/schemas/admin-audit-log";
+import { AUDIT_PAGE_SIZE, type AdminAuditEvent, type AdminAuditList, type AdminAuditListItem, type AdminAuditTargets } from "../../shared/schemas/admin-audit-log";
 import { changeRows } from "../../shared/utils/audit-changes";
-import { findAuditEvent, listAuditEvents, type AuditListRow } from "../repositories/admin-audit.repository";
+import { auditFactsOf, auditTargetOf } from "../../shared/utils/audit-sentence";
+import { findAuditEvent, listAuditEvents, lookupOrderNumbers, lookupRoleNames, lookupUserNames, type AuditListRow } from "../repositories/admin-audit.repository";
 import { decodeAuditCursor, encodeAuditCursor } from "../utils/audit-cursor";
 import { DomainError } from "../utils/domain-errors";
 
@@ -19,7 +20,22 @@ const toItem = (row: AuditListRow): AdminAuditListItem => ({
   entityId: row.entityId,
   // Only the count leaves the server in the list: the raw summary is read for these rows and not returned.
   changeCount: changeRows(row.changeSummary).length,
+  // Only allow-listed fields and a record reference leave the server for the sentence; never the raw summary.
+  facts: auditFactsOf(row.action, row.changeSummary),
+  target: auditTargetOf(row.action, row.entityId, row.changeSummary),
 });
+
+/** Names for the page's targets: one batched query per entity type that appears, none when no row names one. */
+async function lookupTargets(db: Db, items: readonly AdminAuditListItem[]): Promise<AdminAuditTargets> {
+  const ids = { user: new Set<string>(), role: new Set<string>(), order: new Set<string>() };
+  for (const item of items) if (item.target) ids[item.target.type].add(item.target.id);
+  const [user, role, order] = await Promise.all([
+    ids.user.size ? lookupUserNames(db, [...ids.user]) : {},
+    ids.role.size ? lookupRoleNames(db, [...ids.role]) : {},
+    ids.order.size ? lookupOrderNumbers(db, [...ids.order]) : {},
+  ]);
+  return { user, role, order };
+}
 
 const keyOf = (row: AuditListRow) => ({ createdAt: row.createdAtKey, id: row.id });
 
@@ -44,8 +60,10 @@ export async function listAuditLog({ db }: { db: Db }, cursor?: string): Promise
   const last = page[page.length - 1];
   const hasOlder = from?.direction === "previous" ? page.length > 0 : more;
   const hasNewer = from === null ? false : from.direction === "previous" ? more : page.length > 0;
+  const items = page.map(toItem);
   return {
-    items: page.map(toItem),
+    items,
+    targets: await lookupTargets(db, items),
     nextCursor: hasOlder && last ? encodeAuditCursor("next", keyOf(last)) : null,
     previousCursor: hasNewer && first ? encodeAuditCursor("previous", keyOf(first)) : null,
   };

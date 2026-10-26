@@ -7,7 +7,7 @@ import type { AdminAuditListItem } from "~~/shared/schemas/admin-audit-log";
 import { axeViolations } from "./support/axe";
 
 const { state } = vi.hoisted(() => ({
-  state: { items: [] as unknown[], failLoad: false, nextCursor: null as string | null, previousCursor: null as string | null, cursors: [] as (string | undefined)[], detail: null as unknown, detailFails: false, detailRequests: 0 },
+  state: { items: [] as unknown[], targets: { user: {}, role: {}, order: {} } as Record<string, Record<string, unknown>>, failLoad: false, nextCursor: null as string | null, previousCursor: null as string | null, cursors: [] as (string | undefined)[], detail: null as unknown, detailFails: false, detailRequests: 0 },
 }));
 registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: true, user: { givenName: "Sara", familyName: null, isAdmin: true, permissions: ["view-audit-log"] } }));
 registerEndpoint("/api/v1/admin/audit-log", {
@@ -15,7 +15,7 @@ registerEndpoint("/api/v1/admin/audit-log", {
   handler: (event) => {
     if (state.failLoad) throw createError({ statusCode: 500 });
     state.cursors.push(getQuery(event).cursor as string | undefined);
-    return { items: state.items, nextCursor: state.nextCursor, previousCursor: state.previousCursor };
+    return { items: state.items, targets: state.targets, nextCursor: state.nextCursor, previousCursor: state.previousCursor };
   },
 });
 registerEndpoint("/api/v1/admin/audit-log/event-1", {
@@ -37,6 +37,8 @@ const event = (over: Partial<AdminAuditListItem> = {}): AdminAuditListItem => ({
   entityType: "perfume",
   entityId: null,
   changeCount: 3,
+  facts: null,
+  target: null,
   ...over,
 });
 
@@ -58,6 +60,7 @@ const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g
 beforeEach(() => {
   useNuxtApp().$queryClient.clear();
   state.items = [];
+  state.targets = { user: {}, role: {}, order: {} };
   state.failLoad = false;
   state.nextCursor = null;
   state.previousCursor = null;
@@ -310,5 +313,57 @@ describe("Audit log Details panel", () => {
     expect(panel().className).toContain("duration-300");
     expect(panel().className).toContain("motion-reduce:transition-none");
     expect(card().querySelector("svg")!.getAttribute("class")).toContain("rtl:-scale-x-100");
+  });
+});
+
+describe("Audit log sentences", () => {
+  const first = () => text(document.querySelector('[data-slot="sentence"]'))?.replace(/[\u2068\u2069]/g, "");
+  const ID = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+
+  it("reads a delivery fee change as a sentence with Toman amounts, in en and fa", async () => {
+    state.items = [event({ action: "shop_settings.update_delivery", facts: { old: { deliveryFeeToman: 50000 }, new: { deliveryFeeToman: 60000 } } })];
+    await mount();
+    expect(first()).toBe("Sara Ahmadi changed the delivery fee from 50,000 Toman to 60,000 Toman");
+    expect(document.querySelector('[data-slot="change-count"]')).toBeNull();
+    document.body.innerHTML = "";
+    mounted.splice(0).forEach((wrapper) => wrapper.unmount());
+    await mount("/admin/audit-log");
+    expect(first()).toBe("Sara Ahmadi هزینه ارسال را از ۵۰٬۰۰۰ تومان به ۶۰٬۰۰۰ تومان تغییر داد");
+  });
+
+  it("names the target by name, not phone, and falls back to the plain noun when it cannot be found", async () => {
+    state.targets = { user: { [ID]: "Maryam Hosseini" }, role: {}, order: {} };
+    state.items = [
+      event({ action: "wallet.adjust", facts: { amountToman: -150000 }, target: { type: "user", id: ID }, reason: "Duplicate credit" }),
+      event({ action: "user.disable", facts: {}, target: { type: "user", id: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c" } }),
+      event({ action: "role.update", facts: { addedCount: 1, removedCount: 0 }, target: { type: "role", id: ID } }),
+      event({ action: "order.ship", facts: { trackingCode: "RX1" }, target: null }),
+    ];
+    await mount();
+    const sentences = [...document.querySelectorAll('[data-slot="sentence"]')].map((el) => text(el)?.replace(/[\u2068\u2069]/g, ""));
+    expect(sentences).toEqual([
+      "Sara Ahmadi debited 150,000 Toman from the wallet of Maryam Hosseini",
+      "Sara Ahmadi disabled the account of a user",
+      "Sara Ahmadi edited a role: 1 permission added, 0 removed",
+      "Sara Ahmadi marked an order as shipped, tracking code RX1",
+    ]);
+    expect(document.body.textContent).not.toContain("09121234567");
+    expect(text(document.querySelector('[data-slot="reason"]'))).toBe("“Duplicate credit”");
+  });
+
+  it("names an order by number with locale digits and a role by name", async () => {
+    state.targets = { user: {}, role: { [ID]: "Support agent" }, order: { [ID]: 10492 } };
+    state.items = [event({ action: "refund.wallet", facts: { amountToman: 9000 }, target: { type: "order", id: ID } }), event({ action: "role.update", facts: { addedCount: 3, removedCount: 2 }, target: { type: "role", id: ID } })];
+    await mount("/admin/audit-log");
+    const sentences = [...document.querySelectorAll('[data-slot="sentence"]')].map((el) => text(el)?.replace(/[\u2068\u2069]/g, ""));
+    expect(sentences[0]).toContain("سفارش ۱۰۴۹۲");
+    expect(sentences[1]).toContain("نقش Support agent");
+  });
+
+  it("keeps the fallback for an action without a sentence and for a sentence action whose facts cannot make one", async () => {
+    state.items = [event(), event({ action: "wallet.adjust", facts: {} })];
+    await mount();
+    expect(document.querySelectorAll('[data-slot="sentence"]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-slot="change-count"]')).toHaveLength(2);
   });
 });

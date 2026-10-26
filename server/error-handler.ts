@@ -2,6 +2,7 @@ import { send, setResponseHeader, setResponseStatus, type H3Event } from "h3";
 import { isAdminAddress } from "../shared/utils/admin-access";
 import { PRIVATE_CACHE_CONTROL, isPrivatePagePath } from "../shared/utils/route-rules";
 import { isApiV1Path, toApiErrorBody } from "./utils/api-error";
+import { recordRefusedAdminAttempt } from "./utils/admin-attempts";
 import { requestLogger } from "./utils/logger";
 
 /**
@@ -24,7 +25,7 @@ function pinPrivateCacheControl(event: H3Event) {
 
 // First link in Nitro's error-handler chain. It answers `/api/v1` errors with the standard JSON
 // body and leaves everything else (pages, health) unhandled so Nuxt renders its own error page.
-export default function apiErrorHandler(error: unknown, event: H3Event) {
+export default async function apiErrorHandler(error: unknown, event: H3Event) {
   if (!isApiV1Path(event.path)) {
     if (isPrivatePagePath(event.path) || isAdminAddress(event.path)) pinPrivateCacheControl(event);
     return;
@@ -35,6 +36,10 @@ export default function apiErrorHandler(error: unknown, event: H3Event) {
     const message = error instanceof Error ? error.message : "unknown error";
     requestLogger(event).error("api request failed", { statusCode: body.statusCode, error: message });
   }
+
+  // An admin refused on a mutating admin route leaves a `denied` audit event, written before the answer goes out. It
+  // is best-effort and never throws, so the answer below is exactly what it would have been.
+  if (body.statusCode === 403) await recordRefusedAdminAttempt(event, body);
 
   setResponseStatus(event, body.statusCode, body.statusMessage);
   setResponseHeader(event, "cache-control", "private, no-store");

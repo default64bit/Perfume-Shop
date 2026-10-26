@@ -1,8 +1,11 @@
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import dotenv from "dotenv";
+import pg from "pg";
+import { findAdminOperation } from "../../shared/constants/admin-operations";
 import { createAdminAccount, type AdminAccount } from "./support/admin-session";
 import { gotoHydrated } from "./support/page";
+import { removeTestAccount, signInThroughApi } from "./support/profile-session";
 import { expect, test } from "./support/test";
 
 // The permission matrix of the admin catalog API through the real server: every endpoint is refused
@@ -172,10 +175,35 @@ async function statuses(page: import("@playwright/test").Page) {
   }, ENDPOINTS.map(({ method, url }) => ({ method, url })));
 }
 
-test("a visitor with no session is refused everywhere (401)", async ({ page }) => {
+const auditRows = async () => {
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    return Number((await pool.query("SELECT count(*)::int AS n FROM admin_audit_events")).rows[0].n);
+  } finally {
+    await pool.end();
+  }
+};
+
+test("a visitor with no session is refused everywhere (401) and leaves no audit row", async ({ page }) => {
+  const before = await auditRows();
   await gotoHydrated(page, "/en");
   const result = await statuses(page);
   expect(Object.entries(result).filter(([, status]) => status !== 401)).toEqual([]);
+  expect(await auditRows()).toBe(before);
+});
+
+test("a signed-in shopper who is not an admin is refused everywhere (403) and leaves no audit row", async ({ page }) => {
+  const phone = "+989125550214";
+  try {
+    await gotoHydrated(page, "/en");
+    await signInThroughApi(page, phone);
+    const before = await auditRows();
+    const result = await statuses(page);
+    expect(Object.entries(result).filter(([, status]) => status !== 403)).toEqual([]);
+    expect(await auditRows()).toBe(before);
+  } finally {
+    await removeTestAccount(phone);
+  }
 });
 
 test("an admin without any qualifying permission is refused everywhere (403)", async ({ page }) => {
@@ -186,6 +214,24 @@ test("an admin without any qualifying permission is refused everywhere (403)", a
   const own = new Set(ENDPOINTS.filter((endpoint) => endpoint.anyAdmin).map((endpoint) => `${endpoint.method} ${endpoint.url}`));
   expect(Object.entries(result).filter(([key, status]) => !own.has(key) && status !== 403)).toEqual([]);
   expect([...own].filter((key) => result[key] === 403)).toEqual([]);
+
+  // Every refused mutation left a `denied` event for this admin under its registry action (a repeat within 15 minutes
+  // writes nothing, so the check is on the distinct actions recorded in the window, whether by this run or the last).
+  const refused = ENDPOINTS.filter((endpoint) => endpoint.method !== "GET" && !own.has(`${endpoint.method} ${endpoint.url}`));
+  const expected = [...new Set(refused.map((endpoint) => findAdminOperation(endpoint.method, `/api/v1/admin${endpoint.url.split("?")[0]}`)?.operation.action))].sort();
+  expect(expected).not.toContain(undefined);
+  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  try {
+    const rows = (
+      await pool.query(
+        "SELECT DISTINCT action, outcome, change_summary->>'reasonCode' AS reason, correlation_id FROM admin_audit_events e JOIN users u ON u.id = e.actor_user_id WHERE u.phone_e164 = '+989125550212' AND e.created_at > now() - interval '15 minutes' AND e.outcome = 'denied'",
+      )
+    ).rows;
+    expect(rows.map((row) => row.action).sort()).toEqual(expected);
+    expect(rows.every((row) => row.reason === "missing_permission" && row.correlation_id)).toBe(true);
+  } finally {
+    await pool.end();
+  }
 });
 
 for (const permission of HOLDERS) {

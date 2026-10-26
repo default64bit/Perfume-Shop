@@ -1,5 +1,6 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as repository from "../../server/repositories/admin-audit.repository";
 import { getAuditEvent, listAuditLog } from "../../server/services/admin-audit-log.service";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
 
@@ -134,6 +135,54 @@ dbSuite("admin audit log list", () => {
       const [{ id }] = await fx.q("INSERT INTO admin_audit_events (actor_user_id, action, entity_type, entity_id, outcome, change_summary, correlation_id) VALUES ($1, 'product.update', 'perfume', 'p-1', 'success', $2, 'req-1') RETURNING id", [adminId, JSON.stringify({ name: { from: "A", to: "B" } })]) as { id: string }[];
       expect(await getAuditEvent({ db: fx.db }, id)).toMatchObject({ id, action: "product.update", entityId: "p-1", correlationId: "req-1", summary: { name: { from: "A", to: "B" } }, actor: { givenName: "Mina" } });
       await expect(getAuditEvent({ db: fx.db }, "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b")).rejects.toMatchObject({ statusCode: 404, data: { code: "not_found" } });
+    });
+  });
+
+  describe("sentences", () => {
+    const user = async (given: string | null, family: string | null, phone: string) =>
+      (await fx.q("INSERT INTO users (phone_e164, phone_verified_at, given_name, family_name) VALUES ($1, now(), $2, $3) RETURNING id", [phone, given, family]))[0]!.id as string;
+
+    it("carries only allow-listed facts and names targets by name, never by phone, with one lookup per entity type", async () => {
+      const targets = [await user("Maryam", "Hosseini", "+989129990021"), await user(null, null, "+989129990022")];
+      await insert("wallet.adjust", "2026-10-24T08:00:03Z", { summary: { userId: targets[0], amountToman: -150000, balanceBeforeToman: 999111, balanceAfterToman: 888222, ledgerEntryId: "L1" }, reason: "Duplicate credit" });
+      await insert("wallet.adjust", "2026-10-24T08:00:02Z", { summary: { userId: targets[1], amountToman: 5000, balanceAfterToman: 123456 } });
+      await insert("user.disable", "2026-10-24T08:00:01Z", { summary: { userId: targets[0] } });
+      await insert("reconciliation.resolve", "2026-10-24T08:00:00Z", { summary: { resolution: "no_funds_received", confirmedAmountToman: null, evidenceReference: "EVIDENCE-TEXT", amountMismatchReason: "MISMATCH-TEXT" } });
+      await insert("role.update", "2026-10-24T07:59:00Z", { summary: { added: ["a"], removed: [] } });
+      await insert("brand.create", "2026-10-24T07:58:00Z", { summary: { name: "Dior" } });
+      const spies = { user: vi.spyOn(repository, "lookupUserNames"), role: vi.spyOn(repository, "lookupRoleNames"), order: vi.spyOn(repository, "lookupOrderNumbers") };
+      const page = await listAuditLog({ db: fx.db });
+      expect(spies.user).toHaveBeenCalledTimes(1);
+      expect(spies.role).toHaveBeenCalledTimes(0); // the role event's entity id is not a role uuid in this fixture
+      expect(spies.order).toHaveBeenCalledTimes(0);
+      Object.values(spies).forEach((spy) => spy.mockRestore());
+      expect(page.targets.user).toEqual({ [targets[0]!]: "Maryam Hosseini" });
+      const json = JSON.stringify(page);
+      for (const leak of ["999111", "888222", "123456", "L1", "EVIDENCE-TEXT", "MISMATCH-TEXT", "+989129990021", "+989129990022", "09129990021"]) expect(json, leak).not.toContain(leak);
+      const [debit, credit] = page.items;
+      expect(debit).toMatchObject({ action: "wallet.adjust", facts: { amountToman: -150000 }, target: { type: "user", id: targets[0] }, reason: "Duplicate credit" });
+      expect(credit!.target).toEqual({ type: "user", id: targets[1] });
+      expect(page.targets.user[targets[1]!]).toBeUndefined();
+      expect(page.items.at(-1)).toMatchObject({ action: "brand.create", facts: null, target: null });
+    });
+
+    it("runs no lookup when no row names a target, and one per type when several do (12 users, 5 orders, 3 roles)", async () => {
+      await insert("brand.create", "2026-10-24T08:00:00Z");
+      const spies = { user: vi.spyOn(repository, "lookupUserNames"), role: vi.spyOn(repository, "lookupRoleNames"), order: vi.spyOn(repository, "lookupOrderNumbers") };
+      await listAuditLog({ db: fx.db });
+      expect(Object.values(spies).map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0]);
+      const users = await Promise.all(Array.from({ length: 12 }, (_, i) => user("U", String(i), `+9891299901${String(i).padStart(2, "0")}`)));
+      const roles = await Promise.all(["r1", "r2", "r3"].map(async (name) => (await fx.q("INSERT INTO roles (name) VALUES ($1) RETURNING id", [name]))[0]!.id as string));
+      const orderIds = Array.from({ length: 5 }, () => crypto.randomUUID());
+      let second = 0;
+      for (const id of users) await fx.q("INSERT INTO admin_audit_events (actor_user_id, action, entity_type, entity_id, outcome, created_at) VALUES ($1, 'user.enable', 'user', $2, 'success', $3)", [adminId, id, `2026-10-25T08:00:${String(second++).padStart(2, "0")}Z`]);
+      for (const id of roles) await fx.q("INSERT INTO admin_audit_events (actor_user_id, action, entity_type, entity_id, outcome, change_summary, created_at) VALUES ($1, 'role.update', 'role', $2, 'success', '{}', $3)", [adminId, id, `2026-10-25T08:00:${String(second++).padStart(2, "0")}Z`]);
+      for (const id of orderIds) await fx.q("INSERT INTO admin_audit_events (actor_user_id, action, entity_type, entity_id, outcome, created_at) VALUES ($1, 'order.ship', 'order', $2, 'success', $3)", [adminId, id, `2026-10-25T08:00:${String(second++).padStart(2, "0")}Z`]);
+      spies.user.mockClear(); spies.role.mockClear(); spies.order.mockClear();
+      const page = await listAuditLog({ db: fx.db });
+      expect(page.items).toHaveLength(20);
+      expect(Object.values(spies).map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1]);
+      Object.values(spies).forEach((spy) => spy.mockRestore());
     });
   });
 });

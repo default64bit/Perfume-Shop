@@ -1,6 +1,6 @@
-import { asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
-import { adminAuditEvents, users } from "../database/schema";
+import { adminAuditEvents, orders, roles, users } from "../database/schema";
 
 export interface NewAuditEvent {
   /** Null for the system actor (a bot-blocked unsubscribe, nobody signed in). */
@@ -91,4 +91,53 @@ export async function findAuditEvent(db: Executor, id: string): Promise<(AuditLi
     .where(eq(adminAuditEvents.id, id))
     .limit(1);
   return row ?? null;
+}
+
+/**
+ * Whether the actor already has a `denied`/`failed` event with this action, entity id, outcome and reason code written
+ * at or after `since` (the dedupe lookup of the flood control). Uses the `(actor_user_id, created_at desc)` index.
+ */
+export async function hasRecentAttempt(
+  db: Executor,
+  key: { actorUserId: string; action: string; entityId: string | null; outcome: "denied" | "failed"; reasonCode: string },
+  since: Date,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: adminAuditEvents.id })
+    .from(adminAuditEvents)
+    .where(
+      and(
+        eq(adminAuditEvents.actorUserId, key.actorUserId),
+        eq(adminAuditEvents.action, key.action),
+        key.entityId === null ? isNull(adminAuditEvents.entityId) : eq(adminAuditEvents.entityId, key.entityId),
+        eq(adminAuditEvents.outcome, key.outcome),
+        sql`${adminAuditEvents.changeSummary} ->> 'reasonCode' = ${key.reasonCode}`,
+        gte(adminAuditEvents.createdAt, since),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
+/** Given and family names of the users, one query. A user with no name is simply absent: a target is never shown by phone. */
+export async function lookupUserNames(db: Executor, ids: readonly string[]): Promise<Record<string, string>> {
+  const rows = await db.select({ id: users.id, givenName: users.givenName, familyName: users.familyName }).from(users).where(inArray(users.id, [...ids]));
+  const names: Record<string, string> = {};
+  for (const row of rows) {
+    const name = `${row.givenName ?? ""} ${row.familyName ?? ""}`.trim();
+    if (name) names[row.id] = name;
+  }
+  return names;
+}
+
+/** Role names, one query. */
+export async function lookupRoleNames(db: Executor, ids: readonly string[]): Promise<Record<string, string>> {
+  const rows = await db.select({ id: roles.id, name: roles.name }).from(roles).where(inArray(roles.id, [...ids]));
+  return Object.fromEntries(rows.map((row) => [row.id, row.name]));
+}
+
+/** Order numbers by order id, one query. */
+export async function lookupOrderNumbers(db: Executor, ids: readonly string[]): Promise<Record<string, number>> {
+  const rows = await db.select({ id: orders.id, orderNumber: orders.orderNumber }).from(orders).where(inArray(orders.id, [...ids]));
+  return Object.fromEntries(rows.map((row) => [row.id, Number(row.orderNumber)]));
 }

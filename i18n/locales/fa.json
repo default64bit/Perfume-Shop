@@ -2872,6 +2872,74 @@
         "orderId": "سفارش",
         "trackingCode": "کد رهگیری",
         "sizeMl": "اندازه"
+      },
+      "sentences": {
+        "walletAdjust": {
+          "credit": "{actor} مبلغ {amount} به کیف پول {target} افزود",
+          "debit": "{actor} مبلغ {amount} از کیف پول {target} کسر کرد"
+        },
+        "refundDestinationReveal": {
+          "default": "{actor} مقصد بازپرداخت {target} را مشاهده کرد"
+        },
+        "refundWallet": {
+          "default": "{actor} مبلغ {amount} را برای {target} به کیف پول مشتری بازپرداخت کرد"
+        },
+        "refundRecordTransfer": {
+          "default": "{actor} بازپرداخت بانکی {amount} را برای {target} ثبت کرد"
+        },
+        "reconciliationResolve": {
+          "walletCredit": "{actor} یک پرونده پرداخت را با افزودن {amount} به کیف پول مشتری حل کرد",
+          "manualReturn": "{actor} یک پرونده پرداخت را با بازگرداندن {amount} برای {target} حل کرد",
+          "noFundsReceived": "{actor} پرونده پرداخت {target} را حل کرد: وجهی دریافت نشده بود"
+        },
+        "orderShip": {
+          "withCode": "{actor} {target} را ارسال‌شده ثبت کرد، کد رهگیری {tracking}",
+          "withoutCode": "{actor} {target} را ارسال‌شده ثبت کرد"
+        },
+        "orderUpdateTracking": {
+          "set": "{actor} کد رهگیری {target} را {tracking} کرد",
+          "changed": "{actor} کد رهگیری {target} را از {from} به {tracking} تغییر داد",
+          "cleared": "{actor} کد رهگیری {target} را حذف کرد"
+        },
+        "shopSettingsUpdateDelivery": {
+          "fee": "{actor} هزینه ارسال را از {from} به {to} تغییر داد",
+          "threshold": "{actor} حداقل خرید برای ارسال رایگان را از {from} به {to} تغییر داد",
+          "both": "{actor} هزینه ارسال را از {from} به {to} و حداقل خرید برای ارسال رایگان را از {thresholdFrom} به {thresholdTo} تغییر داد"
+        },
+        "shopSettingsUpdateGiftWrap": {
+          "changed": "{actor} هزینه بسته‌بندی هدیه را از {from} به {to} تغییر داد",
+          "on": "{actor} بسته‌بندی هدیه را با هزینه {to} فعال کرد",
+          "off": "{actor} بسته‌بندی هدیه را غیرفعال کرد (هزینه {from} بود)"
+        },
+        "shopSettingsUpdateTracking": {
+          "set": "{actor} پیوند رهگیری پست ایران را تنظیم کرد",
+          "changed": "{actor} پیوند رهگیری پست ایران را تغییر داد",
+          "cleared": "{actor} پیوند رهگیری پست ایران را حذف کرد"
+        },
+        "userDisable": {
+          "default": "{actor} حساب {target} را غیرفعال کرد"
+        },
+        "userEnable": {
+          "default": "{actor} حساب {target} را دوباره فعال کرد"
+        },
+        "userPromote": {
+          "default": "{actor} {target} را به مدیر ارتقا داد"
+        },
+        "userDemote": {
+          "default": "{actor} دسترسی مدیریتی {target} را برداشت"
+        },
+        "roleUpdate": {
+          "default": "{actor} نقش {target} را ویرایش کرد: {added} مجوز افزوده شد، {removed} حذف شد | {actor} نقش {target} را ویرایش کرد: {added} مجوز افزوده شد، {removed} حذف شد"
+        }
+      },
+      "targets": {
+        "user": "یک کاربر",
+        "order": "یک سفارش",
+        "orderNumbered": "سفارش {number}",
+        "role": "یک نقش",
+        "roleNamed": "نقش {name}",
+        "walletTopup": "یک شارژ کیف پول",
+        "notSet": "تنظیم‌نشده"
       }
     }
   },

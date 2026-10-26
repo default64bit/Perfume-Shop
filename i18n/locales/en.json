@@ -2872,6 +2872,74 @@
         "orderId": "Order",
         "trackingCode": "Tracking code",
         "sizeMl": "Size"
+      },
+      "sentences": {
+        "walletAdjust": {
+          "credit": "{actor} credited {amount} to the wallet of {target}",
+          "debit": "{actor} debited {amount} from the wallet of {target}"
+        },
+        "refundDestinationReveal": {
+          "default": "{actor} viewed the refund destination of {target}"
+        },
+        "refundWallet": {
+          "default": "{actor} refunded {amount} for {target} to the customer's wallet"
+        },
+        "refundRecordTransfer": {
+          "default": "{actor} recorded a bank-transfer refund of {amount} for {target}"
+        },
+        "reconciliationResolve": {
+          "walletCredit": "{actor} resolved a payment case by crediting {amount} to the customer's wallet",
+          "manualReturn": "{actor} resolved a payment case by returning {amount} for {target}",
+          "noFundsReceived": "{actor} resolved a payment case for {target}: no money was received"
+        },
+        "orderShip": {
+          "withCode": "{actor} marked {target} as shipped, tracking code {tracking}",
+          "withoutCode": "{actor} marked {target} as shipped"
+        },
+        "orderUpdateTracking": {
+          "set": "{actor} set the tracking code of {target} to {tracking}",
+          "changed": "{actor} changed the tracking code of {target} from {from} to {tracking}",
+          "cleared": "{actor} removed the tracking code of {target}"
+        },
+        "shopSettingsUpdateDelivery": {
+          "fee": "{actor} changed the delivery fee from {from} to {to}",
+          "threshold": "{actor} changed the free-delivery threshold from {from} to {to}",
+          "both": "{actor} changed the delivery fee from {from} to {to} and the free-delivery threshold from {thresholdFrom} to {thresholdTo}"
+        },
+        "shopSettingsUpdateGiftWrap": {
+          "changed": "{actor} changed the gift-wrap fee from {from} to {to}",
+          "on": "{actor} turned on gift wrapping at {to}",
+          "off": "{actor} turned off gift wrapping (the fee was {from})"
+        },
+        "shopSettingsUpdateTracking": {
+          "set": "{actor} set the Iran Post tracking link",
+          "changed": "{actor} changed the Iran Post tracking link",
+          "cleared": "{actor} removed the Iran Post tracking link"
+        },
+        "userDisable": {
+          "default": "{actor} disabled the account of {target}"
+        },
+        "userEnable": {
+          "default": "{actor} re-enabled the account of {target}"
+        },
+        "userPromote": {
+          "default": "{actor} promoted {target} to admin"
+        },
+        "userDemote": {
+          "default": "{actor} removed admin access from {target}"
+        },
+        "roleUpdate": {
+          "default": "{actor} edited {target}: {added} permission added, {removed} removed | {actor} edited {target}: {added} permissions added, {removed} removed"
+        }
+      },
+      "targets": {
+        "user": "a user",
+        "order": "an order",
+        "orderNumbered": "order {number}",
+        "role": "a role",
+        "roleNamed": "the role {name}",
+        "walletTopup": "a wallet top-up",
+        "notSet": "not set"
       }
     }
   },

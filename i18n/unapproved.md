@@ -138,3 +138,7 @@ key from this list when it is approved.
 ## Audit log paging and Details panel (admin-audit-log slices 2-3)
 
 - in `fa`: `admin.auditLog.navLabel`, `previous`, `next`, every key under `details` and `fields`
+
+## Audit log event sentences (admin-audit-log slice 4)
+
+- in `fa`: every key under `admin.auditLog.sentences` and `admin.auditLog.targets`

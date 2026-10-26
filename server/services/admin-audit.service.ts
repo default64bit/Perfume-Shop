@@ -1,5 +1,7 @@
 import type { Db, Tx } from "../database/types";
-import { insertAuditEvent } from "../repositories/admin-audit.repository";
+import type { AuditReasonCode } from "../../shared/constants/audit-reasons";
+import { hasRecentAttempt, insertAuditEvent } from "../repositories/admin-audit.repository";
+import { writeLog } from "../utils/logger";
 
 export interface AuditEntry {
   /** Stable action key, e.g. `brand.create`, `product.publish`. */
@@ -44,4 +46,79 @@ export async function auditedTransaction<T>(
     }
     return result;
   });
+}
+
+/** The same refusal by the same admin is written once per window; the log shows the first attempt of a burst. */
+export const ATTEMPT_DEDUPE_MS = 15 * 60 * 1000;
+/** The recording runs after the answer is decided and must never hold it up for long. */
+export const ATTEMPT_WRITE_TIMEOUT_MS = 2000;
+
+/** A refused attempt, as the error handler knows it: only closed values, never a body, query, header or the permissions held. */
+export interface AdminAttempt {
+  actorUserId: string;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  outcome: "denied" | "failed";
+  reasonCode: AuditReasonCode;
+  /** The permission keys the endpoint requires. */
+  permissions: readonly string[];
+  method: string;
+  /** The registry pattern, not the concrete URL. */
+  route: string;
+  correlationId?: string;
+}
+
+export interface AttemptDeps {
+  db: Db;
+  now?: () => Date;
+  timeoutMs?: number;
+  log?: (level: "warn" | "error", message: string, fields: Record<string, unknown>) => void;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The route's `:id` exactly as sent, but only if it is a well-formed uuid: never looked up, never a free string. */
+export const entityIdFromRoute = (raw: string | undefined): string | null => (raw !== undefined && UUID.test(raw) ? raw : null);
+
+async function writeAttempt(db: Db, attempt: AdminAttempt, since: Date): Promise<"written" | "deduplicated"> {
+  return db.transaction(async (tx) => {
+    const duplicate = await hasRecentAttempt(tx, { actorUserId: attempt.actorUserId, action: attempt.action, entityId: attempt.entityId, outcome: attempt.outcome, reasonCode: attempt.reasonCode }, since);
+    if (duplicate) return "deduplicated";
+    await insertAuditEvent(tx, {
+      actorUserId: attempt.actorUserId,
+      action: attempt.action,
+      entityType: attempt.entityType,
+      entityId: attempt.entityId,
+      outcome: attempt.outcome,
+      changeSummary: { reasonCode: attempt.reasonCode, permissions: [...attempt.permissions], method: attempt.method, route: attempt.route },
+      correlationId: attempt.correlationId ?? null,
+    });
+    return "written";
+  });
+}
+
+/**
+ * Best-effort record of a refused admin attempt (audit-log spec "Failed attempts are recorded safely"). It runs after the
+ * refusal was decided, on its own short transaction bounded by a timeout, and never throws: a write that errors or times
+ * out leaves one `audit_write_failed` line and the response unchanged; a deduplicated attempt leaves
+ * `admin_attempt_not_recorded`. Nothing is retried or queued.
+ */
+export async function recordAdminAttempt(deps: AttemptDeps, attempt: AdminAttempt): Promise<"written" | "deduplicated" | "failed"> {
+  const now = deps.now ?? (() => new Date());
+  const log = deps.log ?? ((level, message, fields) => writeLog(level, message, fields, attempt.correlationId));
+  const fields = { outcome: attempt.outcome, action: attempt.action, reasonCode: attempt.reasonCode, actorId: attempt.actorUserId };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(Object.assign(new Error("audit write timed out"), { name: "AuditWriteTimeout" })), deps.timeoutMs ?? ATTEMPT_WRITE_TIMEOUT_MS);
+    });
+    const result = await Promise.race([writeAttempt(deps.db, attempt, new Date(now().getTime() - ATTEMPT_DEDUPE_MS)), timeout]);
+    if (result === "deduplicated") log("warn", "admin_attempt_not_recorded", { ...fields, requestId: attempt.correlationId });
+    return result;
+  } catch (error) {
+    log("error", "audit_write_failed", { ...fields, requestId: attempt.correlationId, errorClass: error instanceof Error ? error.name : "unknown" });
+    return "failed";
+  } finally {
+    clearTimeout(timer);
+  }
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { AdminAuditListItem } from "~~/shared/schemas/admin-audit-log";
 import { auditActorName, groupAuditByDay, tehranDayKey } from "~~/shared/utils/audit-feed";
 
-const item = (id: string, createdAt: string): AdminAuditListItem => ({ id, createdAt, action: "product.update", outcome: "success", reason: null, actor: null, entityType: "perfume", entityId: null, changeCount: 0 });
+const item = (id: string, createdAt: string): AdminAuditListItem => ({ id, createdAt, action: "product.update", outcome: "success", reason: null, actor: null, entityType: "perfume", entityId: null, changeCount: 0, facts: null, target: null });
 
 describe("audit feed helpers", () => {
   it("cuts days at Tehran midnight, not UTC", () => {

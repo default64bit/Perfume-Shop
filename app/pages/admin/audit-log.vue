@@ -68,7 +68,7 @@ watch(
         <section v-for="day in days" :key="day.day" class="grid gap-2" data-slot="audit-day">
           <h3 class="text-muted-foreground text-sm font-medium">{{ formatDate(day.at, digits) }}</h3>
           <ol class="grid gap-2 border-s" :aria-label="t('admin.auditLog.feedLabel')">
-            <AdminAuditEventCard v-for="item in day.items" :key="item.id" :event="item" />
+            <AdminAuditEventCard v-for="item in day.items" :key="item.id" :event="item" :targets="page.targets" />
           </ol>
         </section>
         <nav class="flex items-center justify-between gap-2" :aria-label="t('admin.auditLog.navLabel')" data-slot="audit-pager">
