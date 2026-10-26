@@ -39,3 +39,5 @@ export const catalogMenuQuerySchema = z.object({ locale: z.enum(["fa", "en"]).de
 
 export type CatalogMenu = z.infer<typeof catalogMenuSchema>;
 export type MenuImage = z.infer<typeof menuImage>;
+export type MenuEntry = z.infer<typeof menuEntry>;
+export { menuEntry as menuEntrySchema };

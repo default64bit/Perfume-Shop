@@ -1,18 +1,34 @@
 <script setup lang="ts">
-import { IconUser } from "@tabler/icons-vue";
+import { IconBellCog, IconBuildingStore, IconCheck, IconLanguage, IconLogout, IconMoon, IconSun } from "@tabler/icons-vue";
 import { toast } from "vue-sonner";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { localizedPath } from "~~/shared/utils/locale-path";
 
 const { t, locale } = useI18n();
 const { user } = useAuthSession();
 const signOut = useSignOut();
+const { options } = useLocaleSwitch();
+const { isDark, setDark } = useAppearance();
+const flags = { fa: "/flags/fa.png", en: "/flags/en.png" } as const;
 
+const settingsPath = computed(() => localizedPath("/admin/account/notifications", locale.value === "en" ? "en" : "fa"));
 const home = computed(() => localizedPath("/", locale.value === "en" ? "en" : "fa"));
 const name = computed(() => [user.value?.givenName, user.value?.familyName].filter(Boolean).join(" ").trim() || t("admin.shell.userFallback"));
-const initial = computed(() => user.value?.givenName?.trim().charAt(0) || null);
 
+// The language and theme switches live here (admin-shell spec "Top bar and user menu"). Language options are real
+// links keeping path, query and hash; the theme is the shared two-state preference, and its item keeps the menu open.
 // Leaving the admin is always a full page load (surface isolation), never a client navigation.
 const backToShop = () => navigateTo(home.value, { external: true });
 
@@ -38,18 +54,34 @@ async function onSignOut() {
     <DropdownMenuTrigger as-child>
       <button type="button" :aria-label="t('admin.shell.userMenu')" class="focus-visible:ring-ring rounded-full outline-none focus-visible:ring-2">
         <Avatar class="size-8">
-          <AvatarFallback>
-            <span v-if="initial">{{ initial }}</span>
-            <IconUser v-else aria-hidden="true" :size="16" />
-          </AvatarFallback>
+          <AvatarImage src="/images/admin-avatar-default.webp" alt="" role="presentation" width="64" height="64" />
         </Avatar>
       </button>
     </DropdownMenuTrigger>
-    <DropdownMenuContent align="end" class="w-52">
+    <DropdownMenuContent align="end" class="w-56">
       <DropdownMenuLabel data-slot="admin-user-label" class="truncate">{{ name }}</DropdownMenuLabel>
       <DropdownMenuSeparator />
-      <DropdownMenuItem @select="backToShop">{{ t("admin.shell.backToShop") }}</DropdownMenuItem>
-      <DropdownMenuItem @select="onSignOut">{{ t("admin.shell.signOut") }}</DropdownMenuItem>
+      <DropdownMenuItem as-child>
+        <NuxtLink :to="settingsPath"><IconBellCog aria-hidden="true" />{{ t("admin.shell.notificationSettings") }}</NuxtLink>
+      </DropdownMenuItem>
+      <DropdownMenuSub>
+        <DropdownMenuSubTrigger data-slot="admin-language-trigger"><IconLanguage aria-hidden="true" />{{ t("language.switch.label") }}</DropdownMenuSubTrigger>
+        <DropdownMenuSubContent class="w-40" :aria-label="t('language.switch.menuLabel')">
+          <DropdownMenuItem v-for="option in options" :key="option.code" as-child>
+            <NuxtLink :to="option.href" :lang="option.code" :hreflang="option.code" :aria-current="option.current ? 'true' : undefined" data-slot="admin-language-option">
+              <img :src="flags[option.code]" alt="" width="16" height="16" class="size-4 rounded-full" >
+              <span>{{ t(`language.options.${option.code}.name`) }}</span>
+              <IconCheck v-if="option.current" aria-hidden="true" class="ms-auto" />
+            </NuxtLink>
+          </DropdownMenuItem>
+        </DropdownMenuSubContent>
+      </DropdownMenuSub>
+      <DropdownMenuCheckboxItem :model-value="isDark" data-slot="admin-theme-item" @update:model-value="setDark(Boolean($event))" @select.prevent>
+        <IconSun aria-hidden="true" class="dark:hidden" /><IconMoon aria-hidden="true" class="hidden dark:block" />{{ t("theme.switch.label") }}
+      </DropdownMenuCheckboxItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem @select="backToShop"><IconBuildingStore aria-hidden="true" />{{ t("admin.shell.backToShop") }}</DropdownMenuItem>
+      <DropdownMenuItem @select="onSignOut"><IconLogout aria-hidden="true" />{{ t("admin.shell.signOut") }}</DropdownMenuItem>
     </DropdownMenuContent>
   </DropdownMenu>
 </template>

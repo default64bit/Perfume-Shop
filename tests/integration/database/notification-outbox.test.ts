@@ -6,7 +6,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import pg from "pg";
 import * as schema from "../../../server/database/schema";
 import { claimDue, processDue, purgeExpiredPayloads } from "../../../server/notifications/outbox";
-import { disabledTelegramSender, resolveSmsProvider, type SmsProvider } from "../../../server/notifications/providers";
+import { resolveSmsProvider, type SmsProvider } from "../../../server/notifications/providers";
 
 const adminUrl = process.env.TEST_DATABASE_ADMIN_URL;
 const suite = adminUrl ? describe : describe.skip;
@@ -35,7 +35,7 @@ async function enqueue(extra: Record<string, unknown> = {}) {
   return result.rows[0].id as string;
 }
 const rowOf = async (id: string) => (await pool.query("SELECT * FROM notification_outbox WHERE id = $1", [id])).rows[0];
-const deps = (sms: SmsProvider, workerId = "w1") => ({ db, sms, telegram: disabledTelegramSender, workerId, sendTimeoutMs: 300 });
+const deps = (sms: SmsProvider, workerId = "w1") => ({ db, sms, channels: [], workerId, sendTimeoutMs: 300 });
 const ok: SmsProvider = { send: async () => ({ ok: true }) };
 
 suite("notification outbox worker", () => {
@@ -124,6 +124,39 @@ suite("notification outbox worker", () => {
     expect(purged).toMatchObject({ recipient: null, tokens: null });
     expect(purged.payload_purged_at).not.toBeNull();
     expect(purged.dedupe_key).toBeTruthy();
+  });
+
+  it("purges a skipped admin-channel row 90 days after it was skipped, like a delivered one, and never touches in-system notifications", async () => {
+    const freshSkipped = await enqueue();
+    const oldSkipped = await enqueue();
+    await pool.query("INSERT INTO permissions (key) VALUES ('moderate-reviews') ON CONFLICT DO NOTHING");
+    const notification = (
+      await pool.query(
+        "INSERT INTO notifications (type, required_permission, source_entity_type, source_entity_id, tokens, dedupe_key, created_at) VALUES ('review.awaiting_moderation','moderate-reviews','review','r1','{A,B}','attention:review:r1', now() - interval '400 days') RETURNING id",
+      )
+    ).rows[0].id as string;
+    await pool.query("UPDATE notification_outbox SET status='skipped', skipped_at = now() - interval '10 days', last_failure_category='channel_unavailable' WHERE id = $1", [freshSkipped]);
+    await pool.query("UPDATE notification_outbox SET status='skipped', skipped_at = now() - interval '91 days', last_failure_category='preference_off' WHERE id = $1", [oldSkipped]);
+    expect(await purgeExpiredPayloads(db)).toBe(1);
+    expect(await rowOf(freshSkipped)).toMatchObject({ recipient: "+989123456789", payload_purged_at: null });
+    expect(await rowOf(oldSkipped)).toMatchObject({ recipient: null, tokens: null, status: "skipped", last_failure_category: "preference_off" });
+    const kept = (await pool.query("SELECT tokens, resolved_at FROM notifications WHERE id = $1", [notification])).rows[0];
+    expect(kept.tokens).toEqual(["A", "B"]);
+    await pool.query("DELETE FROM notifications WHERE id = $1", [notification]);
+  });
+
+  it("requires skipped_at exactly when the row is skipped", async () => {
+    const id = await enqueue();
+    await expect(pool.query("UPDATE notification_outbox SET status='skipped' WHERE id = $1", [id])).rejects.toMatchObject({ constraint: "notification_outbox_status_timestamps" });
+    await expect(pool.query("UPDATE notification_outbox SET skipped_at = now() WHERE id = $1", [id])).rejects.toMatchObject({ constraint: "notification_outbox_status_timestamps" });
+    await pool.query("UPDATE notification_outbox SET status='skipped', skipped_at = now() WHERE id = $1", [id]);
+    expect(await rowOf(id)).toMatchObject({ status: "skipped" });
+  });
+
+  it("is never claimed for delivery once skipped", async () => {
+    const id = await enqueue();
+    await pool.query("UPDATE notification_outbox SET status='skipped', skipped_at = now() WHERE id = $1", [id]);
+    expect(await processDue(deps(ok))).toMatchObject({ claimed: 0 });
   });
 });
 

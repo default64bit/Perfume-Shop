@@ -39,21 +39,29 @@ The storefront MUST use one Nuxt layout, `default`, composed of: a skip-to-conte
 
 ### Requirement: Breakpoint and gated rendering
 
-The shell has one breakpoint, `lg` (1024 px). At `lg` and above the desktop `SiteHeader` renders; below `lg` the `MobileTopBar` and `MobileTabBar` render. The inactive set MUST NOT be rendered (gated by a viewport-aware condition, not duplicated and hidden with CSS), so only one set of landmarks, navs and focus targets exists at any time. There is no tablet layout. The header and the bars appear on every storefront page, checkout included.
+The shell has one breakpoint, `lg` (1024 px). At `lg` and above the desktop `SiteHeader` is shown; below `lg` the `MobileTopBar` and `MobileTabBar` are shown. There is no tablet layout. The header and the bars appear on every storefront page, checkout included.
+
+Because SEO pages are shared-cached and their HTML is identical for every visitor, the server cannot know the viewport. The server HTML therefore contains **both** chrome sets, and CSS (`max-lg:hidden` on the desktop header, `lg:hidden` on the mobile bars) shows exactly the right one from the first paint; the hidden set is `display: none`, so it is outside the accessibility tree and focus order. The first client render is identical to the server HTML (the hide classes are static), and once the app has hydrated the layout removes the set that does not match the viewport, so from then on the DOM holds one set of landmarks, navs and focus targets. This supersedes the earlier rule that the inactive set must never be rendered: that rule could not be met on a shared-cached page without either showing the wrong chrome to phones until hydration or shifting the page when the client swapped it.
 
 #### Scenario: Crossing the breakpoint
 
-- **WHEN** the viewport width crosses 1024 px
+- **WHEN** the viewport width crosses 1024 px after hydration
 - **THEN** the shell swaps between the desktop header and the mobile bars, and the DOM never contains both sets
 
 #### Scenario: First paint on cached HTML
 
-- **WHEN** a cached SEO page is delivered to a phone-sized viewport
-- **THEN** the shell shows no mixed or duplicated chrome before hydration, and the shell contributes 0 to CLS
+- **WHEN** a cached SEO page is delivered to a phone-sized or a desktop-sized viewport
+- **THEN** only that viewport's chrome is visible before hydration, nothing is repositioned when the other set is removed, and the shell contributes no layout shift
+
+#### Scenario: Hydration agrees with the server
+
+- **WHEN** a storefront page hydrates
+- **THEN** generated ids (for example Reka trigger ids) match between the server HTML and the client, and no hydration mismatch is reported
+- **AND** a composable registers `onServerPrefetch` unconditionally (never behind `import.meta.server`), because Vue's `useId()` adds an id-path segment for every component that has a server-prefetch hook, so a server-only registration makes the component and its descendants generate different ids on the server
 
 ### Requirement: Rendering mode and cache invariants for shell data
 
-SEO pages (landing, about, policy pages, shop/catalog, perfume) are shared-cached `swr` SSR whose HTML never contains session data. Private pages (cart, checkout, profile/wallet/orders, `/sign-in`) are uncached SSR with the session in the payload, `Cache-Control: private, no-store` and `X-Robots-Tag: noindex`. Every route rule exists for both the unprefixed and the `/en/` path. The shell MUST obey these invariants:
+SEO pages (landing, about, policy pages, shop/catalog, perfume) are shared-cached `swr` SSR whose HTML never contains session data. Private pages (cart, checkout, `/profile/**` (Account, Addresses, Wallet, Favorites and, later, Orders), `/sign-in`) are uncached SSR with the session in the payload, `Cache-Control: private, no-store` and `X-Robots-Tag: noindex`. Every route rule exists for both the unprefixed and the `/en/` path. The shell MUST obey these invariants:
 
 - Cached HTML MUST be identical for every visitor: no session, no user name, no cookie-dependent value, no `Set-Cookie`.
 - The shell's own public reads (`GET /api/v1/public/site-info`, `GET /api/v1/catalog/menu`) are on the public cache allowlist with `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`, carry no cookie and no `Vary: cookie`.
@@ -117,14 +125,14 @@ The header auth slot is rendered through the shared `<AuthState>` component with
 
 Guest: the Login pill opens the global dialog with no intent (`useSignInDialog().open()`), staying on the current page.
 
-Signed in: a 40 px avatar (the initial of `givenName`, or a user icon when `givenName` is null) opens a Reka `DropdownMenu` with, in order: Profile, Orders, Wallet, Favorites, **Admin panel** (only when `isAdmin`; a full page load to `/admin` or `/en/admin`), a separator, Sign out. The menu has no header label (the session payload carries no phone). Each item has a leading icon (Profile, Orders, Wallet, Favorites, Admin panel, Sign out) and a comfortable row height; item corners are concentric with the panel (panel radius minus the panel padding). Items are links except Sign out, which is styled destructive in its normal and hover/focus states.
+Signed in: a 40 px avatar (the initial of `givenName`, or a user icon when `givenName` is null) opens a Reka `DropdownMenu` with, in order: Profile, Addresses, Orders, Wallet, Favorites, **Admin panel** (only when `isAdmin`; a full page load to `/admin` or `/en/admin`), a separator, Sign out. The menu has no header label (the session payload carries no phone). Each item has a leading icon (Profile, Addresses, Orders, Wallet, Favorites, Admin panel, Sign out) and a comfortable row height; item corners are concentric with the panel (panel radius minus the panel padding). Items are links except Sign out, which is styled destructive in its normal and hover/focus states.
 
 Choosing Sign out first opens a confirmation dialog (Cancel and a destructive Sign out); nothing is sent until the visitor confirms, and Cancel leaves the session untouched. On confirmation, sign-out calls `POST /api/v1/auth/logout`, clears the session cache and any pending sign-in intent, shows a toast, leaves the cart untouched, and keeps the visitor on the page unless it is a private user route or admin, in which case it navigates to `/`. A failed sign-out shows an error toast and leaves the state unchanged (no retry).
 
 #### Scenario: Admin opens the avatar menu
 
 - **WHEN** a signed-in user with `isAdmin: true` opens the avatar menu
-- **THEN** it lists Profile, Orders, Wallet, Favorites, Admin panel, then a separator and Sign out
+- **THEN** it lists Profile, Addresses, Orders, Wallet, Favorites, Admin panel, then a separator and Sign out
 
 #### Scenario: Normal user opens the avatar menu
 
@@ -153,7 +161,7 @@ Choosing Sign out first opens a confirmation dialog (Cancel and a destructive Si
 
 ### Requirement: Mobile top bar and tab bar
 
-Below `lg`, `MobileTopBar` MUST show the logo only, as drawn in Figma; it has no cart control and no language or theme switches (those are in the footer). `MobileTabBar` MUST be a floating 358 × 67 px pill as drawn, respecting the bottom safe-area inset, with four tabs in order: Home (`/`), Shop (`/shop`), Cart (`/cart`), and Login (button, opens the dialog with no intent) for guests or Profile (`/profile`) for signed-in users. While the session is unknown (cached pages) the fourth tab shows a fixed icon and a reserved-width label skeleton. Page content gets bottom padding that clears the bar (95 px as drawn plus the safe-area inset). On mobile there is no mega menu and no cart popover; the Shop tab goes straight to `/shop` and the Cart tab to the `/cart` page.
+Below `lg`, `MobileTopBar` MUST show the logo only, as drawn in Figma; it has no cart control and no language or theme switches (those are in the footer). `MobileTabBar` MUST be a floating 358 × 67 px pill as drawn, respecting the bottom safe-area inset, with four tabs in order: Home (`/`), Shop (`/shop`), Cart (`/cart`), and Login (button, opens the dialog with no intent) for guests or Profile (`/profile`) for signed-in users. While the session is unknown (cached pages) the fourth tab shows a fixed icon and a reserved-width label skeleton. Page content gets bottom padding that clears the bar (95 px as drawn plus the safe-area inset). On mobile there is no mega menu and no cart popover; the Shop tab goes straight to `/shop`. The Cart tab goes to the `/cart` page once it exists; until then (shop-page effort) it opens a bottom cart drawer with the same content as the desktop dropdown, see `.specs/shop-page/spec.md`.
 
 Tab bar items are links except Login, which is a `<button>`. The tab bar is a `nav` with its own `aria-label`.
 
@@ -302,7 +310,7 @@ The footer is a full-width `surface` band with a 1 px `line` top border: an Abou
 |  | FAQ | `/#faq`, hidden when no FAQ exists |
 |  | Contact | button opening `FooterContactDialog`; hidden when site-info has no contact data |
 | Account | guest | Sign in (opens the global dialog, no intent) |
-|  | signed in | Profile, Orders, Wallet |
+|  | signed in | Profile, Orders, Wallet, Sign out (a button that opens the same confirmation dialog as the avatar menu; it is the only Sign out on phones, whose top bar has no avatar menu) |
 | Base row | tagline | fixed translated copy |
 |  | Language switch, Theme switch | shared `LanguageSwitch` and `AppearanceSwitch`, `variant="footer"`, at the inline-end of the base row beside Social profiles; language first, then theme |
 |  | Social profiles | button opening `FooterSocialPopover`; hidden when no social link exists |
@@ -326,7 +334,13 @@ The footer's optional parts MUST NOT cause layout shift: on SEO pages they come 
 #### Scenario: Signed-in sees Account
 
 - **WHEN** a signed-in user views the footer
-- **THEN** Account lists Profile, Orders and Wallet and no Sign in item
+- **THEN** Account lists Profile, Orders, Wallet and Sign out and no Sign in item
+
+#### Scenario: Signed-in phone user signs out from the footer
+
+- **GIVEN** a signed-in user on a phone-width screen (no avatar menu)
+- **WHEN** they choose Sign out in the footer and confirm
+- **THEN** the same confirmation and sign-out behavior as the avatar menu applies
 
 #### Scenario: Social link opens safely
 
@@ -487,7 +501,7 @@ Per ADR-0017 (Playwright + axe for critical flows, component and unit tests else
 6. `/shop`, `/about`, `/cart`, `/profile` are reserved routes; pages that do not exist yet answer the normal 404.
 7. Notes/brands/Popular footer targets and the perfume route are defined by `.specs/catalog-browsing/spec.md` (catalog hand-off task); until then the typed helpers may point to `/shop` unfiltered.
 8. Figma's `line` border contrast (1.17:1 light, 1.38:1 dark against `bg`) is kept as drawn and listed as an open design item for the owner in the component inventory.
-9. A cap such as "99+" for the cart badge belongs to the cart effort.
+9. The cart badge shows the total bottle count capped at "99+" (decided in `.specs/shop-page/spec.md`).
 10. The "Unavailable" label on a menu Popular card reuses the catalog's existing localized unavailable label.
 
 No product question remains open for this spec.

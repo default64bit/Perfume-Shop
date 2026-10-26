@@ -15,6 +15,7 @@
     "test:watch": "vitest",
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
+    "test:zarinpal-smoke": "ZARINPAL_SANDBOX_SMOKE=1 vitest run tests/integration/payments/zarinpal-sandbox.smoke.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:a11y": "playwright test --grep @a11y",
@@ -26,7 +27,10 @@
     "db:seed": "tsx server/database/seed.ts",
     "db:types": "nuxt prepare && nuxt typecheck",
     "storage:ensure-buckets": "node scripts/storage/ensure-buckets.mjs",
+    "storage:ensure-identity": "node scripts/storage/ensure-app-identity.mjs",
+    "storage:init": "node scripts/storage/ensure-buckets.mjs && node scripts/storage/ensure-app-identity.mjs",
     "worker:start": "tsx server/workers/notification-worker.ts",
+    "media:gc": "tsx server/jobs/media-gc.ts",
     "db:studio": "drizzle-kit studio",
     "monitoring:db:ensure": "node scripts/db/ensure-monitoring-database.mjs",
     "backup:status": "node scripts/ops/backup-status.mjs"
@@ -62,6 +66,7 @@
     "pinia": "^4.0.3",
     "reka-ui": "^2.11.0",
     "shadcn-nuxt": "^2.8.2",
+    "sharp": "0.35.5",
     "vee-validate": "^4.15.1",
     "vue": "^3.5.43",
     "vue-input-otp": "^0.4.0",
@@ -78,6 +83,7 @@
     "@types/node": "^24.19.2",
     "@types/pg": "^8.23.1",
     "@vue/test-utils": "^2.5.1",
+    "axe-core": "^4.14.0",
     "dotenv": "^18.0.8",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10.12.0",
@@ -91,7 +97,7 @@
   },
   "packageManager": "pnpm@12.14.0",
   "engines": {
-    "node": ">=24.0.0 <25",
+    "node": ">=24.5.0 <25",
     "pnpm": ">=12.14.0 <13"
   }
 }

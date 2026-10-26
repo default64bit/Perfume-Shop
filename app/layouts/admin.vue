@@ -13,7 +13,8 @@ const { t } = useI18n();
     <AdminSidebar />
     <SidebarInset>
       <AdminTopBar />
-      <main id="admin-main" tabindex="-1" class="flex-1 p-6 outline-none">
+      <!-- SidebarInset already renders the page's <main>; this is its focus target for the skip link. -->
+      <div id="admin-main" tabindex="-1" class="flex-1 p-6 outline-none">
         <NuxtErrorBoundary>
           <slot />
           <template #error="{ clearError }">
@@ -23,7 +24,7 @@ const { t } = useI18n();
             </div>
           </template>
         </NuxtErrorBoundary>
-      </main>
+      </div>
     </SidebarInset>
     <AdminSessionEndedDialog />
   </SidebarProvider>

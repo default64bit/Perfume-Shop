@@ -99,4 +99,12 @@ describe("API error handler contract", () => {
       data: { code: "internal-error" },
     });
   });
+
+  it("passes the case a reconciliation refusal names and the deadline a live subject waits for, on client errors only", () => {
+    const caseId = "01a1735c-79c1-7911-8b60-b86c52ebb8b4";
+    const deadlineAt = "2026-10-25T14:00:00.000Z";
+    expect(toApiErrorBody({ statusCode: 409, data: { code: "case_subject_live", caseId, deadlineAt } }).data).toEqual({ code: "case_subject_live", caseId, deadlineAt });
+    expect(toApiErrorBody({ statusCode: 409, data: { code: "x", caseId: "not an id", deadlineAt: "never" } }).data).toEqual({ code: "x" });
+    expect(toApiErrorBody({ statusCode: 500, data: { code: "x", caseId, deadlineAt } }).data).toEqual({ code: "x" });
+  });
 });

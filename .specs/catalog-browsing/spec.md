@@ -22,7 +22,7 @@ The catalog MUST offer women, men, cold, warm, brand list, and popular perfumes.
 
 The landing page and product-list page MUST each include a search box. Search MUST consider published perfumes and match their Persian and English names, localized brand names, scent-note labels, occasion labels, and relevant category names (women, men, cold, warm, brand list, popular perfumes). A match against a brand, note, or occasion MUST be capable of returning the related perfumes; matching category/brand/note/occasion navigation entries MAY be shown alongside perfume results.
 
-Before matching, search text and indexed fields MUST be normalized consistently for Persian/Arabic variants of Yeh and Kaf, whitespace, diacritics, and English letter case. Search uses normalized partial matching; typo-tolerant fuzzy matching is not required for v1. Search normalization MUST be shared between query handling and indexed/searchable data representation so behavior is consistent. Unavailable published perfumes remain in results with an unavailable label; drafts and archived perfumes never appear.
+Before matching, search text and indexed fields MUST be normalized consistently for Persian/Arabic variants of Yeh and Kaf, whitespace, diacritics, and English letter case. Search uses normalized partial matching; typo-tolerant fuzzy matching is not required for v1. Search normalization MUST be shared between query handling and indexed/searchable data representation so behavior is consistent. On the full catalog results page (`/shop?q=`), `q` is trimmed, normalized and cut at 100 characters, a blank `q` means no search, and, unlike the suggestion panel, there is no 2-character minimum. The category names matched (women, men, cold, warm in both languages) come from one shared table used by both the results page and the suggestions. Unavailable published perfumes remain in results with an unavailable label; drafts and archived perfumes never appear.
 
 #### Scenario: Persian normalization
 
@@ -78,7 +78,8 @@ The product list MUST support these filter groups:
 - occasion;
 - scent note;
 - minimum and maximum price in integer Toman;
-- category where the current catalog view supports categories.
+- category where the current catalog view supports categories;
+- purchase availability (`available`, an "Available only" switch that hides published perfumes marked unavailable; it is a purchase-availability filter, never a quantity or stock filter).
 
 Multiple filter groups MUST combine with AND semantics. When multiple values are selected within the same multi-select group, those values MUST combine with OR semantics. The price range is inclusive. Filter behavior MUST be identical on server-rendered initial requests and subsequent infinite-scroll requests. A filter MUST NOT imply stock quantity tracking. Gender and multi-size price-range semantics are confirmed in `.specs/decision-log.md`: Women includes `women` and `both`, Men includes `men` and `both`, a standalone Unisex filter returns only `both`; without a size selection, price range uses the lowest enabled-size price, and with a size selected it uses that size price.
 
@@ -99,6 +100,7 @@ The parameter names and value formats below are a stable contract: they are the 
 | `priceMin` | price range | non-negative integer Toman, inclusive | no |
 | `priceMax` | price range | non-negative integer Toman, inclusive | no |
 | `size` | price basis | an enabled bottle size in whole ml (for example `50`) | no |
+| `available` | purchase availability | `1`: only published perfumes whose purchase availability is `available`; absent means no constraint | no |
 | `sort` | sort | `newest`, `oldest`, `cheapest`, `expensive`, `popular`, `bestseller`, or `suggested` | no |
 
 - Multi-value groups repeat the key (`?brand=<id>&brand=<id>`); values within the group combine with OR and different parameters combine with AND, as defined in "Catalog filters".
@@ -107,7 +109,7 @@ The parameter names and value formats below are a stable contract: they are the 
 - Category navigation does not have its own parameter. The women, men, cold, and warm categories are exactly `gender=women`, `gender=men`, `temperature=cold`, and `temperature=warm`; the Popular category is `sort=popular`. The brand list is the brand filter group.
 - `sort` is omitted when it equals the default `newest`; a missing `sort` and `sort=newest` MUST yield the same results. Other absent parameters mean "no constraint".
 - Unknown parameters, unknown or malformed values, an id that matches no brand/note/occasion, a non-integer or negative price, `priceMin` greater than `priceMax`, and a `size` that is not an enabled size MUST be ignored individually (the rest of the state still applies); they MUST NOT cause an error page. The UI MAY rewrite the URL to its normalized form. An id that exists but has no published perfume simply yields the empty result state.
-- Draft and archived perfumes, availability, and the continuation cursor are never encoded in the URL. There is no in-stock/out-of-stock parameter.
+- Draft and archived perfumes and the continuation cursor are never encoded in the URL. `available=1` is the only availability parameter; any other value is ignored, and there is no quantity-based in-stock/out-of-stock parameter.
 - Locale switching preserves these parameters unchanged (they are locale-neutral), as required by `.specs/localization/spec.md`.
 
 #### Scenario: Shopper shares a filtered URL
@@ -132,6 +134,12 @@ The parameter names and value formats below are a stable contract: they are the 
 - **WHEN** they switch to English
 - **THEN** they land on `/en/shop?brand=B&sort=cheapest` with the same results
 
+#### Scenario: Available-only switch
+
+- **GIVEN** a published unavailable perfume matches the other filters
+- **WHEN** the URL carries `available=1`
+- **THEN** that perfume is absent from the results; without `available=1` it is listed with its unavailable label
+
 #### Scenario: Invalid parameter values
 
 - **WHEN** the URL contains `sort=foo&brand=not-a-uuid&priceMin=abc&gender=women`
@@ -139,7 +147,7 @@ The parameter names and value formats below are a stable contract: they are the 
 
 ### Requirement: Storefront catalog uses infinite scrolling
 
-The storefront product grid MUST initially request up to 24 results and request further batches as the shopper approaches the end of the currently loaded results. The API MUST use cursor-based pagination for the changing public catalog, with a stable deterministic order that prevents duplicate items across successive batches for an unchanged query. Infinite scrolling MUST expose an accessible loading state, a retryable error state, an explicit end-of-results state, and a keyboard-accessible way to request more results when automatic loading is unavailable. Changing search, filters, or sorting MUST clear the current sequence and fetch from the beginning. The filter/sort state is in the URL; a continuation cursor MAY remain transient and need not be shareable.
+The storefront product grid MUST initially request up to 24 results and request further batches as the shopper approaches the end of the currently loaded results. The API MUST use cursor-based pagination for the changing public catalog, with a stable deterministic order that prevents duplicate items across successive batches for an unchanged query. The public list is served by `GET /api/v1/catalog/perfumes` and its filter data by `GET /api/v1/catalog/filter-options`, both specified in `.specs/shop-page/spec.md`. Infinite scrolling MUST expose an accessible loading state, a retryable error state, an explicit end-of-results state, and a keyboard-accessible way to request more results when automatic loading is unavailable. Changing search, filters, or sorting MUST clear the current sequence and fetch from the beginning. The filter/sort state is in the URL; a continuation cursor MAY remain transient and need not be shareable.
 
 #### Scenario: More results exist
 
@@ -158,11 +166,11 @@ The storefront product grid MUST initially request up to 24 results and request 
 
 ### Requirement: No inventory-based filter
 
-Published unavailable perfumes remain discoverable in relevant catalog and search results, and their product pages remain accessible. The UI MUST clearly indicate unavailability and disable purchase actions; cart and checkout handling is specified in `.specs/cart/spec.md`. The catalog MUST NOT offer an in-stock/out-of-stock filter based on quantity because v1 has no stock tracking.
+Published unavailable perfumes remain discoverable in relevant catalog and search results, and their product pages remain accessible. The UI MUST clearly indicate unavailability and disable purchase actions; cart and checkout handling is specified in `.specs/cart/spec.md`. The catalog MUST NOT offer an in-stock/out-of-stock filter based on quantity because v1 has no stock tracking. It MAY (and the shop page does) offer the "Available only" purchase-availability switch (`available=1`), which filters on the perfume's admin-set `available`/`unavailable` field, not on any quantity; with the switch off, published unavailable perfumes stay listed and clearly marked.
 
 ### Requirement: Product-card price presentation
 
-When no bottle size has been selected, each product card MUST display a localized “From [lowest enabled-size price] Toman/تومان” price. The lowest price is derived from the perfume's current prices for globally enabled bottle sizes. On the product detail page, the displayed price MUST correspond to the currently selected size. The UI MUST NOT imply that all bottle sizes have the same price.
+When no bottle size has been selected, each product card MUST display a localized “From [lowest enabled-size price] Toman/تومان” price. The lowest price is derived from the perfume's current prices for globally enabled bottle sizes. On the product detail page, the displayed price MUST correspond to the currently selected size. The UI MUST NOT imply that all bottle sizes have the same price. When a valid `size` is present in the catalog URL, each card MUST instead show that size's current price labelled with its ml (for example "50 ml · 310,000 Toman"); the "From" wording is used only when no size is selected.
 
 #### Scenario: Product card has multiple size prices
 
@@ -240,7 +248,7 @@ A signed-in shopper's favorite state for visible perfumes is read through one pr
 
 ### Requirement: Best seller ranking
 
-Best seller ranks perfumes by the sum of purchased bottle quantities in orders with verified successful payment, excluding orders that have been fully refunded. Each order line quantity is from 1 through 5; sum the actual quantity rather than counting lines or orders. V1 supports full refunds only. Ties are resolved by most recent qualifying paid order containing the perfume, then most recent publication timestamp, then slug ascending.
+Best seller ranks perfumes by the sum of purchased bottle quantities in orders with verified successful payment, excluding orders that have been cancelled or fully refunded (`paid_at IS NOT NULL AND state NOT IN ('cancelled', 'refunded')`, `.specs/orders/spec.md`). Each order line quantity is from 1 through 5; sum the actual quantity rather than counting lines or orders. V1 supports full refunds only. Ties are resolved by most recent qualifying paid order containing the perfume, then most recent publication timestamp, then slug ascending.
 
 ### Requirement: Suggested ranking
 
@@ -275,7 +283,7 @@ The public perfume detail page MUST be served at `/perfume/{slug}` in Persian (d
 - A request whose slug is a historical (non-current) slug of a published perfume MUST permanently redirect (HTTP 301) to the current slug in the same locale, preserving the locale prefix and query string, as required by `.specs/products/spec.md`.
 - A slug that does not exist, or that belongs to a draft or archived perfume, MUST return the storefront 404 page and MUST NOT reveal that the perfume exists. Slug matching is exact; there is no case-insensitive or fuzzy fallback.
 - Locale switching on a perfume page MUST land on the same slug under the other locale's prefix. The canonical URL and the `fa`/`en` `hreflang` pair follow `.specs/seo-and-performance/spec.md` and use current slugs only.
-- A perfume page opened in the Shop mega menu, landing sections, catalog cards, search results, and favorites MUST use this route.
+- A perfume page opened in the Shop mega menu, landing sections, catalog cards, search results, and favorites MUST use this route. On the desktop shop grid, a plain click on a card MAY present that route as a dialog over the shop (client navigation only); opening the same URL directly, refreshing, or using a modified click always renders the dedicated page. See `.specs/shop-page/spec.md`.
 
 #### Scenario: Open a perfume from the mega menu
 
@@ -302,5 +310,5 @@ The public perfume detail page MUST be served at `/perfume/{slug}` in Persian (d
 - `size` is the selected bottle size in ml; it only changes the price basis described in "Catalog filters" and is omitted when no size is selected.
 - Invalid URL state is ignored rather than rejected, to keep shared and old links working.
 - Detail and catalog routes are not prefixed with a category or brand segment; the former `/shop/{category}` prototype path is not part of v1.
-- Whether filtered `/shop?...` URLs are indexable, and their canonical URL, is left to `.specs/seo-and-performance/spec.md` and is not decided here.
+- Indexing, canonical URLs and shared-cache keys for `/shop?...` are decided in `.specs/seo-and-performance/spec.md` (confirmed 2026-10-20): only plain `/shop` and `/en/shop` are indexable; any URL with a query is `noindex,follow` and canonical to the plain page; the first 24 results are server-rendered for every URL state, and only facet-only URLs are shared-cached under a normalized key.
 - A brand-list landing view (a page listing all brands) has no route in this amendment; v1 reaches brands through the brand filter and the Shop mega menu.

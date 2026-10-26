@@ -24,3 +24,17 @@ export function normalizeIranianMobile(input: unknown): string | null {
   const match = /^(?:\+98|0098|98|0)?(9\d{9})$/.exec(cleaned);
   return match ? `+98${match[1]}` : null;
 }
+
+/**
+ * The optional order telephone (checkout spec "Your details"): an Iranian mobile, or a landline with
+ * its area code (`021 1234 5678`), in any digit script and spelling `normalizeIranianMobile` accepts.
+ * Returns `+989XXXXXXXXX` or `+98AAXXXXXXXX`, or null. Syntax only; nothing is looked up.
+ */
+export function normalizeIranianTelephone(input: unknown): string | null {
+  const mobile = normalizeIranianMobile(input);
+  if (mobile) return mobile;
+  if (typeof input !== "string") return null;
+  const cleaned = normalizeDigits(input).replace(SEPARATORS, "");
+  const match = /^(?:\+98|0098|98|0)?([1-8]\d{9})$/.exec(cleaned);
+  return match ? `+98${match[1]}` : null;
+}

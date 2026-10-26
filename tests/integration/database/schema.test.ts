@@ -428,11 +428,25 @@ suite("database schema (real PostgreSQL)", () => {
   });
 
   describe("payments", () => {
+    it("records the shopper's locale on every payment intent: fa or en, never missing", async () => {
+      const user = await newUser();
+      const insert = (locale: string | null) =>
+        q(`insert into payment_intents (kind, user_id, amount_toman, locale, deadline_at) values ('wallet_topup', $1, 1000, $2, now()) returning id`, [user, locale]);
+      await expect(insert("fa")).resolves.toBeDefined();
+      await expect(insert("en")).resolves.toBeDefined();
+      await expect(insert(null)).rejects.toThrow(/null value in column "locale"/);
+      await expect(insert("de")).rejects.toThrow(/invalid input value for enum locale/);
+      const column = await one<{ is_nullable: string; column_default: string | null }>(
+        `select is_nullable, column_default from information_schema.columns where table_name = 'payment_intents' and column_name = 'locale'`,
+      );
+      expect(column).toEqual({ is_nullable: "NO", column_default: null });
+    });
+
     async function intent(userId: string, orderId: string | null = null) {
       return (
         await one<{ id: string }>(
-          `insert into payment_intents (kind, user_id, order_id, amount_toman, deadline_at)
-           values ($1, $2, $3, 1000, now() + interval '15 minutes') returning id`,
+          `insert into payment_intents (kind, user_id, order_id, amount_toman, locale, deadline_at)
+           values ($1, $2, $3, 1000, 'fa', now() + interval '15 minutes') returning id`,
           [orderId ? "order" : "wallet_topup", userId, orderId],
         )
       ).id;
@@ -449,7 +463,7 @@ suite("database schema (real PostgreSQL)", () => {
       const order = await newOrder(user);
       const id = await intent(user, order.id);
       expect(await violation(intent(user, order.id))).toBe("payment_intents_order_unique");
-      expect(await violation(q(`insert into payment_intents (kind, user_id, amount_toman, deadline_at) values ('order', $1, 1, now())`, [user]))).toBe(
+      expect(await violation(q(`insert into payment_intents (kind, user_id, amount_toman, locale, deadline_at) values ('order', $1, 1, 'fa', now())`, [user]))).toBe(
         "payment_intents_order_link_matches_kind",
       );
       expect(await violation(q(`update payment_intents set redirect_count = 4 where id = $1`, [id]))).toBe("payment_intents_redirect_cap");
@@ -631,7 +645,7 @@ suite("database schema (real PostgreSQL)", () => {
       const user = await newUser();
       const wallet = await newWallet(user);
       const intentId = (
-        await one(`insert into payment_intents (kind, user_id, amount_toman, deadline_at) values ('wallet_topup', $1, 1000, now()) returning id`, [user])
+        await one(`insert into payment_intents (kind, user_id, amount_toman, locale, deadline_at) values ('wallet_topup', $1, 1000, 'fa', now()) returning id`, [user])
       ).id;
       const credit = (type: string, key: string) =>
         q(

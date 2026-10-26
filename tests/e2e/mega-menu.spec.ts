@@ -1,10 +1,25 @@
 import { expect, test } from "@playwright/test";
+import dotenv from "dotenv";
+import { seedLandingData, type LandingSeed } from "./support/landing-seed";
+import { gotoHydrated } from "./support/page";
+
+// The panels list brands, notes and Popular perfumes, so the spec seeds a small catalog (and removes it).
+dotenv.config({ quiet: true });
+const DATABASE_URL = process.env.LANDING_E2E_DATABASE_URL ?? process.env.DATABASE_URL;
+test.skip(!DATABASE_URL, "DATABASE_URL is required to seed the catalog the mega menu lists");
+let seed: LandingSeed;
+test.beforeAll(async () => {
+  seed = await seedLandingData(DATABASE_URL!);
+});
+test.afterAll(async () => {
+  await seed?.cleanup();
+});
 
 for (const [path, enterKey, otherKey] of [["/en", "ArrowRight", "ArrowLeft"], ["/", "ArrowLeft", "ArrowRight"]] as const) {
   test.describe(`mega menu on ${path}`, () => {
     test.beforeEach(async ({ page }) => {
       await page.setViewportSize({ width: 1280, height: 800 });
-      await page.goto(path);
+      await gotoHydrated(page, path);
     });
     const trigger = (page: import("@playwright/test").Page) => page.locator('[data-slot="navigation-menu-trigger"]');
 

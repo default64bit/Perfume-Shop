@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { normalizeDigits, normalizeIranianMobile } from "~~/shared/utils/phone";
+import { normalizeDigits, normalizeIranianMobile, normalizeIranianTelephone } from "~~/shared/utils/phone";
 
 describe("normalizeIranianMobile", () => {
   it.each([
@@ -54,5 +54,23 @@ describe("normalizeDigits", () => {
     expect(normalizeDigits("۰۱۲۳۴۵۶۷۸۹")).toBe("0123456789");
     expect(normalizeDigits("٠١٢٣٤٥٦٧٨٩")).toBe("0123456789");
     expect(normalizeDigits("a-1 ۲")).toBe("a-1 2");
+  });
+});
+
+describe("normalizeIranianTelephone (optional order telephone: mobile or landline)", () => {
+  it("normalizes a mobile like the sign-in normalizer", () => {
+    expect(normalizeIranianTelephone("0912 000 0000")).toBe("+989120000000");
+    expect(normalizeIranianTelephone("۰۹۱۲۰۰۰۰۰۰۰")).toBe("+989120000000");
+  });
+  it("normalizes landlines with an area code in every common spelling", () => {
+    for (const input of ["021 1234 5678", "02112345678", "+98 21 12345678", "0098 21 1234-5678", "98 21 12345678", "(021) 12345678", "۰۲۱۱۲۳۴۵۶۷۸"]) {
+      expect(normalizeIranianTelephone(input)).toBe("+982112345678");
+    }
+  });
+  it("refuses numbers that are neither", () => {
+    for (const input of ["", "12345", "021 1234 567", "021 1234 56789", "0012 12345678", "abc", "+1 212 555 0100", "0912 000 000"]) {
+      expect(normalizeIranianTelephone(input)).toBeNull();
+    }
+    expect(normalizeIranianTelephone(undefined)).toBeNull();
   });
 });

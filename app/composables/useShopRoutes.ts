@@ -1,3 +1,4 @@
+import type { PopularFilter } from "~~/shared/schemas/popular";
 import { catalogLinks } from "~~/shared/utils/catalog-routes";
 import { localizedPath } from "~~/shared/utils/locale-path";
 
@@ -13,12 +14,16 @@ export function useShopRoutes() {
   return {
     shopBrand: catalog.brand,
     shopNote: catalog.note,
+    shopSearch: catalog.search,
+    /** The catalog for a full URL state (filters, price, size, `available`, sort, search). */
+    shopState: catalog.shopState,
     perfume: catalog.perfume,
     home: () => localePath("/"),
     shop: () => localePath("/shop"),
     /** Catalog URLs use the parameter names owned by catalog-browsing (locale-neutral). */
     shopGender: (gender: "women" | "men") => `${localePath("/shop")}?gender=${gender}`,
-    shopPopular: () => `${localePath("/shop")}?sort=popular`,
+    /** The Popular sort, optionally narrowed by a landing tab's single filter. */
+    shopPopular: (filter?: PopularFilter) => catalog.popular(filter),
     about: () => localePath("/about"),
     /** The FAQ is a landing-page anchor; there is no `/faq` route. */
     faq: () => {
@@ -26,7 +31,11 @@ export function useShopRoutes() {
       return `${home.endsWith("/") ? home : `${home}/`}#faq`;
     },
     cart: () => localePath("/cart"),
+    checkout: () => localePath("/checkout"),
+    checkoutResult: (orderId: string) => localePath(`/checkout/result/${orderId}`),
+    order: (orderId: string) => localePath(`/profile/orders/${orderId}`),
     profile: () => localePath("/profile"),
+    addresses: () => localePath("/profile/addresses"),
     orders: () => localePath("/profile/orders"),
     wallet: () => localePath("/profile/wallet"),
     favorites: () => localePath("/profile/favorites"),

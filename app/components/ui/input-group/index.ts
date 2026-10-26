@@ -10,7 +10,7 @@ export { default as InputGroupInput } from "./InputGroupInput.vue";
 export { default as InputGroupText } from "./InputGroupText.vue";
 
 export const inputGroupAddonVariants = cva(
-  "text-muted-foreground h-full gap-2  text-sm font-medium group-data-[disabled=true]/input-group:opacity-50 [&>kbd]:rounded-[calc(var(--radius)-5px)] [&>svg:not([class*=size-])]:size-4 flex cursor-text items-center justify-center select-none rounded-s-sm",
+  "text-muted-foreground h-full gap-2 text-sm font-medium group-data-[disabled=true]/input-group:opacity-50 [&>kbd]:rounded-[calc(var(--radius)-5px)] [&>svg:not([class*=size-])]:size-4 flex cursor-text items-center justify-center select-none rounded-s-sm",
   {
     variants: {
       align: {

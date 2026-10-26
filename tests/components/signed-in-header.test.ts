@@ -87,13 +87,21 @@ describe("signed-in header (auth slot)", () => {
     }
   });
 
-  it("lists exactly Profile, Orders, Wallet, Favorites and Sign out for a normal user", async () => {
+  it("lists exactly Profile, Addresses, Orders, Wallet, Favorites and Sign out for a normal user", async () => {
     payload = user();
     const wrapper = await mountSlot();
     await openMenu(wrapper);
     const { t } = useNuxtApp().$i18n;
-    expect(menuItems()).toEqual(["nav.profile", "nav.orders", "nav.wallet", "nav.favorites", "nav.signOut"].map((key) => t(key)));
+    expect(menuItems()).toEqual(["nav.profile", "nav.addresses", "nav.orders", "nav.wallet", "nav.favorites", "nav.signOut"].map((key) => t(key)));
     expect(document.body.textContent).not.toContain(t("nav.adminPanel"));
+  });
+
+  it("links each item to its profile page, Addresses to /profile/addresses", async () => {
+    payload = user();
+    const wrapper = await mountSlot();
+    await openMenu(wrapper);
+    const hrefs = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.getAttribute("href") ?? item.querySelector("a")?.getAttribute("href") ?? null);
+    expect(hrefs.slice(0, 5)).toEqual([expect.stringMatching(/^(\/en)?\/profile$/), expect.stringMatching(/^(\/en)?\/profile\/addresses$/), expect.stringMatching(/\/profile\/orders$/), expect.stringMatching(/\/profile\/wallet$/), expect.stringMatching(/\/profile\/favorites$/)]);
   });
 
   it("adds Admin panel, as a full-page link, only for an admin", async () => {
@@ -101,7 +109,7 @@ describe("signed-in header (auth slot)", () => {
     const wrapper = await mountSlot();
     await openMenu(wrapper);
     const { t } = useNuxtApp().$i18n;
-    expect(menuItems()).toEqual(["nav.profile", "nav.orders", "nav.wallet", "nav.favorites", "nav.adminPanel", "nav.signOut"].map((key) => t(key)));
+    expect(menuItems()).toEqual(["nav.profile", "nav.addresses", "nav.orders", "nav.wallet", "nav.favorites", "nav.adminPanel", "nav.signOut"].map((key) => t(key)));
     const admin = [...document.querySelectorAll('[role="menuitem"]')].find((item) => (item.getAttribute("href") ?? item.querySelector("a")?.getAttribute("href"))?.endsWith("/admin"));
     expect(admin).toBeTruthy();
   });
@@ -179,24 +187,27 @@ describe("mobile tab bar", () => {
     return wrapper;
   }
   const tabs = (wrapper: Awaited<ReturnType<typeof mountBar>>) =>
-    wrapper.findAll("nav > a, nav > button, nav > span").map((tab) => `${tab.element.tagName.toLowerCase()}:${tab.text()}`);
+    wrapper.findAll("nav > a, nav > button, nav > span:not([data-slot='cart-live'])").map((tab) => `${tab.element.tagName.toLowerCase()}:${tab.text()}`);
+
+  const loginButton = (wrapper: Awaited<ReturnType<typeof mountBar>>) => wrapper.findAll("nav > button")[0];
 
   it("shows Home, Shop, Cart and a Login button for a guest; Login opens the dialog", async () => {
     payload = guest;
     const wrapper = await mountBar();
     expect(tabs(wrapper).map((tab) => tab.split(":")[0])).toEqual(["a", "a", "a", "button"]);
     expect(wrapper.find("nav").attributes("aria-label")).toBeTruthy();
-    await wrapper.find("nav > button").trigger("click");
+    expect(wrapper.find("nav > a[data-slot='cart-tab']").attributes("href")).toMatch(/\/cart$/);
+    await loginButton(wrapper)!.trigger("click");
     expect(useSignInDialogStore().isOpen).toBe(true);
   });
 
   it("swaps Login for a Profile link when signed in, without a reload", async () => {
     payload = guest;
     const wrapper = await mountBar();
-    expect(wrapper.find("nav > button").exists()).toBe(true);
+    expect(loginButton(wrapper)).toBeDefined();
     useNuxtApp().$queryClient.setQueryData(["auth", "session"], user());
     await settle();
-    expect(wrapper.find("nav > button").exists()).toBe(false);
+    expect(loginButton(wrapper)).toBeUndefined();
     expect(wrapper.findAll("nav > a").at(-1)!.attributes("href")).toMatch(/\/profile$/);
   });
 

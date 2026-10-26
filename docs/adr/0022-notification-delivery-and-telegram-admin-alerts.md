@@ -17,6 +17,14 @@ The application uses a stable provider-agnostic `SmsProvider` contract accepting
 
 Customer OTP is a separate authentication flow and is not routed through this notification outbox unless a future spec explicitly changes that boundary. Telegram is an additional alert channel; it does not authenticate or authorize admin-panel requests. Messages must minimize personal data and never contain secrets or full refund destinations.
 
+## Amendment (2026-10-24, wayfinder map GitHub #213)
+
+- **Channels behind one interface.** In-app (`notifications`) is the always-on base record. External admin channels implement one `AdminNotificationChannel` contract (Telegram only in v1; admin SMS and email stay out of scope but can be added as adapters without changing domain code). Each admin chooses per channel (default on) and one message language. A channel unavailable by configuration, an env kill switch or an automatic circuit breaker gets no new rows, and its queued rows are closed as `skipped`. Customer SMS is never skipped by channel health.
+- **Telegram updates by long polling only**, inside the notification worker in its own loop, with a PostgreSQL advisory lock guaranteeing one consumer per token, behind a `TelegramUpdateSource` interface so a webhook can be added later. An Iran-hosted VPS cannot receive Telegram webhooks without a relay abroad.
+- **Telegram-only outbound proxy:** an optional HTTP(S) CONNECT proxy used only for Bot API calls through a per-agent `node:https` proxy (Node ≥ 24.5); no SOCKS and no global proxy variables, so Zarinpal and GlitchTip are never proxied.
+- **The bot is optional everywhere**, production included; missing or bad configuration makes the channel "not configured" and never blocks startup or readiness.
+- Details: `.specs/notifications/spec.md`, `.specs/telegram-bot/spec.md`, `.specs/admin-notifications/spec.md`.
+
 ## Consequences
 
 - Payment, order, cancellation, refund, or review mutations are not rolled back because a channel is down.
