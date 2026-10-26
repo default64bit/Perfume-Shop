@@ -47,6 +47,12 @@ Every wallet adjustment MUST include a mandatory reason and record the signed in
 
 Denied admin mutations and failed attempts to access sensitive refund destinations SHOULD be recorded without exposing protected values. Logging failure MUST not turn a denied request into an allowed request.
 
+**Current state (wayfinder map GitHub #252):** the `outcome` column already allows `success`, `denied` and `failed`, but no code writes the last two: `auditedTransaction` records every event as `success`, and permission guards throw before any audit code runs. Until a separate recording change is decided and built, the log holds only `success` events. The Audit log page (`.specs/admin-audit-log/spec.md`) already renders a red dot and an outcome badge on any non-`success` event, so recording them needs no page change; its outcome filter is a Later item.
+
+### Requirement: Audit log page
+
+`view-audit-log` opens the read-only **Audit log** admin page, specified in `.specs/admin-audit-log/spec.md`: a newest-first sentence feed with an action-key registry, filters, cursor paging and a Details panel. Reading the audit log is not itself an audit event, and the page offers no export, edit or delete. This spec still owns what is recorded, redaction, append-only storage and retention.
+
 ## Acceptance scenarios
 
 ### Scenario: Admin changes a product price
