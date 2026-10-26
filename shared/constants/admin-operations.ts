@@ -65,6 +65,7 @@ export const ADMIN_OPERATIONS: Record<string, AdminOperation> = {
   "DELETE scent-notes/:id": op("scent-note.delete", "scent_note", "id"),
   "PATCH scent-notes/:id": op("scent-note.update", "scent_note", "id"),
   "POST scent-notes": op("scent-note.create", "scent_note"),
+  "PUT shop-content/about": op("shop_about.update", "shop_about", "1"),
   "PUT shop-content/contact": op("shop_contact.update", "shop_contact", "1"),
   "PUT shop-settings/delivery": op("shop_settings.update_delivery", "shop_settings", "1"),
   "PUT shop-settings/gift-wrap": op("shop_settings.update_gift_wrap", "shop_settings", "1"),

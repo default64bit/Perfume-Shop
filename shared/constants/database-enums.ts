@@ -17,7 +17,7 @@ export const PERFUME_AVAILABILITIES = ["available", "unavailable"] as const;
 export const PERFUME_GENDERS = ["women", "men", "both"] as const;
 export const PERFUME_TEMPERATURES = ["cold", "warm"] as const;
 export const MEDIA_BUCKETS = ["private", "public"] as const;
-export const MEDIA_PURPOSES = ["brand", "scent-note", "product"] as const;
+export const MEDIA_PURPOSES = ["brand", "scent-note", "product", "about"] as const;
 
 // Engagement
 export const REVIEW_STATUSES = ["pending", "verified", "rejected", "hidden"] as const;

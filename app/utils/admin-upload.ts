@@ -9,7 +9,7 @@ export interface UploadedMedia {
   previewUrl: string;
 }
 
-export type MediaPurpose = "brand" | "scent-note" | "product";
+export type MediaPurpose = "brand" | "scent-note" | "product" | "about";
 
 export class UploadError extends Error {
   constructor(

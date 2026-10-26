@@ -140,6 +140,9 @@ export const contactTooFast = () => new DomainError(422, "Unprocessable Entity",
 export const contactRateLimited = () => tooManyRequests("contact_rate_limited", 3600);
 
 /** A Shop content form was saved against an older version; `current` holds the record as it is now, so the tab can reload it. */
+/** A rich-text body the sanitizer had to change (script, unsupported tag, unsafe or relative link...): the save is refused, never altered (ADR-0028). */
+export const unsupportedContent = (fields: string[]) =>
+  new DomainError(422, "Unprocessable Entity", "unsupported_content", { fieldErrors: Object.fromEntries(fields.map((field) => [field, ["unsupported_content"]])) });
 export const staleContent = (current: Record<string, unknown>) => new DomainError(409, "Conflict", "stale_content", { current });
 
 // Rejections of a checkout quote (checkout spec "Stable errors"). Field problems and an invalid code are not

@@ -88,6 +88,8 @@ const ENDPOINTS: Endpoint[] = [
   { file: "reconciliation-cases/bulk-no-funds.post.ts", method: "POST", url: "/reconciliation-cases/bulk-no-funds", allowed: ["resolve-payment-reconciliation"] },
   { file: "orders/[id]/tracking.put.ts", method: "PUT", url: `/orders/${ID}/tracking`, allowed: ["manage-order-fulfillment"] },
   { file: "orders/[id]/delivery-corrections.post.ts", method: "POST", url: `/orders/${ID}/delivery-corrections`, allowed: ["manage-order-fulfillment"] },
+  { file: "shop-content/about.get.ts", method: "GET", url: "/shop-content/about", allowed: ["manage-shop-content"] },
+  { file: "shop-content/about.put.ts", method: "PUT", url: "/shop-content/about", allowed: ["manage-shop-content"] },
   { file: "shop-content/contact.get.ts", method: "GET", url: "/shop-content/contact", allowed: ["manage-shop-content"] },
   { file: "shop-content/contact.put.ts", method: "PUT", url: "/shop-content/contact", allowed: ["manage-shop-content"] },
   { file: "shop-settings/index.get.ts", method: "GET", url: "/shop-settings", allowed: ["view-shop-settings"] },
@@ -133,11 +135,12 @@ const ENDPOINTS: Endpoint[] = [
   { file: "reviews/[id]/hide.post.ts", method: "POST", url: `/reviews/${ID}/hide`, allowed: ["moderate-reviews"] },
   { file: "account/notification-settings.get.ts", method: "GET", url: "/account/notification-settings", allowed: [], anyAdmin: true },
   { file: "account/notification-settings.put.ts", method: "PUT", url: "/account/notification-settings", allowed: [], anyAdmin: true },
-  { file: "media/[id]/file.get.ts", method: "GET", url: `/media/${ID}/file`, allowed: ["view-products", BRANDS, NOTES, "manage-product-images"] },
+  { file: "media/[id]/file.get.ts", method: "GET", url: `/media/${ID}/file`, allowed: ["view-products", BRANDS, NOTES, "manage-product-images", "manage-shop-content"] },
   // The upload is gated by the permission of the record it is for.
   { file: "media.post.ts", method: "POST", url: "/media?purpose=brand", allowed: [BRANDS] },
   { file: "media.post.ts", method: "POST", url: "/media?purpose=scent-note", allowed: [NOTES] },
   { file: "media.post.ts", method: "POST", url: "/media?purpose=product", allowed: ["manage-product-images"] },
+  { file: "media.post.ts", method: "POST", url: "/media?purpose=about", allowed: ["manage-shop-content"] },
 ];
 
 const walk = (dir: string): string[] => readdirSync(dir).flatMap((entry) => (statSync(join(dir, entry)).isDirectory() ? walk(join(dir, entry)).map((file) => `${entry}/${file}`) : [entry]));

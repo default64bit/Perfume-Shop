@@ -1,8 +1,8 @@
 import { and, asc, eq, gt, lt, sql, type SQL } from "drizzle-orm";
 import type { Executor } from "../database/types";
-import { brands, mediaObjects, orderItems, perfumeImages, scentNotes } from "../database/schema";
+import { brands, mediaObjects, orderItems, perfumeImages, scentNotes, shopAbout } from "../database/schema";
 
-export type MediaPurpose = "brand" | "scent-note" | "product";
+export type MediaPurpose = "brand" | "scent-note" | "product" | "about";
 
 export interface MediaRecord {
   id: string;
@@ -48,20 +48,22 @@ export async function countRecentUploads(db: Executor, userId: string, now: Date
   return row?.total ?? 0;
 }
 
-/** Who may keep an object that is already attached: the brand or scent note itself, or the perfume whose image it is. */
-export type MediaOwner = { kind: "brand" | "scent-note" | "perfume"; id: string };
+/** Who may keep an object that is already attached: the brand or scent note itself, the About record, or the perfume whose image it is. */
+export type MediaOwner = { kind: "brand" | "scent-note" | "perfume" | "about"; id: string };
 
 /** The records that reference the object: `owners` lists which of brand, scent note or perfume image holds it. */
-export async function findMediaOwners(db: Executor, mediaId: string): Promise<{ kind: "brand" | "scent-note" | "perfume-image"; id: string; perfumeId?: string }[]> {
-  const [brandRows, noteRows, imageRows] = await Promise.all([
+export async function findMediaOwners(db: Executor, mediaId: string): Promise<{ kind: "brand" | "scent-note" | "perfume-image" | "about"; id: string; perfumeId?: string }[]> {
+  const [brandRows, noteRows, imageRows, aboutRows] = await Promise.all([
     db.select({ id: brands.id }).from(brands).where(eq(brands.imageMediaObjectId, mediaId)),
     db.select({ id: scentNotes.id }).from(scentNotes).where(eq(scentNotes.imageMediaObjectId, mediaId)),
     db.select({ id: perfumeImages.id, perfumeId: perfumeImages.perfumeId }).from(perfumeImages).where(eq(perfumeImages.mediaObjectId, mediaId)),
+    db.select({ id: shopAbout.id }).from(shopAbout).where(eq(shopAbout.heroImageMediaObjectId, mediaId)),
   ]);
   return [
     ...brandRows.map((row) => ({ kind: "brand" as const, id: row.id })),
     ...noteRows.map((row) => ({ kind: "scent-note" as const, id: row.id })),
     ...imageRows.map((row) => ({ kind: "perfume-image" as const, id: row.id, perfumeId: row.perfumeId })),
+    ...aboutRows.map((row) => ({ kind: "about" as const, id: String(row.id) })),
   ];
 }
 
@@ -69,10 +71,11 @@ export async function setMediaPublic(db: Executor, id: string, objectKey: string
   await db.update(mediaObjects).set({ bucket: "public", objectKey }).where(eq(mediaObjects.id, id));
 }
 
-/** True when no brand, scent note, perfume image or order line references the media object (checked in SQL, so a delete can re-check it atomically). */
+/** True when no brand, scent note, perfume image, About hero or order line references the media object (checked in SQL, so a delete can re-check it atomically). */
 const unreferenced = (): SQL => sql`NOT EXISTS (SELECT 1 FROM ${brands} WHERE ${brands.imageMediaObjectId} = ${mediaObjects.id})
   AND NOT EXISTS (SELECT 1 FROM ${scentNotes} WHERE ${scentNotes.imageMediaObjectId} = ${mediaObjects.id})
   AND NOT EXISTS (SELECT 1 FROM ${perfumeImages} WHERE ${perfumeImages.mediaObjectId} = ${mediaObjects.id})
+  AND NOT EXISTS (SELECT 1 FROM ${shopAbout} WHERE ${shopAbout.heroImageMediaObjectId} = ${mediaObjects.id})
   AND NOT EXISTS (SELECT 1 FROM ${orderItems} WHERE ${orderItems.imageMediaObjectId} = ${mediaObjects.id})`;
 
 /** Objects nothing references that were registered before `olderThan` (oldest first): abandoned uploads and detached images. */

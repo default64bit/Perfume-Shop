@@ -47,6 +47,7 @@ export const PRIVATE_PAGES: readonly PageRule[] = [
 /** `/api/v1` responses on this list may be shared-cached; every other one is private. */
 export const PUBLIC_API_ALLOWLIST: readonly string[] = [
   "/api/v1/public/site-info",
+  "/api/v1/public/about",
   "/api/v1/public/checkout-settings",
   "/api/v1/catalog/menu",
   "/api/v1/public/landing",

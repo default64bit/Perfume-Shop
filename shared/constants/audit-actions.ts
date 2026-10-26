@@ -49,6 +49,7 @@ export const AUDIT_ACTIONS = {
   "review.verify": { group: "merchandising" },
   "review.reject": { group: "merchandising" },
   "review.hide": { group: "merchandising" },
+  "shop_about.update": { group: "merchandising" },
   "shop_contact.update": { group: "merchandising" },
   "user.create": { group: "people" },
   "user.update": { group: "people" },

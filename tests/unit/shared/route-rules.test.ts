@@ -105,6 +105,8 @@ describe("apiCacheControlFor", () => {
 
   it("is public only for allowlisted reads", () => {
     expect(apiCacheControlFor("/api/v1/public/site-info?x=1")).toBe(PUBLIC_API_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/public/about")).toBe(PUBLIC_API_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/admin/shop-content/about")).toBe(PRIVATE_CACHE_CONTROL);
     expect(apiCacheControlFor("/api/v1/catalog/menu")).toBe(PUBLIC_API_CACHE_CONTROL);
   });
 

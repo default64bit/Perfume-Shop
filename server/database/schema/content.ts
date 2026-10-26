@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { createdAt, timestamptz, toman, updatedAt, uuidPk } from "./_helpers";
 import { contactLinkGroupEnum, contactMessageStatusEnum, localeEnum, policyPageKeyEnum } from "./enums";
+import { mediaObjects } from "./catalog";
 import { users } from "./identity";
 
 // Singleton commercial settings (id is always 1; the row is created by a migration, never seeded
@@ -90,16 +91,44 @@ export const shopAbout = pgTable(
     excerptEn: text(),
     bodyHtmlFa: text(),
     bodyHtmlEn: text(),
+    // The optional hero image; an image requires both alt texts (the same rule brand images use).
+    heroImageMediaObjectId: uuid().references(() => mediaObjects.id, { onDelete: "restrict" }),
+    heroImageAltFa: text(),
+    heroImageAltEn: text(),
     updatedAt: updatedAt(),
     updatedBy: uuid().references(() => users.id, { onDelete: "restrict" }),
   },
   (t) => [
     check("shop_about_singleton", sql`${t.id} = 1`),
     check(
+      "shop_about_hero_requires_alt",
+      sql`${t.heroImageMediaObjectId} IS NULL OR (btrim(coalesce(${t.heroImageAltFa}, '')) <> '' AND btrim(coalesce(${t.heroImageAltEn}, '')) <> '')`,
+    ),
+    check(
       "shop_about_all_or_nothing",
       sql`(${t.excerptFa} IS NULL AND ${t.excerptEn} IS NULL AND ${t.bodyHtmlFa} IS NULL AND ${t.bodyHtmlEn} IS NULL)
         OR (btrim(coalesce(${t.excerptFa}, '')) <> '' AND btrim(coalesce(${t.excerptEn}, '')) <> ''
         AND btrim(coalesce(${t.bodyHtmlFa}, '')) <> '' AND btrim(coalesce(${t.bodyHtmlEn}, '')) <> '')`,
+    ),
+  ],
+);
+
+// 0 to 3 highlights under the About header, replaced as a set inside the save's transaction. All four texts are required.
+export const shopAboutHighlights = pgTable(
+  "shop_about_highlights",
+  {
+    position: smallint().primaryKey(),
+    titleFa: text().notNull(),
+    titleEn: text().notNull(),
+    lineFa: text().notNull(),
+    lineEn: text().notNull(),
+  },
+  (t) => [
+    check("shop_about_highlights_position", sql`${t.position} BETWEEN 1 AND 3`),
+    check(
+      "shop_about_highlights_texts",
+      sql`btrim(${t.titleFa}) <> '' AND btrim(${t.titleEn}) <> '' AND btrim(${t.lineFa}) <> '' AND btrim(${t.lineEn}) <> ''
+        AND char_length(${t.titleFa}) <= 40 AND char_length(${t.titleEn}) <= 40 AND char_length(${t.lineFa}) <= 120 AND char_length(${t.lineEn}) <= 120`,
     ),
   ],
 );

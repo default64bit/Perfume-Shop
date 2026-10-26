@@ -3,7 +3,7 @@ import type { Db, Executor } from "../database/types";
 import * as repository from "../repositories/media.repository";
 import type { MediaOwner, MediaPurpose, MediaRecord } from "../repositories/media.repository";
 import { DomainError, mediaInvalid, tooManyRequests } from "../utils/domain-errors";
-import { processImage } from "../utils/image-processing";
+import { ABOUT_OUTPUT_LONGEST_SIDE, processImage } from "../utils/image-processing";
 import type { ObjectStorage } from "../utils/object-storage";
 
 export const UPLOADS_PER_MINUTE = 30;
@@ -37,7 +37,7 @@ export async function uploadStagedImage(
   input: { purpose: MediaPurpose; body: Buffer },
 ): Promise<UploadedMedia> {
   if ((await repository.countRecentUploads(db, actor.userId, now())) >= UPLOADS_PER_MINUTE) throw tooManyRequests("rate_limited", 60);
-  const image = await processImage(input.body);
+  const image = await processImage(input.body, input.purpose === "about" ? ABOUT_OUTPUT_LONGEST_SIDE : undefined);
   const objectKey = `staging/${randomUUID()}.${image.ext}`;
   await storage.put("private", objectKey, image.buffer, image.mimeType);
   try {

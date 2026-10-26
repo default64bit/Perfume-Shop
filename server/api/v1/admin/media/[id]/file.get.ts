@@ -5,7 +5,7 @@ import { requireAnyPermission } from "../../../../../utils/require-auth";
 
 // Admin preview of a stored image, including a private (staged or draft) one that has no public URL.
 export default defineEventHandler(async (event) => {
-  await requireAnyPermission(event, ["view-products", "manage-brands", "manage-scent-notes", "manage-product-images"]);
+  await requireAnyPermission(event, ["view-products", "manage-brands", "manage-scent-notes", "manage-product-images", "manage-shop-content"]);
   const { buffer, mimeType } = await readMediaFile({ db: useDb(), storage: useObjectStorage() }, uuidParam(event));
   setResponseHeader(event, "content-type", mimeType);
   setResponseHeader(event, "x-content-type-options", "nosniff");

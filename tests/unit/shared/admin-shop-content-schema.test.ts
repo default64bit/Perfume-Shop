@@ -8,6 +8,7 @@ import {
   CONTACT_MAPS_URL_MAX,
   CONTACT_MESSAGING_LINKS_MAX,
   CONTACT_SOCIAL_LINKS_MAX,
+  aboutSaveSchema,
   contactSaveSchema,
 } from "../../../shared/schemas/admin-shop-content";
 
@@ -114,5 +115,92 @@ describe("contact save body", () => {
       const row = [{ platform: "Telegram", url: "https://t.me/a" }];
       expect(parse({ messagingLinks: row, socialLinks: row }).success).toBe(true);
     });
+  });
+});
+
+// shop-content spec "Bilingual About content": every limit at and beyond its boundary, one shared schema for the editor and the API.
+describe("about save body", () => {
+  const document = {
+    excerptFa: "ا".repeat(20),
+    excerptEn: "x".repeat(20),
+    bodyHtmlFa: "<p>متن</p>",
+    bodyHtmlEn: "<p>text</p>",
+  };
+  const parseAbout = (body: Record<string, unknown> = {}) => aboutSaveSchema.safeParse({ expectedUpdatedAt, ...document, ...body });
+  const aboutIssues = (result: ReturnType<typeof parseAbout>) => (result.success ? [] : result.error.issues.map((issue) => `${issue.path.join(".")}:${issue.message}`));
+  const highlight = (overrides: Record<string, string> = {}) => ({ titleFa: "ت", titleEn: "T", lineFa: "خ", lineEn: "L", ...overrides });
+
+  it("accepts a complete document with no hero and no highlights", () => {
+    const result = parseAbout();
+    expect(result.success).toBe(true);
+    expect(result.success && result.data.highlights).toEqual([]);
+  });
+
+  it("requires both excerpts and both bodies, trimmed", () => {
+    expect(aboutIssues(aboutSaveSchema.safeParse({ expectedUpdatedAt }))).toEqual(expect.arrayContaining(["excerptFa:required", "excerptEn:required", "bodyHtmlFa:required", "bodyHtmlEn:required"]));
+    expect(aboutIssues(parseAbout({ excerptEn: "   ", bodyHtmlFa: "  " }))).toEqual(expect.arrayContaining(["excerptEn:required", "bodyHtmlFa:required"]));
+    expect(parseAbout({ excerptEn: `  ${"x".repeat(20)}  ` }).success && "x".repeat(20)).toBeTruthy();
+  });
+
+  it("limits each excerpt to 20 to 400 characters and keeps its line breaks", () => {
+    expect(parseAbout({ excerptEn: "x".repeat(19) }).success).toBe(false);
+    expect(aboutIssues(parseAbout({ excerptEn: "x".repeat(19) }))).toEqual(["excerptEn:too_short"]);
+    expect(parseAbout({ excerptEn: "x".repeat(400) }).success).toBe(true);
+    expect(aboutIssues(parseAbout({ excerptFa: "ا".repeat(401) }))).toEqual(["excerptFa:too_long"]);
+    const multiline = parseAbout({ excerptEn: `${"x".repeat(10)}\r\n${"y".repeat(10)}` });
+    expect(multiline.success && multiline.data.excerptEn).toBe(`${"x".repeat(10)}\n${"y".repeat(10)}`);
+  });
+
+  it("rejects control characters in the excerpt and the body", () => {
+    expect(aboutIssues(parseAbout({ excerptEn: `${"x".repeat(20)}\u0007` }))).toEqual(["excerptEn:invalid"]);
+    expect(aboutIssues(parseAbout({ bodyHtmlEn: "<p>a\u0000b</p>" }))).toEqual(["bodyHtmlEn:invalid"]);
+    expect(parseAbout({ bodyHtmlEn: "<p>a</p>\n<p>b</p>\t" }).success).toBe(true);
+  });
+
+  it("refuses an absurdly large body before the sanitizer ever parses it", () => {
+    expect(parseAbout({ bodyHtmlEn: "a".repeat(60_000) }).success).toBe(true);
+    expect(aboutIssues(parseAbout({ bodyHtmlEn: "a".repeat(60_001) }))).toEqual(["bodyHtmlEn:too_long"]);
+  });
+
+  it("allows 0 to 3 highlights and no more", () => {
+    expect(parseAbout({ highlights: [highlight(), highlight(), highlight()] }).success).toBe(true);
+    expect(aboutIssues(parseAbout({ highlights: [highlight(), highlight(), highlight(), highlight()] }))).toEqual(["highlights:too_many"]);
+  });
+
+  it("limits a highlight title to 40 and its line to 120, both languages", () => {
+    expect(parseAbout({ highlights: [highlight({ titleFa: "ت".repeat(40), titleEn: "T".repeat(40), lineFa: "خ".repeat(120), lineEn: "L".repeat(120) })] }).success).toBe(true);
+    expect(aboutIssues(parseAbout({ highlights: [highlight({ titleEn: "T".repeat(41) })] }))).toEqual(["highlights.0.titleEn:too_long"]);
+    expect(aboutIssues(parseAbout({ highlights: [highlight({ titleFa: "ت".repeat(41) })] }))).toEqual(["highlights.0.titleFa:too_long"]);
+    expect(aboutIssues(parseAbout({ highlights: [highlight({ lineEn: "L".repeat(121) })] }))).toEqual(["highlights.0.lineEn:too_long"]);
+    expect(aboutIssues(parseAbout({ highlights: [highlight({ lineFa: "خ".repeat(121) })] }))).toEqual(["highlights.0.lineFa:too_long"]);
+  });
+
+  it("rejects a highlight missing any of its four texts, with an error on that field", () => {
+    for (const field of ["titleFa", "titleEn", "lineFa", "lineEn"]) {
+      expect(aboutIssues(parseAbout({ highlights: [highlight(), highlight({ [field]: "  " })] }))).toEqual([`highlights.1.${field}:required`]);
+    }
+    const partial = { titleFa: "ت", titleEn: "T", lineFa: "خ" };
+    expect(aboutIssues(parseAbout({ highlights: [partial] }))).toEqual(["highlights.0.lineEn:required"]);
+  });
+
+  it("needs both alt texts, 1 to 150 characters, once an image is set", () => {
+    const id = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+    expect(aboutIssues(parseAbout({ imageMediaObjectId: id, imageAltFa: "عکس" }))).toEqual(["imageAltEn:required"]);
+    expect(aboutIssues(parseAbout({ imageMediaObjectId: id }))).toEqual(["imageAltFa:required", "imageAltEn:required"]);
+    expect(parseAbout({ imageMediaObjectId: id, imageAltFa: "ع".repeat(150), imageAltEn: "A".repeat(150) }).success).toBe(true);
+    expect(aboutIssues(parseAbout({ imageMediaObjectId: id, imageAltFa: "ع".repeat(151), imageAltEn: "A" }))).toEqual(["imageAltFa:too_long"]);
+    expect(aboutIssues(parseAbout({ imageMediaObjectId: id, imageAltFa: "ع", imageAltEn: "A\nB" }))).toEqual(["imageAltEn:invalid"]);
+    expect(aboutIssues(parseAbout({ imageMediaObjectId: "not-a-uuid", imageAltFa: "ع", imageAltEn: "A" }))).toEqual(["imageMediaObjectId:invalid"]);
+  });
+
+  it("treats the image as left alone when omitted and removed (alts cleared) when null", () => {
+    const omitted = parseAbout();
+    expect(omitted.success && omitted.data.imageMediaObjectId).toBeUndefined();
+    const removed = parseAbout({ imageMediaObjectId: null, imageAltFa: "  ", imageAltEn: null });
+    expect(removed.success && [removed.data.imageMediaObjectId, removed.data.imageAltFa, removed.data.imageAltEn]).toEqual([null, null, null]);
+  });
+
+  it("needs the version the admin loaded", () => {
+    expect(aboutIssues(aboutSaveSchema.safeParse({ ...document }))).toContain("expectedUpdatedAt:required");
   });
 });

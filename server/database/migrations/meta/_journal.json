@@ -127,6 +127,13 @@
       "when": 1793020066245,
       "tag": "0017_contact-messages",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1793025032036,
+      "tag": "0018_about-hero-highlights",
+      "breakpoints": true
     }
   ]
 }
