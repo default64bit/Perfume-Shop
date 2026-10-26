@@ -2857,7 +2857,18 @@
         "removed": "Removed: {value}",
         "yes": "Yes",
         "no": "No",
-        "empty": "—"
+        "empty": "—",
+        "open": {
+          "product": "Open product",
+          "order": "Open order",
+          "wallet": "Open wallet",
+          "user": "Open user",
+          "role": "Open role",
+          "case": "Open payment case",
+          "review": "Open review",
+          "settings": "Open Shop settings",
+          "prices": "Open bottle size prices"
+        }
       },
       "fields": {
         "deliveryFeeToman": "Delivery fee",
@@ -2953,7 +2964,15 @@
         "clearFrom": "Clear From day",
         "clearTo": "Clear To day",
         "clearFilters": "Clear filters",
-        "noMatch": "No events match these filters."
+        "noMatch": "No events match these filters.",
+        "chip": {
+          "order": "History of order {name}",
+          "user": "History of {name}",
+          "role": "History of the role {name}",
+          "perfume": "History of {name}",
+          "raw": "History of {name}",
+          "remove": "Remove the history filter"
+        }
       }
     }
   },

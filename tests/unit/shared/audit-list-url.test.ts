@@ -26,6 +26,17 @@ describe("audit list URL state", () => {
     expect(parseAuditListUrl({ group: ["catalog", "sales"], entityType: "order" })).toEqual({ group: "catalog" });
   });
 
+  it("reads the entity chip only as a pair, with a valid type and a bounded id", () => {
+    expect(parseAuditListUrl({ entityType: "order", entityId: ID })).toEqual({ entityType: "order", entityId: ID });
+    expect(parseAuditListUrl({ entityType: "order" })).toEqual({});
+    expect(parseAuditListUrl({ entityId: ID })).toEqual({});
+    expect(parseAuditListUrl({ entityType: "Order", entityId: ID })).toEqual({});
+    expect(parseAuditListUrl({ entityType: "x".repeat(65), entityId: ID })).toEqual({});
+    expect(parseAuditListUrl({ entityType: "order", entityId: "x".repeat(129) })).toEqual({});
+    expect(hasAuditFilters({ entityType: "order", entityId: ID })).toBe(true);
+    expect(buildAuditListUrlQuery({ entityType: "order", entityId: ID })).toEqual({ entityType: "order", entityId: ID });
+  });
+
   it("builds only what is set and tells filters from the cursor", () => {
     expect(buildAuditListUrlQuery({})).toEqual({});
     expect(hasAuditFilters({ cursor: "abc" })).toBe(false);

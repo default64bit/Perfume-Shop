@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useDebounceFn } from "@vueuse/core";
+import { IconX } from "@tabler/icons-vue";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,6 +13,7 @@ import { AUDIT_GROUPS, type AuditGroup } from "~~/shared/constants/audit-actions
 import { auditActorName, groupAuditByDay } from "~~/shared/utils/audit-feed";
 import { AUDIT_URL_KEYS, buildAuditListUrlQuery, hasAuditFilters, parseAuditListUrl, type AuditListState } from "~~/shared/utils/audit-list-url";
 import { formatDate } from "~~/shared/utils/format-date";
+import { toLocaleDigits } from "~~/shared/utils/locale-digits";
 
 // Audit log (admin-audit-log spec): the read-only, newest-first feed of audit events under day headings, 20 per
 // page with Previous and Next, narrowed by a search box (an exact entity or request id), an Action group, an Actor
@@ -66,6 +68,21 @@ const actorLabel = (actor: { givenName: string | null; familyName: string | null
   return shown.kind === "system" ? "" : shown.text;
 };
 
+// The entity chip: "History of order 10492" when the record can be named, the raw `type/id` otherwise.
+const chip = computed(() => {
+  const { entityType, entityId } = state.value;
+  if (!entityType || !entityId) return null;
+  const targets = page.value?.targets;
+  let name: string | undefined;
+  if (entityType === "order" && targets?.order[entityId] !== undefined) name = toLocaleDigits(String(targets.order[entityId]), digits.value);
+  else if (entityType === "user" || entityType === "role") name = targets?.[entityType][entityId];
+  else if (entityType === "perfume") {
+    const perfume = targets?.perfume[entityId];
+    name = (digits.value === "en" ? (perfume?.en ?? perfume?.fa) : (perfume?.fa ?? perfume?.en)) ?? undefined;
+  }
+  return { type: entityType, id: entityId, name };
+});
+
 const heading = ref<HTMLElement | null>(null);
 const pendingFocus = ref(false);
 async function go(next: string | null | undefined) {
@@ -111,6 +128,13 @@ watch(
           <AdminDayInput :model-value="state.to" :label="t('admin.auditLog.filters.to')" :placeholder="t('admin.auditLog.filters.to')" :clear-label="t('admin.auditLog.filters.clearTo')" @update:model-value="(value) => setFilter({ to: value || undefined })" />
         </div>
         <Button v-if="hasFilters" type="button" variant="ghost" data-slot="audit-clear" @click="clearFilters">{{ t("admin.auditLog.filters.clearFilters") }}</Button>
+      </div>
+      <div v-if="chip" class="bg-muted flex w-fit max-w-full items-center gap-1 rounded-full border ps-3 pe-1 text-sm" data-slot="audit-chip">
+        <span v-if="chip.name" class="break-words"><bdi>{{ t(`admin.auditLog.filters.chip.${chip.type}`, { name: chip.name }) }}</bdi></span>
+        <i18n-t v-else keypath="admin.auditLog.filters.chip.raw" tag="span" class="break-all">
+          <template #name><code class="font-mono text-xs" dir="ltr">{{ chip.type }}/{{ chip.id }}</code></template>
+        </i18n-t>
+        <Button type="button" variant="ghost" size="icon-sm" class="rounded-full" :aria-label="t('admin.auditLog.filters.chip.remove')" data-slot="audit-chip-remove" @click="setFilter({ entityType: undefined, entityId: undefined })"><IconX class="size-4" aria-hidden="true" /></Button>
       </div>
       <h2 ref="heading" tabindex="-1" class="sr-only" data-slot="audit-feed-heading">{{ t("admin.auditLog.feedLabel") }}</h2>
       <div v-if="query.isError.value && !page" class="grid justify-items-start gap-2 rounded-lg border p-4 text-sm" role="alert">

@@ -3,8 +3,9 @@ import { auditKeysOfGroup } from "../../shared/constants/audit-actions";
 import { joinInstant } from "../../shared/utils/tehran-time";
 import { AUDIT_PAGE_SIZE, type AdminAuditActors, type AdminAuditListQuery, type AdminAuditEvent, type AdminAuditList, type AdminAuditListItem, type AdminAuditTargets } from "../../shared/schemas/admin-audit-log";
 import { changeRows } from "../../shared/utils/audit-changes";
+import { auditOpenLinkOf, type AuditLookupType } from "../../shared/utils/audit-links";
 import { auditFactsOf, auditTargetOf } from "../../shared/utils/audit-sentence";
-import { findAuditEvent, listAuditActors, listAuditEvents, lookupOrderNumbers, lookupRoleNames, lookupUserNames, type AuditFilter, type AuditListRow } from "../repositories/admin-audit.repository";
+import { findAuditEvent, listAuditActors, listAuditEvents, lookupOrderNumbers, lookupPerfumeNames, lookupRoleNames, lookupUserNames, type AuditFilter, type AuditListRow } from "../repositories/admin-audit.repository";
 import { decodeAuditCursor, encodeAuditCursor } from "../utils/audit-cursor";
 import { DomainError } from "../utils/domain-errors";
 
@@ -25,18 +26,34 @@ const toItem = (row: AuditListRow): AdminAuditListItem => ({
   // Only allow-listed fields and a record reference leave the server for the sentence; never the raw summary.
   facts: auditFactsOf(row.action, row.changeSummary),
   target: auditTargetOf(row.action, row.entityId, row.changeSummary),
+  link: null,
 });
 
-/** Names for the page's targets: one batched query per entity type that appears, none when no row names one. */
-async function lookupTargets(db: Db, items: readonly AdminAuditListItem[]): Promise<AdminAuditTargets> {
-  const ids = { user: new Set<string>(), role: new Set<string>(), order: new Set<string>() };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const NAMED: readonly string[] = ["user", "role", "order", "perfume"];
+
+/**
+ * Names for the page's targets and the existence of the records Open links point to: one batched query per entity type
+ * that appears (users, roles, orders, perfumes), none for a type no row or chip names. Returns the `targets` map and the
+ * links whose record was found; a link whose record is gone is dropped.
+ */
+async function resolveTargets(db: Db, rows: readonly AuditListRow[], items: readonly AdminAuditListItem[], chip: { type: string; id: string } | null): Promise<{ targets: AdminAuditTargets; links: (AdminAuditListItem["link"])[] }> {
+  const ids: Record<AuditLookupType, Set<string>> = { user: new Set(), role: new Set(), order: new Set(), perfume: new Set() };
+  const wanted = rows.map((row) => auditOpenLinkOf(row.action, row.entityType, row.entityId, row.changeSummary));
   for (const item of items) if (item.target) ids[item.target.type].add(item.target.id);
-  const [user, role, order] = await Promise.all([
-    ids.user.size ? lookupUserNames(db, [...ids.user]) : {},
-    ids.role.size ? lookupRoleNames(db, [...ids.role]) : {},
-    ids.order.size ? lookupOrderNumbers(db, [...ids.order]) : {},
+  for (const link of wanted) if (link?.lookup) ids[link.lookup.type].add(link.lookup.id);
+  if (chip && NAMED.includes(chip.type) && UUID.test(chip.id)) ids[chip.type as AuditLookupType].add(chip.id);
+  const [user, role, order, perfume] = await Promise.all([
+    ids.user.size ? lookupUserNames(db, [...ids.user]) : ({} as Record<string, string | null>),
+    ids.role.size ? lookupRoleNames(db, [...ids.role]) : ({} as Record<string, string>),
+    ids.order.size ? lookupOrderNumbers(db, [...ids.order]) : ({} as Record<string, number>),
+    ids.perfume.size ? lookupPerfumeNames(db, [...ids.perfume]) : ({} as Record<string, { en: string | null; fa: string | null }>),
   ]);
-  return { user, role, order };
+  const exists = { user, role, order, perfume } as Record<AuditLookupType, Record<string, unknown>>;
+  return {
+    targets: { user: Object.fromEntries(Object.entries(user).filter((entry): entry is [string, string] => entry[1] !== null)), role, order, perfume },
+    links: wanted.map((link) => (link && (!link.lookup || link.lookup.id in exists[link.lookup.type]) ? { kind: link.kind, path: link.path, permission: link.permission } : null)),
+  };
 }
 
 /** A Gregorian `YYYY-MM-DD` day's start in Asia/Tehran, as an instant. */
@@ -51,6 +68,8 @@ function toFilter(query: AdminAuditListQuery): AuditFilter {
     ...(query.actor ? { actor: query.actor } : {}),
     ...(query.from ? { from: dayStart(query.from) } : {}),
     ...(query.to ? { until: dayStart(nextDay(query.to)) } : {}),
+    // Either half of the entity chip alone is ignored.
+    ...(query.entityType && query.entityId ? { entity: { type: query.entityType, id: query.entityId } } : {}),
   };
 }
 
@@ -78,10 +97,12 @@ export async function listAuditLog({ db }: { db: Db }, query: AdminAuditListQuer
   const last = page[page.length - 1];
   const hasOlder = from?.direction === "previous" ? page.length > 0 : more;
   const hasNewer = from === null ? false : from.direction === "previous" ? more : page.length > 0;
-  const items = page.map(toItem);
+  const base = page.map(toItem);
+  const { targets, links } = await resolveTargets(db, page, base, filter.entity ?? null);
+  const items = base.map((item, index) => ({ ...item, link: links[index] ?? null }));
   return {
     items,
-    targets: await lookupTargets(db, items),
+    targets,
     nextCursor: hasOlder && last ? encodeAuditCursor("next", keyOf(last)) : null,
     previousCursor: hasNewer && first ? encodeAuditCursor("previous", keyOf(first)) : null,
   };

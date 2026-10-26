@@ -7,9 +7,9 @@ import type { AdminAuditListItem } from "~~/shared/schemas/admin-audit-log";
 import { axeViolations } from "./support/axe";
 
 const { state } = vi.hoisted(() => ({
-  state: { items: [] as unknown[], targets: { user: {}, role: {}, order: {} } as Record<string, Record<string, unknown>>, failLoad: false, nextCursor: null as string | null, previousCursor: null as string | null, cursors: [] as (string | undefined)[], queries: [] as Record<string, unknown>[], actors: [] as unknown[], detail: null as unknown, detailFails: false, detailRequests: 0 },
+  state: { items: [] as unknown[], targets: { user: {}, role: {}, order: {}, perfume: {} } as Record<string, Record<string, unknown>>, failLoad: false, nextCursor: null as string | null, previousCursor: null as string | null, cursors: [] as (string | undefined)[], queries: [] as Record<string, unknown>[], actors: [] as unknown[], extraPermissions: [] as string[], detail: null as unknown, detailFails: false, detailRequests: 0 },
 }));
-registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: true, user: { givenName: "Sara", familyName: null, isAdmin: true, permissions: ["view-audit-log"] } }));
+registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: true, user: { givenName: "Sara", familyName: null, isAdmin: true, permissions: ["view-audit-log", ...state.extraPermissions] } }));
 registerEndpoint("/api/v1/admin/audit-log", {
   method: "GET",
   handler: (event) => {
@@ -41,6 +41,7 @@ const event = (over: Partial<AdminAuditListItem> = {}): AdminAuditListItem => ({
   changeCount: 3,
   facts: null,
   target: null,
+  link: null,
   ...over,
 });
 
@@ -62,7 +63,7 @@ const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g
 beforeEach(() => {
   useNuxtApp().$queryClient.clear();
   state.items = [];
-  state.targets = { user: {}, role: {}, order: {} };
+  state.targets = { user: {}, role: {}, order: {}, perfume: {} };
   state.failLoad = false;
   state.nextCursor = null;
   state.previousCursor = null;
@@ -70,6 +71,7 @@ beforeEach(() => {
   state.queries = [];
   state.actors = [];
   state.detail = null;
+  state.extraPermissions = [];
   state.detailFails = false;
   state.detailRequests = 0;
 });
@@ -336,7 +338,7 @@ describe("Audit log sentences", () => {
   });
 
   it("names the target by name, not phone, and falls back to the plain noun when it cannot be found", async () => {
-    state.targets = { user: { [ID]: "Maryam Hosseini" }, role: {}, order: {} };
+    state.targets = { user: { [ID]: "Maryam Hosseini" }, role: {}, order: {}, perfume: {} };
     state.items = [
       event({ action: "wallet.adjust", facts: { amountToman: -150000 }, target: { type: "user", id: ID }, reason: "Duplicate credit" }),
       event({ action: "user.disable", facts: {}, target: { type: "user", id: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5c" } }),
@@ -356,7 +358,7 @@ describe("Audit log sentences", () => {
   });
 
   it("names an order by number with locale digits and a role by name", async () => {
-    state.targets = { user: {}, role: { [ID]: "Support agent" }, order: { [ID]: 10492 } };
+    state.targets = { user: {}, role: { [ID]: "Support agent" }, order: { [ID]: 10492 }, perfume: {} };
     state.items = [event({ action: "refund.wallet", facts: { amountToman: 9000 }, target: { type: "order", id: ID } }), event({ action: "role.update", facts: { addedCount: 3, removedCount: 2 }, target: { type: "role", id: ID } })];
     await mount("/admin/audit-log");
     const sentences = [...document.querySelectorAll('[data-slot="sentence"]')].map((el) => text(el)?.replace(/[\u2068\u2069]/g, ""));
@@ -410,7 +412,7 @@ describe("Audit log filters", () => {
     state.items = [event()];
     await mount("/en/admin/audit-log?group=bogus&from=2026-13-40&actor=nobody&entityType=order");
     await settle();
-    expect(useRoute().query).toEqual({ entityType: "order" });
+    expect(useRoute().query).toEqual({});
     expect(lastQuery()).toEqual({});
     expect(cards()).toHaveLength(1);
   });
@@ -440,3 +442,82 @@ describe("Audit log filters", () => {
     expect(text(document.querySelector('[data-slot="audit-clear"]'))).toBe("پاک کردن فیلترها");
   });
 });
+
+describe("Audit log Open links and entity chip", () => {
+  const ORDER = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+  const openLink = () => document.querySelector<HTMLAnchorElement>('[data-slot="open-link"]');
+  const openFirst = async () => {
+    document.querySelector<HTMLButtonElement>('[data-slot="details-toggle"]')!.click();
+    await settle();
+  };
+  beforeEach(() => {
+    state.detail = { id: "event-1", createdAt: "2026-10-24T08:00:00.000Z", action: "order.ship", outcome: "success", reason: null, actor: null, entityType: "order", entityId: ORDER, correlationId: null, summary: {} };
+    state.items = [event({ id: "event-1", action: "order.ship", link: { kind: "order", path: `/admin/orders/${ORDER}`, permission: "view-orders" } })];
+  });
+
+  it("shows an Open link to the record's page when the viewer holds its permission, with the locale prefix in English", async () => {
+    state.extraPermissions = ["view-orders"];
+    await mount("/en/admin/audit-log");
+    await openFirst();
+    expect(openLink()?.getAttribute("href")).toBe(`/en/admin/orders/${ORDER}`);
+    expect(text(openLink())).toBe("Open order");
+  });
+
+  it("uses an unprefixed link in Persian", async () => {
+    state.extraPermissions = ["view-orders"];
+    await mount("/admin/audit-log");
+    await openFirst();
+    expect(openLink()?.getAttribute("href")).toBe(`/admin/orders/${ORDER}`);
+    expect(text(openLink())).toBe("باز کردن سفارش");
+  });
+
+  it("shows no link to an admin who holds view-audit-log but not the page's permission, or when the event has none", async () => {
+    await mount();
+    await openFirst();
+    expect(openLink()).toBeNull();
+    mounted.splice(0).forEach((wrapper) => wrapper.unmount());
+    useNuxtApp().$queryClient.clear();
+    state.extraPermissions = ["view-orders"];
+    state.items = [event({ id: "event-1", action: "order.ship", link: null })];
+    await mount();
+    await openFirst();
+    expect(openLink()).toBeNull();
+  });
+
+  it("shows the chip for a named record, restricts the feed to it and drops both parameters when removed", async () => {
+    state.targets = { user: {}, role: {}, order: { [ORDER]: 10492 }, perfume: {} };
+    await mount(`/en/admin/audit-log?entityType=order&entityId=${ORDER}`);
+    expect(lastQueryOf()).toEqual({ entityType: "order", entityId: ORDER });
+    expect(text(document.querySelector('[data-slot="audit-chip"]'))).toBe("History of order 10492");
+    expect(document.querySelector('[data-slot="audit-clear"]')).not.toBeNull();
+    (document.querySelector('[data-slot="audit-chip-remove"]') as HTMLButtonElement).click();
+    await settle();
+    expect(useRoute().query).toEqual({});
+    expect(document.querySelector('[data-slot="audit-chip"]')).toBeNull();
+  });
+
+  it("names the chip in Persian digits, and shows type/id in monospace for a record that cannot be named", async () => {
+    state.targets = { user: {}, role: {}, order: { [ORDER]: 10492 }, perfume: {} };
+    await mount(`/admin/audit-log?entityType=order&entityId=${ORDER}`);
+    expect(text(document.querySelector('[data-slot="audit-chip"]'))).toBe("تاریخچه سفارش ۱۰۴۹۲");
+    mounted.splice(0).forEach((wrapper) => wrapper.unmount());
+    useNuxtApp().$queryClient.clear();
+    state.targets = { user: {}, role: {}, order: {}, perfume: {} };
+    await mount(`/en/admin/audit-log?entityType=brand&entityId=${ORDER}`);
+    expect(text(document.querySelector('[data-slot="audit-chip"]'))).toBe(`History of brand/${ORDER}`);
+    expect(document.querySelector('[data-slot="audit-chip"] code')?.className).toContain("font-mono");
+  });
+
+  it("ignores either parameter alone and drops invalid values", async () => {
+    await mount(`/en/admin/audit-log?entityType=order`);
+    await settle();
+    expect(useRoute().query).toEqual({});
+    expect(document.querySelector('[data-slot="audit-chip"]')).toBeNull();
+    mounted.splice(0).forEach((wrapper) => wrapper.unmount());
+    useNuxtApp().$queryClient.clear();
+    await mount(`/en/admin/audit-log?entityType=Bad%20Type&entityId=${ORDER}`);
+    await settle();
+    expect(useRoute().query).toEqual({});
+  });
+});
+const lastQueryOf = () => state.queries.at(-1);

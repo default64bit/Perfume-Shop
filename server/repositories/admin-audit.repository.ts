@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
-import { adminAuditEvents, orders, roles, users } from "../database/schema";
+import { adminAuditEvents, orders, perfumes, roles, users } from "../database/schema";
 
 export interface NewAuditEvent {
   /** Null for the system actor (a bot-blocked unsubscribe, nobody signed in). */
@@ -73,6 +73,8 @@ export interface AuditFilter {
   actor?: string;
   from?: Date;
   until?: Date;
+  /** The entity chip: both set, or neither. */
+  entity?: { type: string; id: string };
 }
 
 /**
@@ -89,6 +91,7 @@ export async function listAuditEvents(db: Executor, limit: number, boundary: { d
     filter.actor === undefined ? undefined : filter.actor === "system" ? isNull(adminAuditEvents.actorUserId) : eq(adminAuditEvents.actorUserId, filter.actor),
     filter.from === undefined ? undefined : gte(adminAuditEvents.createdAt, filter.from),
     filter.until === undefined ? undefined : lt(adminAuditEvents.createdAt, filter.until),
+    filter.entity === undefined ? undefined : and(eq(adminAuditEvents.entityType, filter.entity.type), eq(adminAuditEvents.entityId, filter.entity.id)),
   ];
   const rows = await db
     .select(selection)
@@ -137,15 +140,13 @@ export async function hasRecentAttempt(
   return Boolean(row);
 }
 
-/** Given and family names of the users, one query. A user with no name is simply absent: a target is never shown by phone. */
-export async function lookupUserNames(db: Executor, ids: readonly string[]): Promise<Record<string, string>> {
+/**
+ * The users that exist, one query: each id maps to the given and family names, or null when the user has no name. A target is
+ * never shown by phone, so the phone is not read.
+ */
+export async function lookupUserNames(db: Executor, ids: readonly string[]): Promise<Record<string, string | null>> {
   const rows = await db.select({ id: users.id, givenName: users.givenName, familyName: users.familyName }).from(users).where(inArray(users.id, [...ids]));
-  const names: Record<string, string> = {};
-  for (const row of rows) {
-    const name = `${row.givenName ?? ""} ${row.familyName ?? ""}`.trim();
-    if (name) names[row.id] = name;
-  }
-  return names;
+  return Object.fromEntries(rows.map((row) => [row.id, `${row.givenName ?? ""} ${row.familyName ?? ""}`.trim() || null]));
 }
 
 /** Role names, one query. */
@@ -186,4 +187,10 @@ export async function hasAttemptMarker(db: Executor, actorUserId: string, since:
     .where(and(eq(adminAuditEvents.actorUserId, actorUserId), eq(adminAuditEvents.action, markerAction), gte(adminAuditEvents.createdAt, since)))
     .limit(1);
   return Boolean(row);
+}
+
+/** Perfume names in both languages, one query; an id that is absent no longer exists. */
+export async function lookupPerfumeNames(db: Executor, ids: readonly string[]): Promise<Record<string, { en: string | null; fa: string | null }>> {
+  const rows = await db.select({ id: perfumes.id, en: perfumes.nameEn, fa: perfumes.nameFa }).from(perfumes).where(inArray(perfumes.id, [...ids]));
+  return Object.fromEntries(rows.map((row) => [row.id, { en: row.en, fa: row.fa }]));
 }

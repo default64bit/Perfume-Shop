@@ -10,11 +10,14 @@ export interface AuditListState {
   /** Gregorian `YYYY-MM-DD` days in Asia/Tehran. */
   from?: string;
   to?: string;
+  /** The entity chip: both together restrict the feed to one entity. */
+  entityType?: string;
+  entityId?: string;
   cursor?: string;
 }
 
 /** The query keys this state owns; any other key in the URL is left alone. */
-export const AUDIT_URL_KEYS = ["q", "group", "actor", "from", "to", "cursor"] as const;
+export const AUDIT_URL_KEYS = ["q", "group", "actor", "from", "to", "entityType", "entityId", "cursor"] as const;
 
 const first = (value: unknown): string | undefined => {
   const single = Array.isArray(value) ? value[0] : value;
@@ -42,6 +45,13 @@ export function parseAuditListUrl(query: Record<string, unknown>): AuditListStat
   const to = realDay(first(query.to));
   if (from) state.from = from;
   if (to) state.to = to;
+  // Either half alone is ignored; an entityType is 1-64 of a-z, 0-9, _, - and an entityId at most 128 characters.
+  const entityType = first(query.entityType);
+  const entityId = first(query.entityId)?.trim();
+  if (entityType && /^[a-z0-9_-]{1,64}$/.test(entityType) && entityId && entityId.length <= 128) {
+    state.entityType = entityType;
+    state.entityId = entityId;
+  }
   const cursor = first(query.cursor);
   if (cursor && cursor.length <= 1024 && /^[A-Za-z0-9_-]+$/.test(cursor)) state.cursor = cursor;
   return state;
@@ -54,5 +64,5 @@ export function buildAuditListUrlQuery(state: AuditListState): Record<string, st
   return query;
 }
 
-/** Whether any search or filter is active (the cursor is not one). */
-export const hasAuditFilters = (state: AuditListState): boolean => Boolean(state.q || state.group || state.actor || state.from || state.to);
+/** Whether any search, filter or the entity chip is active (the cursor is not one). */
+export const hasAuditFilters = (state: AuditListState): boolean => Boolean(state.q || state.group || state.actor || state.from || state.to || state.entityId);

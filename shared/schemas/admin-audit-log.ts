@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { AUDIT_GROUPS } from "../constants/audit-actions";
+import type { AuditOpenLink } from "../utils/audit-links";
 import type { AuditFacts, AuditTarget } from "../utils/audit-sentence";
 
 /** The feed shows 20 events per page, newest first, paged with an opaque keyset cursor (no totals, no page numbers). */
@@ -34,6 +35,12 @@ export const adminAuditListQuerySchema = z.object({
   actor: z.union([z.literal("system"), z.string().uuid()]).optional(),
   from: day.optional(),
   to: day.optional(),
+  // The entity chip: both together restrict the feed to one entity; either alone is ignored by the service.
+  entityType: z
+    .string()
+    .regex(/^[a-z0-9_-]{1,64}$/)
+    .optional(),
+  entityId: z.string().min(1).max(128).optional(),
 });
 export type AdminAuditListQuery = z.output<typeof adminAuditListQuerySchema>;
 
@@ -59,6 +66,8 @@ export interface AdminAuditListItem {
   facts: AuditFacts | null;
   /** The record the sentence names, resolved through `targets`. */
   target: AuditTarget | null;
+  /** The record's own admin page, present only when the record still exists; the client adds the locale and checks the viewer's permission. */
+  link: Pick<AuditOpenLink, "kind" | "path" | "permission"> | null;
 }
 
 /** Names for the targets of the rows on this page: one batched lookup per entity type, only ids found. */
@@ -66,6 +75,7 @@ export interface AdminAuditTargets {
   user: Record<string, string>;
   role: Record<string, string>;
   order: Record<string, number>;
+  perfume: Record<string, { en: string | null; fa: string | null }>;
 }
 
 /** Each cursor is null when nothing lies further in that direction (Previous disabled on the newest page, Next on the last). */

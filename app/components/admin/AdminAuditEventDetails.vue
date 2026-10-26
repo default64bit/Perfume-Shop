@@ -4,13 +4,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminAuditEvent } from "~/composables/admin/useAdminAuditLog";
 import { auditGroupOf } from "~~/shared/constants/audit-actions";
 import { changeRows, type ChangeRow } from "~~/shared/utils/audit-changes";
+import type { AdminAuditListItem } from "~~/shared/schemas/admin-audit-log";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
+import { localizedPath } from "~~/shared/utils/locale-path";
 import { formatToman } from "~~/shared/utils/mega-menu";
 
 // The body of an open Details panel (admin-audit-log spec "Details panel"): up to five change rows with a
 // "Show all N changes" button, then the raw key, group, entity and request ID. It fetches the event the first
 // time it is shown; the page keeps the answer. All values are plain text.
-const props = defineProps<{ id: string; open: boolean; firstOpened: boolean }>();
+const props = defineProps<{ id: string; open: boolean; firstOpened: boolean; link?: AdminAuditListItem["link"] }>();
 const { t, te, locale } = useI18n();
 const digits = computed(() => (locale.value === "en" ? "en" : "fa"));
 const query = useAdminAuditEvent(toRef(props, "id"), toRef(props, "firstOpened"));
@@ -50,6 +52,10 @@ const rowText = (row: ChangeRow) => {
   if (row.kind === "value") return t("admin.auditLog.details.value", { field: fieldName(row), value: formatValue(row.field, row.value) });
   return t(`admin.auditLog.details.${row.kind}`, { value: formatValue(row.field, row.value) });
 };
+// The Open link shows only when the viewer holds the page's permission (the server already dropped it for a deleted record).
+const { session } = useAuthSession();
+const permissions = computed(() => (session.value?.loggedIn ? (session.value.user?.permissions ?? []) : []));
+const openLink = computed(() => (props.link && permissions.value.includes(props.link.permission) ? { label: t(`admin.auditLog.details.open.${props.link.kind}`), to: localizedPath(props.link.path, digits.value) } : null));
 const group = computed(() => {
   const resolved = event.value ? auditGroupOf(event.value.action) : null;
   return resolved ? t(`admin.auditLog.groups.${resolved}`) : t("admin.auditLog.groups.other");
@@ -81,5 +87,6 @@ const group = computed(() => {
         <dd data-slot="detail-request"><bdi v-if="event.correlationId" class="font-mono" dir="ltr">{{ event.correlationId }}</bdi><template v-else>{{ t("admin.auditLog.details.noRequestId") }}</template></dd>
       </div>
     </dl>
+    <NuxtLink v-if="openLink" :to="openLink.to" class="w-fit text-sm font-medium underline underline-offset-4" data-slot="open-link">{{ openLink.label }}</NuxtLink>
   </div>
 </template>

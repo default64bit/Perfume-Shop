@@ -99,7 +99,7 @@ const panelId = `audit-panel-${props.event.id}`;
       <div :id="panelId" class="grid transition-[grid-template-rows,opacity] duration-300 motion-reduce:transition-none" :class="open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'" :inert="!open" data-slot="details-panel" :data-state="open ? 'open' : 'closed'" @click.stop>
         <div class="min-h-0 overflow-hidden">
           <div class="border-t pt-2">
-            <AdminAuditEventDetails v-if="firstOpened" :id="event.id" :open="open" :first-opened="firstOpened" />
+            <AdminAuditEventDetails v-if="firstOpened" :id="event.id" :open="open" :first-opened="firstOpened" :link="event.link" />
           </div>
         </div>
       </div>

@@ -255,4 +255,56 @@ dbSuite("admin audit log list", () => {
       expect(items.some((actor) => actor.givenName === "Nobody")).toBe(false);
     });
   });
+
+  describe("open links and the entity chip", () => {
+    const withRow = (action: string, entityType: string, entityId: string | null, at: string, summary: object | null = null) =>
+      fx.q("INSERT INTO admin_audit_events (actor_user_id, action, entity_type, entity_id, outcome, change_summary, created_at) VALUES ($1, $2, $3, $4, 'success', $5, $6)", [adminId, action, entityType, entityId, summary ? JSON.stringify(summary) : null, at]);
+
+    it("carries a link only while the record exists, never for a delete or a list-only page, in one lookup per type", async () => {
+      const brand = (await fx.q("INSERT INTO brands (name_en) VALUES ('Dior') RETURNING id"))[0]!.id as string;
+      const perfume = (await fx.perfume({ brandId: brand, nameEn: "Sauvage", nameFa: "ساواژ", image: false })).id;
+      const gone = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+      await withRow("product.update", "perfume", perfume, "2026-10-24T08:00:06Z");
+      await withRow("product.update", "perfume", gone, "2026-10-24T08:00:05Z");
+      await withRow("user.disable", "user", adminId, "2026-10-24T08:00:04Z");
+      await withRow("user.disable", "user", gone, "2026-10-24T08:00:03Z");
+      await withRow("brand.delete", "brand", brand, "2026-10-24T08:00:02Z");
+      await withRow("brand.update", "brand", brand, "2026-10-24T08:00:01Z");
+      await withRow("shop_settings.update_tracking", "shop_settings", "1", "2026-10-24T08:00:00Z");
+      const spies = { user: vi.spyOn(repository, "lookupUserNames"), perfume: vi.spyOn(repository, "lookupPerfumeNames"), order: vi.spyOn(repository, "lookupOrderNumbers") };
+      const { items, targets } = await listAuditLog({ db: fx.db });
+      expect([spies.user.mock.calls.length, spies.perfume.mock.calls.length, spies.order.mock.calls.length]).toEqual([1, 1, 0]);
+      Object.values(spies).forEach((spy) => spy.mockRestore());
+      const links = Object.fromEntries(items.map((item) => [`${item.action}:${item.entityId}`, item.link]));
+      expect(links[`product.update:${perfume}`]).toEqual({ kind: "product", path: `/admin/products/${perfume}`, permission: "view-products" });
+      expect(links[`product.update:${gone}`]).toBeNull();
+      expect(links[`user.disable:${adminId}`]).toEqual({ kind: "user", path: `/admin/users/${adminId}`, permission: "view-users" });
+      expect(links[`user.disable:${gone}`]).toBeNull();
+      expect(links[`brand.delete:${brand}`]).toBeNull();
+      expect(links[`brand.update:${brand}`]).toBeNull();
+      expect(links["shop_settings.update_tracking:1"]).toEqual({ kind: "settings", path: "/admin/shop-settings", permission: "view-shop-settings" });
+      expect(targets.perfume[perfume]).toEqual({ en: "Sauvage", fa: "ساواژ" });
+      expect(JSON.stringify(items)).not.toContain("lookup");
+    });
+
+    it("keeps a link for a user who exists but has no name, and never exposes the phone", async () => {
+      const unnamed = (await fx.q("INSERT INTO users (phone_e164, phone_verified_at) VALUES ('+989129990041', now()) RETURNING id"))[0]!.id as string;
+      await withRow("user.promote", "user", unnamed, "2026-10-24T08:00:00Z");
+      const page = await listAuditLog({ db: fx.db });
+      expect(page.items[0]!.link).toMatchObject({ kind: "user" });
+      expect(page.targets.user[unnamed]).toBeUndefined();
+      expect(JSON.stringify(page)).not.toContain("9129990041");
+    });
+
+    it("restricts the feed to one entity, names it in targets, and ignores either half alone", async () => {
+      const order = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5d";
+      await withRow("order.ship", "order", order, "2026-10-24T08:00:02Z");
+      await withRow("order.deliver", "order", order, "2026-10-24T08:00:01Z");
+      await withRow("order.ship", "order", "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5e", "2026-10-24T08:00:03Z");
+      expect((await listAuditLog({ db: fx.db }, { entityType: "order", entityId: order })).items.map((item) => item.action)).toEqual(["order.ship", "order.deliver"]);
+      expect((await listAuditLog({ db: fx.db }, { entityType: "order" })).items).toHaveLength(3);
+      expect((await listAuditLog({ db: fx.db }, { entityId: order })).items).toHaveLength(3);
+      expect((await listAuditLog({ db: fx.db }, { entityType: "role", entityId: order })).items).toEqual([]);
+    });
+  });
 });

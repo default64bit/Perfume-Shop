@@ -140,6 +140,23 @@ test("filters come from the URL: an unknown key is excluded by a group and inclu
   await expect(page).not.toHaveURL(/bogus|2026-13-40/);
 });
 
+test("the entity chip restricts the feed, shows type/id for a record that cannot be named, and is removed with both parameters", async ({ page }) => {
+  await holder.signIn(page);
+  const ghost = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5f";
+  await gotoHydrated(page, `/en/admin/audit-log?entityType=order&entityId=${ghost}`);
+  const chip = page.locator('[data-slot="audit-chip"]');
+  await expect(chip).toContainText(`History of order/${ghost}`);
+  await expect(chip.locator("code")).toBeVisible();
+  await expect(page.locator('[data-slot="audit-empty"]')).toContainText("No events match these filters.");
+  await page.locator('[data-slot="audit-chip-remove"]').click();
+  await expect(page).not.toHaveURL(/entity/);
+  await expect(page.locator('[data-slot="audit-event"]').first()).toBeVisible();
+  // Either parameter alone is ignored and cleaned from the address.
+  await gotoHydrated(page, "/en/admin/audit-log?entityType=order");
+  await expect(page.locator('[data-slot="audit-event"]').first()).toBeVisible();
+  await expect(page).not.toHaveURL(/entityType/);
+});
+
 test("the toolbar wraps on a 390 px phone with no horizontal scroll", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await holder.signIn(page);

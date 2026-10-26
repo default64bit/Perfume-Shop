@@ -146,3 +146,7 @@ key from this list when it is approved.
 ## Audit log filters (admin-audit-log slice 5)
 
 - in `fa`: every key under `admin.auditLog.filters`
+
+## Audit log Open links and entity chip (admin-audit-log slice 6)
+
+- in `fa`: `admin.auditLog.details.open.*` and `admin.auditLog.filters.chip.*`
