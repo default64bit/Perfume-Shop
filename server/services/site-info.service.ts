@@ -10,6 +10,7 @@ export interface SiteInfoSource {
     businessHoursEn: string | null;
     physicalAddressFa: string | null;
     physicalAddressEn: string | null;
+    mapsUrl: string | null;
   } | null;
   links: { group: string; platform: string; url: string; position: number }[];
   faqCount: number;
@@ -26,14 +27,15 @@ function perLocale(fa: string | null, en: string | null) {
 
 export function toSiteInfo(source: SiteInfoSource): SiteInfo {
   const c = source.contact;
+  const address = c ? perLocale(c.physicalAddressFa, c.physicalAddressEn) : undefined;
+  const mapsUrl = c && address && clean(c.mapsUrl) && isHttpUrl(c.mapsUrl!) ? clean(c.mapsUrl) : undefined;
   const contact = c
     ? {
         ...(clean(c.supportPhone) && { phone: clean(c.supportPhone) }),
         ...(clean(c.supportEmail) && { email: clean(c.supportEmail) }),
         ...(perLocale(c.businessHoursFa, c.businessHoursEn) && { hours: perLocale(c.businessHoursFa, c.businessHoursEn) }),
-        ...(perLocale(c.physicalAddressFa, c.physicalAddressEn) && {
-          address: perLocale(c.physicalAddressFa, c.physicalAddressEn),
-        }),
+        ...(address && { address }),
+        ...(mapsUrl && { mapsUrl }),
       }
     : {};
 

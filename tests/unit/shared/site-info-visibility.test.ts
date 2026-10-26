@@ -25,4 +25,10 @@ describe("localizedContact", () => {
     expect(localizedContact(info, "fa")).toEqual({ address: "تهران" });
     expect(localizedContact(info, "en")).toEqual({ hours: "9-5" });
   });
+
+  it("gives the maps link only beside the active language's address", () => {
+    const info = { contact: { address: { en: "Tehran" }, mapsUrl: "https://maps.example/p/1" }, hasFaqs: false };
+    expect(localizedContact(info, "en")).toEqual({ address: "Tehran", mapsUrl: "https://maps.example/p/1" });
+    expect(localizedContact(info, "fa")).toEqual({});
+  });
 });

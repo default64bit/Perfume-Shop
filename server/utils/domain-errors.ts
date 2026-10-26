@@ -129,6 +129,8 @@ export const caseSubjectLive = (deadlineAt: string, caseId?: string) => new Doma
 export const caseNotLowRisk = (caseId: string) => new DomainError(422, "Unprocessable Entity", "case_not_low_risk", { caseId });
 /** `current` holds the shop settings as they are now, so the card can reload them. */
 export const staleSettings = (current: Record<string, unknown>) => new DomainError(409, "Conflict", "stale_settings", { current });
+/** A Shop content form was saved against an older version; `current` holds the record as it is now, so the tab can reload it. */
+export const staleContent = (current: Record<string, unknown>) => new DomainError(409, "Conflict", "stale_content", { current });
 
 // Rejections of a checkout quote (checkout spec "Stable errors"). Field problems and an invalid code are not
 // errors: they come back inside a 200 quote.

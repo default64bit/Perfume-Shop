@@ -50,10 +50,15 @@ export const shopContact = pgTable(
     businessHoursEn: text(),
     physicalAddressFa: text(),
     physicalAddressEn: text(),
+    // One locale-neutral maps link for the address; public only while an address exists (shop-content spec).
+    mapsUrl: text(),
     updatedAt: updatedAt(),
     updatedBy: uuid().references(() => users.id, { onDelete: "restrict" }),
   },
-  (t) => [check("shop_contact_singleton", sql`${t.id} = 1`)],
+  (t) => [
+    check("shop_contact_singleton", sql`${t.id} = 1`),
+    check("shop_contact_maps_url_scheme", sql`${t.mapsUrl} IS NULL OR (${t.mapsUrl} ~* '^https?://' AND char_length(${t.mapsUrl}) <= 2000)`),
+  ],
 );
 
 // Messaging / social links as rows so no platform list is hard-coded.
@@ -69,7 +74,8 @@ export const shopContactLinks = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
-    uniqueIndex("shop_contact_links_platform_unique").on(t.group, t.platform),
+    // Labels are unique per group ignoring case ("Telegram" and "telegram" are the same platform).
+    uniqueIndex("shop_contact_links_platform_unique").on(t.group, sql`lower(${t.platform})`),
     check("shop_contact_links_url_scheme", sql`${t.url} ~* '^https?://'`),
   ],
 );

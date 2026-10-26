@@ -88,6 +88,8 @@ const ENDPOINTS: Endpoint[] = [
   { file: "reconciliation-cases/bulk-no-funds.post.ts", method: "POST", url: "/reconciliation-cases/bulk-no-funds", allowed: ["resolve-payment-reconciliation"] },
   { file: "orders/[id]/tracking.put.ts", method: "PUT", url: `/orders/${ID}/tracking`, allowed: ["manage-order-fulfillment"] },
   { file: "orders/[id]/delivery-corrections.post.ts", method: "POST", url: `/orders/${ID}/delivery-corrections`, allowed: ["manage-order-fulfillment"] },
+  { file: "shop-content/contact.get.ts", method: "GET", url: "/shop-content/contact", allowed: ["manage-shop-content"] },
+  { file: "shop-content/contact.put.ts", method: "PUT", url: "/shop-content/contact", allowed: ["manage-shop-content"] },
   { file: "shop-settings/index.get.ts", method: "GET", url: "/shop-settings", allowed: ["view-shop-settings"] },
   { file: "shop-settings/status.get.ts", method: "GET", url: "/shop-settings/status", allowed: ["view-orders", "view-shop-settings"] },
   { file: "shop-settings/delivery.put.ts", method: "PUT", url: "/shop-settings/delivery", allowed: ["manage-delivery-settings"] },
@@ -140,6 +142,8 @@ const ENDPOINTS: Endpoint[] = [
 
 const walk = (dir: string): string[] => readdirSync(dir).flatMap((entry) => (statSync(join(dir, entry)).isDirectory() ? walk(join(dir, entry)).map((file) => `${entry}/${file}`) : [entry]));
 
+// A key no endpoint qualifies on its own (the wallet transaction reads need a second key), so an admin holding only it is refused everywhere.
+const UNRELATED = "view-wallet-transactions";
 const HOLDERS = [...new Set(ENDPOINTS.flatMap((endpoint) => endpoint.allowed))];
 // A fresh admin per run, so the 24-hour audit cap of an earlier run never hides this run's refusals.
 const OUTSIDER_PHONE = `+98912555${String(7000 + Math.floor(Math.random() * 2999))}`;
@@ -147,7 +151,7 @@ const accounts = new Map<string, AdminAccount>();
 let outsider: AdminAccount;
 
 test.beforeAll(async () => {
-  outsider = await createAdminAccount(OUTSIDER_PHONE, { permissions: ["manage-shop-content"] });
+  outsider = await createAdminAccount(OUTSIDER_PHONE, { permissions: [UNRELATED] });
   for (const [index, permission] of HOLDERS.entries()) accounts.set(permission, await createAdminAccount(`+98912555${String(3000 + index)}`, { permissions: [permission] }));
 });
 test.afterAll(async () => {
@@ -243,7 +247,7 @@ test("each refused mutation leaves exactly one denied row", async ({ page }) => 
     for (let start = 0; start < keys.length; start += 20) {
       const chunk = keys.slice(start, start + 20);
       const phone = `+98912555${String(7000 + Math.floor(Math.random() * 2999))}`;
-      const account = await createAdminAccount(phone, { permissions: ["manage-shop-content"] });
+      const account = await createAdminAccount(phone, { permissions: [UNRELATED] });
       accounts.push(account);
       await account.signIn(page);
       await gotoHydrated(page, "/en");

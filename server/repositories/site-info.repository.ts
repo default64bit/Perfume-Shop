@@ -11,6 +11,7 @@ export async function findContact(db: Executor) {
       businessHoursEn: shopContact.businessHoursEn,
       physicalAddressFa: shopContact.physicalAddressFa,
       physicalAddressEn: shopContact.physicalAddressEn,
+      mapsUrl: shopContact.mapsUrl,
     })
     .from(shopContact)
     .limit(1);

@@ -17,10 +17,11 @@ export function siteInfoVisibility(info: SiteInfo | undefined): SiteInfoVisibili
   };
 }
 
-/** Active-locale hours and address only; the other locale's text is never substituted. */
+/** Active-locale hours and address only; the other locale's text is never substituted. The maps link rides with the active address and is dropped when that language has none. */
 export function localizedContact(info: SiteInfo | undefined, locale: "fa" | "en") {
   const c = info?.contact;
   const hours = c?.hours?.[locale];
   const address = c?.address?.[locale];
-  return { ...(hours && { hours }), ...(address && { address }) };
+  const mapsUrl = address ? c?.mapsUrl : undefined;
+  return { ...(hours && { hours }), ...(address && { address }), ...(mapsUrl && { mapsUrl }) };
 }

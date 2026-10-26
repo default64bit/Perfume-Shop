@@ -11,6 +11,8 @@ export const siteInfoSchema = z.object({
       email: z.string().min(1).optional(),
       hours: perLocale.optional(),
       address: perLocale.optional(),
+      // Locale-neutral; present only while at least one address exists. Pages show it beside the active language's address.
+      mapsUrl: z.string().regex(/^https?:\/\//i).optional(),
     })
     .optional(),
   links: z

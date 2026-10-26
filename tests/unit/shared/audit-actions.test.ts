@@ -8,7 +8,7 @@ const root = join(__dirname, "../../..");
 const load = (name: string) => JSON.parse(readFileSync(join(root, "i18n/locales", `${name}.json`), "utf8")) as Record<string, unknown>;
 const lookup = (tree: Record<string, unknown>, path: string) => path.split(".").reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], tree);
 
-// The 61 keys the code writes today (admin-audit-log spec "Action-key registry").
+// The 61 keys the code wrote before the Shop content effort, plus the Shop content keys added so far (admin-audit-log spec "Action-key registry").
 const EXPECTED = [
   "product.create", "product.update", "product.publish", "product.archive", "product.restore", "product.availability",
   "brand.create", "brand.update", "brand.delete", "scent-note.create", "scent-note.update", "scent-note.delete",
@@ -16,7 +16,7 @@ const EXPECTED = [
   "order.start_processing", "order.ship", "order.deliver", "order.update_tracking", "order.correct_delivery",
   "cancellation_request.approve", "cancellation_request.reject", "refund.choose_bank_transfer", "refund.wallet", "refund.switch_to_wallet", "refund.record_transfer",
   "refund_destination.reveal", "reconciliation.resolve", "reconciliation.request_return_details", "wallet.adjust",
-  "discount.create", "discount.update", "discount.enable", "discount.disable", "discount.delete", "review.verify", "review.reject", "review.hide",
+  "discount.create", "discount.update", "discount.enable", "discount.disable", "discount.delete", "review.verify", "review.reject", "review.hide", "shop_contact.update",
   "user.create", "user.update", "user.promote", "user.roles", "user.disable", "user.enable", "user.demote", "role.create", "role.update", "role.delete",
   "shop_settings.update_delivery", "shop_settings.update_gift_wrap", "shop_settings.update_tracking", "admin_notification_preference.update",
   "telegram-binding.subscribe", "telegram-binding.rebind", "telegram-binding.stop", "telegram-binding.invalidate",
@@ -27,15 +27,15 @@ describe("audit action registry", () => {
   const fa = load("fa");
   const keys = Object.keys(AUDIT_ACTIONS) as KnownAuditAction[];
 
-  it("holds exactly the 61 keys the code writes", () => {
-    expect(EXPECTED).toHaveLength(61);
+  it("holds exactly the keys the code writes", () => {
+    expect(EXPECTED).toHaveLength(62);
     expect([...keys].sort()).toEqual([...EXPECTED].sort());
   });
 
   it("gives every key one of the five groups with the specified counts", () => {
     for (const key of keys) expect(AUDIT_GROUPS, key).toContain(AUDIT_ACTIONS[key].group);
     const counts = Object.fromEntries(AUDIT_GROUPS.map((group) => [group, keys.filter((key) => AUDIT_ACTIONS[key].group === group).length]));
-    expect(counts).toEqual({ catalog: 20, sales: 15, merchandising: 8, people: 10, system: 8 });
+    expect(counts).toEqual({ catalog: 20, sales: 15, merchandising: 9, people: 10, system: 8 });
   });
 
   it("has a non-empty label in en.json and fa.json for every key, naming the key when one is missing", () => {
