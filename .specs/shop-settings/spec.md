@@ -12,7 +12,7 @@ Admin-managed commercial settings required by checkout. The application must nev
 
 ### Requirement: Admins configure delivery pricing
 
-An admin with the `manage-delivery-settings` permission MUST be able to configure the base delivery fee and free-delivery threshold in integer Toman. The delivery fee MUST be a non-negative integer. The free-delivery threshold MUST be a positive integer. The system MUST NOT supply hidden or hardcoded business defaults for either value. The admin settings UI MUST show whether both settings are configured and valid. An explicitly saved delivery fee of `0` is valid and means delivery is free below the threshold as well; it MUST be distinguished from a missing/unconfigured value. A missing value MUST never be interpreted as zero.
+An admin with the `manage-delivery-settings` permission MUST be able to configure the base delivery fee and free-delivery threshold in integer Toman. The delivery fee MUST be a non-negative integer. The free-delivery threshold MUST be a positive integer. The system MUST NOT supply hidden or hardcoded business defaults for either value. The admin settings UI MUST show whether both settings are configured. An explicitly saved delivery fee of `0` is valid and means delivery is free below the threshold as well; it MUST be distinguished from a missing/unconfigured value. A missing value MUST never be interpreted as zero.
 
 The qualifying amount is the merchandise subtotal after discounts. Gift-wrap charges and the delivery charge itself MUST be excluded from that amount. Delivery is free when the qualifying amount is greater than or equal to the configured threshold; otherwise, the configured base delivery fee is charged. The currently configured values MUST be used by the server when calculating a newly created order.
 
@@ -36,7 +36,7 @@ The qualifying amount is the merchandise subtotal after discounts. Gift-wrap cha
 
 - **GIVEN** either required delivery setting is missing or invalid
 - **WHEN** a shopper attempts to create an order
-- **THEN** order creation is rejected with a clear configuration-unavailable error, and no order, wallet hold, or payment attempt is created
+- **THEN** order creation is rejected with a `409 checkout_unavailable` error (`.specs/checkout/spec.md`), and no order, wallet hold, or payment attempt is created
 
 #### Scenario: Merchandise reaches threshold
 
@@ -67,7 +67,7 @@ At order creation the server MUST snapshot the current base fee, free-delivery t
 
 ### Requirement: Admins configure gift-wrap fee
 
-An admin with the `manage-gift-wrap-settings` permission MUST be able to configure the optional gift-wrap fee as a positive integer Toman amount. Zero, negative, fractional, malformed, or missing fee values are invalid; the application MUST NOT invent a fee. When the shopper selects gift wrap, order creation MUST use the configured positive amount and snapshot it on the order. If the fee is absent or invalid, the storefront MUST hide or disable the gift-wrap choice, while checkout without gift wrap remains available when the required delivery settings are valid. The server MUST reject any tampered request that selects gift wrap without a valid configured fee, and MUST NOT calculate a gift-wrap charge from a fallback value. Missing gift-wrap configuration MUST NOT by itself block the entire shop from accepting orders.
+An admin with the `manage-gift-wrap-settings` permission MUST be able to configure the optional gift-wrap fee as a positive integer Toman amount. Zero, negative, fractional or malformed fee values are invalid; a missing fee means gift wrap is Off; the application MUST NOT invent a fee. When the shopper selects gift wrap, order creation MUST use the configured positive amount and snapshot it on the order. If the fee is absent or invalid, the storefront MUST hide or disable the gift-wrap choice, while checkout without gift wrap remains available when the required delivery settings are valid. The server MUST reject any tampered request that selects gift wrap without a valid configured fee, and MUST NOT calculate a gift-wrap charge from a fallback value. Missing gift-wrap configuration MUST NOT by itself block the entire shop from accepting orders.
 
 #### Scenario: Shopper chooses configured gift wrap
 
@@ -88,12 +88,12 @@ An admin with the `manage-gift-wrap-settings` permission MUST be able to configu
 
 ### Requirement: Settings changes are permission-protected and auditable
 
-Only admins with the corresponding seeded permission MUST be able to read or change each sensitive setting through the admin API. The server MUST enforce permissions even when an admin UI control is hidden. Successful setting changes MUST record the acting admin, setting changed, timestamp, and old/new numeric values in the approved audit mechanism; logs MUST NOT include secrets or payment credentials.
+Only admins with the corresponding seeded permission MUST be able to read or change each sensitive setting through the admin API. The server MUST enforce permissions even when an admin UI control is hidden. The admin `status` read is the one exception: it exposes only whether delivery is configured. Successful setting changes MUST record the acting admin, setting changed, timestamp, and old/new numeric values in the approved audit mechanism; logs MUST NOT include secrets or payment credentials.
 
 
 ### Requirement: Configure optional public contact and postal-tracking information
 
-An admin with `manage-shop-content` MUST be able to configure optional public contact fields defined in `.specs/shop-content/spec.md`, including support phone/email, business hours, physical address, messaging links, and social profiles. Unconfigured fields MUST not be exposed as placeholders on the public site. Configuration changes MUST be validated and audited. An admin with `manage-delivery-settings` MAY configure one global Iran Post tracking URL prefix/template. The common example is `https://tracking.post.ir/q=`; when an order has a tracking code, the application appends its URL-encoded value to this prefix to form the external link. The setting requires basic URL syntax and an `http` or `https` scheme, but v1 MUST NOT make outbound requests, check TLS certificates, verify external availability, or attempt to confirm the destination's live behavior. The shop MUST NOT call a postal-service API or retrieve shipment status automatically. The tracking code is optional, and if the global tracking prefix/template is not configured, show a copyable tracking code without a link. The system MUST NOT invent a tracking code or fallback URL.
+An admin with `manage-shop-content` MUST be able to configure optional public contact fields defined in `.specs/shop-content/spec.md`, including support phone/email, business hours, physical address, messaging links, and social profiles. Unconfigured fields MUST not be exposed as placeholders on the public site. Configuration changes MUST be validated and audited. An admin with `manage-delivery-settings` MAY configure one global Iran Post tracking URL prefix. The common example is `https://tracking.post.ir/q=`; when an order has a tracking code, the application appends its URL-encoded value to this prefix to form the external link. The setting requires basic URL syntax and an `http` or `https` scheme, but v1 MUST NOT make outbound requests, check TLS certificates, verify external availability, or attempt to confirm the destination's live behavior. The shop MUST NOT call a postal-service API or retrieve shipment status automatically. The tracking code is optional, and if the global tracking prefix is not configured, show a copyable tracking code without a link. The system MUST NOT invent a tracking code or fallback URL.
 
 #### Scenario: Tracking code exists
 
