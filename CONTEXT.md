@@ -220,6 +220,9 @@ _Avoid_: scattered style literal
 **Shop content**: The small, constrained set of editable bilingual About content, FAQ entries/order, policy-page copy, contact fields, and social links. Page layouts and the homepage's section order are fixed in code; there is no general page builder.
 _Avoid_: page builder, arbitrary CMS widgets
 
+**Contact message**: A short message a guest or logged-in user sends the shop from the Contact page (given name, family name, phone, text). It is `new` until an admin marks it `handled`; the shop answers outside the app, never in it. Its personal details are removed after a fixed retention period, leaving only metadata. It raises one admin notification that never carries the sender's details.
+_Avoid_: support ticket, inquiry, chat
+
 **Admin notification**: A persisted in-system notification pointing to an actionable order, cancellation request, payment reconciliation item, pending refund, or review moderation task. It always appears in the inbox of every admin allowed to act on it; external channels such as Telegram are additional and are not an authorization mechanism.
 _Avoid_: admin SMS, admin email
 
@@ -283,7 +286,7 @@ The SMS contract is provider-agnostic. For an external provider with provider-ma
 **Storefront shell**: The frame around every storefront page: `default` layout, desktop header or mobile top bar plus bottom tab bar, footer (which hosts the storefront language and theme switches), global sign-in dialog host and Toaster. Specified in `.specs/storefront-shell/spec.md`.
 _Avoid_: chrome, layout (alone)
 
-**Site info**: The public, read-only feed (`GET /api/v1/public/site-info`) of configured contact data, messaging/social links and `hasFaqs` that decides which footer parts and FAQ links appear.
+**Site info**: The public, read-only feed (`GET /api/v1/public/site-info`) of configured contact data (including an optional maps link), messaging/social links and `hasFaqs`. It feeds the Contact page and decides which footer parts and FAQ links appear.
 _Avoid_: settings, shop info
 
 **Auth slot**: The fixed-size region of the header (and the fourth mobile tab) that shows a neutral skeleton on shared-cached pages until the single client session read settles to Login or the avatar.
