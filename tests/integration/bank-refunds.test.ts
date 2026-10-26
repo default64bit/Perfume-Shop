@@ -10,6 +10,9 @@ import { recordRefundTransfer, refundOrder, revealRefundDestination, switchRefun
 import { getProfileOrder } from "../../server/services/profile-orders.service";
 import { setRefundDestination } from "../../server/services/refund-destination.service";
 import { decryptField, parseFieldKeys } from "../../server/utils/field-encryption";
+import { recordAdminAttempt } from "../../server/services/admin-audit.service";
+import { toApiErrorBody } from "../../server/utils/api-error";
+import { attemptFromRefusal } from "../../server/utils/admin-attempts";
 import { recordNotificationEvent } from "../../server/services/notification-events.service";
 import type { AdminActor } from "../../server/services/authorization";
 import { createOrderFactory } from "../fixtures/order-factory";
@@ -162,6 +165,29 @@ dbSuite("bank-transfer refunds", () => {
       expect((await audit()).filter((e) => e.action === "refund_destination.reveal")).toEqual([]);
       const withoutKey = actorOf(admin.userId, ["view-orders", "issue-refunds"]);
       await expect(reveal(withoutKey, order.id)).rejects.toMatchObject({ statusCode: 403 });
+    });
+
+    it("records a refused reveal as denied and an unreadable one as failed, never holding the destination (R7, R8)", async () => {
+      const { order, admin } = await withDetails();
+      const log = () => undefined;
+      const record = async (error: unknown, permissions: string[]) => {
+        const attempt = attemptFromRefusal({ method: "POST", path: `/api/v1/admin/orders/${order.id}/refund/destination/reveal?x=${IBAN}`, admin: { userId: admin.userId, permissions }, requestId: "req-9" }, toApiErrorBody(error));
+        return recordAdminAttempt({ db: fx.db, log }, attempt!);
+      };
+      const withoutKey = actorOf(admin.userId, ["view-orders", "issue-refunds"]);
+      expect(await record(await reveal(withoutKey, order.id).catch((e: unknown) => e), ["view-refund-destinations"])).toBe("written");
+      await fx.q("ALTER TABLE refund_destinations DISABLE TRIGGER ALL");
+      await fx.q("UPDATE refund_destinations SET envelope = set_byte(envelope, 20, get_byte(envelope, 20) # 255)");
+      await fx.q("ALTER TABLE refund_destinations ENABLE TRIGGER ALL");
+      expect(await record(await reveal(admin, order.id).catch((e: unknown) => e), ["view-refund-destinations"])).toBe("written");
+      const rows = await fx.q("SELECT action, outcome, entity_type, entity_id, change_summary FROM admin_audit_events WHERE outcome <> 'success' ORDER BY created_at, id");
+      expect(rows.map((row) => [row.action, row.outcome, row.change_summary.reasonCode])).toEqual([
+        ["refund_destination.reveal", "denied", "missing_permission"],
+        ["refund_destination.reveal", "failed", "unreadable"],
+      ]);
+      expect(rows.every((row) => row.entity_type === "order" && row.entity_id === order.id)).toBe(true);
+      const everything = JSON.stringify(await fx.q("SELECT * FROM admin_audit_events"));
+      for (const secret of [IBAN, CARD, HOLDER, "Holder"]) expect(everything).not.toContain(secret);
     });
 
     it("fails closed when the stored value cannot be decrypted and leaks nothing in the error", async () => {

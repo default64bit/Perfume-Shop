@@ -54,9 +54,24 @@ describe("admin operation registry", () => {
 });
 
 describe("audit reasons", () => {
-  it("records only a 403 forbidden so far", () => {
-    expect(auditReasonOf(403, "forbidden")).toBe("missing_permission");
-    for (const [status, code] of [[401, "unauthenticated"], [404, "not_found"], [400, "validation_failed"], [409, "default_admin_protected"], [429, "rate_limited"], [500, "x"]] as const) expect(auditReasonOf(status, code)).toBeNull();
+  it("records each recordable refusal under its own reason, and only those", () => {
+    expect(auditReasonOf(403, "forbidden")).toEqual({ reasonCode: "missing_permission", outcome: "denied" });
+    for (const code of ["own_order", "own_review", "own_wallet", "own_account", "own_case", "super_required", "forbidden_section"]) expect(auditReasonOf(403, code)).toEqual({ reasonCode: code, outcome: "denied" });
+    expect(auditReasonOf(409, "default_admin_protected")).toEqual({ reasonCode: "default_admin_protected", outcome: "denied" });
+    expect(auditReasonOf(500, "refund_destination_unreadable")).toEqual({ reasonCode: "unreadable", outcome: "failed" });
+  });
+
+  it("does not record validation, not found, state conflicts, throttling or other server errors", () => {
+    for (const [status, code] of [[401, "unauthenticated"], [404, "not_found"], [400, "validation_failed"], [409, "stale_version"], [409, "invalid_transition"], [422, "x"], [429, "rate_limited"], [500, "internal-error"], [500, "x"]] as const) expect(auditReasonOf(status, code), `${status} ${code}`).toBeNull();
     expect(auditReasonOf(403, undefined)).toBeNull();
+    expect(auditReasonOf(403, "unknown_refusal")).toBeNull();
+    expect(auditReasonOf(409, "forbidden")).toBeNull();
+  });
+
+  it("maps every 403 code the server throws, so a new refusal cannot be silently unrecorded", () => {
+    const thrown = new Set<string>();
+    for (const file of walk(join(root, "server"))) for (const match of readFileSync(file, "utf8").matchAll(/403, "Forbidden", "([a-z_]+)"/g)) thrown.add(match[1]!);
+    expect([...thrown].filter((code) => auditReasonOf(403, code) === null)).toEqual([]);
+    expect(thrown.size).toBeGreaterThan(5);
   });
 });

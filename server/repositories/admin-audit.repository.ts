@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
 import { adminAuditEvents, orders, roles, users } from "../database/schema";
 
@@ -167,4 +167,23 @@ export async function listAuditActors(db: Executor): Promise<{ id: string; given
     .from(adminAuditEvents)
     .innerJoin(users, eq(users.id, adminAuditEvents.actorUserId))
     .orderBy(asc(users.givenName), asc(users.familyName), asc(users.phoneE164));
+}
+
+/** The actor's `denied`/`failed` events since `since`, not counting the cap marker (the cap is on real refusals). */
+export async function countRecentAttempts(db: Executor, actorUserId: string, since: Date, markerAction: string): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(adminAuditEvents)
+    .where(and(eq(adminAuditEvents.actorUserId, actorUserId), inArray(adminAuditEvents.outcome, ["denied", "failed"]), ne(adminAuditEvents.action, markerAction), gte(adminAuditEvents.createdAt, since)));
+  return row?.n ?? 0;
+}
+
+/** Whether the actor already has the cap marker in the window. */
+export async function hasAttemptMarker(db: Executor, actorUserId: string, since: Date, markerAction: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: adminAuditEvents.id })
+    .from(adminAuditEvents)
+    .where(and(eq(adminAuditEvents.actorUserId, actorUserId), eq(adminAuditEvents.action, markerAction), gte(adminAuditEvents.createdAt, since)))
+    .limit(1);
+  return Boolean(row);
 }

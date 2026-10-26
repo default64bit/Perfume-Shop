@@ -141,11 +141,13 @@ const ENDPOINTS: Endpoint[] = [
 const walk = (dir: string): string[] => readdirSync(dir).flatMap((entry) => (statSync(join(dir, entry)).isDirectory() ? walk(join(dir, entry)).map((file) => `${entry}/${file}`) : [entry]));
 
 const HOLDERS = [...new Set(ENDPOINTS.flatMap((endpoint) => endpoint.allowed))];
+// A fresh admin per run, so the 24-hour audit cap of an earlier run never hides this run's refusals.
+const OUTSIDER_PHONE = `+98912555${String(7000 + Math.floor(Math.random() * 2999))}`;
 const accounts = new Map<string, AdminAccount>();
 let outsider: AdminAccount;
 
 test.beforeAll(async () => {
-  outsider = await createAdminAccount("+989125550212", { permissions: ["manage-shop-content"] });
+  outsider = await createAdminAccount(OUTSIDER_PHONE, { permissions: ["manage-shop-content"] });
   for (const [index, permission] of HOLDERS.entries()) accounts.set(permission, await createAdminAccount(`+98912555${String(3000 + index)}`, { permissions: [permission] }));
 });
 test.afterAll(async () => {
@@ -216,20 +218,25 @@ test("an admin without any qualifying permission is refused everywhere (403)", a
   expect(Object.entries(result).filter(([key, status]) => !own.has(key) && status !== 403)).toEqual([]);
   expect([...own].filter((key) => result[key] === 403)).toEqual([]);
 
-  // Every refused mutation left a `denied` event for this admin under its registry action (a repeat within 15 minutes
-  // writes nothing, so the check is on the distinct actions recorded in the window, whether by this run or the last).
+  // Refused mutations left `denied` events for this admin under their registry actions. The per-actor cap (20 per rolling 24
+  // hours, then one marker) bounds how many of the ~55 distinct refusals are written, and an earlier run in the window or a
+  // repeat within 15 minutes writes nothing, so the check is on what was written: only expected actions, never more than the cap.
   const refused = ENDPOINTS.filter((endpoint) => endpoint.method !== "GET" && !own.has(`${endpoint.method} ${endpoint.url}`));
-  const expected = [...new Set(refused.map((endpoint) => findAdminOperation(endpoint.method, `/api/v1/admin${endpoint.url.split("?")[0]}`)?.operation.action))].sort();
-  expect(expected).not.toContain(undefined);
+  const expected = new Set(refused.map((endpoint) => findAdminOperation(endpoint.method, `/api/v1/admin${endpoint.url.split("?")[0]}`)?.operation.action));
+  expect(expected.has(undefined)).toBe(false);
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   try {
     const rows = (
       await pool.query(
-        "SELECT DISTINCT action, outcome, change_summary->>'reasonCode' AS reason, correlation_id FROM admin_audit_events e JOIN users u ON u.id = e.actor_user_id WHERE u.phone_e164 = '+989125550212' AND e.created_at > now() - interval '15 minutes' AND e.outcome = 'denied'",
+        "SELECT action, change_summary->>'reasonCode' AS reason, correlation_id FROM admin_audit_events e JOIN users u ON u.id = e.actor_user_id WHERE u.phone_e164 = $1 AND e.created_at > now() - interval '24 hours' AND e.outcome = 'denied'",
+        [OUTSIDER_PHONE],
       )
     ).rows;
-    expect(rows.map((row) => row.action).sort()).toEqual(expected);
-    expect(rows.every((row) => row.reason === "missing_permission" && row.correlation_id)).toBe(true);
+    const real = rows.filter((row) => row.action !== "audit.attempts_suppressed");
+    expect(real.length).toBeGreaterThan(0);
+    expect(real.length).toBeLessThanOrEqual(20);
+    expect(real.every((row) => expected.has(row.action) && row.reason === "missing_permission" && row.correlation_id)).toBe(true);
+    expect(rows.length - real.length).toBeLessThanOrEqual(1);
   } finally {
     await pool.end();
   }

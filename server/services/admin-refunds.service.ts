@@ -97,7 +97,7 @@ const unreadable = () => new DomainError(500, "Internal Server Error", "refund_d
  * The audited reveal (refunds spec "Encryption and reveal"): decrypts the shopper's latest destination for an admin
  * holding `view-refund-destinations`. Every successful call writes `refund_destination.reveal` (who, which order
  * and row, when; never the value) in the same transaction as the read, so there is no unaudited reveal; a value
- * that cannot be decrypted is `500` and audits nothing. The caller must not cache the answer.
+ * that cannot be decrypted is `500 refund_destination_unreadable`: no `success` event is written, and the API error handler records one `failed` event (`reasonCode = unreadable`, no value). The caller must not cache the answer.
  */
 export async function revealRefundDestination({ db, keys }: RefundDeps, actor: AdminActor, context: AuditContext, orderId: string): Promise<RevealedDestination> {
   if (!actor.has("view-refund-destinations")) throw new DomainError(403, "Forbidden", "forbidden");

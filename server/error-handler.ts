@@ -37,9 +37,10 @@ export default async function apiErrorHandler(error: unknown, event: H3Event) {
     requestLogger(event).error("api request failed", { statusCode: body.statusCode, error: message });
   }
 
-  // An admin refused on a mutating admin route leaves a `denied` audit event, written before the answer goes out. It
-  // is best-effort and never throws, so the answer below is exactly what it would have been.
-  if (body.statusCode === 403) await recordRefusedAdminAttempt(event, body);
+  // An admin refused on a mutating admin route leaves a `denied` audit event (and an unreadable refund destination a
+  // `failed` one), written before the answer goes out. It is best-effort and never throws, so the answer below is
+  // exactly what it would have been.
+  if (body.statusCode === 403 || body.statusCode === 409 || body.statusCode === 500) await recordRefusedAdminAttempt(event, body);
 
   setResponseStatus(event, body.statusCode, body.statusMessage);
   setResponseHeader(event, "cache-control", "private, no-store");
