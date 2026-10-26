@@ -45,7 +45,7 @@ Every wallet adjustment MUST include a mandatory reason and record the signed in
 
 ### Requirement: Failed attempts are recorded safely
 
-> **Status: proposed, awaiting owner confirmation** (see `.specs/decision-log.md`, "Audit log: denied and failed attempts"). Until confirmed, no code writes `denied` or `failed` events and every stored event is `success`. Rationale and the implementation impact are in `.specs/audit-log/plan.md`.
+> **Status: confirmed by the owner on 2026-10-26** (see `.specs/decision-log.md`, "Audit log: denied and failed attempts"). Implementation is tracked by the dependent tickets; until it lands, stored events are all `success`. Rationale and the implementation impact are in `.specs/audit-log/plan.md`.
 
 The application MUST attempt to record the refused and failed attempts listed below as audit events with `outcome = denied` or `outcome = failed`. The success path stays fail-closed (mutation and event in one transaction); this requirement is the best-effort side: a failure to write one of these events MUST NOT change the answer to the request, so it can never turn a denied request into an allowed one.
 
@@ -81,7 +81,7 @@ The application MUST attempt to record the refused and failed attempts listed be
 - *Dedupe:* a denied or failed event is skipped when an event with the same actor, `action`, `entity_id` and `reasonCode` and the same outcome was written in the last 15 minutes. The log therefore shows the first attempt of a burst, not a count.
 - *Cap:* at most 20 `denied`/`failed` events per actor in any rolling 24 hours. When the cap is reached one marker event (`action = audit.attempts_suppressed`, `outcome = denied`, `change_summary = { windowHours: 24, cap: 20 }`) is written, at most once per window; further attempts in the window write nothing.
 - Every attempt that was deduplicated or capped still writes the redacted structured log line `admin_attempt_not_recorded` with `reasonCode`, `action`, actor id and request id, so nothing is silently dropped.
-- The window and cap are engineering defaults; both are named constants and are unconfirmed (**question 4**).
+- The window and cap are named constants, confirmed by the owner on 2026-10-26 (15 minutes, 20 per actor per rolling 24 hours, 2 s write timeout).
 
 **When the audit write fails.** The refusal has already been decided. The write runs after the decision, on its own connection and short transaction, bounded to two seconds, and awaited before the response is sent so the event exists when the client sees the `403`/`500`. If it errors or times out the handler: (1) leaves status, body and headers exactly as they were; (2) writes the structured error line `audit_write_failed` (outcome, action, reasonCode, actor id, request id, error class, no values) and reports it to GlitchTip when configured; (3) does not retry, queue or compensate. There is no outbox for these events in v1; the log line is the fallback record. A write failure never leaves a request in a state where the guarded action ran.
 

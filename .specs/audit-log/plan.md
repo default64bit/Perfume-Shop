@@ -1,6 +1,6 @@
 # audit-log: recording denied and failed attempts (plan)
 
-Status: **proposed, unconfirmed**. Specifies `.specs/audit-log/spec.md` "Failed attempts are recorded safely". Written from the code on `develop` at `1e56a47` and `research/audit-events-catalog` (`research/audit-events-catalog.md` sections 2, 4 and 8). Spec and decision only: no app code or migration is part of this change.
+Status: **confirmed by the owner on 2026-10-26** (all five questions answered as recommended). Specifies `.specs/audit-log/spec.md` "Failed attempts are recorded safely". Written from the code on `develop` at `1e56a47` and `research/audit-events-catalog` (`research/audit-events-catalog.md` sections 2, 4 and 8). Spec and decision only: no app code or migration is part of this change.
 
 ## Why one choke point
 
@@ -58,7 +58,7 @@ Not run for this change: no app code exists to test; the checks above are the ac
 - Concurrent identical refusals may both pass the dedupe lookup and write two rows; this is accepted (no advisory lock).
 - The registry is the single source for both the recorder and the page's labels for non-success rows.
 
-## Open questions for the product owner
+## Questions for the product owner (answered 2026-10-26: all recommendations accepted)
 
 1. Reveal failure (`failed`): an undecryptable refund destination currently writes no audit event (unapproved slice-14 assumption in the decision log). Recommended: record it as `failed`, since the spec says failed attempts to access destinations should be recorded.
 2. Should unexpected `5xx` on admin mutations also be `failed` events? Recommended no: they are operational faults already in the logs and GlitchTip with the correlation id, and a refusal rolled the mutation back.
