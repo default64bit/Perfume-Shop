@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { asc, desc, eq, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
 import { adminAuditEvents, users } from "../database/schema";
 
@@ -32,6 +32,8 @@ export async function insertAuditEvent(db: Executor, event: NewAuditEvent): Prom
 export interface AuditListRow {
   id: string;
   createdAt: Date;
+  /** The cursor key: microsecond-precise ISO text (a JavaScript date would cut it to milliseconds). */
+  createdAtKey: string;
   action: string;
   outcome: "success" | "denied" | "failed";
   reason: string | null;
@@ -44,25 +46,49 @@ export interface AuditListRow {
   actorPhoneE164: string | null;
 }
 
-/** The newest events first, ties broken by id so the order is stable. Read-only. */
-export async function listAuditEvents(db: Executor, limit: number): Promise<AuditListRow[]> {
-  return db
-    .select({
-      id: adminAuditEvents.id,
-      createdAt: adminAuditEvents.createdAt,
-      action: adminAuditEvents.action,
-      outcome: adminAuditEvents.outcome,
-      reason: adminAuditEvents.reason,
-      entityType: adminAuditEvents.entityType,
-      entityId: adminAuditEvents.entityId,
-      changeSummary: adminAuditEvents.changeSummary,
-      actorId: users.id,
-      actorGivenName: users.givenName,
-      actorFamilyName: users.familyName,
-      actorPhoneE164: users.phoneE164,
-    })
+const timestampText = (value: unknown) => sql<string>`to_char(${value} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+
+const selection = {
+  id: adminAuditEvents.id,
+  createdAt: adminAuditEvents.createdAt,
+  createdAtKey: timestampText(adminAuditEvents.createdAt),
+  action: adminAuditEvents.action,
+  outcome: adminAuditEvents.outcome,
+  reason: adminAuditEvents.reason,
+  entityType: adminAuditEvents.entityType,
+  entityId: adminAuditEvents.entityId,
+  changeSummary: adminAuditEvents.changeSummary,
+  actorId: users.id,
+  actorGivenName: users.givenName,
+  actorFamilyName: users.familyName,
+  actorPhoneE164: users.phoneE164,
+};
+
+/**
+ * Events on `(created_at, id)`, newest first, strictly after (`next`, older) or strictly before (`previous`,
+ * newer) the boundary key; with no boundary, from the newest. Returns up to `limit` rows in newest-first order
+ * whichever way it was read. Read-only.
+ */
+export async function listAuditEvents(db: Executor, limit: number, boundary: { direction: "next" | "previous"; createdAt: string; id: string } | null): Promise<AuditListRow[]> {
+  const newer = boundary?.direction === "previous";
+  const key = sql`(${adminAuditEvents.createdAt}, ${adminAuditEvents.id})`;
+  const rows = await db
+    .select(selection)
     .from(adminAuditEvents)
     .leftJoin(users, eq(users.id, adminAuditEvents.actorUserId))
-    .orderBy(desc(adminAuditEvents.createdAt), desc(adminAuditEvents.id))
+    .where(boundary ? (newer ? sql`${key} > (${boundary.createdAt}::timestamptz, ${boundary.id}::uuid)` : sql`${key} < (${boundary.createdAt}::timestamptz, ${boundary.id}::uuid)`) : undefined)
+    .orderBy(...(newer ? [asc(adminAuditEvents.createdAt), asc(adminAuditEvents.id)] : [desc(adminAuditEvents.createdAt), desc(adminAuditEvents.id)]))
     .limit(limit);
+  return newer ? rows.reverse() : rows;
+}
+
+/** One event with its full stored summary and request id, or null. */
+export async function findAuditEvent(db: Executor, id: string): Promise<(AuditListRow & { correlationId: string | null }) | null> {
+  const [row] = await db
+    .select({ ...selection, correlationId: adminAuditEvents.correlationId })
+    .from(adminAuditEvents)
+    .leftJoin(users, eq(users.id, adminAuditEvents.actorUserId))
+    .where(eq(adminAuditEvents.id, id))
+    .limit(1);
+  return row ?? null;
 }

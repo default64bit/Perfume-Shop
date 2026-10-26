@@ -134,3 +134,7 @@ key from this list when it is approved.
 
 - every key under `admin.auditLog` in `fa` (the 61 action labels `actions.*`, `groups.*`, `outcome.*`,
   `actor.system`, `changes.count`, `reason`, `feedLabel`, `empty`, `loadError`, `retry`)
+
+## Audit log paging and Details panel (admin-audit-log slices 2-3)
+
+- in `fa`: `admin.auditLog.navLabel`, `previous`, `next`, every key under `details` and `fields`

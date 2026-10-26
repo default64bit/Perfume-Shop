@@ -91,6 +91,7 @@ const ENDPOINTS: Endpoint[] = [
   { file: "shop-settings/tracking.put.ts", method: "PUT", url: "/shop-settings/tracking", allowed: ["manage-delivery-settings"] },
   { file: "shop-settings/gift-wrap.put.ts", method: "PUT", url: "/shop-settings/gift-wrap", allowed: ["manage-gift-wrap-settings"] },
   { file: "audit-log/index.get.ts", method: "GET", url: "/audit-log", allowed: ["view-audit-log"] },
+  { file: "audit-log/[id].get.ts", method: "GET", url: `/audit-log/${ID}`, allowed: ["view-audit-log"] },
   { file: "cancellation-requests/index.get.ts", method: "GET", url: "/cancellation-requests", allowed: ["review-cancellation-requests"] },
   { file: "cancellation-requests/[id]/approve.post.ts", method: "POST", url: `/cancellation-requests/${ID}/approve`, allowed: ["review-cancellation-requests"] },
   { file: "cancellation-requests/[id]/reject.post.ts", method: "POST", url: `/cancellation-requests/${ID}/reject`, allowed: ["review-cancellation-requests"] },

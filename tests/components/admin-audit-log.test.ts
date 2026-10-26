@@ -1,18 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createError } from "h3";
+import { createError, getQuery } from "h3";
 import { flushPromises } from "@vue/test-utils";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import AuditLogPage from "~/pages/admin/audit-log.vue";
 import type { AdminAuditListItem } from "~~/shared/schemas/admin-audit-log";
 import { axeViolations } from "./support/axe";
 
-const { state } = vi.hoisted(() => ({ state: { items: [] as unknown[], failLoad: false } }));
+const { state } = vi.hoisted(() => ({
+  state: { items: [] as unknown[], failLoad: false, nextCursor: null as string | null, previousCursor: null as string | null, cursors: [] as (string | undefined)[], detail: null as unknown, detailFails: false, detailRequests: 0 },
+}));
 registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: true, user: { givenName: "Sara", familyName: null, isAdmin: true, permissions: ["view-audit-log"] } }));
 registerEndpoint("/api/v1/admin/audit-log", {
   method: "GET",
-  handler: () => {
+  handler: (event) => {
     if (state.failLoad) throw createError({ statusCode: 500 });
-    return { items: state.items };
+    state.cursors.push(getQuery(event).cursor as string | undefined);
+    return { items: state.items, nextCursor: state.nextCursor, previousCursor: state.previousCursor };
+  },
+});
+registerEndpoint("/api/v1/admin/audit-log/event-1", {
+  method: "GET",
+  handler: () => {
+    state.detailRequests++;
+    if (state.detailFails) throw createError({ statusCode: 500 });
+    return state.detail;
   },
 });
 
@@ -48,6 +59,12 @@ beforeEach(() => {
   useNuxtApp().$queryClient.clear();
   state.items = [];
   state.failLoad = false;
+  state.nextCursor = null;
+  state.previousCursor = null;
+  state.cursors = [];
+  state.detail = null;
+  state.detailFails = false;
+  state.detailRequests = 0;
 });
 afterEach(() => {
   mounted.splice(0).forEach((wrapper) => wrapper.unmount());
@@ -83,7 +100,7 @@ describe("Audit log page", () => {
     state.items = [event({ id: "late", createdAt: "2026-10-24T20:40:00.000Z" }), event({ id: "early", createdAt: "2026-10-24T20:20:00.000Z" })];
     await mount();
     const days = [...document.querySelectorAll('[data-slot="audit-day"]')];
-    expect(days.map((day) => text(day.querySelector("h2")))).toEqual(["25 Oct 2026", "24 Oct 2026"]);
+    expect(days.map((day) => text(day.querySelector("h3")))).toEqual(["25 Oct 2026", "24 Oct 2026"]);
     expect(days.map((day) => text(day.querySelector('[data-slot="time"]')))).toEqual(["00:10", "23:50"]);
   });
 
@@ -144,12 +161,154 @@ describe("Audit log page", () => {
     expect(text(card.querySelector('[data-slot="time"]'))).toBe("۱۱:۳۰");
     expect(text(card.querySelector('[data-slot="outcome-badge"]'))).toBe("رد شده");
     expect(text(card.querySelector('[data-slot="reason"]'))).toBe("«اصلاح»");
-    expect(text(document.querySelector("h2"))).toBe("۲ آبان ۱۴۰۵");
+    expect(text(document.querySelector("h3"))).toBe("۲ آبان ۱۴۰۵");
   });
 
   it("has no axe violations with events", async () => {
     state.items = [event({ reason: "Fixed" }), event({ outcome: "denied", action: "faq.reorder", actor: null })];
     await mount();
     expect(await axeViolations(document.body)).toEqual([]);
+  });
+});
+
+describe("Audit log paging", () => {
+  const press = async (slot: string) => {
+    (document.querySelector(`[data-slot="${slot}"]`) as HTMLButtonElement).click();
+    await settle();
+  };
+  const button = (slot: string) => document.querySelector(`[data-slot="${slot}"]`) as HTMLButtonElement;
+
+  it("disables Previous on the newest page and Next on the last", async () => {
+    state.items = [event()];
+    await mount();
+    expect(button("audit-previous").disabled).toBe(true);
+    expect(button("audit-next").disabled).toBe(true);
+  });
+
+  it("follows the cursors the server sends, with Next requesting the cursor and Previous enabled after it", async () => {
+    state.items = [event()];
+    state.nextCursor = "next-token";
+    await mount();
+    expect(button("audit-next").disabled).toBe(false);
+    state.nextCursor = null;
+    state.previousCursor = "prev-token";
+    await press("audit-next");
+    expect(state.cursors).toEqual([undefined, "next-token"]);
+    expect(useRoute().query.cursor).toBe("next-token");
+    expect(button("audit-previous").disabled).toBe(false);
+    expect(button("audit-next").disabled).toBe(true);
+  });
+
+  it("drops a cursor from the URL when the page it leads to is the newest", async () => {
+    state.items = [event()];
+    await mount("/en/admin/audit-log?cursor=garbage");
+    await settle();
+    expect(useRoute().query.cursor).toBeUndefined();
+  });
+
+  it("moves focus to the feed heading after changing page", async () => {
+    state.items = [event()];
+    state.nextCursor = "next-token";
+    await mount();
+    state.nextCursor = null;
+    state.previousCursor = "prev-token";
+    await press("audit-next");
+    await settle();
+    expect(document.activeElement).toBe(document.querySelector('[data-slot="audit-feed-heading"]'));
+  });
+});
+
+describe("Audit log Details panel", () => {
+  const detail = (over: Record<string, unknown> = {}) => ({ id: "event-1", createdAt: "2026-10-24T08:00:00.000Z", action: "product.update", outcome: "success", reason: "kept out", actor: null, entityType: "perfume", entityId: "p-1", correlationId: "req-9", summary: { name: { from: "A", to: "B" } }, ...over });
+  const card = () => document.querySelector<HTMLElement>('[data-slot="audit-event"]')!;
+  const toggle = () => card().querySelector<HTMLButtonElement>('[data-slot="details-toggle"]')!;
+  const panel = () => card().querySelector<HTMLElement>('[data-slot="details-panel"]')!;
+  const click = async (el: Element) => {
+    (el as HTMLElement).click();
+    await settle();
+  };
+
+  beforeEach(() => {
+    state.items = [event({ id: "event-1" })];
+    state.detail = detail();
+  });
+
+  it("opens on a click anywhere on the card with one request, keeps text clicks inside, and closes from the card again", async () => {
+    await mount();
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    expect(panel().hasAttribute("inert")).toBe(true);
+    await click(card().querySelector("article")!);
+    expect(state.detailRequests).toBe(1);
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    expect(panel().hasAttribute("inert")).toBe(false);
+    expect(toggle().getAttribute("aria-controls")).toBe(panel().id);
+    await click(card().querySelector('[data-slot="details-rows"] li')!);
+    expect(toggle().getAttribute("aria-expanded")).toBe("true");
+    await click(toggle());
+    expect(toggle().getAttribute("aria-expanded")).toBe("false");
+    await click(toggle());
+    expect(state.detailRequests).toBe(1);
+  });
+
+  it("shows the change rows, raw key, group, entity and request ID, and never repeats the reason", async () => {
+    await mount();
+    await click(toggle());
+    const body = panel();
+    expect(text(body.querySelector('[data-slot="details-rows"]'))).toBe("Name: A → B");
+    expect(text(body.querySelector('[data-slot="detail-key"]'))).toBe("product.update");
+    expect(text(body.querySelector('[data-slot="detail-group"]'))).toBe("Catalog");
+    expect(text(body.querySelector('[data-slot="detail-entity"]'))).toBe("perfume/p-1");
+    expect(text(body.querySelector('[data-slot="detail-request"]'))).toBe("req-9");
+    expect(body.textContent).not.toContain("kept out");
+  });
+
+  it("shows Other for an unknown key, a dash for a null entity id and No request ID when absent", async () => {
+    state.detail = detail({ action: "faq.reorder", entityId: null, correlationId: null, summary: null });
+    await mount();
+    await click(toggle());
+    expect(text(panel().querySelector('[data-slot="detail-group"]'))).toBe("Other");
+    expect(text(panel().querySelector('[data-slot="detail-entity"]'))).toBe("perfume/—");
+    expect(text(panel().querySelector('[data-slot="detail-request"]'))).toBe("No request ID");
+    expect(text(panel().querySelector('[data-slot="details-none"]'))).toBe("No recorded changes.");
+  });
+
+  it("shows five of 14 price rows, reveals the rest in place without a request, and resets on close", async () => {
+    const prices = Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`p${i}`, { from: i, to: i + 1 }]));
+    state.detail = detail({ action: "bottle-size.prices", summary: { prices } });
+    await mount();
+    await click(toggle());
+    expect(panel().querySelectorAll('[data-slot="details-rows"] li')).toHaveLength(5);
+    expect(text(panel().querySelector('[data-slot="show-all"]'))).toBe("Show all 14 changes");
+    await click(panel().querySelector('[data-slot="show-all"]')!);
+    expect(panel().querySelectorAll('[data-slot="details-rows"] li')).toHaveLength(14);
+    expect(state.detailRequests).toBe(1);
+    await click(toggle());
+    await click(toggle());
+    expect(panel().querySelectorAll('[data-slot="details-rows"] li')).toHaveLength(5);
+  });
+
+  it("shows an error with Retry inside the panel, and the page keeps working", async () => {
+    state.detailFails = true;
+    await mount();
+    await click(toggle());
+    expect(panel().querySelector('[role="alert"]')?.textContent).toContain("The details could not be loaded.");
+    state.detailFails = false;
+    await click([...panel().querySelectorAll("button")].find((b) => b.textContent?.includes("Try again"))!);
+    expect(text(panel().querySelector('[data-slot="details-rows"]'))).toBe("Name: A → B");
+    expect(document.querySelectorAll('[data-slot="audit-event"]')).toHaveLength(1);
+  });
+
+  it("formats amounts, booleans and nulls with the locale's digits", async () => {
+    state.detail = detail({ summary: { amountToman: { from: null, to: 50000 }, ok: true } });
+    await mount("/admin/audit-log");
+    await click(toggle());
+    expect([...panel().querySelectorAll('[data-slot="details-rows"] li')].map((li) => text(li))).toEqual(["مبلغ: — ← ۵۰٬۰۰۰ تومان", "Ok: بله"]);
+  });
+
+  it("animates over 300 ms and is instant under reduced motion", async () => {
+    await mount();
+    expect(panel().className).toContain("duration-300");
+    expect(panel().className).toContain("motion-reduce:transition-none");
+    expect(card().querySelector("svg")!.getAttribute("class")).toContain("rtl:-scale-x-100");
   });
 });
