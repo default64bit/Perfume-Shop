@@ -9,7 +9,7 @@ const settle = async () => {
   await new Promise((resolve) => setTimeout(resolve, 20));
   await flushPromises();
 };
-const trigger = (wrapper: Awaited<ReturnType<typeof mount>>) => wrapper.find("button[aria-haspopup=dialog]");
+const trigger = (wrapper: Awaited<ReturnType<typeof mount>>) => wrapper.find("button[aria-haspopup]");
 const panel = () => document.querySelector('[data-slot="cart-popover-panel"]');
 const mounted: { unmount: () => void }[] = [];
 async function mount(props: Record<string, unknown> = {}, slots: Record<string, string> = {}) {
@@ -48,7 +48,7 @@ describe("cart popover shell", () => {
 
   it("shows a badge with the count and renders the slot for a filled cart", async () => {
     const wrapper = await mount({ count: 3, status: "ready" }, { default: '<p id="filled">Three lines</p>' });
-    expect(wrapper.find('[data-slot="cart-badge"]').text()).toContain("3");
+    expect(wrapper.find('[data-slot="cart-badge"]').text()).toContain("۳"); // Persian digits in the default locale
     await trigger(wrapper).trigger("click");
     await settle();
     expect(panel()?.querySelector("#filled")?.textContent).toBe("Three lines");

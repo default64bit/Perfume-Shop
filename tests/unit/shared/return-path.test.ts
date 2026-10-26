@@ -3,7 +3,17 @@ import { describe, expect, it } from "vitest";
 import { privateRouteRedirect, sanitizeReturnPath } from "~~/shared/utils/return-path";
 
 describe("sanitizeReturnPath", () => {
-  it.each(["/profile", "/en/wallet", "/shop?sort=popular&gender=women", "/perfume/x#review", "/"])("keeps the safe path %s", (path) => {
+  it.each([
+    "/profile",
+    "/profile/addresses",
+    "/profile/wallet?topup=7",
+    "/profile/favorites",
+    "/en/profile/orders",
+    "/en/profile/addresses/",
+    "/shop?sort=popular&gender=women",
+    "/perfume/x#review",
+    "/",
+  ])("keeps the safe path %s", (path) => {
     expect(sanitizeReturnPath(path)).toBe(path);
   });
 
@@ -39,10 +49,40 @@ describe("sanitizeReturnPath", () => {
 });
 
 describe("privateRouteRedirect", () => {
-  it.each(["/profile", "/profile/orders", "/wallet", "/orders/7", "/checkout", "/checkout/pay"])("sends a guest from %s to /sign-in", (path) => {
+  it.each([
+    "/profile",
+    "/profile/",
+    "/profile/addresses",
+    "/profile/wallet",
+    "/profile/favorites",
+    "/profile/orders",
+    "/checkout",
+    "/checkout/pay",
+  ])("sends a guest from %s to /sign-in", (path) => {
     expect(privateRouteRedirect({ path, search: "", redirect: undefined, signedIn: false })).toBe(
       `/sign-in?redirect=${encodeURIComponent(path)}`,
     );
+  });
+
+  it.each(["/en/profile", "/en/profile/", "/en/profile/addresses", "/en/profile/wallet", "/en/profile/favorites", "/en/profile/orders"])(
+    "sends a guest from %s to the English /en/sign-in",
+    (path) => {
+      expect(privateRouteRedirect({ path, search: "", redirect: undefined, signedIn: false })).toBe(
+        `/en/sign-in?redirect=${encodeURIComponent(path)}`,
+      );
+    },
+  );
+
+  it("keeps the topup return parameter in the redirect target", () => {
+    expect(privateRouteRedirect({ path: "/profile/wallet", search: "?topup=7", redirect: undefined, signedIn: false })).toBe(
+      `/sign-in?redirect=${encodeURIComponent("/profile/wallet?topup=7")}`,
+    );
+  });
+
+  it("no longer guards the retired /wallet and /orders paths (they answer the normal 404)", () => {
+    for (const path of ["/wallet", "/en/wallet", "/orders/7", "/en/orders"]) {
+      expect(privateRouteRedirect({ path, search: "", redirect: undefined, signedIn: false }), path).toBeNull();
+    }
   });
 
   it("keeps the English prefix and the query string", () => {
@@ -62,12 +102,12 @@ describe("privateRouteRedirect", () => {
   });
 
   it("sends a signed-in visitor on /sign-in to the sanitized redirect, or home", () => {
-    expect(privateRouteRedirect({ path: "/sign-in", search: "", redirect: "/wallet", signedIn: true })).toBe("/wallet");
+    expect(privateRouteRedirect({ path: "/sign-in", search: "", redirect: "/profile/wallet", signedIn: true })).toBe("/profile/wallet");
     expect(privateRouteRedirect({ path: "/sign-in", search: "", redirect: "//evil.example", signedIn: true })).toBe("/");
     expect(privateRouteRedirect({ path: "/en/sign-in", search: "", redirect: undefined, signedIn: true })).toBe("/en");
   });
 
   it("lets a guest see /sign-in", () => {
-    expect(privateRouteRedirect({ path: "/sign-in", search: "", redirect: "/wallet", signedIn: false })).toBeNull();
+    expect(privateRouteRedirect({ path: "/sign-in", search: "", redirect: "/profile/wallet", signedIn: false })).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { IconCheck } from "@tabler/icons-vue";
+import { isPlainPrimaryClick } from "~~/shared/utils/perfume-dialog";
 import {
   Popover,
   PopoverContent,
@@ -13,8 +14,16 @@ const props = withDefaults(
 
 const { t } = useI18n();
 const { options, current, other } = useLocaleSwitch();
+const perfumeDialog = usePerfumeDialog();
 
 const open = ref(false);
+
+// With the product dialog open the switch replaces its history entry instead of navigating away, so
+// the dialog stays open and the page behind it changes language too.
+function select(event: MouseEvent, code: "fa" | "en") {
+  open.value = false;
+  if (isPlainPrimaryClick(event) && perfumeDialog.switchLocale(code)) event.preventDefault();
+}
 
 const flags = { fa: "/flags/fa.png", en: "/flags/en.png" } as const;
 const size = computed(() => (props.variant === "footer" ? "h-8" : "h-7"));
@@ -64,7 +73,7 @@ const size = computed(() => (props.variant === "footer" ? "h-8" : "h-7"));
           :hreflang="option.code"
           :aria-current="option.current ? 'true' : undefined"
           class="hover:bg-accent hover:text-accent-foreground focus-visible:ring-ring/50 flex items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none focus-visible:ring-3"
-          @click="open = false"
+          @click.capture="select($event, option.code)"
         >
           <img
             :src="flags[option.code]"

@@ -4,7 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-Covers the `/admin` and `/en/admin` surface as a *shell*: the route and its guard, the admin API guard, the layout (sidebar, top bar, user menu, breadcrumb, error and loading handling), the typed navigation config and its permission gating, the placeholder Dashboard, the replacement of the `app/components/panel/*` scaffold, and the isolation of the admin surface from the storefront. Feature pages inside the admin (products, orders, users, ...) are owned by their own specs and plug into this shell by creating a page at a declared route name. Admin editing UIs for contact, socials, FAQ, About and policies stay in `shop-content`.
+Covers the `/admin` and `/en/admin` surface as a *shell* (including title-only placeholder pages for every declared destination): the route and its guard, the admin API guard, the layout (sidebar, top bar, user menu, breadcrumb, error and loading handling), the typed navigation config and its permission gating, the placeholder Dashboard, the replacement of the `app/components/panel/*` scaffold, and the isolation of the admin surface from the storefront. Feature pages inside the admin (products, orders, users, ...) are owned by their own specs and plug into this shell by creating a page at a declared route name. Admin editing UIs for contact, socials, FAQ, About and policies stay in `shop-content`.
 
 Source decisions: GitHub issues #15 (rendering), #16 (auth API and session payload), #18 (surface, theme, tokens, fonts), #19 (language and theme switches), #22 (admin shell guard, layout, nav contract), all under map issue #10.
 
@@ -207,7 +207,7 @@ When an admin API call returns 403 the shared client handler MUST show an error 
 `layouts/admin.vue` MUST provide, on the default shadcn look (`data-surface="admin"`):
 
 - A collapsible `Sidebar` with `collapsible="icon"` on desktop and an offcanvas `Sheet` on mobile, `side="start"` (inline-start: right in `fa`, left in `en`). Its open state persists in the existing `sidebar_state` cookie (safe because admin pages are uncached). Header: the shop name placeholder linking to the Dashboard; footer: empty.
-- A top bar with the sidebar trigger, the breadcrumb, the language switch, the theme switch and the user menu. No inbox bell, search or notification surface.
+- A top bar with the sidebar trigger, the breadcrumb, the notifications bell (`.specs/admin-notifications/spec.md`, drawn on a faded round background so it reads as a button) and the user menu, which holds the language and theme switches. No search.
 - A page region wrapping the page slot in `<NuxtErrorBoundary>`.
 
 The generated `SidebarProvider` MUST be patched, with the reason recorded in a code comment (ADR-0012 allows correctness edits to a base primitive): the keyboard shortcut MUST match `event.code === 'KeyB'` (so it works on a Persian layout) with Ctrl/Cmd, and MUST be ignored when the event target is an editable element (input, textarea, select, contenteditable), so rich-text editors keep Ctrl+B. `components.json` `rtl: true` MUST be set before any new primitive is added, and `dropdown-menu` and `avatar` (and `empty` if used) MUST be added through the shadcn CLI.
@@ -250,9 +250,9 @@ The shop name is a placeholder until the owner supplies it: it uses the single s
 
 ### Requirement: Top bar and user menu
 
-The user menu is a `DropdownMenu` on an `Avatar` trigger. It MUST show a name label from the session (`givenName`, `familyName`), falling back to a generic localized label when the given name is null, and two actions: **Back to shop** (a hard navigation to the localized `/`) and **Sign out**. Sign out posts `/api/v1/auth/logout` with an empty JSON body, then hard-navigates to the localized `/` and shows a sign-out confirmation toast there; on failure the admin stays signed in and an error toast is shown. There is no confirm dialog (sign-out is immediate, as in the storefront).
+The user menu is a `DropdownMenu` on an `Avatar` trigger. It MUST show a name label from the session (`givenName`, `familyName`), falling back to a generic localized label when the given name is null, and these entries, each with a leading icon: **Notification settings** (`/admin/account/notifications`, `.specs/admin-notifications/spec.md`), **Language** (a submenu of the two languages), **Dark mode** (a checkbox item that keeps the menu open), **Back to shop** (a hard navigation to the localized `/`) and **Sign out**. Sign out posts `/api/v1/auth/logout` with an empty JSON body, then hard-navigates to the localized `/` and shows a sign-out confirmation toast there; on failure the admin stays signed in and an error toast is shown. There is no confirm dialog (sign-out is immediate, as in the storefront).
 
-The language and theme switches are the shared `LanguageSwitch` and `AppearanceSwitch` with `variant="admin"` as decided in the switches ticket: language options are real links keeping path, query and hash, swapping only the `/en` prefix, as soft navigation within the admin surface; the theme switch is the shared two-state color-mode preference.
+The language and theme controls are menu items in the user menu, not the shared `LanguageSwitch` and `AppearanceSwitch` components (a popover and a switch cannot sit inside a menu): language options are real links keeping path, query and hash, swapping only the `/en` prefix, as soft navigation within the admin surface; the Dark mode item is the shared two-state color-mode preference (`useAppearance`).
 
 #### Scenario: Sign out succeeds
 
@@ -273,12 +273,12 @@ The language and theme switches are the shared `LanguageSwitch` and `AppearanceS
 #### Scenario: Switching language on an admin page
 
 - **GIVEN** the admin is on `/admin/users?page=2`
-- **WHEN** they choose English
+- **WHEN** they open the user menu's Language submenu and choose English
 - **THEN** the URL becomes `/en/admin/users?page=2` by soft navigation, the layout re-renders in English, LTR, with the sidebar on the left
 
 #### Scenario: Toggle theme
 
-- **WHEN** the admin toggles the theme switch
+- **WHEN** the admin toggles Dark mode in the user menu
 - **THEN** the admin tokens switch to their dark values and the preference is the same one the storefront uses
 
 ### Requirement: Admin text is bilingual and follows the URL locale
@@ -351,7 +351,7 @@ The top-bar breadcrumb MUST default to `Group › Item` from the nav config (the
 
 ### Requirement: Navigation is a typed config filtered by permission and availability
 
-`app/components/admin/admin-nav.ts` (or equivalent path decided at implementation, one file) MUST export a typed list that pre-declares every admin destination with: `group`, `order`, `labelKey`, tabler `icon`, `routeName`, `permission: PermissionKey | null`. `permission` is the one existing key that lets an admin enter the page (null only for the Dashboard). No permission is added by this spec: only eight resources have a `view-*` key in the seeded catalog, so most entries use their `manage-*`/`review-*` key.
+`app/components/admin/admin-nav.ts` (or equivalent path decided at implementation, one file) MUST export a typed list that pre-declares every admin destination with: `group`, `order`, `labelKey`, tabler `icon`, `routeName`, `permission: PermissionKey | null`, and an optional `countKey` (see "Nav items may show a queue count"). `permission` is the one existing key that lets an admin enter the page (null only for the Dashboard). No permission is added by this spec: only eight resources have a `view-*` key in the seeded catalog, so most entries use their `manage-*`/`review-*` key.
 
 | Group | Item | `permission` |
 |---|---|---|
@@ -380,13 +380,19 @@ The side menu MUST render only declared items that pass both filters:
 1. **Permission** (UX only; the server stays authoritative per ADR-0010): the session read's `permissions` contains the item's key, or the key is null.
 2. **Availability**: `routeName` resolves to a real page in the router. "Available" is derived from the router, never a hand-flipped flag.
 
-Groups with no visible item MUST NOT render (no empty headings). Consequently the shell ships showing the Dashboard only. A feature registers by creating its page at the declared route name; a genuinely new destination needs one config entry plus a seeded permission key. A test MUST assert that every declared `routeName` follows the page route naming convention (so a typo is caught) and that every non-null `permission` is a member of the `PermissionKey` union. The active item is highlighted with `aria-current="page"`.
+Groups with no visible item MUST NOT render (no empty headings). Every declared destination ships with a page: a **placeholder page** (see the next requirement) until its feature replaces the file, so a `super` admin sees all 17 items and an admin with fewer permissions sees fewer. The router-derived availability filter stays as the mechanism, so a destination added to the config before its page exists is still hidden. A feature registers by creating its page at the declared route name (or by replacing the placeholder file); a genuinely new destination needs one config entry plus a seeded permission key. A test MUST assert that every declared `routeName` follows the page route naming convention (so a typo is caught) and that every non-null `permission` is a member of the `PermissionKey` union. The active item is highlighted with `aria-current="page"`.
 
-#### Scenario: Shell on day one
+#### Scenario: Shell with placeholders
 
-- **GIVEN** no feature page exists yet and the admin holds the `super` role
+- **GIVEN** every declared destination has a placeholder or real page and the admin holds the `super` role
 - **WHEN** they open the panel
-- **THEN** the menu shows the Dashboard only, with no group headings
+- **THEN** the menu shows all 17 items under the groups Dashboard, Catalog, Sales, Merchandising, People and System, each with its icon
+
+#### Scenario: Declared destination without a page
+
+- **GIVEN** a nav entry whose page file does not exist
+- **WHEN** the menu renders
+- **THEN** that item is absent (and the nav-has-a-page test fails in CI)
 
 #### Scenario: Page exists, permission held
 
@@ -415,6 +421,59 @@ Groups with no visible item MUST NOT render (no empty headings). Consequently th
 
 - **WHEN** an admin is on the Roles page
 - **THEN** the "Roles" item has `aria-current="page"` and the breadcrumb shows "People › Roles"
+
+### Requirement: Nav items may show a queue count
+
+A nav item MAY declare an optional `countKey` (a member of a typed `AdminNavCountKey` union in `shared/`). The sidebar MUST render the shadcn `SidebarMenuBadge` for an item whose count is above zero: the number in the active locale's digits, capped at "99+", hidden while the sidebar is collapsed to icons (the shadcn default; no custom dot), and exposed to screen readers as part of the item's accessible name (for example "Reviews, 12 waiting for verification"). A count of zero, a missing key or a failed request shows no badge and never blocks the menu.
+
+Counts come from one endpoint, `GET /api/v1/admin/nav-counts`, never from the shared session read (`GET /api/v1/auth/session` also serves the storefront). It returns an object of the counts the actor may see; each queue key is computed and included only when the actor holds that queue's permission. Since the Orders effort it answers **any admin** and always includes `inboxUnread` (the bell's count, `.specs/admin-notifications/spec.md`), so the client calls it for every admin. It is `private, no-store` and Zod-validated. The client keeps it in one Vue Query query: fetched when the admin layout mounts, refetched on window focus and on admin navigation when older than 30 seconds, and invalidated by the feature mutations that change a count. It never polls.
+
+Registered counts:
+
+| `countKey` | Item | Permission | Meaning | Spec |
+|---|---|---|---|---|
+| `pendingReviews` | Reviews | `moderate-reviews` | reviews in `pending` | `.specs/admin-reviews/spec.md` |
+| `ordersNeedingAction` | Orders | `view-orders` | `paid` orders plus refund-pending orders (the Needs action tab) | `.specs/admin-orders/spec.md` |
+| `pendingCancellationRequests` | Cancellation requests | `review-cancellation-requests` | requests in `pending` | `.specs/admin-cancellation-requests/spec.md` |
+| `openReconciliationCases` | Payment reconciliation | `view-payment-reconciliation` | open needs-review cases (`unknown`, `late_success`, `amount_mismatch`, `duplicate_success`) | `.specs/admin-payment-reconciliation/spec.md` |
+
+`inboxUnread` (any admin) is returned by the same endpoint but drives the top-bar bell, not a nav item.
+
+Adding a queue later needs one union member, one endpoint field computed under its permission, and its item's `countKey`. The Dashboard does not show counts (see "Placeholder Dashboard"); queue highlights on the Dashboard are deferred to a future Dashboard effort (`.specs/decision-log.md`).
+
+#### Scenario: Badge capped and localized
+
+- **GIVEN** 120 pending reviews and an admin with `moderate-reviews` on `/admin`
+- **WHEN** the menu renders
+- **THEN** the Reviews item shows "۹۹+" in `fa` and "99+" in `en`
+
+#### Scenario: Count without its permission
+
+- **GIVEN** an admin who holds none of the permissions that own a queue count
+- **WHEN** they load the panel
+- **THEN** the menu shows none of those items and the nav-counts answer holds only `inboxUnread`
+
+#### Scenario: Count request fails
+
+- **WHEN** `GET /api/v1/admin/nav-counts` fails
+- **THEN** no badge shows, the menu works normally, and no error is shown
+
+### Requirement: Placeholder pages for every declared destination
+
+*Supersedes the earlier "no premature pages" rule (owner decision, map #71, ticket "Menu activation").* Every destination in the nav config MUST have a page file at its declared path so that the route exists and never answers 404 for an authorized admin. Until the feature is built, the page is a **placeholder**: `AdminPageHeader` with the item's menu icon and translated label as the title, and nothing else (no empty-state card, no counts, no fake data). A placeholder declares `definePageMeta({ permission })` with the nav entry's key, so a direct URL is gated exactly like the menu. A placeholder is disposable: the feature replaces the same file when it is built. Implementation shape (one shared `AdminPlaceholderPage` component plus tiny page files, or any equivalent) is free. The Dashboard text is unchanged.
+
+Icons: Scent notes `IconFlower`, Occasions `IconCalendarEvent`, Bottle sizes `IconRulerMeasure`; every other item keeps its existing icon. Labels stay as declared; the Catalog item is labelled **"Products"** (fa «محصولات»), with key and route `products`, even though the glossary term for the entity is "perfume" (owner decision).
+
+#### Scenario: Direct URL to a placeholder
+
+- **GIVEN** an admin holding `view-orders` and no `view-roles`
+- **WHEN** they open `/admin/orders` and then `/admin/roles`
+- **THEN** Orders renders its title-only placeholder; Roles renders the storefront 404
+
+#### Scenario: Placeholder replaced
+
+- **WHEN** a feature adds the real page at the same path
+- **THEN** no nav, config or test change is needed
 
 ### Requirement: Menu gating uses the session read
 
@@ -492,8 +551,8 @@ Enforcement (both required):
 
 ## Out of scope
 
-- Any feature page beyond the placeholder Dashboard, and any admin editing UI.
-- Notification inbox bell, global search, metrics, activity feeds.
+- Any feature page beyond the placeholders and the Dashboard, and any admin editing UI (owned by the feature specs, e.g. `admin-products`, `admin-taxonomy`).
+- Global search, metrics, activity feeds. (The notification inbox bell is now specified in `.specs/admin-notifications/spec.md`.)
 - A second admin sign-in surface or an in-panel sign-in form.
 - Admin-specific error pages; polling for session expiry; role-change realtime push.
 - Admin components for storefront-only concerns (cart popover, mega menu).
@@ -504,7 +563,7 @@ The per-ADR-0017 Playwright and axe strategy for the shells (RTL/LTR, light/dark
 
 ## Constitution check
 
-- **I. Minimal first:** one layout, one nav file, one guard pair, Dashboard only; no premature pages or flags.
+- **I. Minimal first:** one layout, one nav file, one guard pair; the Dashboard plus title-only placeholders (a deliberate, owner-approved carve-out from "no premature pages"); no flags.
 - **VI. Accessible, surface-aware UI:** default shadcn primitives (Sidebar, Sheet, DropdownMenu, Breadcrumb, Avatar, Skeleton, AlertDialog); stock admin tokens; teleport coverage; the sidebar shortcut patch is a documented correctness fix.
 - **VII. Security:** server-authoritative authorization on pages (Nitro gate) and API (`requirePermission`, 401/403); the Vue middleware and menu filtering are UX only; CSRF guard applies to admin mutations.
 - **VIII. Performance and SEO:** admin is uncached private SSR, noindex, `private, no-store`; no CLS from an auth placeholder because the session is seeded in SSR.

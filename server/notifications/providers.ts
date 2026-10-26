@@ -1,8 +1,9 @@
 import type { Locale } from "../../shared/constants/database-enums";
 
 // Result of one delivery attempt. `category` is the only failure detail ever persisted: never provider messages,
-// recipients, tokens or credentials.
-export type DeliveryResult = { ok: true } | { ok: false; permanent: boolean; category: string };
+// recipients, tokens or credentials. `retryAfterSeconds` is a provider's own "try again in" hint (such as Telegram's
+// 429): the worker waits at least that long, never less than its backoff, and it never counts as an extra attempt.
+export type DeliveryResult = { ok: true } | { ok: false; permanent: boolean; category: string; retryAfterSeconds?: number };
 
 export interface SmsMessage {
   eventKey: string;
@@ -17,21 +18,9 @@ export interface SmsProvider {
   send(message: SmsMessage): Promise<DeliveryResult>;
 }
 
-export interface TelegramMessage {
-  eventKey: string;
-  locale: Locale | null;
-  chatId: string;
-  tokens: string[];
-}
-
-export interface TelegramSender {
-  send(message: TelegramMessage): Promise<DeliveryResult>;
-}
-
 const notConfigured = (): DeliveryResult => ({ ok: false, permanent: true, category: "channel_not_configured" });
 
 export const disabledSmsProvider: SmsProvider = { send: async () => notConfigured() };
-export const disabledTelegramSender: TelegramSender = { send: async () => notConfigured() };
 
 /** The dev adapter (`mock`): the local/test default. Accepts every message and logs only the semantic event key, never recipient or tokens. */
 export function createMockSmsProvider(log: (line: Record<string, unknown>) => void): SmsProvider {

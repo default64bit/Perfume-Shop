@@ -77,6 +77,9 @@ export const orders = pgTable(
     deliveryPostalCode: text().notNull(),
     deliveryAddressText: text().notNull(),
     recipientPhone: text().notNull(),
+    // Recipient name snapshot. Nullable because orders created before the Recipient card have none.
+    recipientGivenName: text(),
+    recipientFamilyName: text(),
 
     // Money snapshot (integer Toman).
     merchandiseSubtotalToman: toman().notNull(),
@@ -106,6 +109,16 @@ export const orders = pgTable(
     index("orders_user_recent_idx").on(t.userId, t.createdAt.desc()),
     index("orders_state_recent_idx").on(t.state, t.createdAt),
     index("orders_paid_at_idx").on(t.paidAt).where(sql`${t.paidAt} IS NOT NULL`),
+    // Open-order limit (`user_id, state`); the hourly limit is served by `orders_user_recent_idx`.
+    index("orders_user_state_idx").on(t.userId, t.state),
+    // Keyset pagination of the admin list.
+    index("orders_created_idx").on(t.createdAt, t.id),
+    index("orders_purchaser_phone_idx").on(t.purchaserPhoneSnapshot),
+    index("orders_recipient_phone_idx").on(t.recipientPhone),
+    // The admin "Needs action" queue (paid orders, oldest first).
+    index("orders_paid_queue_idx")
+      .on(t.createdAt, t.id)
+      .where(sql`${t.state} = 'paid'`),
     check("orders_delivery_postal_code_format", sql`${t.deliveryPostalCode} ~ '^[0-9]{10}$'`),
     check("orders_amounts_nonnegative", sql`${t.merchandiseSubtotalToman} > 0 AND ${t.discountToman} >= 0 AND ${t.deliveryChargeToman} >= 0 AND ${t.giftWrapFeeToman} >= 0`),
     check(
@@ -160,6 +173,7 @@ export const orderItems = pgTable(
   (t) => [
     uniqueIndex("order_items_line_unique").on(t.orderId, t.perfumeId, t.bottleSizeId),
     index("order_items_perfume_idx").on(t.perfumeId),
+    index("order_items_bottle_size_idx").on(t.bottleSizeId),
     index("order_items_media_idx").on(t.imageMediaObjectId),
     check("order_items_quantity_range", sql`${t.quantity} BETWEEN 1 AND 5`),
     check("order_items_unit_price_positive", sql`${t.unitPriceToman} > 0`),
@@ -252,6 +266,8 @@ export const orderDeliveryCorrections = pgTable(
     deliveryPostalCode: text().notNull(),
     deliveryAddressText: text().notNull(),
     recipientPhone: text().notNull(),
+    recipientGivenName: text(),
+    recipientFamilyName: text(),
     createdAt: createdAt(),
   },
   (t) => [

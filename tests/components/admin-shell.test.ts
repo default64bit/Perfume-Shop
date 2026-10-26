@@ -59,11 +59,15 @@ describe("admin shell", () => {
   });
 
   describe("user menu", () => {
-    it("shows the name and offers Back to shop and Sign out", async () => {
+    it("shows the name and offers Notification settings, Language, Dark mode, Back to shop and Sign out, each with an icon", async () => {
       const wrapper = await mount(AdminUserMenu);
       await openMenu(wrapper);
       expect(document.querySelector('[role="menu"]')!.textContent).toContain("Sara Rad");
-      expect(items()).toHaveLength(2);
+      expect(items()).toHaveLength(4);
+      expect(document.querySelectorAll('[role="menuitemcheckbox"]')).toHaveLength(1);
+      for (const entry of [...items(), ...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')]) expect(entry.querySelector("svg")).not.toBeNull();
+      expect(items()[0]!.textContent).toContain("تنظیمات اعلان");
+      expect(items()[0]!.getAttribute("href") ?? items()[0]!.querySelector("a")?.getAttribute("href")).toBe("/admin/account/notifications");
     });
 
     it("shows a generic label, never an empty string, when the given name is null", async () => {
@@ -78,7 +82,7 @@ describe("admin shell", () => {
     it("Back to shop is a hard navigation to the localized home", async () => {
       const wrapper = await mount(AdminUserMenu);
       await openMenu(wrapper);
-      items()[0]!.click();
+      items()[2]!.click();
       await settle();
       expect(navigateToMock).toHaveBeenCalledWith("/", { external: true });
     });
@@ -86,7 +90,7 @@ describe("admin shell", () => {
     it("sign out hard-navigates home and queues the success toast for the storefront", async () => {
       const wrapper = await mount(AdminUserMenu);
       await openMenu(wrapper);
-      items()[1]!.click();
+      items()[3]!.click();
       await settle();
       expect(navigateToMock).toHaveBeenCalledWith("/", { external: true });
       expect(sessionStorage.getItem("flash-toast")).toBe("signedOut");
@@ -97,7 +101,7 @@ describe("admin shell", () => {
       logoutStatus = 500;
       const wrapper = await mount(AdminUserMenu);
       await openMenu(wrapper);
-      items()[1]!.click();
+      items()[3]!.click();
       await settle();
       expect(navigateToMock).not.toHaveBeenCalled();
       expect(toastError).toHaveBeenCalledTimes(1);
@@ -138,10 +142,10 @@ describe("admin shell", () => {
       expect(wrapper.find('[role="alert"]').exists()).toBe(false);
     });
 
-    it("hosts the admin-variant switches and the Dashboard link, with no storefront chrome", async () => {
+    it("keeps the language and theme switches out of the top bar (they live in the user menu), with no storefront chrome", async () => {
       const wrapper = await mount(AdminLayout, { slots: { default: () => h("p", "x") } });
-      expect(wrapper.find('[data-slot="appearance-switch"]').exists()).toBe(true);
-      expect(wrapper.find('[data-slot="language-switch-trigger"]').exists()).toBe(true);
+      expect(wrapper.find('[data-slot="appearance-switch"]').exists()).toBe(false);
+      expect(wrapper.find('[data-slot="language-switch-trigger"]').exists()).toBe(false);
       expect(wrapper.find('[data-slot="site-header"], [data-slot="site-footer"]').exists()).toBe(false);
     });
   });

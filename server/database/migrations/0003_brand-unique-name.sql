@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "brands_name_en_unique" ON "brands" USING btree (lower(btrim("name_en")));

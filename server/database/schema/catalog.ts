@@ -13,8 +13,10 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt, timestamptz, toman, updatedAt, uuidPk } from "./_helpers";
+import { users } from "./identity";
 import {
   mediaBucketEnum,
+  mediaPurposeEnum,
   perfumeAvailabilityEnum,
   perfumeGenderEnum,
   perfumeStatusEnum,
@@ -33,9 +35,15 @@ export const mediaObjects = pgTable(
     byteSize: integer().notNull(),
     width: integer().notNull(),
     height: integer().notNull(),
+    // What the upload is for and who made it: both set by the admin upload pipeline, so the owner
+    // save can check a staged object belongs to the same admin and the right kind of record. Null
+    // only for objects that predate the pipeline (seeds, fixtures).
+    purpose: mediaPurposeEnum(),
+    uploadedByUserId: uuid().references(() => users.id, { onDelete: "restrict" }),
     createdAt: createdAt(),
   },
   (t) => [
+    index("media_objects_uploader_idx").on(t.uploadedByUserId, t.createdAt),
     uniqueIndex("media_objects_bucket_key_unique").on(t.bucket, t.objectKey),
     check("media_objects_mime_allowed", sql`${t.mimeType} IN ('image/jpeg', 'image/png', 'image/webp')`),
     check("media_objects_size_limit", sql`${t.byteSize} > 0 AND ${t.byteSize} <= 10485760`),
@@ -65,6 +73,8 @@ export const brands = pgTable(
       sql`${t.imageMediaObjectId} IS NULL OR (btrim(coalesce(${t.imageAltFa}, '')) <> '' AND btrim(coalesce(${t.imageAltEn}, '')) <> '')`,
     ),
     index("brands_search_trgm_idx").using("gin", t.searchText.op("gin_trgm_ops")),
+    // The English official name is unique ignoring case and surrounding spaces (admin-taxonomy spec).
+    uniqueIndex("brands_name_en_unique").on(sql`lower(btrim(${t.nameEn}))`),
   ],
 );
 
@@ -88,6 +98,7 @@ export const scentNotes = pgTable(
       sql`${t.imageMediaObjectId} IS NULL OR (btrim(coalesce(${t.imageAltFa}, '')) <> '' AND btrim(coalesce(${t.imageAltEn}, '')) <> '')`,
     ),
     index("scent_notes_search_trgm_idx").using("gin", t.searchText.op("gin_trgm_ops")),
+    uniqueIndex("scent_notes_name_en_unique").on(sql`lower(btrim(${t.nameEn}))`),
   ],
 );
 
@@ -104,6 +115,7 @@ export const occasions = pgTable(
   (t) => [
     check("occasions_names_not_blank", sql`btrim(${t.nameFa}) <> '' AND btrim(${t.nameEn}) <> ''`),
     index("occasions_search_trgm_idx").using("gin", t.searchText.op("gin_trgm_ops")),
+    uniqueIndex("occasions_name_en_unique").on(sql`lower(btrim(${t.nameEn}))`),
   ],
 );
 
@@ -149,6 +161,8 @@ export const perfumes = pgTable(
   (t) => [
     uniqueIndex("perfumes_slug_unique").on(t.slug),
     index("perfumes_listing_idx").on(t.status, t.publishedAt.desc(), t.slug),
+    // The admin Products list: newest-updated first, id as the stable tie-break.
+    index("perfumes_updated_idx").on(t.updatedAt.desc(), t.id.desc()),
     index("perfumes_brand_idx").on(t.brandId),
     index("perfumes_gender_idx").on(t.gender),
     index("perfumes_temperature_idx").on(t.temperature),
@@ -212,6 +226,8 @@ export const perfumeSizePrices = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.perfumeId, t.bottleSizeId] }),
+    // The primary key leads with `perfume_id`; coverage counts and the delete check go by size.
+    index("perfume_size_prices_size_idx").on(t.bottleSizeId),
     check("perfume_size_prices_positive", sql`${t.priceToman} > 0`),
   ],
 );

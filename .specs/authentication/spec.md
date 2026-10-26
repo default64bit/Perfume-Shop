@@ -242,6 +242,12 @@ The policy applied is decided by the account's **current** state: whenever the u
 - **WHEN** the account is granted a role and the session was idle for 31 minutes
 - **THEN** the next request finds the session expired under the admin policy
 
+#### Scenario: Admin is demoted while signed in
+
+- **GIVEN** an admin with an active session
+- **WHEN** another admin demotes the account through the demotion workflow (`.specs/admin-users/spec.md`)
+- **THEN** every session of the account is revoked, the next request answers 401 `unauthenticated`, and after signing in again the person is a shopper; a role edit that leaves at least one role revokes nothing and applies on the next request
+
 #### Scenario: Activity writes are throttled
 
 - **WHEN** a session makes ten valid authenticated requests within one minute
@@ -328,7 +334,7 @@ The server MUST expose exactly these public auth endpoints; routes are thin, val
 
 - `otp/request` issues a challenge, or resends the same code while one is active; there is no separate resend endpoint. The success body is identical for registered, unregistered and disabled phones and for new versus reused codes. `expiresIn` and `resendIn` are relative seconds (a deliberate exception to ADR-0009's ISO-timestamp rule for countdown fields); a resend does not extend `expiresIn`; errors carry `retryAfter` seconds in the body and the standard `Retry-After` header.
 - The 30-second interval is measured from the last actual send for that phone (`otp_send_events`), not the challenge row, so it holds across invalidation.
-- `otp/verify` reaches only purpose `login`; the `phone_change` purpose (profile) gets its own authenticated endpoint. On success the challenge is consumed (code cleared), the user row is upserted, and an `auth_sessions` row is inserted, all in one transaction.
+- `otp/verify` reaches only purpose `login`; the `phone_change` purpose (profile) gets its own authenticated endpoints, `POST /api/v1/me/phone-change/request` and `/verify`, defined in `.specs/profile/spec.md`; they share the per-phone and per-IP rolling send limits of this spec, reject a number already assigned to another account only at verification, and on success revoke the user's other sessions. On success the challenge is consumed (code cleared), the user row is upserted, and an `auth_sessions` row is inserted, all in one transaction.
 - The OTP SMS is sent by `auth.service` calling `SmsProvider.send` directly with `tokens: [code]`, never through the notification outbox. The comment on `SmsMessage.tokens` that says "never an OTP code" MUST be reworded to "never an OTP code in outbox payloads".
 - `otp_challenges` keeps one active row per phone and purpose; `otp_send_events` gets one row only after a successful provider send; `verify` increments `attempt_count` atomically.
 - Phone and code inputs accept Persian/Arabic-Indic digits, spaces and dashes; one normalizer in `shared/` (used by client and server) produces `+989XXXXXXXXX` and ASCII digits.
@@ -443,7 +449,7 @@ Because shared-cached pages cannot carry a CSRF token, the `nuxt-security` CSRF 
 
 ### Requirement: Sign-in dialog phone step
 
-The phone step MUST present a `type="tel"` field with `inputmode="tel"`, `autocomplete="tel-national"` and `dir="ltr"` in both locales. It accepts `09…`, `+98…`, `0098…`, `98…`, Persian/Arabic-Indic digits, spaces and dashes; digits are re-rendered live in the locale's digits. The value is normalized on submit with the shared normalizer; the code step shows it as `0912 000 0000` in locale digits. `validation_failed` appears as a `destructive` line under the field after submit or blur, never while typing; Enter submits. An optional context line above the field depends on the intent kind: `checkout` ("Sign in to continue to checkout. Your cart stays as it is."), `favorite` ("Sign in to save this to your favorites."), `review` ("Sign in to write a review."); none when no intent. All strings are bilingual i18n keys; Persian is drafted and unapproved until the owner signs off.
+The phone step MUST present a `type="tel"` field with `inputmode="tel"`, `autocomplete="tel-national"` and `dir="ltr"` in both locales. It accepts `09…`, `+98…`, `0098…`, `98…`, Persian/Arabic-Indic digits, spaces and dashes; digits are re-rendered live in the locale's digits. The value is normalized on submit with the shared normalizer; the code step shows it as `0912 000 0000` in locale digits. `validation_failed` appears as a `destructive` line under the field after submit or blur, never while typing; Enter submits. An optional context line above the field depends on the intent kind: `checkout` ("Sign in to continue to checkout. Your cart stays as it is."), `favorite` ("Sign in to save this to your favorites."), `review` ("Sign in to write a review."), `account` ("Sign in again to save your changes."); none when no intent. All strings are bilingual i18n keys; Persian is drafted and unapproved until the owner signs off.
 
 #### Scenario: Persian digits typed
 
@@ -518,7 +524,7 @@ The dialog MUST persist `{ phone, expiresAt, resendAt }` in per-tab `sessionStor
 
 ### Requirement: Sign-in intent executes once after sign-in
 
-A guest-gated action MUST be carried through sign-in as a **sign-in intent** `{ kind: 'favorite' | 'review' | 'checkout', payload, returnPath, createdAt }` passed to `open()`, held in a client Pinia store and mirrored in `sessionStorage` so it survives a `/sign-in` navigation or reload. After the session is established the intent is executed exactly once by a handler each feature registers per `kind`: `favorite` calls the favorite mutation and then shows a toast (if the perfume is no longer published, no favorite is created and a toast explains why); `review` navigates to the perfume and opens or focuses review composition but never submits; `checkout` navigates to `/checkout` with the browser-local cart untouched. The intent is cleared on execution, on dismissal without signing in, after 30 minutes, and on sign-out. The header Login and mobile Login tab carry no intent (the visitor stays on the page). After success the verify response seeds the session query cache so the header flips to signed-in without a reload, the dialog closes, and a short success toast shows.
+A guest-gated action MUST be carried through sign-in as a **sign-in intent** `{ kind: 'favorite' | 'review' | 'checkout' | 'account', payload, returnPath, createdAt }` passed to `open()`, held in a client Pinia store and mirrored in `sessionStorage` so it survives a `/sign-in` navigation or reload. After the session is established the intent is executed exactly once by a handler each feature registers per `kind`: `favorite` calls the favorite mutation and then shows a toast (if the perfume is no longer published, no favorite is created and a toast explains why); `review` navigates to the perfume and opens or focuses review composition but never submits; `checkout` navigates to `/checkout` with the browser-local cart untouched. `account` (a profile save that met a `401`) returns to the profile with the form as the person left it and refreshes the account; it never saves on their behalf, because the account that signs in again may not be the one the typed names belong to. The intent is cleared on execution, on dismissal without signing in, after 30 minutes, and on sign-out. The header Login and mobile Login tab carry no intent (the visitor stays on the page). After success the verify response seeds the session query cache so the header flips to signed-in without a reload, the dialog closes, and a short success toast shows.
 
 #### Scenario: Guest favorites a perfume
 
@@ -556,8 +562,8 @@ A guest-gated action MUST be carried through sign-in as a **sign-in intent** `{ 
 
 #### Scenario: Signed-in visitor opens the page
 
-- **WHEN** a signed-in visitor opens `/sign-in?redirect=/wallet`
-- **THEN** they are redirected to `/wallet`
+- **WHEN** a signed-in visitor opens `/sign-in?redirect=/profile/wallet`
+- **THEN** they are redirected to `/profile/wallet`
 
 #### Scenario: Admin route for a guest
 

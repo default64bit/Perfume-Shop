@@ -1,0 +1,1 @@
+ALTER TABLE "addresses" ADD CONSTRAINT "addresses_recipient_phone_format" CHECK ("addresses"."recipient_phone" ~ '^\+989[0-9]{9}$');

@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "occasions_name_en_unique" ON "occasions" USING btree (lower(btrim("name_en")));--> statement-breakpoint
+CREATE UNIQUE INDEX "scent_notes_name_en_unique" ON "scent_notes" USING btree (lower(btrim("name_en")));

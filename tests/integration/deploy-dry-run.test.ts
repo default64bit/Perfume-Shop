@@ -133,7 +133,7 @@ describe.skipIf(!available)("just deploy dry-run", () => {
     const { status, output } = deploy(GOOD_A);
     expect(output).toContain(`Deployed ${GOOD_A}`);
     expect(status).toBe(0);
-    expect(events()).toEqual([`db:migrate ${GOOD_A}`, `db:seed ${GOOD_A}`, `storage:ensure-buckets ${GOOD_A}`, `worker:start ${GOOD_A}`]);
+    expect(events()).toEqual([`db:migrate ${GOOD_A}`, `db:seed ${GOOD_A}`, `storage:init ${GOOD_A}`, `worker:start ${GOOD_A}`]);
     expect(compose("ps", "--status", "running", "--format", "{{.Service}}").stdout).toMatch(/app/);
     expect(state()).toBe(`CURRENT_SHA=${GOOD_A}\nPREVIOUS_SHA=\n`);
   }, 290_000);

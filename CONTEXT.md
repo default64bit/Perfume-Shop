@@ -13,14 +13,26 @@ A person with a session. An admin user is a logged-in user.
 _Avoid_: shopper, customer, normal user, buyer
 
 **Admin user**:
-A logged-in user who can open the admin panel.
+A logged-in user who can open the admin panel: an enabled account holding at least one role. In the admin Users list, an account holding no role is labelled "Shopper" (a UI label only, by owner decision for map #191; in prose keep "logged-in user").
 _Avoid_: staff
+
+**Super admin**:
+An admin user holding the super role, which always has every permission and can never be renamed, reduced or deleted. Only a super admin may grant or remove the super role or act on another super admin's account. The default admin is always a super admin.
+_Avoid_: owner, root
+
+**Permission prerequisite**:
+A permission another permission cannot be held without (for example "Edit products" needs "View products"). Distinct from a setup-checklist **Prerequisite**.
+_Avoid_: permission dependency, implied permission
 
 ## Catalog
 
 **Perfume**:
-A fragrance in the catalog. Its bottle size is not part of the perfume.
-_Avoid_: product
+A fragrance in the catalog. Its bottle size is not part of the perfume. The admin navigation item, route and labels say "Products" by explicit owner decision (map #71); everywhere else prefer "perfume".
+_Avoid_: product (except the admin "Products" label)
+
+**Setup checklist**:
+A non-blocking list shown in an admin list page's empty state of the records to create before the first record of another kind. Each item is a **Prerequisite**; the checklist guides the admin but never prevents creating the record, and servers validate independently.
+_Avoid_: onboarding, wizard
 
 **Bottle**:
 One perfume in one bottle size. A cart line represents one unique perfume-size combination and has an integer quantity from 1 through 5. Adding the same combination increments the existing line up to 5; a different size is a separate line. At quantity 1, the decrement control is a trash/remove action. The single cart is browser-local for seven days after its last save and independent of login state. It is not owned by an account, does not merge or synchronize, and is unchanged across sign-in/sign-out; the authenticated account completing checkout owns the resulting order. People sharing the same browser profile see the same cart.
@@ -43,7 +55,7 @@ A perfume's standing based on a rolling 30-day score: each unique perfume-detail
 _Avoid_: trending, favorite
 
 **Best seller**:
-A perfume's standing from the all-time number of bottle lines in orders with verified successful payment that have not been fully refunded. This is a bottle-quantity metric, not merely the number of orders containing the perfume. Ties use most recent qualifying paid order, publication timestamp descending, then slug ascending.
+A perfume's standing from the all-time number of bottle lines in orders with verified successful payment that have been neither cancelled nor fully refunded. This is a bottle-quantity metric, not merely the number of orders containing the perfume. Ties use most recent qualifying paid order, publication timestamp descending, then slug ascending.
 _Avoid_: most seller
 
 **Visitor ID**:
@@ -65,6 +77,10 @@ _Avoid_: out of stock
 **Review**:
 A logged-in user's ranking and text about one perfume. It stays hidden until an admin user verifies it.
 _Avoid_: rating, comment, testimonial
+
+**Moderation queue**:
+The pending reviews waiting for an admin to verify or reject them, oldest first. Verifying, rejecting and hiding are the only moderation decisions; rejected and hidden reviews are final.
+_Avoid_: inbox, review backlog
 
 **Ranking**:
 A whole number from 1 to 5 on a review.
@@ -88,6 +104,10 @@ _Avoid_: credit, account balance
 A recorded increase or decrease of a wallet, with a direction and a reason.
 _Avoid_: split payment, partial payment
 
+**Wallet adjustment**:
+A wallet transaction an authorized admin posts by hand to add to or deduct from a wallet, always with a reason the shopper can read. It never changes an earlier transaction, never sets a balance directly, and never spends held funds.
+_Avoid_: balance edit, manual top-up, correction
+
 **Payment**:
 The settlement of an order's full payable amount in one moment. It may use the wallet, the active provider adapter (Zarinpal in v1), or both together. Provider outcomes are normalized by the internal payment-provider contract; only verified, matched success settles an order.
 _Avoid_: split payment, partial payment
@@ -101,8 +121,16 @@ An admin-defined percentage reduction from 1% to 99%, applied only to merchandis
 _Avoid_: coupon, voucher
 
 **Refund**:
-A full-order repayment managed by an admin in v1. It is sent either as one wallet credit or as a manual bank-card/IBAN transfer outside the app. The user provides the destination after the refund has been approved; full destination values are encrypted at rest, retained with the refund record for future operational reference, and accessible only to refund-authorized admins. Access is audited, the value is never logged, and CVV/PIN/authentication data is never collected. Gateway authentication data such as CVV is never collected. Once completed and recorded, the order enters `refunded`; partial refunds and provider refund APIs are out of scope.
+A full-order repayment managed by an admin in v1. It is sent either as one wallet credit or as a manual bank-card/IBAN transfer outside the app. The admin chooses the destination; for a bank transfer the user then provides **refund details**, and full destination values are encrypted at rest, retained with the refund record for future operational reference, and accessible only to refund-authorized admins. Access is audited, the value is never logged, and CVV/PIN/authentication data is never collected. Gateway authentication data such as CVV is never collected. Once completed and recorded, the order enters `refunded`; partial refunds and provider refund APIs are out of scope.
 _Avoid_: partial refund
+
+**Refund details**:
+A card number or IBAN (Sheba) and the account holder's name that a user gives so the shop can send money back by bank transfer, for a refund or a manual return. Stored only encrypted; admins reveal it one audited read at a time.
+_Avoid_: bank info, payout account
+
+**Manual return**:
+Money the gateway kept for an order that had already ended, or a duplicate charge, sent back by the shop through a reconciliation case. It never changes the order's state and is not a refund.
+_Avoid_: refund (for this case), chargeback
 
 **Delivery charge**:
 The amount charged for delivery and stored on an order. An authorized admin configures both a delivery fee and a free-delivery threshold. Both must be set before order creation is enabled; the application must not invent defaults. Delivery is free when merchandise subtotal after discounts meets or exceeds the threshold. Gift wrapping and delivery itself are excluded from this qualifying subtotal. The amounts are runtime admin configuration, not hardcoded product rules.
@@ -134,13 +162,29 @@ _Avoid_: estimate, cart total
 An Iranian delivery place saved on a logged-in user. It includes province, city, a 10-digit postal code, full address text, an optional user-facing label, and a required valid recipient phone. At most one of a user's addresses may be the default, but a user may have no default address. An order stores a snapshot of its selected address and recipient phone; checkout may override the recipient phone for that order without changing the saved address. The logged-in user's order-contact phone is a separate field.
 _Avoid_: shipping address
 
+**Purchaser**:
+The logged-in user who places an order. The order keeps their names and their verified phone as they were at checkout; every order SMS goes to that phone.
+_Avoid_: customer, buyer
+
 **Recipient**:
-The person an order is sent to. The recipient may be someone other than the logged-in user.
+The person an order is sent to: given name, family name and mobile. The recipient may be someone other than the purchaser; order SMS never goes to the recipient.
 _Avoid_: buyer, customer
 
 **Order**:
 A logged-in user's purchase of bottles for one recipient and one address.
 _Avoid_: purchase, checkout
+
+**Active destination**:
+Where an order is actually sent: the latest correction an admin made before shipment, otherwise the address and recipient captured at checkout. The checkout values always stay readable.
+_Avoid_: current address, shipping address
+
+**Payment label**:
+The shopper-facing one-line summary of an order's money (Awaiting payment, Under review, Paid, Not paid, Refund pending, Refund details needed, Refunded). It is not the order state.
+_Avoid_: payment status (for the label), order status
+
+**Needs action**:
+The admin queue of orders the shop must act on now: paid orders waiting to be processed and cancelled orders whose refund is not finished. Orders with a pending cancellation request are flagged there but decided on the Cancellation requests page.
+_Avoid_: to-do, backlog
 
 ## UI and design system
 
@@ -176,8 +220,11 @@ _Avoid_: scattered style literal
 **Shop content**: The small, constrained set of editable bilingual About content, FAQ entries/order, policy-page copy, contact fields, and social links. Page layouts and the homepage's section order are fixed in code; there is no general page builder.
 _Avoid_: page builder, arbitrary CMS widgets
 
-**Admin notification**: A persisted in-system notification pointing to an actionable order, cancellation request, payment reconciliation item, pending refund, or review moderation task. Telegram is an additional delivery channel for subscribed active admins; it is not an authorization mechanism.
+**Admin notification**: A persisted in-system notification pointing to an actionable order, cancellation request, payment reconciliation item, pending refund, or review moderation task. It always appears in the inbox of every admin allowed to act on it; external channels such as Telegram are additional and are not an authorization mechanism.
 _Avoid_: admin SMS, admin email
+
+**Admin notification channel**: A way besides the inbox that admin notifications reach an admin. Telegram is the only one in v1. Each admin turns each channel on or off for themselves; a channel the shop has not set up, has switched off, or that keeps failing receives nothing until it works again.
+_Avoid_: notification provider (for the admin's choice), subscription (for the on/off choice)
 
 **Telegram admin subscription**: A link between an active admin account and a Telegram sender/chat established only after ownership of the phone is verified and matches that admin's canonical phone. A raw typed phone number alone is not proof of ownership.
 _Avoid_: Telegram login
@@ -268,3 +315,21 @@ _Avoid_: dev OTP, OTP autofill in production
 
 **Shared-cached page**: A public SEO page served from Nitro's `swr` cache whose HTML is identical for every visitor and never contains session data (contrast with **Private page**: uncached SSR, `private, no-store`, noindex).
 _Avoid_: static page, prerendered page
+
+## Audit log
+
+**Audit event**:
+One append-only record of an administrative change or a sensitive read: who did it, what it was, what it touched, when, and the outcome. Shoppers' own actions are not audit events; they live in the order's own history.
+_Avoid_: log line, activity entry
+
+**Action key**:
+The stable `entity.verb` name an audit event carries (for example `product.publish`). It is not a permission key, and stored keys are never renamed.
+_Avoid_: event type, permission
+
+**Action group**:
+The admin-panel menu group (Catalog, Sales, Merchandising, People, System) an action key is filed under on the Audit log page. An action key the page does not know is shown raw under "Other".
+_Avoid_: category
+
+**Event sentence**:
+The one-line reading of an audit event on the Audit log page ("Sara Ahmadi changed the delivery fee from 50,000 to 60,000 Toman"). Only some actions have one; the rest show their label and a change count.
+_Avoid_: description, message

@@ -25,7 +25,7 @@ The first region is a hero card containing a fixed badge, headline, subline and 
 
 **Source.** The carousel lists up to 10 perfumes: `PopularRanking.top(10)` in rank order, then, when fewer than 10 perfumes are eligible, filled with the newest published perfumes (publication timestamp descending, then slug ascending) not already listed. This fill is a **hero-only exception** to the no-padding rule of `PopularRanking`; Popular sections, the mega-menu Popular panel and the Popular sort never use it. Drafts and archived perfumes MUST NOT appear. There is no admin interface to choose or reorder hero perfumes. This replaces the earlier "slider shows the newest published perfumes" rule.
 
-**Slides.** Each slide is an arch-shaped image link to the perfume page showing the primary image, the localized name and an always-visible localized "From [lowest enabled-size price] Toman/تومان" pill using the catalog price rule. A published unavailable perfume stays in the carousel, is visibly dimmed, shows an "Unavailable" label in place of the price, and offers no purchase action.
+**Slides.** Each slide is an arch-shaped image link to the perfume page showing the primary image, the localized name and an always-visible localized "From [lowest enabled-size price] Toman/تومان" pill using the catalog price rule. A published unavailable perfume stays in the carousel, its picture is visibly dimmed (the text keeps full contrast), shows an "Unavailable" label in place of the price, and offers no purchase action.
 
 **Layout.** A multi-up row that advances one slide at a time and loops: 5 slides visible at desktop, 3 at tablet, about 1.5 on mobile (the next slide peeks). Direction follows RTL/LTR.
 
@@ -64,7 +64,7 @@ The Popular section has a fixed localized eyebrow and heading and four single-se
 
 **View all.** A centered "View all popular" button under the grid links to `/shop?sort=popular` plus the active tab's filter (`gender=women`, `gender=men`, `temperature=cold` or `temperature=warm`) through the shared route helper.
 
-**States.** The Women tab is server-rendered. Other tabs load on selection and are cached; loading shows same-height placeholder cards; an empty tab shows a concise localized message and stays selectable; if every tab is empty the section keeps its heading and position; an error shows a message with Retry. Tabs follow the tablist/tab/tabpanel pattern with arrow-key navigation mirrored in RTL.
+**States.** The Women tab is server-rendered. Other tabs load on selection and are cached; loading shows same-height placeholder cards; an empty tab shows a concise localized message and stays selectable; if every tab is empty the section keeps its heading and position; an error shows a message with Retry. Tabs follow the tablist/tab/tabpanel pattern with a roving tabindex, arrow keys mirrored in RTL, and Home/End. They are implemented with the design-system `ShopTabs` (fixed, caller-supplied ids). It was introduced when Reka's generated ids differed between server and client and left `aria-labelledby`/`aria-controls` pointing at nothing (found with axe in a real browser); that root cause is fixed in the shell (see the decision log), so `ShopTabs` may be replaced by Reka Tabs later without changing behavior.
 
 #### Scenario: Switching to an empty tab
 
@@ -100,7 +100,7 @@ The landing MUST display all saved bilingual FAQ entries in saved order; every s
 
 **Look.** Figma's stacked rounded rows with a +/− indicator on storefront tokens, in a 960 px column under a fixed localized "Questions" heading, following the same eyebrow/heading/spacing rhythm as the Why us section without the arch shape.
 
-**Content.** Questions and answers render as plain text with line breaks preserved (`white-space: pre-line`); markup is shown as text and never executed. The viewer's locale version is displayed. All entries show in admin order with no "show more".
+**Content.** Questions and answers render as plain text with line breaks preserved (`white-space: pre-line`); markup is shown as text and never executed. Every answer is present in the server-rendered HTML (crawlable); closed answers are not displayed. The viewer's locale version is displayed. All entries show in admin order with no "show more".
 
 **Empty and failure.** If no FAQ entries exist or the FAQ data failed to load, the entire section is omitted, including its heading and reserved vertical spacing, and the shell hides its FAQ links.
 
@@ -129,7 +129,7 @@ The landing gets its first-screen data from one aggregated public read, `GET /ap
 
 **Viewer data.** After hydration a signed-in visitor makes one private, `no-store` call returning which of the visible perfume ids are favorited (see catalog-browsing); guests make none.
 
-**Performance.** Only the hero is above the fold. Popular, Why us, Notes and FAQ are server-rendered but hydrate lazily when scrolled into view; the search combobox hydrates on first interaction or visibility. Layout shift on the page stays within the CLS budget of ADR-0023.
+**Performance.** Only the hero is above the fold. Why us, Notes, FAQ and the search combobox are server-rendered but hydrate lazily when scrolled into view (Nuxt cannot combine on-visible with on-interaction, so the combobox hydrates on visibility; it is a real GET form, and text typed before hydration is kept). Popular hydrates with the page: lazily hydrating components that carry generated ids breaks server/client id agreement. Layout shift on the page stays within the CLS budget of ADR-0023.
 
 #### Scenario: One section fails
 

@@ -1,0 +1,107 @@
+import { and, asc, eq, gt, lt, sql, type SQL } from "drizzle-orm";
+import type { Executor } from "../database/types";
+import { brands, mediaObjects, orderItems, perfumeImages, scentNotes } from "../database/schema";
+
+export type MediaPurpose = "brand" | "scent-note" | "product";
+
+export interface MediaRecord {
+  id: string;
+  bucket: "private" | "public";
+  objectKey: string;
+  mimeType: string;
+  byteSize: number;
+  width: number;
+  height: number;
+  purpose: MediaPurpose | null;
+  uploadedByUserId: string | null;
+}
+
+const columns = {
+  id: mediaObjects.id,
+  bucket: mediaObjects.bucket,
+  objectKey: mediaObjects.objectKey,
+  mimeType: mediaObjects.mimeType,
+  byteSize: mediaObjects.byteSize,
+  width: mediaObjects.width,
+  height: mediaObjects.height,
+  purpose: mediaObjects.purpose,
+  uploadedByUserId: mediaObjects.uploadedByUserId,
+};
+
+export async function findMedia(db: Executor, id: string): Promise<MediaRecord | undefined> {
+  const [row] = await db.select(columns).from(mediaObjects).where(eq(mediaObjects.id, id));
+  return row as MediaRecord | undefined;
+}
+
+export async function insertMedia(db: Executor, values: Omit<MediaRecord, "id">): Promise<MediaRecord> {
+  const [row] = await db.insert(mediaObjects).values(values).returning(columns);
+  return row as MediaRecord;
+}
+
+/** How many uploads the admin registered in the last minute (the rate-limit input). */
+export async function countRecentUploads(db: Executor, userId: string, now: Date): Promise<number> {
+  const since = new Date(now.getTime() - 60_000);
+  const [row] = await db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(mediaObjects)
+    .where(and(eq(mediaObjects.uploadedByUserId, userId), gt(mediaObjects.createdAt, since)));
+  return row?.total ?? 0;
+}
+
+/** Who may keep an object that is already attached: the brand or scent note itself, or the perfume whose image it is. */
+export type MediaOwner = { kind: "brand" | "scent-note" | "perfume"; id: string };
+
+/** The records that reference the object: `owners` lists which of brand, scent note or perfume image holds it. */
+export async function findMediaOwners(db: Executor, mediaId: string): Promise<{ kind: "brand" | "scent-note" | "perfume-image"; id: string; perfumeId?: string }[]> {
+  const [brandRows, noteRows, imageRows] = await Promise.all([
+    db.select({ id: brands.id }).from(brands).where(eq(brands.imageMediaObjectId, mediaId)),
+    db.select({ id: scentNotes.id }).from(scentNotes).where(eq(scentNotes.imageMediaObjectId, mediaId)),
+    db.select({ id: perfumeImages.id, perfumeId: perfumeImages.perfumeId }).from(perfumeImages).where(eq(perfumeImages.mediaObjectId, mediaId)),
+  ]);
+  return [
+    ...brandRows.map((row) => ({ kind: "brand" as const, id: row.id })),
+    ...noteRows.map((row) => ({ kind: "scent-note" as const, id: row.id })),
+    ...imageRows.map((row) => ({ kind: "perfume-image" as const, id: row.id, perfumeId: row.perfumeId })),
+  ];
+}
+
+export async function setMediaPublic(db: Executor, id: string, objectKey: string): Promise<void> {
+  await db.update(mediaObjects).set({ bucket: "public", objectKey }).where(eq(mediaObjects.id, id));
+}
+
+/** True when no brand, scent note, perfume image or order line references the media object (checked in SQL, so a delete can re-check it atomically). */
+const unreferenced = (): SQL => sql`NOT EXISTS (SELECT 1 FROM ${brands} WHERE ${brands.imageMediaObjectId} = ${mediaObjects.id})
+  AND NOT EXISTS (SELECT 1 FROM ${scentNotes} WHERE ${scentNotes.imageMediaObjectId} = ${mediaObjects.id})
+  AND NOT EXISTS (SELECT 1 FROM ${perfumeImages} WHERE ${perfumeImages.mediaObjectId} = ${mediaObjects.id})
+  AND NOT EXISTS (SELECT 1 FROM ${orderItems} WHERE ${orderItems.imageMediaObjectId} = ${mediaObjects.id})`;
+
+/** Objects nothing references that were registered before `olderThan` (oldest first): abandoned uploads and detached images. */
+export async function findUnreferencedMedia(db: Executor, query: { olderThan: Date; limit: number }): Promise<MediaRecord[]> {
+  const rows = await db
+    .select(columns)
+    .from(mediaObjects)
+    .where(and(lt(mediaObjects.createdAt, query.olderThan), unreferenced()))
+    .orderBy(asc(mediaObjects.createdAt), asc(mediaObjects.id))
+    .limit(query.limit);
+  return rows as MediaRecord[];
+}
+
+/**
+ * Deletes a registry row only if nothing references it at this moment (the check and the delete are
+ * one statement, and the foreign keys still stand behind it). Returns where the object lives so the
+ * caller can delete it from storage afterwards, or null when it was kept.
+ */
+export async function deleteMediaIfUnreferenced(db: Executor, id: string): Promise<{ bucket: "private" | "public"; objectKey: string } | null> {
+  try {
+    const rows = await db
+      .delete(mediaObjects)
+      .where(and(eq(mediaObjects.id, id), unreferenced()))
+      .returning({ bucket: mediaObjects.bucket, objectKey: mediaObjects.objectKey });
+    return rows[0] ?? null;
+  } catch (error) {
+    // A reference appeared between the check and the delete: the foreign key refused it, so it stays.
+    const code = (error as { code?: string; cause?: { code?: string } }).code ?? (error as { cause?: { code?: string } }).cause?.code;
+    if (code === "23503" || code === "23001") return null;
+    throw error;
+  }
+}

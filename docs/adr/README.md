@@ -40,8 +40,9 @@ An ADR captures one architecturally significant decision: the context, the choic
 | 0024 | Surface and theme scoping (supplements 0012)               | Accepted               |
 | 0025 | CSP for shared-cached pages (supplements 0016)             | Accepted               |
 | 0026 | CSRF protection by request-origin checks (amends 0016)     | Accepted               |
+| 0027 | Payment-intent expiry: lazy and on a worker tick           | Accepted               |
 
-All ADRs 0001–0026 are Accepted except ADR-0013, which ADR-0023 supersedes. ADR-0010 carries a dated amendment section (session read, lifecycle, cookie `Secure`). ADR-0003 is reconciled with ADR-0012: feature-oriented organization coexists with the dedicated `components/ui/`, `components/design-system/`, `components/shop/`, and `components/admin/` folders. ADR-0015 records GlitchTip as the selected self-hosted monitoring stack; ADR-0020 records Caddy/Let’s Encrypt and explicitly non-blocking optional external backups. Future changes to accepted decisions must be made by a new superseding ADR.
+All ADRs 0001–0027 are Accepted except ADR-0013, which ADR-0023 supersedes. ADR-0010 carries a dated amendment section (session read, lifecycle, cookie `Secure`). ADR-0003 is reconciled with ADR-0012: feature-oriented organization coexists with the dedicated `components/ui/`, `components/design-system/`, `components/shop/`, and `components/admin/` folders. ADR-0015 records GlitchTip as the selected self-hosted monitoring stack; ADR-0020 records Caddy/Let’s Encrypt and explicitly non-blocking optional external backups. Future changes to accepted decisions must be made by a new superseding ADR.
 
 ## Implementation references
 

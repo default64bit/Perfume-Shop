@@ -14,6 +14,8 @@ const forwarded = useForwardPropsEmits(props, emits)
     data-slot="popover"
     v-bind="forwarded"
   >
+    <!-- Popovers are non-modal in Reka, so the page behind would still scroll. -->
+    <ScrollLock :locked="slotProps.open" />
     <slot v-bind="slotProps" />
   </PopoverRoot>
 </template>

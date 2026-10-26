@@ -145,6 +145,9 @@
   --color-shop-inverse: var(--shop-inverse);
   --color-shop-inverse-ink: var(--shop-inverse-ink);
   --color-shop-soft: var(--shop-soft);
+  --color-shop-tint-rose: var(--shop-tint-rose);
+  --color-shop-tint-sage: var(--shop-tint-sage);
+  --color-shop-tint-lavender: var(--shop-tint-lavender);
   --color-shop-popover: var(--shop-popover);
   --color-shop-popover-foreground: var(--shop-popover-foreground);
   --color-shop-card-foreground: var(--shop-card-foreground);
@@ -165,6 +168,24 @@
   --shadow-shop-lg: var(--shop-shadow-lg);
   --shadow-shop-xl: var(--shop-shadow-xl);
   --font-shop-sans: var(--shop-font-sans);
+
+  /* Admin status tokens (Orders effort): the order and payment badges. Values below in :root and .dark. */
+  --color-status-pending: var(--status-pending);
+  --color-status-pending-foreground: var(--status-pending-foreground);
+  --color-status-paid: var(--status-paid);
+  --color-status-paid-foreground: var(--status-paid-foreground);
+  --color-status-processing: var(--status-processing);
+  --color-status-processing-foreground: var(--status-processing-foreground);
+  --color-status-shipped: var(--status-shipped);
+  --color-status-shipped-foreground: var(--status-shipped-foreground);
+  --color-status-delivered: var(--status-delivered);
+  --color-status-delivered-foreground: var(--status-delivered-foreground);
+  --color-status-cancelled: var(--status-cancelled);
+  --color-status-cancelled-foreground: var(--status-cancelled-foreground);
+  --color-status-expired: var(--status-expired);
+  --color-status-expired-foreground: var(--status-expired-foreground);
+  --color-status-refunded: var(--status-refunded);
+  --color-status-refunded-foreground: var(--status-refunded-foreground);
 }
 
 :root {
@@ -200,6 +221,24 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  /* Admin status tokens: tinted background + text pairs, AA (>= 4.5:1) in both modes. */
+  --status-pending: oklch(0.95 0.04 80);
+  --status-pending-foreground: oklch(0.4 0.13 80);
+  --status-paid: oklch(0.95 0.04 255);
+  --status-paid-foreground: oklch(0.4 0.13 255);
+  --status-processing: oklch(0.95 0.04 300);
+  --status-processing-foreground: oklch(0.4 0.13 300);
+  --status-shipped: oklch(0.95 0.04 225);
+  --status-shipped-foreground: oklch(0.4 0.13 225);
+  --status-delivered: oklch(0.95 0.04 150);
+  --status-delivered-foreground: oklch(0.4 0.13 150);
+  --status-cancelled: oklch(0.95 0.04 25);
+  --status-cancelled-foreground: oklch(0.4 0.13 25);
+  --status-expired: oklch(0.95 0 0);
+  --status-expired-foreground: oklch(0.4 0 0);
+  --status-refunded: oklch(0.95 0.04 190);
+  --status-refunded-foreground: oklch(0.4 0.13 190);
 }
 
 .dark {
@@ -234,6 +273,24 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+
+  /* Admin status tokens: tinted background + text pairs, AA (>= 4.5:1) in both modes. */
+  --status-pending: oklch(0.3 0.06 80);
+  --status-pending-foreground: oklch(0.88 0.09 80);
+  --status-paid: oklch(0.3 0.06 255);
+  --status-paid-foreground: oklch(0.88 0.09 255);
+  --status-processing: oklch(0.3 0.06 300);
+  --status-processing-foreground: oklch(0.88 0.09 300);
+  --status-shipped: oklch(0.3 0.06 225);
+  --status-shipped-foreground: oklch(0.88 0.09 225);
+  --status-delivered: oklch(0.3 0.06 150);
+  --status-delivered-foreground: oklch(0.88 0.09 150);
+  --status-cancelled: oklch(0.3 0.06 25);
+  --status-cancelled-foreground: oklch(0.88 0.09 25);
+  --status-expired: oklch(0.3 0 0);
+  --status-expired-foreground: oklch(0.88 0 0);
+  --status-refunded: oklch(0.3 0.06 190);
+  --status-refunded-foreground: oklch(0.88 0.09 190);
 }
 
 /*
@@ -259,6 +316,10 @@ html[data-surface="storefront"] {
   --shop-inverse: #161616;
   --shop-inverse-ink: #ffffff;
   --shop-soft: #f7f5f2;
+  /* Inferred (not in Figma): pastel accent fills; `ink` text stays AA on all three in both modes. */
+  --shop-tint-rose: #f5d9d6;
+  --shop-tint-sage: #d9e8d8;
+  --shop-tint-lavender: #e3dff3;
   --shop-popover: var(--shop-surface);
   --shop-popover-foreground: var(--shop-ink);
   --shop-card-foreground: var(--shop-ink);
@@ -321,6 +382,9 @@ html[data-surface="storefront"].dark {
   --shop-inverse: #f6f3ee;
   --shop-inverse-ink: #161616;
   --shop-soft: #22201e;
+  --shop-tint-rose: #3d2826;
+  --shop-tint-sage: #24332a;
+  --shop-tint-lavender: #2c2940;
   --shop-secondary: #2a2a2a;
   --shop-destructive: #f0b4ae;
 }
@@ -371,7 +435,63 @@ html[data-surface="storefront"] [data-sonner-toast][data-type="error"] {
   * {
     @apply border-border outline-ring/50;
   }
+  /*
+   * Reserve the scrollbar's space whether or not the page currently scrolls. Without it, content
+   * that grows past the viewport (switching to a longer tab, loading rows) makes a classic scrollbar
+   * appear, which narrows the layout and shifts everything sideways by the scrollbar's width.
+   */
+  html {
+    scrollbar-gutter: stable;
+  }
+  /* Set by `ScrollLock` for non-modal overlays; the gutter above keeps the layout from shifting. */
+  html.scroll-locked {
+    overflow: hidden;
+  }
   body {
     @apply bg-background text-foreground;
+  }
+
+  /*
+   * Thin, subtle scrollbars on both surfaces and in both color modes. The thumb is the current
+   * `--foreground` at low strength on a transparent track, so it follows the admin shadcn tokens, the
+   * storefront Figma tokens (which remap `--foreground`) and light/dark without a second set of
+   * colors. `scrollbar-width`/`scrollbar-color` are the standard properties; the `::-webkit-`
+   * rules only serve older Safari (browsers that support the standard ones ignore them).
+   */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 24%, transparent) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--foreground) 24%, transparent);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--foreground) 42%, transparent);
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+/* Closed accordion answers stay in the DOM (server-rendered, crawlable) but are not displayed. */
+html[data-surface="storefront"] [data-slot="accordion-content"][data-state="closed"] {
+  display: none;
+}
+
+/* The shared accordion primitive animates height unconditionally; the storefront honors reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-surface="storefront"] [data-slot="accordion-content"] {
+    animation: none;
   }
 }

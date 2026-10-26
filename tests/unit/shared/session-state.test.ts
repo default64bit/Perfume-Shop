@@ -31,11 +31,11 @@ describe("deriveSessionState", () => {
 });
 
 describe("isPrivatePagePath", () => {
-  it.each(["/cart", "/en/cart", "/profile/orders", "/en/checkout", "/sign-in", "/admin", "/en/admin/x", "/wallet?x=1"])(
+  it.each(["/cart", "/en/cart", "/profile/orders", "/profile/wallet?topup=7", "/en/profile/addresses", "/en/checkout", "/sign-in", "/admin", "/en/admin/x"])(
     "%s is private",
     (path) => expect(isPrivatePagePath(path)).toBe(true),
   );
-  it.each(["/", "/en", "/shop", "/en/perfume/x", "/about", "/cartoon", "/profiles"])("%s is not", (path) =>
+  it.each(["/", "/en", "/shop", "/en/perfume/x", "/about", "/cartoon", "/profiles", "/wallet", "/en/orders/5"])("%s is not", (path) =>
     expect(isPrivatePagePath(path)).toBe(false),
   );
 });

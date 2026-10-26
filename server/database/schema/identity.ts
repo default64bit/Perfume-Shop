@@ -30,6 +30,8 @@ export const users = pgTable(
   },
   (t) => [
     uniqueIndex("users_phone_e164_unique").on(t.phoneE164),
+    // The admin Users list: newest accounts first, then id.
+    index("users_created_idx").on(t.createdAt.desc(), t.id.desc()),
     uniqueIndex("users_single_default_admin_unique")
       .on(t.isDefaultAdmin)
       .where(sql`${t.isDefaultAdmin}`),
@@ -98,18 +100,21 @@ export const otpChallenges = pgTable(
 );
 
 // One row per actual SMS send, used for the rolling per-phone / per-IP limits. Only an HMAC of the
-// IP is stored. Rows older than 24 hours are purged by a cleanup job.
+// IP is stored. `userId` is set only for authenticated sends (a phone change) so the per-user hourly
+// cap can be counted; sign-in sends leave it NULL. Rows older than 24 hours are purged by a cleanup job.
 export const otpSendEvents = pgTable(
   "otp_send_events",
   {
     id: uuidPk(),
     phoneE164: text("phone_e164").notNull(),
     ipHash: text().notNull(),
+    userId: uuid().references(() => users.id, { onDelete: "restrict" }),
     sentAt: timestamptz().notNull().defaultNow(),
   },
   (t) => [
     index("otp_send_events_phone_sent_idx").on(t.phoneE164, t.sentAt),
     index("otp_send_events_ip_sent_idx").on(t.ipHash, t.sentAt),
+    index("otp_send_events_user_sent_idx").on(t.userId, t.sentAt),
   ],
 );
 
@@ -124,6 +129,8 @@ export const roles = pgTable(
   },
   (t) => [
     uniqueIndex("roles_name_unique").on(t.name),
+    // Role names are unique ignoring case and surrounding spaces (admin-roles spec "Role names").
+    uniqueIndex("roles_name_normalized_unique").on(sql`lower(btrim(${t.name}))`),
     uniqueIndex("roles_single_super_unique")
       .on(t.isSuper)
       .where(sql`${t.isSuper}`),

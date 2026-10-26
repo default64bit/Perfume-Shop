@@ -26,6 +26,14 @@ defineProps<{ label: string; active: boolean }>();
 // Reka wraps the list in a `position: relative` div; make it static so the panel anchors to the header.
 const WRAPPER_CLASS = "static max-w-none flex-none [&>div]:static!";
 
+// The shadcn trigger style paints `bg-muted` on focus, hover and while open (`data-open:` and
+// `data-popup-open:`); each state is overridden here so the pill's own background and text color stay a
+// matching pair (the inverse ink on the muted background was unreadable).
+const TRIGGER_ACTIVE =
+  "bg-shop-inverse text-shop-inverse-ink hover:bg-shop-inverse focus:bg-shop-inverse data-open:bg-shop-inverse data-open:hover:bg-shop-inverse data-open:focus:bg-shop-inverse data-popup-open:bg-shop-inverse data-popup-open:hover:bg-shop-inverse";
+const TRIGGER_IDLE =
+  "text-shop-muted hover:bg-shop-soft hover:text-shop-ink focus:bg-shop-soft data-open:text-shop-ink data-open:bg-shop-soft data-open:hover:bg-shop-soft data-open:focus:bg-shop-soft data-popup-open:bg-shop-soft data-popup-open:hover:bg-shop-soft bg-transparent";
+
 const { t, locale } = useI18n();
 const route = useRoute();
 const routes = useShopRoutes();
@@ -58,8 +66,19 @@ const railIndex = computed(() => MEGA_PANELS.indexOf(activePanel.value));
 
 function onRailKey(event: KeyboardEvent) {
   const action = railKeyAction(event.key, dir.value, railIndex.value);
-  if (!action) return;
+  if (!action) {
+    // The inline-start arrow does nothing in the rail; swallow it so the navigation menu's own handling
+    // (which ignores direction) cannot move focus out of the rail.
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    return;
+  }
   event.preventDefault();
+  // The rail owns these keys: letting them bubble to the navigation menu's content would let its own
+  // arrow-key focus handling move focus as well (it landed on the "View the shop" link).
+  event.stopPropagation();
   if (action.type === "move") {
     activePanel.value = MEGA_PANELS[action.index]!;
     nextTick(() => railEl.value?.querySelectorAll<HTMLElement>("button").item(action.index)?.focus());
@@ -90,15 +109,12 @@ const panelState = computed(() => {
     :class="WRAPPER_CLASS"
     data-slot="mega-menu"
   >
+    <ScrollLock :locked="isOpen" />
     <NavigationMenuList>
       <NavigationMenuItem value="shop" class="static">
         <NavigationMenuTrigger
           class="rounded-shop-pill h-9.25 px-4 text-sm font-medium"
-          :class="
-            active
-              ? 'bg-shop-inverse text-shop-inverse-ink hover:bg-shop-inverse'
-              : 'text-shop-muted hover:bg-shop-soft hover:text-shop-ink bg-transparent'
-          "
+          :class="active ? TRIGGER_ACTIVE : TRIGGER_IDLE"
           @pointerenter="menuData.request()"
           @focus="menuData.request()"
         >

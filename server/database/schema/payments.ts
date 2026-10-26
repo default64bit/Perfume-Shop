@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { createdAt, timestamptz, toman, updatedAt, uuidPk } from "./_helpers";
 import {
+  localeEnum,
   paymentAttemptStatusEnum,
   paymentIntentKindEnum,
   paymentIntentStatusEnum,
@@ -32,6 +33,9 @@ export const paymentIntents = pgTable(
       .references(() => users.id, { onDelete: "restrict" }),
     orderId: uuid().references(() => orders.id, { onDelete: "restrict" }),
     amountToman: toman().notNull(),
+    // The shopper's locale when the payment was started, so the gateway callback can send them back
+    // to the right language (`/en/...` or unprefixed Persian).
+    locale: localeEnum().notNull(),
     status: paymentIntentStatusEnum().notNull().default("open"),
     deadlineAt: timestamptz().notNull(),
     redirectCount: smallint().notNull().default(0),

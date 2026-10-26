@@ -7,8 +7,7 @@ import { useAdminNav } from "~/composables/admin/useAdminNav";
 import { resolveCrumbs } from "~~/shared/utils/admin-breadcrumbs";
 import { navCrumbKeys } from "~~/shared/utils/admin-nav";
 
-// Sidebar trigger, breadcrumb, the admin-variant switches and the user menu. No bell, search or
-// notification surface in the shell.
+// Sidebar trigger, breadcrumb, the notifications bell and the user menu (which holds the language and theme switches). No search.
 const { t } = useI18n();
 const { override } = useAdminBreadcrumbs();
 const { current } = useAdminNav();
@@ -20,9 +19,9 @@ const crumbs = computed(() =>
 </script>
 
 <template>
-  <header data-slot="admin-top-bar" class="bg-background flex h-14 shrink-0 items-center gap-2 border-b px-4">
+  <header data-slot="admin-top-bar" class="bg-background sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b px-4">
     <SidebarTrigger :aria-label="t('admin.shell.toggleSidebar')" />
-    <Separator orientation="vertical" class="mx-1 h-5" />
+    <Separator orientation="vertical" class="mx-1 my-auto h-5" />
     <Breadcrumb class="min-w-0 flex-1">
       <BreadcrumbList>
         <template v-for="(crumb, index) in crumbs" :key="`${crumb.label}-${index}`">
@@ -35,8 +34,7 @@ const crumbs = computed(() =>
         </template>
       </BreadcrumbList>
     </Breadcrumb>
-    <LanguageSwitch variant="admin" />
-    <AppearanceSwitch variant="admin" />
+    <AdminInboxBell />
     <AdminUserMenu />
   </header>
 </template>

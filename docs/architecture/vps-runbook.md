@@ -15,7 +15,7 @@ Audience: the operator of the single production VPS. Design background: ADR-0020
 - Linux VPS with a public IPv4 address.
 - Docker Engine with the Compose plugin (`docker compose version` works).
 - `just` 1.43 or newer, `flock` (util-linux), `git`.
-- Node.js 24 with Corepack (the pinned pnpm 12 is activated by `corepack enable`). The deploy recipes run the smoke check and `backup-status` with host Node; they do not install dependencies.
+- Node.js 24.5 or newer (24.x) with Corepack (the pinned pnpm 12 is activated by `corepack enable`). The deploy recipes run the smoke check and `backup-status` with host Node; they do not install dependencies.
 - Firewall: allow SSH, TCP 80, TCP 443 and UDP 443 only. PostgreSQL, the RustFS S3 API/console and the GlitchTip port are bound to loopback and must never be opened.
 
 ## 2. DNS
@@ -25,7 +25,7 @@ Point `SITE_DOMAIN`, `MEDIA_DOMAIN` and `ERRORS_DOMAIN` (three A records) at the
 ## 3. Checkout and configuration
 
 1. Clone the repository on the server and check out the commit/tag you will deploy (the checkout supplies the justfile, Compose files, Caddyfile and scripts; the application itself comes from the registry image).
-2. Create `.env` from `.env.example` with **production values**. Never commit it. Required at minimum: `APP_ENV=production`, database passwords and URLs (`POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `DATABASE_URL_DOCKER`, `DATABASE_ADMIN_URL_DOCKER`), `NUXT_SESSION_PASSWORD`, `NUXT_IP_HASH_SECRET`, `NUXT_REFUND_DESTINATION_ENCRYPTION_KEY` (base64 32 bytes), RustFS root keys (`RUSTFS_ACCESS_KEY`/`RUSTFS_SECRET_KEY`), the separate least-privilege app S3 identity (`NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY`), the three domains, `ACME_EMAIL`, `NUXT_PUBLIC_SITE_URL=https://<SITE_DOMAIN>`, `NUXT_PUBLIC_MEDIA_BASE_URL=https://<MEDIA_DOMAIN>/<public bucket>`, and `APP_HEALTH_URL`/`APP_READY_URL` (default loopback URLs are correct). Restrict the file (`chmod 600`).
+2. Create `.env` from `.env.example` with **production values**. Never commit it. Required at minimum: `APP_ENV=production`, database passwords and URLs (`POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `DATABASE_URL_DOCKER`, `DATABASE_ADMIN_URL_DOCKER`), `NUXT_SESSION_PASSWORD`, `NUXT_IP_HASH_SECRET`, `NUXT_REFUND_DESTINATION_ENCRYPTION_KEY` (base64 32 bytes; its version in `NUXT_REFUND_DESTINATION_ENCRYPTION_KEY_VERSION`, and after a rotation the old keys as `version:base64` in `NUXT_REFUND_DESTINATION_PREVIOUS_KEYS`; never lose a key that still protects stored refund details), RustFS root keys (`RUSTFS_ACCESS_KEY`/`RUSTFS_SECRET_KEY`), the separate least-privilege app S3 identity (`NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY`), the three domains, `ACME_EMAIL`, `NUXT_PUBLIC_SITE_URL=https://<SITE_DOMAIN>`, `NUXT_PUBLIC_MEDIA_BASE_URL=https://<MEDIA_DOMAIN>/<public bucket>`, and `APP_HEALTH_URL`/`APP_READY_URL` (default loopback URLs are correct). Restrict the file (`chmod 600`).
 3. Production refuses placeholder domains/emails and a production SMS provider that is disabled or mock. The SMS vendor is still undecided (see the decision log), so a real production release remains blocked on that decision.
 4. Optional: `BACKUP_S3_*` for off-host backups. Leaving them blank only produces a warning.
 
@@ -45,7 +45,7 @@ The command is fail-fast and names the failing step. On a first deploy there is 
 
 After the first deploy:
 
-1. Provision the least-privilege S3 identity in RustFS (`storage-init` only creates buckets and the public-read policy). `/api/health/ready` returns 503 until the app identity can reach both buckets.
+1. `storage-init` creates the buckets, the public-read policy and the least-privilege S3 identity (`NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY`, limited to the two media buckets). It is rerun on every deploy; changing `NUXT_S3_SECRET_KEY` and redeploying rotates the secret. Confirm `/api/health/ready` returns 200.
 2. Complete the one-time GlitchTip bootstrap (admin, project, DSNs) and keep registration disabled.
 3. The default super admin is created by the seed from `DEFAULT_ADMIN_PHONE` (and optional `DEFAULT_ADMIN_GIVEN_NAME`/`DEFAULT_ADMIN_FAMILY_NAME`) in `.env`. If the phone was blank during the first deploy, set it and re-run the deploy (or `docker compose --profile ops run --rm seed`); the seed creates the admin once and never changes it afterwards.
 

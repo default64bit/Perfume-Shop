@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { flushPromises } from "@vue/test-utils";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import { createError, readBody } from "h3";
@@ -33,8 +33,22 @@ const fail = (statusCode: number, code: string, extra: Record<string, unknown> =
 
 const signedIn = { loggedIn: true, user: { givenName: null, familyName: null, isAdmin: false, permissions: [] } };
 
+// Every form is unmounted after its test: the OTP field polls on a one-second interval until it is
+// unmounted, and a tick after the file's DOM is gone throws "getComputedStyle is not defined".
+const mounted: Array<{ unmount: () => void }> = [];
+afterEach(() => {
+  for (const wrapper of mounted.splice(0)) {
+    try {
+      wrapper.unmount();
+    } catch {
+      // Already unmounted by the test itself.
+    }
+  }
+});
+
 async function mountForm() {
   const wrapper = await mountSuspended(SignInForm);
+  mounted.push(wrapper);
   await flushPromises();
   return wrapper;
 }

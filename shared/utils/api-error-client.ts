@@ -27,3 +27,20 @@ export function parseApiError(error: unknown): ParsedApiError {
     network: status === null && !value.response,
   };
 }
+
+/** `data.fieldErrors` of the standard error body (field to message codes), or an empty object. */
+export function parseFieldErrors(error: unknown): Record<string, string[]> {
+  const raw = (error as { data?: { data?: { fieldErrors?: unknown } } } | null)?.data?.data?.fieldErrors;
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
+  const result: Record<string, string[]> = {};
+  for (const [field, messages] of Object.entries(raw)) {
+    if (Array.isArray(messages) && messages.every((message) => typeof message === "string")) result[field] = messages as string[];
+  }
+  return result;
+}
+
+/** `data.missingCount` of a `422 prices_incomplete` body (published perfumes still without the size's price), or null. */
+export function parseMissingCount(error: unknown): number | null {
+  const raw = (error as { data?: { data?: { missingCount?: unknown } } } | null)?.data?.data?.missingCount;
+  return typeof raw === "number" && Number.isInteger(raw) && raw >= 0 ? raw : null;
+}

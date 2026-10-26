@@ -12,9 +12,20 @@ Provide an append-only, privacy-aware application audit trail for administrative
 
 ### Requirement: Record admin mutations and sensitive actions
 
-Every administrative mutation MUST create an audit event in the same transaction as the mutation where practical. When the main mutation and audit write cannot share one transaction, the implementation MUST define a durable fail-safe that prevents silently unaudited high-risk actions. Audit events include actor account ID, action/permission key, affected entity type and ID, timestamp (stored in UTC), outcome, safe changed-field summary, mandatory reason where specified, and request/correlation ID where available.
+Every administrative mutation MUST create an audit event in the same transaction as the mutation where practical. When the main mutation and audit write cannot share one transaction, the implementation MUST define a durable fail-safe that prevents silently unaudited high-risk actions. Audit events include actor account ID, action key (an `entity.verb` key such as `product.publish`, not a permission key), affected entity type and ID, timestamp (stored in UTC), outcome, safe changed-field summary, mandatory reason where specified, and request/correlation ID where available.
 
-Audit at minimum: product/catalog changes (including brand/scent-note/occasion deletion, which only succeeds while unreferenced); pricing and availability changes; publication/archive actions; order fulfillment and cancellation decisions, including the pre-shipment delivery destination/contact correction defined in `.specs/orders/spec.md`; refund approval/completion; wallet adjustments; discount changes/redemptions where administratively changed; role/permission changes; account disable/promote/demote; shop setting changes; and changes to FAQ entries/order, About and policy content, and public contact/social settings. The homepage product slider is automatic in V1, so it has no admin selection/order mutation to audit.
+Audit at minimum: product/catalog changes (including brand/scent-note/occasion deletion, which only succeeds while unreferenced); pricing and availability changes; publication/archive actions; order fulfillment and cancellation decisions, including the pre-shipment delivery destination/contact correction defined in `.specs/orders/spec.md`; refund approval/completion; wallet adjustments; discount changes/redemptions where administratively changed (`discount.create|update|enable|disable|delete`, `.specs/admin-discounts/spec.md`); role changes (`role.create|update|delete` with added and removed permissions, `.specs/admin-roles/spec.md`); account changes (`user.create|update|disable|enable|promote|roles|demote`, with the reason for disable, enable and demote and never name values, `.specs/admin-users/spec.md`); review moderation (`review.verify`, `review.reject`, `review.hide`, with the reason; these events are the review's moderation history, see `.specs/admin-reviews/spec.md`); role/permission changes; account disable/promote/demote; shop setting changes (`shop_settings.update_delivery|update_gift_wrap|update_tracking` with old and new values and the revision, `.specs/admin-shop-settings/spec.md`); and changes to FAQ entries/order, About and policy content, and public contact/social settings.
+
+Orders effort action keys (wayfinder map GitHub #213):
+
+- **Fulfillment** (`.specs/admin-orders/spec.md`): `order.start_processing`, `order.ship` (with the tracking code), `order.deliver`, `order.update_tracking`, `order.correct_delivery` (with the reason; no full address in the summary).
+- **Cancellation decisions** (`.specs/admin-cancellation-requests/spec.md`): `cancellation_request.approve`, `cancellation_request.reject` (with the rejection reason).
+- **Refunds** (`.specs/refunds/spec.md`): `refund.choose_bank_transfer`, `refund.wallet` (amount), `refund.switch_to_wallet`, `refund.record_transfer` (reference and date, never the destination), `refund_destination.reveal` (a sensitive read, see below).
+- **Reconciliation** (`.specs/admin-payment-reconciliation/spec.md`): `reconciliation.resolve` (resolution, expected and confirmed amounts, evidence reference, mismatch reason), `reconciliation.request_return_details`.
+- **Notification settings** (`.specs/admin-notifications/spec.md`): `admin_notification_preference.update` (channel or language, old → new).
+- **Telegram** (`.specs/telegram-bot/spec.md`): `telegram-binding.subscribe`, `telegram-binding.rebind`, `telegram-binding.stop` (the system actor when the bot was blocked), and the existing `telegram-binding.invalidate`.
+
+Shopper actions (placing, cancelling or paying an order, filing a cancellation request, adding refund details) are not admin audit events; they are recorded in the order's own history and timeline. The homepage product slider is automatic in V1, so it has no admin selection/order mutation to audit.
 
 ### Requirement: Audit sensitive reads
 
@@ -30,7 +41,7 @@ Audit events, general application logs, error telemetry, and notification outbox
 
 ### Requirement: Audit wallet adjustments
 
-Every wallet adjustment MUST include a mandatory reason and record the signed integer-Toman amount, acting admin, target wallet/user, timestamp, outcome, and transaction/ledger reference. The audit event does not replace the immutable wallet ledger entry.
+Every wallet adjustment MUST include a mandatory reason and record the signed integer-Toman amount, acting admin, target wallet/user, timestamp, outcome, and transaction/ledger reference. The audit event does not replace the immutable wallet ledger entry. The action is `wallet.adjust` with the reason in the event's reason column and a summary of user, signed amount, balance before and after, and ledger entry id (`.specs/admin-wallets/spec.md`).
 
 ### Requirement: Failed attempts are recorded safely
 

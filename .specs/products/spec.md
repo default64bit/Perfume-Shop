@@ -175,6 +175,10 @@ A published perfume MAY be marked `unavailable` by an authorized admin. Unavaila
 
 After an admin saves a change to a published perfume, its localized content, images/order, brand, scent notes, occasion labels, product attributes, prices, slug/redirects, and purchase-availability state MUST be reflected on subsequent public reads, subject to normal documented cache invalidation. Existing order snapshots MUST NOT change when catalog values change.
 
+### Requirement: Public product detail presentation
+
+The public product page and dialog present a perfume's notes ordered by the note's published-perfume count (then localized name, then id), its occasions ordered by localized name, its images as a slider with the primary image first, and its enabled bottle sizes ascending by ml. The schema stores no per-perfume note or occasion order and v1 adds no admin ordering for them. Details are specified in `.specs/shop-page/spec.md`.
+
 ### Requirement: Reviews on product pages
 
 A published perfume's product page MUST show only admin-verified reviews and the average ranking defined in `.specs/reviews/spec.md`. Whether the reviewer qualifies for a buyer badge is defined by the review spec. Unavailable perfumes continue to show their product information and reviews; purchase availability does not remove historical reviews.

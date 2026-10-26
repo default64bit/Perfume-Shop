@@ -68,6 +68,12 @@ export const reviews = pgTable(
     index("reviews_moderation_queue_idx")
       .on(t.createdAt)
       .where(sql`${t.status} = 'pending'`),
+    index("reviews_verified_admin_idx")
+      .on(t.verifiedAt.desc(), t.id.desc())
+      .where(sql`${t.status} = 'verified'`),
+    index("reviews_moderated_admin_idx")
+      .on(t.status, t.moderatedAt.desc(), t.id.desc())
+      .where(sql`${t.status} IN ('rejected', 'hidden')`),
     check("reviews_ranking_range", sql`${t.ranking} BETWEEN 1 AND 5`),
     check("reviews_body_length", sql`btrim(${t.body}) <> '' AND char_length(${t.body}) <= 1000`),
     check(
@@ -134,6 +140,8 @@ export const addresses = pgTable(
       .on(t.userId)
       .where(sql`${t.isDefault}`),
     check("addresses_postal_code_format", sql`${t.postalCode} ~ '^[0-9]{10}$'`),
+    // The recipient phone is an Iranian mobile in its canonical form; landlines are not accepted in v1.
+    check("addresses_recipient_phone_format", sql`${t.recipientPhone} ~ '^\\+989[0-9]{9}$'`),
     check(
       "addresses_required_text",
       sql`btrim(${t.province}) <> '' AND btrim(${t.city}) <> '' AND btrim(${t.addressText}) <> '' AND btrim(${t.recipientPhone}) <> ''`,

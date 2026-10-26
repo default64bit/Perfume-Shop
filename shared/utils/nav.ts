@@ -31,8 +31,33 @@ export function activeTab(path: string): TabItem | null {
   return activeNavItem(path);
 }
 
+export const PROFILE_SECTIONS = ["account", "addresses", "wallet", "orders", "favorites"] as const;
+export type ProfileSection = (typeof PROFILE_SECTIONS)[number];
+
+/** Path segment below `/profile` for each section (`account` is the parent route itself). */
+export const PROFILE_SECTION_SEGMENT: Record<ProfileSection, string> = {
+  account: "",
+  addresses: "addresses",
+  wallet: "wallet",
+  orders: "orders",
+  favorites: "favorites",
+};
+
+/**
+ * The profile section a path belongs to (profile spec "Profile shell and section navigation"),
+ * identical under `/en/`; null outside the profile and for sub-paths no section owns.
+ */
+export function activeProfileSection(path: string): ProfileSection | null {
+  const segments = barePath(path).split("/").filter(Boolean);
+  if (segments[0] !== "profile") return null;
+  // An order's dialog (`/profile/orders/{id}`) belongs to Orders; no other section has a third segment.
+  if (segments.length > 3 || (segments.length === 3 && segments[1] !== "orders")) return null;
+  const rest = segments[1] ?? "";
+  return PROFILE_SECTIONS.find((section) => PROFILE_SECTION_SEGMENT[section] === rest) ?? null;
+}
+
 /** Private user routes and the admin panel: signing out there navigates home. */
 export function isPrivateUserOrAdminPath(path: string): boolean {
   const bare = barePath(path);
-  return ["/cart", "/checkout", "/profile", "/wallet", "/orders", "/admin"].some((base) => isUnder(bare, base));
+  return ["/cart", "/checkout", "/profile", "/admin"].some((base) => isUnder(bare, base));
 }

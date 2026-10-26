@@ -6,7 +6,7 @@ Phase: **v1**. This feature is included in the first release.
 
 ## Purpose
 
-Admin-managed commercial settings required by checkout. The application must never invent delivery or gift-wrap amounts. Delivery fee and free-delivery threshold are required global settings; both must be configured before new orders can be accepted. Values use integer Toman and are snapshotted onto orders at creation.
+Admin-managed commercial settings required by checkout. The application must never invent delivery or gift-wrap amounts. Delivery fee and free-delivery threshold are required global settings; both must be configured before new orders can be accepted. Values use integer Toman and are snapshotted onto orders at creation. The admin page for the four checkout settings (cards, permissions, clearing rules, `revision`, `409 stale_settings`, audit and API) is `.specs/admin-shop-settings/spec.md`; once configured, delivery can be changed but never cleared, and gift wrap is turned off by clearing its fee.
 
 ## Requirements
 

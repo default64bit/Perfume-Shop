@@ -6,7 +6,7 @@ import { users } from "./identity";
 import { orders } from "./orders";
 import { paymentIntents } from "./payments";
 
-// One wallet per user, created in the same transaction as the user. The two cached counters are
+// One wallet per user, created lazily by the first credit or hold (a user with no row reads as zeros). The two cached counters are
 // maintained atomically with each ledger/hold write; the CHECKs make "available-to-spend never
 // negative" a database guarantee. The immutable ledger remains the source of truth and tests verify
 // the counters against it. available-to-spend = posted_balance - held_total.
@@ -24,6 +24,7 @@ export const walletAccounts = pgTable(
   },
   (t) => [
     uniqueIndex("wallet_accounts_user_unique").on(t.userId),
+    index("wallet_accounts_updated_idx").on(t.updatedAt.desc(), t.id.desc()),
     check("wallet_accounts_posted_nonnegative", sql`${t.postedBalanceToman} >= 0`),
     check("wallet_accounts_held_nonnegative", sql`${t.heldTotalToman} >= 0`),
     check("wallet_accounts_available_nonnegative", sql`${t.postedBalanceToman} >= ${t.heldTotalToman}`),

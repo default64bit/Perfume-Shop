@@ -9,7 +9,7 @@ Node version drift already caused tooling failures in this project (modern Nuxt 
 
 ## Decision
 
-- Runtime: Node.js 24 LTS. `.nvmrc` and `.node-version` select Node 24 LTS; Docker and CI use Node 24. `package.json` rejects Node majors outside 24, avoiding stale patch pins while keeping the runtime major consistent.
+- Runtime: Node.js 24 LTS. `.nvmrc` and `.node-version` select Node 24 LTS; Docker and CI use Node 24. `package.json` rejects Node majors outside 24, avoiding stale patch pins while keeping the runtime major consistent and, since the Telegram bot's Telegram-only proxy (ADR-0022 amendment) needs the per-agent `proxyEnv` option of `node:https`, minors below 24.5. `engines.node` is `>=24.5.0 <25`; `.npmrc` `engine-strict=true` enforces it at install, and the floating `node:24` Docker tag and `.nvmrc` `24` resolve to a newer minor.
 - Package manager: pnpm 12, pinned with `packageManager`; commit `pnpm-lock.yaml` and install with a frozen lockfile in CI and Docker builds.
 - A `justfile` is the documented interface for local orchestration, database preparation, checks, pre-deploy, and Compose operations. It invokes the package manager via the repository pin and is backed by npm scripts that can also be run directly.
 - Dependencies selected for v1 are declared in `package.json`: Vue Query, Nuxt Auth Utils, Nuxt Image, Nuxt Security, Nuxt ESLint, Playwright, Vue Test Utils, axe Playwright integration, `vue-tsc`, and `tsx` for operations scripts/workers.

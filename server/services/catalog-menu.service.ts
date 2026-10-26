@@ -1,6 +1,7 @@
 import type { Db } from "../database/types";
-import { MENU_LIMITS, catalogMenuSchema, type CatalogMenu, type MenuImage } from "../../shared/schemas/catalog-menu";
+import { MENU_LIMITS, catalogMenuSchema, type CatalogMenu } from "../../shared/schemas/catalog-menu";
 import * as repository from "../repositories/catalog-menu.repository";
+import { imageOf, ordered, taxonomyEntry, topNotes } from "./catalog-notes";
 import type { PopularRanking } from "./popular-ranking";
 
 export interface CatalogMenuDeps {
@@ -12,36 +13,6 @@ export interface CatalogMenuDeps {
   locale: "fa" | "en";
 }
 
-type Localized = { nameFa: string | null; nameEn: string };
-
-/** A brand without a Persian alias shows its English name in Persian too. */
-const faName = (row: Localized) => row.nameFa?.trim() || row.nameEn;
-
-function imageOf(
-  row: { objectKey: string | null; width: number | null; height: number | null },
-  alt: { fa: string | null; en: string | null },
-  mediaBaseUrl: string,
-): MenuImage | undefined {
-  if (!row.objectKey || !row.width || !row.height) return undefined;
-  return {
-    url: `${mediaBaseUrl.replace(/\/+$/, "")}/${row.objectKey.replace(/^\/+/, "")}`,
-    alt: { fa: alt.fa ?? "", en: alt.en ?? "" },
-    width: row.width,
-    height: row.height,
-  };
-}
-
-function ordered<T extends Localized & { id: string; publishedCount: number }>(rows: T[], locale: "fa" | "en", limit: number): T[] {
-  const collator = new Intl.Collator(locale === "fa" ? "fa" : "en");
-  const nameOf = (row: T) => (locale === "fa" ? faName(row) : row.nameEn);
-  return [...rows]
-    .sort(
-      (a, b) =>
-        b.publishedCount - a.publishedCount || collator.compare(nameOf(a), nameOf(b)) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-    )
-    .slice(0, limit);
-}
-
 /**
  * Builds the Shop mega-menu data from published catalog data only. Perfumes come exclusively from
  * the Popular ranking interface; an empty ranking is a normal, successful result.
@@ -49,9 +20,9 @@ function ordered<T extends Localized & { id: string; publishedCount: number }>(r
 export async function getCatalogMenu(deps: CatalogMenuDeps): Promise<CatalogMenu> {
   const { db, ranking, mediaBaseUrl, locale } = deps;
 
-  const [brandRows, noteRows, rankedIds] = await Promise.all([
+  const [brandRows, notes, rankedIds] = await Promise.all([
     repository.brandsWithPublishedPerfumes(db),
-    repository.notesWithPublishedPerfumes(db),
+    topNotes(db, mediaBaseUrl, locale),
     ranking.top(MENU_LIMITS.popular),
   ]);
 
@@ -80,14 +51,9 @@ export async function getCatalogMenu(deps: CatalogMenuDeps): Promise<CatalogMenu
     if (popular.length === MENU_LIMITS.popular) break;
   }
 
-  const entry = (row: (typeof brandRows)[number]) => {
-    const image = imageOf(row, { fa: row.altFa, en: row.altEn }, mediaBaseUrl);
-    return { id: row.id, name: { fa: faName(row), en: row.nameEn }, ...(image ? { image } : {}) };
-  };
-
   return catalogMenuSchema.parse({
-    brands: ordered(brandRows, locale, MENU_LIMITS.brands).map(entry),
-    notes: ordered(noteRows, locale, MENU_LIMITS.notes).map(entry),
+    brands: ordered(brandRows, locale, MENU_LIMITS.brands).map((row) => taxonomyEntry(row, mediaBaseUrl)),
+    notes,
     popular,
   });
 }

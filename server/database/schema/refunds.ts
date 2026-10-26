@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   check,
   customType,
+  date,
   foreignKey,
   index,
   pgTable,
@@ -68,6 +69,8 @@ export const orderRefunds = pgTable(
     completedBy: uuid().references(() => users.id, { onDelete: "restrict" }),
     completedAt: timestamptz(),
     externalReference: text(),
+    // The date the admin says the bank transfer was made (a calendar day, not the completion time).
+    transferredOn: date({ mode: "string" }),
     walletLedgerEntryId: uuid().references(() => walletLedgerEntries.id, { onDelete: "restrict" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -122,6 +125,9 @@ export const paymentReconciliationCases = pgTable(
     walletLedgerEntryId: uuid().references(() => walletLedgerEntries.id, { onDelete: "restrict" }),
     refundDestinationId: uuid().references(() => refundDestinations.id, { onDelete: "restrict" }),
     externalReference: text(),
+    // When an admin asked the shopper for return details, and the date a manual return was made.
+    returnDetailsRequestedAt: timestamptz(),
+    transferredOn: date({ mode: "string" }),
   },
   (t) => [
     uniqueIndex("payment_reconciliation_cases_attempt_unique").on(t.paymentAttemptId),

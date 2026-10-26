@@ -78,6 +78,12 @@ db-push-local:
 storage-ensure:
     docker compose --profile ops run --rm storage-init
 
+# One-shot media cleanup: removes uploads nobody attached (older than 24 h) and replaced or removed images; never an
+# image that a brand, scent note, perfume image or order line references. Safe to repeat. Scheduling is up to the operator.
+# Pass flags through, e.g. `just media-gc --dry-run` or `just media-gc --older-than-hours=48`.
+media-gc *args:
+    docker compose --profile ops run --rm media-gc corepack pnpm media:gc {{args}}
+
 # Production-like local run: prepared database/storage, then the app and worker from the images of the active stack.
 up: db-prepare storage-ensure
     docker compose up -d app notification-worker
@@ -125,6 +131,15 @@ test-e2e:
 
 playwright-install:
     corepack pnpm exec playwright install chromium
+
+# The profile acceptance walkthrough on a freshly created, migrated and seeded throwaway database with its own production build (needs `just services-up`).
+test-e2e-walkthrough:
+    bash scripts/e2e/profile-walkthrough.sh
+
+# The `@cross-browser` subset (product dialog open/close, focus return, Back/Forward, the profile navigation, dialogs and drawers, the pill row and a top-up through the mock gateway) in Firefox and WebKit.
+test-e2e-cross-browser:
+    corepack pnpm exec playwright install firefox webkit
+    CROSS_BROWSER=1 corepack pnpm exec playwright test --grep @cross-browser
 
 build:
     corepack pnpm build
