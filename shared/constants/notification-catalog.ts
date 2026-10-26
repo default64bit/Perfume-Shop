@@ -185,6 +185,16 @@ export const ATTENTION_TYPES = {
     dedupe: (ids: { reviewId: string }) => `attention:review:${ids.reviewId}`,
     source: (ids: { reviewId: string }) => ({ type: "review", id: ids.reviewId }),
   },
+  // No tokens at all: the sender's name, phone and text never reach the inbox row, the outbox or Telegram.
+  "contact.message_waiting": {
+    title: { en: "Contact message waiting", fa: "پیام تماس در انتظار پاسخ" },
+    tokens: [],
+    copy: { en: "A contact message is waiting for a reply.", fa: "یک پیام تماس منتظر پاسخ است." },
+    permission: () => "manage-shop-content",
+    link: (ids: { messageId: string }) => `/admin/shop-content?tab=messages&message=${ids.messageId}`,
+    dedupe: (ids: { messageId: string }) => `attention:contact-message:${ids.messageId}`,
+    source: (ids: { messageId: string }) => ({ type: "contact_message", id: ids.messageId }),
+  },
 } as const satisfies Record<string, AttentionDefinition<never>>;
 
 export type AttentionType = keyof typeof ATTENTION_TYPES;

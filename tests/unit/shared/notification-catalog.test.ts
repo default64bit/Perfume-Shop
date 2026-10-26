@@ -8,6 +8,7 @@ import {
   attentionDedupeKey,
   attentionLink,
   attentionPermission,
+  attentionSource,
   renderCopy,
   smsDedupeKey,
   smsTemplateEnvName,
@@ -110,9 +111,9 @@ describe("SMS token formatting", () => {
 });
 
 describe("admin attention catalog", () => {
-  it("has the six attention types", () => {
+  it("has the seven attention types", () => {
     expect(Object.keys(ATTENTION_TYPES).sort()).toEqual(
-      ["cancellation.requested", "order.awaiting_processing", "reconciliation.needs_review", "refund.awaiting_completion", "refund.details_added", "review.awaiting_moderation"].sort(),
+      ["cancellation.requested", "order.awaiting_processing", "reconciliation.needs_review", "refund.awaiting_completion", "refund.details_added", "review.awaiting_moderation", "contact.message_waiting"].sort(),
     );
   });
 
@@ -136,6 +137,19 @@ describe("admin attention catalog", () => {
     expect(attentionPermission("review.awaiting_moderation", { reviewId: "v1" })).toBe("moderate-reviews");
     expect(attentionLink("review.awaiting_moderation", { reviewId: "v1" })).toBe("/admin/reviews?review=v1");
     expect(attentionDedupeKey("review.awaiting_moderation", { reviewId: "v1" })).toBe("attention:review:v1");
+
+    expect(attentionPermission("contact.message_waiting", { messageId: "m1" })).toBe("manage-shop-content");
+    expect(attentionLink("contact.message_waiting", { messageId: "m1" })).toBe("/admin/shop-content?tab=messages&message=m1");
+    expect(attentionDedupeKey("contact.message_waiting", { messageId: "m1" })).toBe("attention:contact-message:m1");
+    expect(attentionSource("contact.message_waiting", { messageId: "m1" })).toEqual({ type: "contact_message", id: "m1" });
+  });
+
+  it("gives a contact message item no tokens and the generic copy, so no personal detail can reach a message", () => {
+    const definition = ATTENTION_TYPES["contact.message_waiting"];
+    expect(definition.tokens).toEqual([]);
+    expect(definition.copy.en).toBe("A contact message is waiting for a reply.");
+    expect(definition.title.en).toBe("Contact message waiting");
+    expect(definition.copy.fa).not.toMatch(/\{\d\}/);
   });
 
   it("splits refund.details_added between a refund and a reconciliation return", () => {
@@ -157,11 +171,13 @@ describe("admin attention catalog", () => {
       // A copy uses only tokens the type has; the review type stores both perfume names and each locale shows its own.
       for (const locale of ["fa", "en"] as const) {
         const used = [...definition.copy[locale].matchAll(/\{(\d)\}/g)].map((m) => Number(m[1]));
-        expect(used.length, `${type} ${locale}`).toBeGreaterThan(0);
+        // A type without tokens has fixed copy; every other type shows at least one token.
+        if (definition.tokens.length === 0) expect(used, `${type} ${locale}`).toEqual([]);
+        else expect(used.length, `${type} ${locale}`).toBeGreaterThan(0);
         for (const index of used) expect(index, `${type} ${locale}`).toBeLessThanOrEqual(definition.tokens.length);
       }
     }
-    for (const permission of ["manage-order-fulfillment", "review-cancellation-requests", "issue-refunds", "resolve-payment-reconciliation", "moderate-reviews"]) {
+    for (const permission of ["manage-order-fulfillment", "review-cancellation-requests", "issue-refunds", "resolve-payment-reconciliation", "moderate-reviews", "manage-shop-content"]) {
       expect(known.has(permission)).toBe(true);
     }
   });

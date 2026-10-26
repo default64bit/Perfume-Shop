@@ -47,7 +47,7 @@ describe("visible attention types", () => {
   });
 
   it("covers every catalog type for an admin who holds every permission", () => {
-    const all = ["manage-order-fulfillment", "review-cancellation-requests", "issue-refunds", "resolve-payment-reconciliation", "moderate-reviews"];
+    const all = ["manage-order-fulfillment", "review-cancellation-requests", "issue-refunds", "resolve-payment-reconciliation", "moderate-reviews", "manage-shop-content"];
     expect(visibleAttentionTypes(all)).toEqual(Object.keys(ATTENTION_TYPES));
   });
 });

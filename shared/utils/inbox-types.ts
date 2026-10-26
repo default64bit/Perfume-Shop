@@ -12,6 +12,7 @@ const SINGLE_TYPE_PERMISSION: Record<Exclude<AttentionType, keyof typeof EXTRA_T
   "refund.awaiting_completion": "issue-refunds",
   "reconciliation.needs_review": "resolve-payment-reconciliation",
   "review.awaiting_moderation": "moderate-reviews",
+  "contact.message_waiting": "manage-shop-content",
 };
 
 /** The attention types an admin holding these permissions can see in the inbox. */

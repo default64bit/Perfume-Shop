@@ -129,6 +129,16 @@ export const caseSubjectLive = (deadlineAt: string, caseId?: string) => new Doma
 export const caseNotLowRisk = (caseId: string) => new DomainError(422, "Unprocessable Entity", "case_not_low_risk", { caseId });
 /** `current` holds the shop settings as they are now, so the card can reload them. */
 export const staleSettings = (current: Record<string, unknown>) => new DomainError(409, "Conflict", "stale_settings", { current });
+// Contact message submission (shop-content spec "Contact messages"). All three are neutral: no counts, no reasons.
+/** The form token is missing, malformed or its signature does not match. */
+export const contactTokenInvalid = () => new DomainError(422, "Unprocessable Entity", "contact_token_invalid");
+/** The token is older than two hours; the page fetches a fresh one. */
+export const contactTokenExpired = () => new DomainError(422, "Unprocessable Entity", "contact_token_expired");
+/** The token is younger than three seconds; the visitor simply sends again. */
+export const contactTooFast = () => new DomainError(422, "Unprocessable Entity", "contact_too_fast");
+/** Over the per-hour or per-day limit for the address, the phone or the account; the answer never says which, or how many. */
+export const contactRateLimited = () => tooManyRequests("contact_rate_limited", 3600);
+
 /** A Shop content form was saved against an older version; `current` holds the record as it is now, so the tab can reload it. */
 export const staleContent = (current: Record<string, unknown>) => new DomainError(409, "Conflict", "stale_content", { current });
 

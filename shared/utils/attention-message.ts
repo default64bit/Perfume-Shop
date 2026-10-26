@@ -39,5 +39,6 @@ export function attentionLinkFromSource(_type: AttentionType, sourceEntityType: 
   if (sourceEntityType === "order") return `/admin/orders/${sourceEntityId}`;
   if (sourceEntityType === "payment_reconciliation_case") return `/admin/payment-reconciliation?case=${sourceEntityId}`;
   if (sourceEntityType === "review") return `/admin/reviews?review=${sourceEntityId}`;
+  if (sourceEntityType === "contact_message") return `/admin/shop-content?tab=messages&message=${sourceEntityId}`;
   return "/admin/notifications";
 }

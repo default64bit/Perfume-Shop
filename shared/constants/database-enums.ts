@@ -89,6 +89,8 @@ export const POLICY_PAGE_KEYS = [
   "cancellation_and_refunds",
 ] as const;
 export const CONTACT_LINK_GROUPS = ["messaging", "social"] as const;
+export const CONTACT_MESSAGE_STATUSES = ["new", "handled"] as const;
+export type ContactMessageStatus = (typeof CONTACT_MESSAGE_STATUSES)[number];
 
 // Notifications and audit
 export const NOTIFICATION_CHANNELS = ["sms", "telegram"] as const;

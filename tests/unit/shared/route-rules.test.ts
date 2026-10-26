@@ -108,6 +108,13 @@ describe("apiCacheControlFor", () => {
     expect(apiCacheControlFor("/api/v1/catalog/menu")).toBe(PUBLIC_API_CACHE_CONTROL);
   });
 
+  it("keeps the Contact form endpoints private: the token and the submit are never shared-cached", () => {
+    expect(apiCacheControlFor("/api/v1/public/contact/token")).toBe(PRIVATE_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/public/contact")).toBe(PRIVATE_CACHE_CONTROL);
+    expect(PUBLIC_API_ALLOWLIST).not.toContain("/api/v1/public/contact");
+    expect(PUBLIC_API_ALLOWLIST).not.toContain("/api/v1/public/contact/token");
+  });
+
   it("shares the landing feed publicly and nothing beside it", () => {
     expect(apiCacheControlFor("/api/v1/public/landing")).toBe(PUBLIC_API_CACHE_CONTROL);
     expect(apiCacheControlFor("/api/v1/public/landing/extra")).toBe(PRIVATE_CACHE_CONTROL);

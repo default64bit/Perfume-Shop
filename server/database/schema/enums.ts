@@ -59,6 +59,7 @@ export const discountReservationStatusEnum = pgEnum(
 
 export const policyPageKeyEnum = pgEnum("policy_page_key", v.POLICY_PAGE_KEYS);
 export const contactLinkGroupEnum = pgEnum("contact_link_group", v.CONTACT_LINK_GROUPS);
+export const contactMessageStatusEnum = pgEnum("contact_message_status", v.CONTACT_MESSAGE_STATUSES);
 
 export const notificationChannelEnum = pgEnum("notification_channel", v.NOTIFICATION_CHANNELS);
 export const outboxStatusEnum = pgEnum("outbox_status", v.OUTBOX_STATUSES);

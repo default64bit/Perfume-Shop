@@ -10,7 +10,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { createdAt, timestamptz, toman, updatedAt, uuidPk } from "./_helpers";
-import { contactLinkGroupEnum, policyPageKeyEnum } from "./enums";
+import { contactLinkGroupEnum, contactMessageStatusEnum, localeEnum, policyPageKeyEnum } from "./enums";
 import { users } from "./identity";
 
 // Singleton commercial settings (id is always 1; the row is created by a migration, never seeded
@@ -143,6 +143,52 @@ export const faqs = pgTable(
     check(
       "faqs_not_blank",
       sql`btrim(${t.questionFa}) <> '' AND btrim(${t.questionEn}) <> '' AND btrim(${t.answerFa}) <> '' AND btrim(${t.answerEn}) <> ''`,
+    ),
+  ],
+);
+
+// A message a guest or signed-in shopper sent from the Contact page (shop-content spec "Contact messages").
+// It is `new` until an admin marks it `handled`; there is no reopen, edit or delete. The retention purge clears
+// the personal columns and the user reference and sets `personalPurgedAt`, keeping the id, language, status and
+// timestamps. Rate limits are counted from this table, so the hashed IP and the phone are indexed by time.
+export const contactMessages = pgTable(
+  "contact_messages",
+  {
+    id: uuidPk(),
+    userId: uuid().references(() => users.id, { onDelete: "restrict" }),
+    givenName: text(),
+    familyName: text(),
+    // Canonical `+98` form (mobile or landline); syntax checked only, never verified.
+    phoneE164: text("phone_e164"),
+    body: text(),
+    locale: localeEnum().notNull(),
+    // An HMAC of the caller's IP, never the address itself.
+    ipHash: text(),
+    // The single-use form token's id: unique, so it doubles as the idempotency key of the submit.
+    tokenId: text().notNull(),
+    status: contactMessageStatusEnum().notNull().default("new"),
+    handledAt: timestamptz(),
+    handledBy: uuid().references(() => users.id, { onDelete: "restrict" }),
+    personalPurgedAt: timestamptz(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("contact_messages_token_id_unique").on(t.tokenId),
+    index("contact_messages_status_created_idx").on(t.status, t.createdAt, t.id),
+    index("contact_messages_ip_hash_created_idx").on(t.ipHash, t.createdAt),
+    index("contact_messages_phone_created_idx").on(t.phoneE164, t.createdAt),
+    index("contact_messages_user_created_idx")
+      .on(t.userId, t.createdAt)
+      .where(sql`${t.userId} IS NOT NULL`),
+    check(
+      "contact_messages_handled_consistent",
+      sql`(${t.status} = 'new' AND ${t.handledAt} IS NULL AND ${t.handledBy} IS NULL)
+        OR (${t.status} = 'handled' AND ${t.handledAt} IS NOT NULL AND ${t.handledBy} IS NOT NULL)`,
+    ),
+    check(
+      "contact_messages_personal_until_purged",
+      sql`${t.personalPurgedAt} IS NOT NULL
+        OR (${t.givenName} IS NOT NULL AND ${t.familyName} IS NOT NULL AND ${t.phoneE164} IS NOT NULL AND ${t.body} IS NOT NULL)`,
     ),
   ],
 );
