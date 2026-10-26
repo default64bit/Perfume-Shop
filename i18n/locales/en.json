@@ -476,6 +476,25 @@
       }
     }
   },
+  "about": {
+    "page": {
+      "eyebrow": "The house",
+      "title": "About",
+      "index": "Highlight {number}"
+    },
+    "bodyLabel": "The house",
+    "closing": {
+      "lead": "Have a question about our perfumes?",
+      "link": "Contact the shop"
+    },
+    "unavailable": {
+      "title": "About is not available yet",
+      "description": "This page has not been published."
+    },
+    "error": {
+      "message": "We couldn’t load this page."
+    }
+  },
   "contact": {
     "page": {
       "eyebrow": "Get in touch",

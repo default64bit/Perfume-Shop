@@ -328,8 +328,7 @@ test.describe("quality", () => {
     test(`hydrates cleanly with no console errors or warnings (${lang})`, async ({ page }) => {
       await seed(ALL, ALL_LINKS);
       const problems: string[] = [];
-      // The About page is a separate ticket: the header's link to it has no route yet, which the router warns about.
-      page.on("console", (message) => ["error", "warning"].includes(message.type()) && !/VUE_ROUTER_R0004.*\/about/.test(message.text()) && problems.push(message.text()));
+      page.on("console", (message) => ["error", "warning"].includes(message.type()) && problems.push(message.text()));
       page.on("pageerror", (error) => problems.push(error.message));
       await open(page, path);
       await page.waitForTimeout(500);

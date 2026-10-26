@@ -159,3 +159,7 @@ Added by the Shop content admin page ticket: the whole `admin.shopContent` names
 ## Contact page (storefront; ticket "Public Contact page with a working form, footer link and order contact")
 
 All English wording is a draft and every Persian string is an agent draft awaiting owner approval. Keys: `contact.page.*` (eyebrow "Get in touch", title "Contact", lead), `contact.details.*` (labels, "Open in maps", "Follow"), `contact.form.*` (region heading, field labels, phone helper, counter, signed-in note, the order line "About order {number}: ", Send, footnote, the field errors), `contact.form.success.*` ("Message sent", its line, "Send another message"), `contact.form.notices.*` (rate limited, too fast, failed), and `footer.contactSend` ("Send a message", the last line of the contact dialog).
+
+## About page (storefront; ticket "Public About page")
+
+All English wording is a draft and every Persian string is an agent draft awaiting owner approval. Keys: `about.page.*` (eyebrow "The house", title "About", the highlight index label), `about.bodyLabel` (the sticky body label, "The house"), `about.closing.*` (the lead question "Have a question about our perfumes?" and the link "Contact the shop"), `about.unavailable.*` ("About is not available yet" and its line "This page has not been published."; the "Back to home" link reuses `error.backHome`), and `about.error.*` ("We couldn’t load this page." and Retry).
