@@ -27,6 +27,12 @@ describe("admin API guard (admin-shell spec)", () => {
     expect(unguarded).toEqual([]);
   });
 
+  it("calls requirePermission in every Audit log handler", () => {
+    const handlers = walk(join(adminApi, "audit-log")).filter((file) => /\.(get|post|put|patch|delete)\.ts$/.test(file));
+    expect(handlers.length).toBeGreaterThan(0);
+    expect(handlers.filter((file) => !/requirePermission\(/.test(readFileSync(file, "utf8"))).map((file) => relative(root, file))).toEqual([]);
+  });
+
   it("detects an unguarded handler (negative control)", () => {
     expect(GUARD.test("export default defineEventHandler(() => ({}))")).toBe(false);
     expect(GUARD.test('await requirePermission(event, "view-users")')).toBe(true);

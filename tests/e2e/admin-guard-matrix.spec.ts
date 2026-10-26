@@ -90,6 +90,7 @@ const ENDPOINTS: Endpoint[] = [
   { file: "shop-settings/delivery.put.ts", method: "PUT", url: "/shop-settings/delivery", allowed: ["manage-delivery-settings"] },
   { file: "shop-settings/tracking.put.ts", method: "PUT", url: "/shop-settings/tracking", allowed: ["manage-delivery-settings"] },
   { file: "shop-settings/gift-wrap.put.ts", method: "PUT", url: "/shop-settings/gift-wrap", allowed: ["manage-gift-wrap-settings"] },
+  { file: "audit-log/index.get.ts", method: "GET", url: "/audit-log", allowed: ["view-audit-log"] },
   { file: "cancellation-requests/index.get.ts", method: "GET", url: "/cancellation-requests", allowed: ["review-cancellation-requests"] },
   { file: "cancellation-requests/[id]/approve.post.ts", method: "POST", url: `/cancellation-requests/${ID}/approve`, allowed: ["review-cancellation-requests"] },
   { file: "cancellation-requests/[id]/reject.post.ts", method: "POST", url: `/cancellation-requests/${ID}/reject`, allowed: ["review-cancellation-requests"] },
@@ -139,7 +140,7 @@ const accounts = new Map<string, AdminAccount>();
 let outsider: AdminAccount;
 
 test.beforeAll(async () => {
-  outsider = await createAdminAccount("+989125550212", { permissions: ["view-audit-log"] });
+  outsider = await createAdminAccount("+989125550212", { permissions: ["manage-shop-content"] });
   for (const [index, permission] of HOLDERS.entries()) accounts.set(permission, await createAdminAccount(`+98912555${String(3000 + index)}`, { permissions: [permission] }));
 });
 test.afterAll(async () => {

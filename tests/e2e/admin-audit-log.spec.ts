@@ -1,0 +1,83 @@
+import AxeBuilder from "@axe-core/playwright";
+import dotenv from "dotenv";
+import pg from "pg";
+import { createAdminAccount, type AdminAccount } from "./support/admin-session";
+import { gotoHydrated } from "./support/page";
+import { expect, test } from "./support/test";
+
+// The Audit log feed through the real server (admin-audit-log spec): the guard of the list read, the page
+// 404 without the permission, events under Tehran day headings with the outcome badge and an unknown key
+// shown raw, a read that writes no audit row, and axe in both locales. Rows are inserted directly (the
+// table is append-only, so they stay; each carries a unique action marker the assertions look for).
+dotenv.config({ quiet: true });
+test.describe.configure({ mode: "serial", timeout: 90_000 });
+
+let holder: AdminAccount;
+let outsider: AdminAccount;
+let pool: pg.Pool;
+const origin = () => new URL(process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000").origin;
+const URL_PATH = "/api/v1/admin/audit-log";
+const UNKNOWN = "e2e.unknown_key";
+
+test.beforeAll(async () => {
+  holder = await createAdminAccount("+989125550411", { permissions: ["view-audit-log"] });
+  outsider = await createAdminAccount("+989125550412", { permissions: ["view-orders"] });
+  pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  // Two instants that share a UTC date but fall on adjacent Tehran days, far in the future so they head the feed.
+  await pool.query(
+    "INSERT INTO admin_audit_events (actor_user_id, action, entity_type, outcome, change_summary, reason, created_at) VALUES (NULL, $1, 'e2e', 'denied', NULL, 'late evening', '2099-10-24T20:20:00Z'), (NULL, 'telegram-binding.stop', 'telegram_binding', 'success', '{}', NULL, '2099-10-24T20:40:00Z')",
+    [UNKNOWN],
+  );
+});
+test.afterAll(async () => {
+  await pool?.end();
+  for (const account of [holder, outsider]) await account?.cleanup();
+});
+
+test("the list read answers 401 to a guest, 403 without the key, 200 to a holder, always private no-store", async ({ page, request }) => {
+  const guest = await request.get(`${origin()}${URL_PATH}`);
+  expect([guest.status(), guest.headers()["cache-control"]]).toEqual([401, "private, no-store"]);
+  await outsider.signIn(page);
+  await gotoHydrated(page, "/en");
+  const refused = await page.request.get(`${origin()}${URL_PATH}`);
+  expect([refused.status(), refused.headers()["cache-control"]]).toEqual([403, "private, no-store"]);
+  await holder.signIn(page);
+  await gotoHydrated(page, "/en");
+  const ok = await page.request.get(`${origin()}${URL_PATH}`);
+  expect([ok.status(), ok.headers()["cache-control"]]).toEqual([200, "private, no-store"]);
+  expect((await ok.json()).items.length).toBeLessThanOrEqual(20);
+});
+
+test("an admin without view-audit-log gets the admin 404 for the page", async ({ page }) => {
+  await outsider.signIn(page);
+  expect((await page.goto("/en/admin/audit-log"))?.status()).toBe(404);
+});
+
+test("lists events under Tehran day headings, newest first, with the outcome badge and the raw unknown key; viewing writes nothing", async ({ page }) => {
+  const count = async () => Number((await pool.query("SELECT count(*)::int AS n FROM admin_audit_events")).rows[0].n);
+  const before = await count();
+  await holder.signIn(page);
+  await gotoHydrated(page, "/en/admin/audit-log");
+  await expect(page.locator('[data-slot="audit-event"]').first()).toBeVisible();
+  const headings = await page.locator('[data-slot="audit-day"] h2').allTextContents();
+  expect(headings.slice(0, 2)).toEqual(["25 Oct 2099", "24 Oct 2099"]);
+  const first = page.locator('[data-slot="audit-day"]').first().locator('[data-slot="audit-event"]');
+  await expect(first.first()).toContainText("Telegram alerts stopped");
+  await expect(first.first()).toContainText("System");
+  await expect(first.first().locator('[data-slot="time"]')).toHaveText("00:10");
+  const unknown = page.locator('[data-slot="audit-event"]', { has: page.locator('[data-slot="raw-action"]', { hasText: UNKNOWN }) });
+  await expect(unknown.locator('[data-slot="outcome-badge"]')).toHaveText("Denied");
+  await expect(unknown.locator('[data-slot="reason"]')).toHaveText("“late evening”");
+  expect(await count()).toBe(before);
+});
+
+for (const locale of ["fa", "en"] as const) {
+  test(`${locale}: the feed is mirrored and passes axe`, async ({ page }) => {
+    await holder.signIn(page);
+    await gotoHydrated(page, locale === "en" ? "/en/admin/audit-log" : "/admin/audit-log");
+    await expect(page.locator('[data-slot="audit-event"]').first()).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("dir", locale === "fa" ? "rtl" : "ltr");
+    const results = await new AxeBuilder({ page }).disableRules(["color-contrast"]).analyze();
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+  });
+}

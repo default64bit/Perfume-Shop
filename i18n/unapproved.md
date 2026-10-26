@@ -129,3 +129,8 @@ key from this list when it is approved.
 ## Telegram bot (orders effort slice 18)
 
 - everything the bot says in `shared/constants/telegram-copy.ts` (greeting, share button, replies, help, system messages, command descriptions, the Open in admin button) and the short attention-type titles in `shared/constants/notification-catalog.ts`, in `fa` and `en`. The spec's sentences are used as written ("You'll get admin notifications here. Choose what you get in Notification settings.", "This number can't receive admin notifications here.", "Please share your own contact with the button.", "Notifications stopped. Send /start to connect again.", "Connected", "Not connected", "Too many attempts. Try again later.", "This chat was disconnected because notifications were connected to another Telegram account.", "Admin notifications stopped for this chat.", "Open in admin"); the rest, and all the Persian, are drafted by the implementer.
+
+## Audit log feed (admin-audit-log slice 1)
+
+- every key under `admin.auditLog` in `fa` (the 61 action labels `actions.*`, `groups.*`, `outcome.*`,
+  `actor.system`, `changes.count`, `reason`, `feedLabel`, `empty`, `loadError`, `retry`)

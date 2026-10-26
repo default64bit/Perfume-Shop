@@ -35,7 +35,7 @@ async function reset() {
 
 test.beforeAll(async () => {
   // A throwaway role with no admin permission at all: the page needs none.
-  admin = await createAdminAccount(PHONE, { permissions: ["view-audit-log"] });
+  admin = await createAdminAccount(PHONE, { permissions: ["manage-shop-content"] });
   pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   adminId = (await q("SELECT id FROM users WHERE phone_e164 = $1", [PHONE]))[0]!.id as string;
 });
