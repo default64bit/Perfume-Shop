@@ -18,6 +18,9 @@ const unreadBy = (adminUserId: string): SQL =>
     sql`(select 1 from ${adminNotificationReads} where ${adminNotificationReads.notificationId} = ${notifications.id} and ${adminNotificationReads.adminUserId} = ${adminUserId})`,
   );
 
+const readBy = (adminUserId: string): SQL =>
+  sql`exists (select 1 from ${adminNotificationReads} where ${adminNotificationReads.notificationId} = ${notifications.id} and ${adminNotificationReads.adminUserId} = ${adminUserId})`;
+
 export interface InboxRow {
   id: string;
   type: AttentionType;
@@ -30,7 +33,7 @@ export interface InboxRow {
 }
 
 const tabFilter = (tab: InboxTab, adminUserId: string): SQL | undefined =>
-  tab === "unread" ? and(isNull(notifications.resolvedAt), unreadBy(adminUserId)) : tab === "open" ? isNull(notifications.resolvedAt) : undefined;
+  tab === "unread" ? and(isNull(notifications.resolvedAt), unreadBy(adminUserId)) : tab === "open" ? isNull(notifications.resolvedAt) : tab === "read" ? readBy(adminUserId) : undefined;
 
 /** The bell's count: unresolved ∧ unread ∧ permitted. */
 export async function countUnread(db: Executor, adminUserId: string, permissions: readonly string[]): Promise<number> {
@@ -56,7 +59,7 @@ export async function listInbox(
       sourceEntityId: notifications.sourceEntityId,
       createdAt: notifications.createdAt,
       resolvedAt: notifications.resolvedAt,
-      read: sql<boolean>`exists (select 1 from ${adminNotificationReads} where ${adminNotificationReads.notificationId} = ${notifications.id} and ${adminNotificationReads.adminUserId} = ${query.adminUserId})`,
+      read: sql<boolean>`${readBy(query.adminUserId)}`,
     })
     .from(notifications)
     .where(where)

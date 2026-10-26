@@ -24,7 +24,7 @@ dbSuite("admin inbox", () => {
     fx.db.transaction((tx) => recordNotificationEvent(tx, { kind: "attention", type: "order.awaiting_processing", ids: { orderId }, tokens: { orderNumber: 1007, amount: 250000 } })).then(() => orderId);
   const resolveOrder = (orderId: string) => fx.db.transaction((tx) => resolveAttention(tx, attentionDedupeKey("order.awaiting_processing", { orderId })));
   const unread = (actor: AdminActor) => countInboxUnread(deps(), actor);
-  const ids = async (actor: AdminActor, tab: "unread" | "all" | "open" = "all") => (await listInbox(deps(), actor, { tab, page: 1 })).items.map((item) => item.id);
+  const ids = async (actor: AdminActor, tab: "unread" | "all" | "open" | "read" = "all") => (await listInbox(deps(), actor, { tab, page: 1 })).items.map((item) => item.id);
   const idOf = async (actor: AdminActor) => (await listInbox(deps(), actor, { tab: "all", page: 1 })).items[0]!.id;
 
   afterEach(async () => {
@@ -68,6 +68,18 @@ dbSuite("admin inbox", () => {
       expect(open.items).toHaveLength(10);
       expect(open.total).toBe(12);
       expect((await listInbox(deps(), moderator, { tab: "unread", page: 1 })).total).toBe(11);
+    });
+
+    it("lists the Read set for the Popover: only what this admin marked read, done or not, and only theirs", async () => {
+      const moderator = await admin("moderate-reviews");
+      const other = await admin("moderate-reviews");
+      for (let n = 0; n < 3; n += 1) await review();
+      const marked = await idOf(moderator);
+      expect(await ids(moderator, "read")).toEqual([]);
+      await setInboxRead(deps(), moderator, marked, true);
+      expect(await ids(moderator, "read")).toEqual([marked]);
+      expect(await ids(other, "read")).toEqual([]);
+      expect(await ids(moderator, "unread")).not.toContain(marked);
     });
 
     it("filters by type and pages newest first", async () => {

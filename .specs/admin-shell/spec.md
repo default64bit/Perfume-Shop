@@ -207,7 +207,7 @@ When an admin API call returns 403 the shared client handler MUST show an error 
 `layouts/admin.vue` MUST provide, on the default shadcn look (`data-surface="admin"`):
 
 - A collapsible `Sidebar` with `collapsible="icon"` on desktop and an offcanvas `Sheet` on mobile, `side="start"` (inline-start: right in `fa`, left in `en`). Its open state persists in the existing `sidebar_state` cookie (safe because admin pages are uncached). Header: the shop name placeholder linking to the Dashboard; footer: empty.
-- A top bar with the sidebar trigger, the breadcrumb, the notifications bell (`.specs/admin-notifications/spec.md`), the language switch, the theme switch and the user menu. No search.
+- A top bar with the sidebar trigger, the breadcrumb, the notifications bell (`.specs/admin-notifications/spec.md`, drawn on a faded round background so it reads as a button) and the user menu, which holds the language and theme switches. No search.
 - A page region wrapping the page slot in `<NuxtErrorBoundary>`.
 
 The generated `SidebarProvider` MUST be patched, with the reason recorded in a code comment (ADR-0012 allows correctness edits to a base primitive): the keyboard shortcut MUST match `event.code === 'KeyB'` (so it works on a Persian layout) with Ctrl/Cmd, and MUST be ignored when the event target is an editable element (input, textarea, select, contenteditable), so rich-text editors keep Ctrl+B. `components.json` `rtl: true` MUST be set before any new primitive is added, and `dropdown-menu` and `avatar` (and `empty` if used) MUST be added through the shadcn CLI.
@@ -250,9 +250,9 @@ The shop name is a placeholder until the owner supplies it: it uses the single s
 
 ### Requirement: Top bar and user menu
 
-The user menu is a `DropdownMenu` on an `Avatar` trigger. It MUST show a name label from the session (`givenName`, `familyName`), falling back to a generic localized label when the given name is null, and three actions: **Notification settings** (`/admin/account/notifications`, `.specs/admin-notifications/spec.md`), **Back to shop** (a hard navigation to the localized `/`) and **Sign out**. Sign out posts `/api/v1/auth/logout` with an empty JSON body, then hard-navigates to the localized `/` and shows a sign-out confirmation toast there; on failure the admin stays signed in and an error toast is shown. There is no confirm dialog (sign-out is immediate, as in the storefront).
+The user menu is a `DropdownMenu` on an `Avatar` trigger. It MUST show a name label from the session (`givenName`, `familyName`), falling back to a generic localized label when the given name is null, and these entries, each with a leading icon: **Notification settings** (`/admin/account/notifications`, `.specs/admin-notifications/spec.md`), **Language** (a submenu of the two languages), **Dark mode** (a checkbox item that keeps the menu open), **Back to shop** (a hard navigation to the localized `/`) and **Sign out**. Sign out posts `/api/v1/auth/logout` with an empty JSON body, then hard-navigates to the localized `/` and shows a sign-out confirmation toast there; on failure the admin stays signed in and an error toast is shown. There is no confirm dialog (sign-out is immediate, as in the storefront).
 
-The language and theme switches are the shared `LanguageSwitch` and `AppearanceSwitch` with `variant="admin"` as decided in the switches ticket: language options are real links keeping path, query and hash, swapping only the `/en` prefix, as soft navigation within the admin surface; the theme switch is the shared two-state color-mode preference.
+The language and theme controls are menu items in the user menu, not the shared `LanguageSwitch` and `AppearanceSwitch` components (a popover and a switch cannot sit inside a menu): language options are real links keeping path, query and hash, swapping only the `/en` prefix, as soft navigation within the admin surface; the Dark mode item is the shared two-state color-mode preference (`useAppearance`).
 
 #### Scenario: Sign out succeeds
 
@@ -273,12 +273,12 @@ The language and theme switches are the shared `LanguageSwitch` and `AppearanceS
 #### Scenario: Switching language on an admin page
 
 - **GIVEN** the admin is on `/admin/users?page=2`
-- **WHEN** they choose English
+- **WHEN** they open the user menu's Language submenu and choose English
 - **THEN** the URL becomes `/en/admin/users?page=2` by soft navigation, the layout re-renders in English, LTR, with the sidebar on the left
 
 #### Scenario: Toggle theme
 
-- **WHEN** the admin toggles the theme switch
+- **WHEN** the admin toggles Dark mode in the user menu
 - **THEN** the admin tokens switch to their dark values and the preference is the same one the storefront uses
 
 ### Requirement: Admin text is bilingual and follows the URL locale

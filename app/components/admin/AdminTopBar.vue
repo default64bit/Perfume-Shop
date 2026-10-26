@@ -7,7 +7,7 @@ import { useAdminNav } from "~/composables/admin/useAdminNav";
 import { resolveCrumbs } from "~~/shared/utils/admin-breadcrumbs";
 import { navCrumbKeys } from "~~/shared/utils/admin-nav";
 
-// Sidebar trigger, breadcrumb, the notifications bell, the admin-variant switches and the user menu. No search.
+// Sidebar trigger, breadcrumb, the notifications bell and the user menu (which holds the language and theme switches). No search.
 const { t } = useI18n();
 const { override } = useAdminBreadcrumbs();
 const { current } = useAdminNav();
@@ -35,8 +35,6 @@ const crumbs = computed(() =>
       </BreadcrumbList>
     </Breadcrumb>
     <AdminInboxBell />
-    <LanguageSwitch variant="admin" />
-    <AppearanceSwitch variant="admin" />
     <AdminUserMenu />
   </header>
 </template>

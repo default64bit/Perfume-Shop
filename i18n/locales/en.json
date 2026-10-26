@@ -2732,7 +2732,8 @@
       "tabsLabel": "Notification filter",
       "tabs": {
         "unread": "Unread",
-        "all": "All"
+        "all": "All",
+        "read": "Read"
       },
       "typeLabel": "Type",
       "allTypes": "All types",
@@ -2740,7 +2741,12 @@
       "emptyAll": "No notifications yet",
       "loadError": "Couldn't load your notifications.",
       "popoverError": "Couldn't load notifications.",
-      "popoverEmpty": "Nothing needs your attention."
+      "popoverEmpty": "Nothing needs your attention.",
+      "popoverEmptyRead": "No read notifications yet.",
+      "loadingMore": "Loading more notifications…",
+      "loadMoreError": "Couldn't load more notifications.",
+      "loadMore": "Load more",
+      "endOfList": "You've reached the end."
     }
   },
   "megaMenu": {

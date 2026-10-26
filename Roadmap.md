@@ -1,6 +1,4 @@
 ```
-Admin Shop Setting
-Admin Audit Log
 Admin Dashboard Page (Quick Access - re-arrangable modules - Analytics)
 ```
 

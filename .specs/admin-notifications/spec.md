@@ -16,11 +16,11 @@ Show every admin the open work they are allowed to act on, with their own read s
 
 ### Requirement: Bell and Popover
 
-A **bell** icon button in the admin top bar (before the language switch) shows an unread badge: locale digits, capped "99+", part of the accessible name ("Notifications, 3 unread"). At `md` and up it opens a **Popover** with the 10 newest *open* items, **Mark all as read** and **View all** (→ `/admin/notifications`); below `md` the bell links straight to the page. The Popover list loads when opened and has its own small empty and error lines. When the counts call fails the bell still works with no badge and no error.
+A **bell** icon button in the admin top bar (before the language switch) shows an unread badge: locale digits, capped "99+", part of the accessible name ("Notifications, 3 unread"). At `md` and up it opens a **Popover** on a frosted-glass surface (translucent popover colour with a backdrop blur, never so transparent that text loses contrast). It has two tabs, **Unread** (default; the unread-count set) and **Read** (items the admin has marked read, done or not), each showing its 10 newest items; **Mark all as read**; a **cog** icon button linking to Notification settings (→ `/admin/account/notifications`, accessible name "Notification settings"); and **View all** (→ `/admin/notifications`). Below `md` the bell links straight to the page. The Popover list loads when opened or when the tab changes and has its own small empty (one per tab) and error lines. When the counts call fails the bell still works with no badge and no error.
 
 ### Requirement: What an item shows
 
-An icon per type; the title rendered from type + `tokens` in the admin's current UI locale (for example "Order ۱۰۰۰۰۷ is paid and waiting for processing"); a relative time with the exact date and time in a tooltip (`Asia/Tehran`, active calendar); an **Open** or **Done** badge from `resolved_at`; an unread dot. Clicking marks it read and opens its link. A **⋯** menu offers **Mark as read** / **Mark as unread**.
+A large icon per type, each type in its own colour (soft tinted background, readable in light and dark); the title rendered from type + `tokens` in the admin's current UI locale (for example "Order ۱۰۰۰۰۷ is paid and waiting for processing"); a relative time with the exact date and time in a tooltip (`Asia/Tehran`, active calendar); an **Open** or **Done** badge from `resolved_at`; an unread dot. Clicking marks it read and opens its link. A **⋯** menu offers **Mark as read** / **Mark as unread**.
 
 ### Requirement: Unread count and visibility
 
@@ -34,7 +34,7 @@ The unread count is **unresolved ∧ unread ∧ the admin currently holds the ty
 
 ### Requirement: Notifications page
 
-`/admin/notifications` (and `/en/...`), any admin, no permission key: an `AdminPageHeader` "Notifications" with **Mark all as read**; tabs **Unread** (default, the unread-count set) and **All** (everything visible, done items dimmed with Done); a **Type** select (the attention types the admin can see); newest first, 20 per page, Previous/Next; URL `tab`, `type`, `page` with `replace`. **Mark all as read** marks every unresolved visible item created up to the moment of the click, across types; later items stay unread. States: "You're all caught up" (Unread empty), "No notifications yet" (All empty), skeleton rows, dimmed refetch, inline error with Retry.
+`/admin/notifications` (and `/en/...`), any admin, no permission key: an `AdminPageHeader` "Notifications" with **Mark all as read**; tabs **Unread** (default, the unread-count set) and **All** (everything visible, done items dimmed with Done); a **Type** select (the attention types the admin can see); newest first; URL `tab` and `type` with `replace`. Each notification is its own **card** (not a table row), and the list **loads by scrolling**, not by pagination: batches of 20 are requested when a sentinel after the last card nears the viewport, with a loading row, a failed-batch row with Retry, an end-of-list line, and a **Load more** button for keyboards and browsers without IntersectionObserver. This is an explicit exception to the admin-table Previous/Next rule. **Mark all as read** marks every unresolved visible item created up to the moment of the click, across types; later items stay unread. States: "You're all caught up" (Unread empty), "No notifications yet" (All empty), skeleton rows, dimmed refetch, inline error with Retry.
 
 ### Requirement: Notification settings page
 
@@ -51,7 +51,7 @@ Below the cards, a **Message language** select (فارسی / English, default ف
 
 | Endpoint | Who | Purpose |
 | --- | --- | --- |
-| `GET /api/v1/admin/notifications?tab=&type=&page=` | any admin | Items `{ id, type, tokens, link, createdAt, resolvedAt, read }` |
+| `GET /api/v1/admin/notifications?tab=&type=&page=&limit=` (`tab`: `unread`, `all`, `open`, `read`) | any admin | Items `{ id, type, tokens, link, createdAt, resolvedAt, read }` |
 | `POST /api/v1/admin/notifications/{id}/read` | any admin | Mark read |
 | `DELETE /api/v1/admin/notifications/{id}/read` | any admin | Mark unread |
 | `POST /api/v1/admin/notifications/read-all` | any admin | `{ before }` |

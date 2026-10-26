@@ -76,17 +76,20 @@ test("the bell shows the unread count in its name, and the Popover lists open it
   await expect(popover.locator("[data-slot='inbox-item']")).toHaveCount(2);
   await expect(popover.getByText("A review of Oud is waiting for moderation.").first()).toBeVisible();
   await expect(popover.getByRole("link", { name: "View all" })).toHaveAttribute("href", "/en/admin/notifications");
+  await expect(popover.getByRole("link", { name: "Notification settings" })).toHaveAttribute("href", "/en/admin/account/notifications");
 });
 
-test("Mark all as read in the Popover clears the badge but keeps the items open", async ({ page }) => {
+test("Mark all as read in the Popover clears the badge and moves the items to its Read tab", async ({ page }) => {
   await seed();
   await admin.signIn(page);
   await gotoHydrated(page, "/en/admin");
-  await openPopover(page);
-  await page.locator("[data-slot='inbox-popover'] [data-slot='inbox-mark-all']").click();
+  const popover = await openPopover(page);
+  await popover.locator("[data-slot='inbox-mark-all']").click();
   await expect(bell(page)).toHaveAccessibleName("Notifications");
-  await expect(page.locator("[data-slot='inbox-popover'] [data-slot='inbox-item']")).toHaveCount(1);
-  await expect(page.locator("[data-slot='inbox-popover'] [data-slot='inbox-unread-dot']")).toHaveCount(0);
+  await expect(popover.locator("[data-slot='inbox-popover-empty']")).toBeVisible();
+  await popover.getByRole("tab", { name: "Read" }).click();
+  await expect(popover.locator("[data-slot='inbox-item']")).toHaveCount(1);
+  await expect(popover.locator("[data-slot='inbox-unread-dot']")).toHaveCount(0);
 });
 
 test("below md the bell links straight to the page", async ({ page }) => {
@@ -149,15 +152,15 @@ test("Mark all as read on the page leaves an item that arrives later unread", as
   await expect(page.locator("[data-slot='inbox-item']")).toHaveCount(1);
 });
 
-test("pages by 20 with Previous and Next, in the URL", async ({ page }) => {
+test("shows each notification as a card and loads further batches of 20 while scrolling", async ({ page }) => {
   for (let n = 0; n < 23; n += 1) await seed({ minutesAgo: n + 1 });
   await admin.signIn(page);
   await gotoHydrated(page, inbox("/en"));
-  await expect(page.locator("[data-slot='inbox-item']")).toHaveCount(20);
-  await page.locator("[data-slot='table-next']").click();
-  await expect(page).toHaveURL(/page=2/);
-  await expect(page.locator("[data-slot='inbox-item']")).toHaveCount(3);
-  await page.locator("[data-slot='table-previous']").click();
+  await expect(page.locator("[data-slot='inbox-item'][data-variant='card']").first()).toBeVisible();
+  await expect(page.locator("[data-slot='table-next']")).toHaveCount(0);
+  await page.locator("[data-slot='inbox-more']").scrollIntoViewIfNeeded();
+  await expect(page.locator("[data-slot='inbox-item']")).toHaveCount(23);
+  await expect(page.locator("[data-slot='inbox-end']")).toHaveText("You've reached the end.");
   await expect(page).not.toHaveURL(/page=/);
 });
 

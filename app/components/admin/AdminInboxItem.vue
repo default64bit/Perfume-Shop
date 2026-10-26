@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { INBOX_TYPE_ICONS } from "~/components/admin/inbox-icons";
+import { INBOX_TYPE_COLORS, INBOX_TYPE_ICONS } from "~/components/admin/inbox-icons";
 import { useInboxMutations } from "~/composables/admin/useAdminInbox";
 import type { InboxItem } from "~~/shared/schemas/admin-notifications";
 import { renderAttentionText } from "~~/shared/utils/attention-message";
@@ -13,10 +13,10 @@ import { formatDateTime } from "~~/shared/utils/format-date";
 import { localizedPath } from "~~/shared/utils/locale-path";
 import { formatRelativeTime } from "~~/shared/utils/relative-time";
 
-// One inbox item, shared by the bell's Popover and the Notifications page (admin-notifications spec "What an
-// item shows"): type icon, the title in the admin's locale, a relative time with the exact time in a tooltip, an
+// One inbox item, shared by the bell's Popover (a row in a list) and the Notifications page (its own card)
+// (admin-notifications spec "What an item shows"): a large type icon in the type's own colour, the title in the admin's locale, a relative time with the exact time in a tooltip, an
 // Open or Done badge, an unread dot; a done item is dimmed by a muted title and icon, never by opacity, which would fail contrast. Clicking marks it read and opens its link; the menu toggles read state.
-const props = defineProps<{ item: InboxItem }>();
+const props = withDefaults(defineProps<{ item: InboxItem; variant?: "row" | "card" }>(), { variant: "row" });
 const emit = defineEmits<{ navigate: [] }>();
 
 const { t, locale } = useI18n();
@@ -38,13 +38,26 @@ const toggleRead = () => (props.item.read ? markUnread.mutate(props.item.id) : m
 </script>
 
 <template>
-  <li data-slot="inbox-item" :data-read="item.read" :data-done="done" :class="cn('flex items-start gap-2 px-3 py-2.5', done && 'bg-muted/30')">
+  <li
+    data-slot="inbox-item"
+    :data-variant="variant"
+    :data-read="item.read"
+    :data-done="done"
+    :class="
+      cn(
+        'flex items-start gap-2',
+        variant === 'card' ? 'bg-card text-card-foreground rounded-xl border p-4 shadow-xs transition-shadow hover:shadow-md' : 'px-3 py-3',
+        variant === 'card' && !item.read && !done && 'border-primary/40',
+        done && (variant === 'card' ? 'bg-muted/40' : 'bg-muted/30'),
+      )
+    "
+  >
     <NuxtLink :to="href" class="focus-visible:ring-ring flex min-w-0 flex-1 items-start gap-3 rounded-md outline-none focus-visible:ring-2" @click="open">
-      <span :class="cn('bg-muted text-muted-foreground mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg', done && 'opacity-60')">
-        <component :is="INBOX_TYPE_ICONS[item.type]" class="size-4" aria-hidden="true" />
+      <span :class="cn('flex shrink-0 items-center justify-center rounded-xl', variant === 'card' ? 'size-12' : 'size-10', INBOX_TYPE_COLORS[item.type], done && 'opacity-60')">
+        <component :is="INBOX_TYPE_ICONS[item.type]" :class="variant === 'card' ? 'size-6' : 'size-5'" aria-hidden="true" />
       </span>
       <span class="grid min-w-0 gap-1">
-        <span :class="cn('text-sm', !item.read && 'font-semibold', done && 'text-muted-foreground')" data-slot="inbox-title">{{ title }}</span>
+        <span :class="cn(variant === 'card' ? 'text-base' : 'text-sm', !item.read && 'font-semibold', done && 'text-muted-foreground')" data-slot="inbox-title">{{ title }}</span>
         <span class="flex flex-wrap items-center gap-2">
           <Tooltip>
             <TooltipTrigger as-child>

@@ -315,3 +315,17 @@ _Avoid_: dev OTP, OTP autofill in production
 
 **Shared-cached page**: A public SEO page served from Nitro's `swr` cache whose HTML is identical for every visitor and never contains session data (contrast with **Private page**: uncached SSR, `private, no-store`, noindex).
 _Avoid_: static page, prerendered page
+
+## Audit log
+
+**Audit event**:
+One append-only record of an administrative change or a sensitive read: who did it, what it was, what it touched, when, and the outcome. Shoppers' own actions are not audit events; they live in the order's own history.
+_Avoid_: log line, activity entry
+
+**Action key**:
+The stable `entity.verb` name an audit event carries (for example `product.publish`). It is not a permission key, and stored keys are never renamed.
+_Avoid_: event type, permission
+
+**Action group**:
+The admin-panel menu group (Catalog, Sales, Merchandising, People, System) an action key is filed under on the Audit log page. An action key the page does not know is shown raw under "Other".
+_Avoid_: category

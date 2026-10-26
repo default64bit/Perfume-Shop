@@ -3,8 +3,9 @@ import { ATTENTION_TYPES, type AttentionType } from "../constants/notification-c
 import { adminListQuerySchema } from "./admin-list";
 
 // The admin inbox (admin-notifications spec "API contract"). `open` is the Popover's set: every unresolved item,
-// read or not; `unread` is the bell's count set; `all` is everything the admin may see.
-export const INBOX_TABS = ["unread", "all", "open"] as const;
+// read or not; `unread` is the bell's count set; `read` is every visible item the admin has marked read (done or
+// not); `all` is everything the admin may see.
+export const INBOX_TABS = ["unread", "all", "open", "read"] as const;
 export type InboxTab = (typeof INBOX_TABS)[number];
 export const INBOX_POPOVER_LIMIT = 10;
 

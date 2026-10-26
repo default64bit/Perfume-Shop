@@ -6,26 +6,26 @@ import { visibleAttentionTypes } from "../../../shared/utils/inbox-types";
 import { formatRelativeTime } from "../../../shared/utils/relative-time";
 
 describe("inbox URL state", () => {
-  it("defaults to Unread, every type, page 1, and writes nothing for the defaults", () => {
-    expect(parseInboxUrl({})).toEqual({ tab: "unread", page: 1 });
-    expect(buildInboxUrlQuery({ tab: "unread", page: 1 })).toEqual({});
+  it("defaults to Unread and every type, and writes nothing for the defaults", () => {
+    expect(parseInboxUrl({})).toEqual({ tab: "unread" });
+    expect(buildInboxUrlQuery({ tab: "unread" })).toEqual({});
   });
 
-  it("round-trips tab, type and page, and drops what is invalid", () => {
-    const state = { tab: "all", type: "review.awaiting_moderation", page: 3 } as const;
+  it("round-trips tab and type, and drops what is invalid, including a page (the list scrolls)", () => {
+    const state = { tab: "all", type: "review.awaiting_moderation" } as const;
     expect(parseInboxUrl(buildInboxUrlQuery(state))).toEqual(state);
-    expect(parseInboxUrl({ tab: "open", type: "nope", page: "0" })).toEqual({ tab: "unread", page: 1 });
-    expect(parseInboxUrl({ page: "2.5" }).page).toBe(1);
+    expect(parseInboxUrl({ tab: "open", type: "nope", page: "3" })).toEqual({ tab: "unread" });
   });
 
   it("always names the tab in the API query", () => {
-    expect(inboxApiQuery({ tab: "unread", page: 1 })).toEqual({ tab: "unread" });
+    expect(inboxApiQuery({ tab: "unread" })).toEqual({ tab: "unread" });
   });
 });
 
 describe("inbox API schemas", () => {
   it("accepts the Popover's open tab with a limit and rejects an unknown type or a huge limit", () => {
     expect(inboxListQuerySchema.parse({ tab: "open", limit: "10" })).toMatchObject({ tab: "open", limit: 10, page: 1 });
+    expect(inboxListQuerySchema.parse({ tab: "read", limit: "10" })).toMatchObject({ tab: "read", limit: 10 });
     expect(inboxListQuerySchema.safeParse({ type: "other" }).success).toBe(false);
     expect(inboxListQuerySchema.safeParse({ limit: "500" }).success).toBe(false);
     expect(inboxListQuerySchema.parse({}).tab).toBe("unread");

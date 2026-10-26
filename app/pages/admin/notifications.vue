@@ -1,20 +1,21 @@
 <script setup lang="ts">
-import { IconBell } from "@tabler/icons-vue";
+import { IconBell, IconLoader2 } from "@tabler/icons-vue";
+import { useIntersectionObserver } from "@vueuse/core";
 import { Button } from "@/components/ui/button";
-import { DataTablePagination } from "@/components/ui/data-table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AdminInboxItem from "~/components/admin/AdminInboxItem.vue";
 import { useAdminInboxList, useInboxMutations } from "~/composables/admin/useAdminInbox";
-import { ADMIN_PAGE_SIZE } from "~~/shared/schemas/admin-list";
 import { parseInboxUrl, buildInboxUrlQuery, type InboxUrlState } from "~~/shared/utils/inbox-url";
 import { attentionTitle } from "~~/shared/utils/attention-message";
 import { visibleAttentionTypes } from "~~/shared/utils/inbox-types";
 import type { AttentionType } from "~~/shared/constants/notification-catalog";
 
-// The admin's own inbox (admin-notifications spec "Notifications page"): Unread and All tabs, a Type select, 20 per
-// page with Previous/Next, all in the URL and written with `replace`. Any admin may open it; it needs no permission key.
+// The admin's own inbox (admin-notifications spec "Notifications page"): Unread and All tabs and a Type select in
+// the URL (written with `replace`), each notification its own card, and further batches of 20 loaded as the
+// list is scrolled (a sentinel below the last card, with a Load more button for keyboards). Any admin may open
+// it; it needs no permission key.
 definePageMeta({});
 
 const ALL_TYPES = "__all__";
@@ -25,24 +26,41 @@ const { session } = useAuthSession();
 useHead({ title: () => t("admin.notifications.title") });
 
 const state = computed(() => parseInboxUrl(route.query));
-const replaceState = (next: InboxUrlState) => router.replace({ query: buildInboxUrlQuery(next) });
-const setState = (next: Partial<InboxUrlState>) => replaceState({ ...state.value, page: 1, ...next });
+const setState = (next: Partial<InboxUrlState>) => router.replace({ query: buildInboxUrlQuery({ ...state.value, ...next }) });
 
 const types = computed(() => visibleAttentionTypes(session.value?.loggedIn ? (session.value.user?.permissions ?? []) : []));
 const typeLabel = (type: AttentionType) => attentionTitle(type, locale.value === "en" ? "en" : "fa");
 
 const list = useAdminInboxList(state);
 const { markAllRead } = useInboxMutations();
-const total = computed(() => list.data.value?.total ?? 0);
-const items = computed(() => list.data.value?.items ?? []);
-watch(
-  () => list.data.value,
-  (data) => {
-    if (data && data.items.length === 0 && data.total > 0 && state.value.page > 1) replaceState({ ...state.value, page: Math.ceil(data.total / ADMIN_PAGE_SIZE) });
+// A refetch can shift rows between batches, so a notification is shown once, at its first position.
+const items = computed(() => {
+  const seen = new Set<string>();
+  return (list.data.value?.pages ?? []).flatMap((page) => page.items).filter((item) => !seen.has(item.id) && !!seen.add(item.id));
+});
+const nextPageError = computed(() => list.isFetchNextPageError.value);
+const canLoadMore = computed(() => list.hasNextPage.value && !list.isFetchingNextPage.value && !nextPageError.value);
+
+const sentinel = ref<HTMLElement | null>(null);
+// The observer's report is only valid for the items it saw: stored with the `items` array, it stops counting the
+// moment a batch arrives or the tab changes, so a stale "near" can never trigger a request.
+const reportedFor = shallowRef<unknown>(null);
+const near = computed(() => reportedFor.value === items.value);
+const { pause, resume } = useIntersectionObserver(
+  sentinel,
+  (entries) => {
+    reportedFor.value = entries.some((entry) => entry.isIntersecting) ? items.value : null;
   },
+  { rootMargin: "400px" },
 );
-const from = computed(() => (total.value === 0 ? 0 : (state.value.page - 1) * ADMIN_PAGE_SIZE + 1));
-const to = computed(() => Math.min(total.value, state.value.page * ADMIN_PAGE_SIZE));
+// Observing again makes the browser report the sentinel's position for the new items, so a tall viewport keeps loading.
+watch(items, () => {
+  pause();
+  resume();
+}, { flush: "post" });
+watchEffect(() => {
+  if (near.value && canLoadMore.value) void list.fetchNextPage();
+});
 </script>
 
 <template>
@@ -81,11 +99,21 @@ const to = computed(() => Math.min(total.value, state.value.page * ADMIN_PAGE_SI
     <div v-else-if="items.length === 0" class="text-muted-foreground rounded-lg border p-10 text-center text-sm" data-slot="inbox-empty">
       {{ state.tab === "unread" ? t("admin.notifications.emptyUnread") : t("admin.notifications.emptyAll") }}
     </div>
-    <div v-else class="overflow-hidden rounded-lg border" :class="list.isPlaceholderData.value ? 'opacity-60' : undefined">
-      <ul class="divide-y" data-slot="inbox-list">
-        <AdminInboxItem v-for="item in items" :key="item.id" :item="item" />
+    <div v-else class="flex flex-col gap-4" :class="list.isPlaceholderData.value ? 'opacity-60' : undefined">
+      <ul class="grid gap-3" data-slot="inbox-list">
+        <AdminInboxItem v-for="item in items" :key="item.id" :item="item" variant="card" />
       </ul>
-      <DataTablePagination :from="from" :to="to" :total="total" :can-previous="state.page > 1" :can-next="to < total" @previous="replaceState({ ...state, page: state.page - 1 })" @next="replaceState({ ...state, page: state.page + 1 })" />
+      <div ref="sentinel" class="flex flex-col items-center gap-2 py-2 text-sm" data-slot="inbox-more">
+        <p v-if="list.isFetchingNextPage.value" class="text-muted-foreground flex items-center gap-2" role="status" data-slot="inbox-loading-more">
+          <IconLoader2 class="size-4 animate-spin" aria-hidden="true" />{{ t("admin.notifications.loadingMore") }}
+        </p>
+        <div v-else-if="nextPageError" role="alert" class="flex flex-col items-center gap-2" data-slot="inbox-more-error">
+          <p class="text-muted-foreground">{{ t("admin.notifications.loadMoreError") }}</p>
+          <Button type="button" variant="outline" size="sm" @click="list.fetchNextPage()">{{ t("admin.shell.retry") }}</Button>
+        </div>
+        <Button v-else-if="list.hasNextPage.value" type="button" variant="outline" size="sm" data-slot="inbox-load-more" @click="list.fetchNextPage()">{{ t("admin.notifications.loadMore") }}</Button>
+        <p v-else class="text-muted-foreground" role="status" data-slot="inbox-end">{{ t("admin.notifications.endOfList") }}</p>
+      </div>
     </div>
   </div>
 </template>
