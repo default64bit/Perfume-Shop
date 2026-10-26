@@ -2940,6 +2940,20 @@
         "roleNamed": "the role {name}",
         "walletTopup": "a wallet top-up",
         "notSet": "not set"
+      },
+      "filters": {
+        "searchLabel": "Search by entity ID or request ID",
+        "searchPlaceholder": "Entity ID or request ID",
+        "groupLabel": "Action group",
+        "allGroups": "All groups",
+        "actorLabel": "Actor",
+        "allActors": "All actors",
+        "from": "From",
+        "to": "To",
+        "clearFrom": "Clear From day",
+        "clearTo": "Clear To day",
+        "clearFilters": "Clear filters",
+        "noMatch": "No events match these filters."
       }
     }
   },

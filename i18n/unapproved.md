@@ -142,3 +142,7 @@ key from this list when it is approved.
 ## Audit log event sentences (admin-audit-log slice 4)
 
 - in `fa`: every key under `admin.auditLog.sentences` and `admin.auditLog.targets`
+
+## Audit log filters (admin-audit-log slice 5)
+
+- in `fa`: every key under `admin.auditLog.filters`

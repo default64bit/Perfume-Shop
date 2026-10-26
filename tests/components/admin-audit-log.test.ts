@@ -7,7 +7,7 @@ import type { AdminAuditListItem } from "~~/shared/schemas/admin-audit-log";
 import { axeViolations } from "./support/axe";
 
 const { state } = vi.hoisted(() => ({
-  state: { items: [] as unknown[], targets: { user: {}, role: {}, order: {} } as Record<string, Record<string, unknown>>, failLoad: false, nextCursor: null as string | null, previousCursor: null as string | null, cursors: [] as (string | undefined)[], detail: null as unknown, detailFails: false, detailRequests: 0 },
+  state: { items: [] as unknown[], targets: { user: {}, role: {}, order: {} } as Record<string, Record<string, unknown>>, failLoad: false, nextCursor: null as string | null, previousCursor: null as string | null, cursors: [] as (string | undefined)[], queries: [] as Record<string, unknown>[], actors: [] as unknown[], detail: null as unknown, detailFails: false, detailRequests: 0 },
 }));
 registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: true, user: { givenName: "Sara", familyName: null, isAdmin: true, permissions: ["view-audit-log"] } }));
 registerEndpoint("/api/v1/admin/audit-log", {
@@ -15,9 +15,11 @@ registerEndpoint("/api/v1/admin/audit-log", {
   handler: (event) => {
     if (state.failLoad) throw createError({ statusCode: 500 });
     state.cursors.push(getQuery(event).cursor as string | undefined);
+    state.queries.push({ ...getQuery(event) });
     return { items: state.items, targets: state.targets, nextCursor: state.nextCursor, previousCursor: state.previousCursor };
   },
 });
+registerEndpoint("/api/v1/admin/audit-log/actors", { method: "GET", handler: () => ({ items: state.actors }) });
 registerEndpoint("/api/v1/admin/audit-log/event-1", {
   method: "GET",
   handler: () => {
@@ -65,6 +67,8 @@ beforeEach(() => {
   state.nextCursor = null;
   state.previousCursor = null;
   state.cursors = [];
+  state.queries = [];
+  state.actors = [];
   state.detail = null;
   state.detailFails = false;
   state.detailRequests = 0;
@@ -325,8 +329,8 @@ describe("Audit log sentences", () => {
     await mount();
     expect(first()).toBe("Sara Ahmadi changed the delivery fee from 50,000 Toman to 60,000 Toman");
     expect(document.querySelector('[data-slot="change-count"]')).toBeNull();
-    document.body.innerHTML = "";
     mounted.splice(0).forEach((wrapper) => wrapper.unmount());
+    useNuxtApp().$queryClient.clear();
     await mount("/admin/audit-log");
     expect(first()).toBe("Sara Ahmadi هزینه ارسال را از ۵۰٬۰۰۰ تومان به ۶۰٬۰۰۰ تومان تغییر داد");
   });
@@ -365,5 +369,74 @@ describe("Audit log sentences", () => {
     await mount();
     expect(document.querySelectorAll('[data-slot="sentence"]')).toHaveLength(0);
     expect(document.querySelectorAll('[data-slot="change-count"]')).toHaveLength(2);
+  });
+});
+
+describe("Audit log filters", () => {
+  const SARA = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
+  const lastQuery = () => state.queries.at(-1);
+  const type = async (value: string) => {
+    const input = document.querySelector<HTMLInputElement>('[data-slot="audit-filters"] input[type="search"]')!;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await settle();
+  };
+
+  it("sends the filters from the URL to the list and reproduces them on reload", async () => {
+    state.items = [event()];
+    await mount(`/en/admin/audit-log?group=sales&actor=${SARA}&from=2026-10-25&to=2026-10-26&q=req_1`);
+    expect(lastQuery()).toEqual({ group: "sales", actor: SARA, from: "2026-10-25", to: "2026-10-26", q: "req_1" });
+    expect((document.querySelector('[data-slot="audit-filters"] input[type="search"]') as HTMLInputElement).value).toBe("req_1");
+    expect(document.querySelector('[data-slot="audit-clear"]')).not.toBeNull();
+  });
+
+  it("debounces the search and writes it to the URL with the cursor dropped", async () => {
+    state.items = [event()];
+    await mount("/en/admin/audit-log?cursor=abc");
+    await type("req_51d7b0aa");
+    expect(useRoute().query).toEqual({ q: "req_51d7b0aa" });
+    expect(lastQuery()).toEqual({ q: "req_51d7b0aa" });
+  });
+
+  it("offers every admin with an event plus System in the Actor select", async () => {
+    state.actors = [{ id: SARA, givenName: "Sara", familyName: "Ahmadi", phoneE164: "+989121234567" }];
+    state.items = [event()];
+    await mount();
+    expect(document.querySelectorAll('[data-slot="audit-filters"] button[role="combobox"]')).toHaveLength(2);
+  });
+
+  it("drops invalid URL values, shows the unfiltered newest events and cleans the address", async () => {
+    state.items = [event()];
+    await mount("/en/admin/audit-log?group=bogus&from=2026-13-40&actor=nobody&entityType=order");
+    await settle();
+    expect(useRoute().query).toEqual({ entityType: "order" });
+    expect(lastQuery()).toEqual({});
+    expect(cards()).toHaveLength(1);
+  });
+
+  it("shows the filtered-empty state with Clear filters, which clears everything including the cursor", async () => {
+    state.items = [];
+    await mount("/en/admin/audit-log?group=sales&from=2026-10-26&to=2026-10-25");
+    expect(text(document.querySelector('[data-slot="audit-empty"]'))).toContain("No events match these filters.");
+    state.items = [event()];
+    const clear = [...document.querySelectorAll<HTMLButtonElement>('[data-slot="audit-empty"] button')].find((b) => b.textContent?.includes("Clear filters"))!;
+    clear.click();
+    await settle();
+    expect(useRoute().query).toEqual({});
+    expect(cards()).toHaveLength(1);
+    expect(document.querySelector('[data-slot="audit-clear"]')).toBeNull();
+  });
+
+  it("shows the plain empty text, with no Clear button, when no filter is active", async () => {
+    await mount();
+    expect(text(document.querySelector('[data-slot="audit-empty"]'))).toBe("No audit events yet.");
+  });
+
+  it("mirrors the toolbar in Persian", async () => {
+    state.items = [event()];
+    await mount("/admin/audit-log?group=sales");
+    expect(document.querySelector('[data-slot="audit-filters"] input')?.getAttribute("aria-label")).toBe("جست‌وجو با شناسه موجودیت یا شناسه درخواست");
+    expect(text(document.querySelector('[data-slot="audit-clear"]'))).toBe("پاک کردن فیلترها");
   });
 });

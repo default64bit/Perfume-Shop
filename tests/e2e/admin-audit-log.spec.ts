@@ -108,6 +108,46 @@ test("clicking a card opens its Details panel with one detail request, text insi
   expect(requests).toHaveLength(1);
 });
 
+test("the actors read answers a holder with the distinct admins, private no-store", async ({ page }) => {
+  await holder.signIn(page);
+  await gotoHydrated(page, "/en");
+  const response = await page.request.get(`${origin()}${URL_PATH}/actors`);
+  expect([response.status(), response.headers()["cache-control"]]).toEqual([200, "private, no-store"]);
+  const { items } = await response.json();
+  expect(new Set(items.map((actor: { id: string }) => actor.id)).size).toBe(items.length);
+});
+
+test("filters come from the URL: an unknown key is excluded by a group and included without one, search is exact, Clear filters resets", async ({ page }) => {
+  await holder.signIn(page);
+  const cards = page.locator('[data-slot="audit-event"]');
+  await gotoHydrated(page, "/en/admin/audit-log");
+  await expect(cards.filter({ hasText: "e2e.page" }).first()).toBeVisible();
+  await gotoHydrated(page, "/en/admin/audit-log?group=people");
+  await expect(page.locator('[data-slot="audit-clear"]')).toBeVisible();
+  await expect(cards.filter({ hasText: "e2e.page" })).toHaveCount(0);
+  await gotoHydrated(page, `/en/admin/audit-log?q=${UNKNOWN}`);
+  await expect(page.locator('[data-slot="audit-empty"]')).toContainText("No events match these filters.");
+  await page.locator('[data-slot="audit-empty"]').getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).not.toHaveURL(/q=/);
+  await expect(cards.first()).toBeVisible();
+  // Typing is debounced and written to the URL.
+  await page.getByRole("searchbox").fill("not-an-id");
+  await expect(page).toHaveURL(/q=not-an-id/);
+  await expect(page.locator('[data-slot="audit-empty"]')).toContainText("No events match these filters.");
+  // An invalid value is dropped and the address cleaned.
+  await gotoHydrated(page, "/en/admin/audit-log?group=bogus&from=2026-13-40");
+  await expect(cards.first()).toBeVisible();
+  await expect(page).not.toHaveURL(/bogus|2026-13-40/);
+});
+
+test("the toolbar wraps on a 390 px phone with no horizontal scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await holder.signIn(page);
+  await gotoHydrated(page, "/admin/audit-log?group=sales&from=2026-10-25");
+  await expect(page.locator('[data-slot="audit-filters"]')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
 test("an admin without view-audit-log gets the admin 404 for the page", async ({ page }) => {
   await outsider.signIn(page);
   expect((await page.goto("/en/admin/audit-log"))?.status()).toBe(404);

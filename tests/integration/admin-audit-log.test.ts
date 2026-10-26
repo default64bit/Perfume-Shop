@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as repository from "../../server/repositories/admin-audit.repository";
-import { getAuditEvent, listAuditLog } from "../../server/services/admin-audit-log.service";
+import { getAuditEvent, listAuditActorOptions, listAuditLog } from "../../server/services/admin-audit-log.service";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
 
 // Real-PostgreSQL contract for the Audit log feed (admin-audit-log spec: newest first, bounded projection, read-only).
@@ -62,7 +62,7 @@ dbSuite("admin audit log list", () => {
       const pages = [];
       let cursor = start;
       for (let guard = 0; guard < 10; guard++) {
-        const page = await listAuditLog({ db: fx.db }, cursor);
+        const page = await listAuditLog({ db: fx.db }, { cursor: cursor });
         pages.push(page);
         cursor = page[cursorKey] ?? undefined;
         if (!cursor) break;
@@ -110,20 +110,20 @@ dbSuite("admin audit log list", () => {
       await seed(25, (i) => `2026-10-24T08:00:${String(i).padStart(2, "0")}Z`);
       const newest = (await listAuditLog({ db: fx.db })).items.map((item) => item.id);
       for (const bad of ["garbage", Buffer.from('{"v":1,"k":"audit-next","t":"nope","i":"x"}').toString("base64url"), Buffer.from('{"v":1,"k":"wallet","t":"2026-10-24T08:00:00Z","i":"0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"}').toString("base64url")]) {
-        const page = await listAuditLog({ db: fx.db }, bad);
+        const page = await listAuditLog({ db: fx.db }, { cursor: bad });
         expect(page.items.map((item) => item.id)).toEqual(newest);
         expect(page.previousCursor).toBeNull();
       }
       // A well-formed Next cursor older than every event leads to an empty page, which restarts at the newest.
       const old = Buffer.from('{"v":1,"k":"audit-next","t":"2000-01-01T00:00:00Z","i":"0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"}').toString("base64url");
-      expect((await listAuditLog({ db: fx.db }, old)).items.map((item) => item.id)).toEqual(newest);
+      expect((await listAuditLog({ db: fx.db }, { cursor: old })).items.map((item) => item.id)).toEqual(newest);
     });
 
     it("keeps its place by key when events are written while browsing", async () => {
       await seed(25, (i) => `2026-10-24T08:00:${String(i).padStart(2, "0")}Z`);
       const first = await listAuditLog({ db: fx.db });
       await seed(3, (i) => `2026-10-25T08:00:0${i}Z`);
-      const second = await listAuditLog({ db: fx.db }, first.nextCursor!);
+      const second = await listAuditLog({ db: fx.db }, { cursor: first.nextCursor! });
       const ids = [...first.items, ...second.items].map((item) => item.id);
       expect(ids).toHaveLength(25);
       expect(new Set(ids).size).toBe(25);
@@ -183,6 +183,76 @@ dbSuite("admin audit log list", () => {
       expect(page.items).toHaveLength(20);
       expect(Object.values(spies).map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1]);
       Object.values(spies).forEach((spy) => spy.mockRestore());
+    });
+  });
+
+  describe("filters", () => {
+    const withUser = async (given: string, phone: string) => (await fx.q("INSERT INTO users (phone_e164, phone_verified_at, given_name, family_name) VALUES ($1, now(), $2, 'X') RETURNING id", [phone, given]))[0]!.id as string;
+    const actions = async (query: Parameters<typeof listAuditLog>[1]) => (await listAuditLog({ db: fx.db }, query)).items.map((item) => item.action);
+
+    it("combines group and actor: Sara's Sales events only; System lists events with no actor", async () => {
+      const sara = await withUser("Sara", "+989129990031");
+      const reza = await withUser("Reza", "+989129990032");
+      await insert("product.update", "2026-10-24T08:00:01Z", { actor: sara });
+      await insert("order.ship", "2026-10-24T08:00:02Z", { actor: sara });
+      await insert("order.deliver", "2026-10-24T08:00:03Z", { actor: reza });
+      await insert("telegram-binding.stop", "2026-10-24T08:00:04Z", { actor: null });
+      expect(await actions({ group: "sales", actor: sara })).toEqual(["order.ship"]);
+      expect(await actions({ actor: sara })).toEqual(["order.ship", "product.update"]);
+      expect(await actions({ actor: "system" })).toEqual(["telegram-binding.stop"]);
+    });
+
+    it("includes an unknown action key only when no group is chosen", async () => {
+      await insert("faq.reorder", "2026-10-24T08:00:01Z");
+      await insert("discount.update", "2026-10-24T08:00:02Z");
+      expect(await actions({})).toEqual(["discount.update", "faq.reorder"]);
+      expect(await actions({ group: "merchandising" })).toEqual(["discount.update"]);
+    });
+
+    it("reads From and To as inclusive Tehran days: 21:00 UTC the day before is 00:30 Tehran, 20:00 UTC is not", async () => {
+      await insert("product.update", "2026-10-24T21:00:00Z");
+      await insert("brand.update", "2026-10-24T20:00:00Z");
+      expect(await actions({ from: "2026-10-25", to: "2026-10-25" })).toEqual(["product.update"]);
+      expect(await actions({ from: "2026-10-24", to: "2026-10-24" })).toEqual(["brand.update"]);
+      expect(await actions({ to: "2026-10-24" })).toEqual(["brand.update"]);
+      expect(await actions({ from: "2026-10-25" })).toEqual(["product.update"]);
+    });
+
+    it("gives the empty page, not an error, when To is earlier than From", async () => {
+      await insert("product.update", "2026-10-24T21:00:00Z");
+      expect(await actions({ from: "2026-10-26", to: "2026-10-25" })).toEqual([]);
+    });
+
+    it("matches only an exact entity id or request id", async () => {
+      await fx.q("INSERT INTO admin_audit_events (actor_user_id, action, entity_type, entity_id, outcome, correlation_id, created_at) VALUES ($1, 'brand.update', 'brand', 'ent-1', 'success', 'req_51d7b0aa', '2026-10-24T08:00:01Z'), ($1, 'brand.create', 'brand', 'ent-2', 'success', 'req_51d7b0aa', '2026-10-24T08:00:02Z'), ($1, 'brand.delete', 'brand', 'req_51d7b0aa', 'success', NULL, '2026-10-24T08:00:03Z'), ($1, 'role.create', 'role', 'ent-3', 'success', 'other', '2026-10-24T08:00:04Z')", [adminId]);
+      expect(await actions({ q: "req_51d7b0aa" })).toEqual(["brand.delete", "brand.create", "brand.update"]);
+      expect(await actions({ q: "ent-1" })).toEqual(["brand.update"]);
+      expect(await actions({ q: "req_51d7" })).toEqual([]);
+      expect(await actions({ q: "REQ_51D7B0AA" })).toEqual([]);
+    });
+
+    it("pages a filtered feed by its own cursor", async () => {
+      for (let i = 0; i < 25; i++) await insert("order.ship", `2026-10-24T08:00:${String(i).padStart(2, "0")}Z`);
+      for (let i = 0; i < 5; i++) await insert("product.update", `2026-10-24T09:00:0${i}Z`);
+      const first = await listAuditLog({ db: fx.db }, { group: "sales" });
+      expect(first.items).toHaveLength(20);
+      expect(first.items.every((item) => item.action === "order.ship")).toBe(true);
+      const second = await listAuditLog({ db: fx.db }, { group: "sales", cursor: first.nextCursor! });
+      expect(second.items).toHaveLength(5);
+      expect(second.nextCursor).toBeNull();
+    });
+
+    it("lists the distinct actors with an event, ordered by name, and no system actor", async () => {
+      const zed = await withUser("Zed", "+989129990033");
+      const amy = await withUser("Amy", "+989129990034");
+      await insert("product.update", "2026-10-24T08:00:01Z", { actor: zed });
+      await insert("product.update", "2026-10-24T08:00:02Z", { actor: zed });
+      await insert("product.update", "2026-10-24T08:00:03Z", { actor: amy });
+      await insert("telegram-binding.stop", "2026-10-24T08:00:04Z", { actor: null });
+      await withUser("Nobody", "+989129990035");
+      const { items } = await listAuditActorOptions({ db: fx.db });
+      expect(items.map((actor) => [actor.id, actor.givenName])).toEqual([[amy, "Amy"], [zed, "Zed"]]);
+      expect(items.some((actor) => actor.givenName === "Nobody")).toBe(false);
     });
   });
 });

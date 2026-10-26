@@ -2940,6 +2940,20 @@
         "roleNamed": "نقش {name}",
         "walletTopup": "یک شارژ کیف پول",
         "notSet": "تنظیم‌نشده"
+      },
+      "filters": {
+        "searchLabel": "جست‌وجو با شناسه موجودیت یا شناسه درخواست",
+        "searchPlaceholder": "شناسه موجودیت یا شناسه درخواست",
+        "groupLabel": "گروه رویداد",
+        "allGroups": "همه گروه‌ها",
+        "actorLabel": "عامل",
+        "allActors": "همه عامل‌ها",
+        "from": "از",
+        "to": "تا",
+        "clearFrom": "پاک کردن روز آغاز",
+        "clearTo": "پاک کردن روز پایان",
+        "clearFilters": "پاک کردن فیلترها",
+        "noMatch": "رویدادی با این فیلترها پیدا نشد."
       }
     }
   },

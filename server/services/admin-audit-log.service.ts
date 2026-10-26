@@ -1,8 +1,10 @@
 import type { Db } from "../database/types";
-import { AUDIT_PAGE_SIZE, type AdminAuditEvent, type AdminAuditList, type AdminAuditListItem, type AdminAuditTargets } from "../../shared/schemas/admin-audit-log";
+import { auditKeysOfGroup } from "../../shared/constants/audit-actions";
+import { joinInstant } from "../../shared/utils/tehran-time";
+import { AUDIT_PAGE_SIZE, type AdminAuditActors, type AdminAuditListQuery, type AdminAuditEvent, type AdminAuditList, type AdminAuditListItem, type AdminAuditTargets } from "../../shared/schemas/admin-audit-log";
 import { changeRows } from "../../shared/utils/audit-changes";
 import { auditFactsOf, auditTargetOf } from "../../shared/utils/audit-sentence";
-import { findAuditEvent, listAuditEvents, lookupOrderNumbers, lookupRoleNames, lookupUserNames, type AuditListRow } from "../repositories/admin-audit.repository";
+import { findAuditEvent, listAuditActors, listAuditEvents, lookupOrderNumbers, lookupRoleNames, lookupUserNames, type AuditFilter, type AuditListRow } from "../repositories/admin-audit.repository";
 import { decodeAuditCursor, encodeAuditCursor } from "../utils/audit-cursor";
 import { DomainError } from "../utils/domain-errors";
 
@@ -37,6 +39,21 @@ async function lookupTargets(db: Db, items: readonly AdminAuditListItem[]): Prom
   return { user, role, order };
 }
 
+/** A Gregorian `YYYY-MM-DD` day's start in Asia/Tehran, as an instant. */
+const dayStart = (day: string) => new Date(joinInstant(day, "00:00")!);
+const nextDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+
+/** From is inclusive from 00:00 and To inclusive to 24:00 of that Tehran day, so To is read as the start of the day after. */
+function toFilter(query: AdminAuditListQuery): AuditFilter {
+  return {
+    ...(query.q ? { q: query.q } : {}),
+    ...(query.group ? { actionKeys: auditKeysOfGroup(query.group) } : {}),
+    ...(query.actor ? { actor: query.actor } : {}),
+    ...(query.from ? { from: dayStart(query.from) } : {}),
+    ...(query.to ? { until: dayStart(nextDay(query.to)) } : {}),
+  };
+}
+
 const keyOf = (row: AuditListRow) => ({ createdAt: row.createdAtKey, id: row.id });
 
 /**
@@ -44,13 +61,14 @@ const keyOf = (row: AuditListRow) => ({ createdAt: row.createdAtKey, id: row.id 
  * that cannot be decoded, or that leads to an empty page, restarts at the newest events. Page position is by
  * key, so events written while browsing never repeat. Read-only: viewing the log writes no audit event.
  */
-export async function listAuditLog({ db }: { db: Db }, cursor?: string): Promise<AdminAuditList> {
-  const boundary = cursor ? decodeAuditCursor(cursor) : null;
-  let rows = await listAuditEvents(db, AUDIT_PAGE_SIZE + 1, boundary);
+export async function listAuditLog({ db }: { db: Db }, query: AdminAuditListQuery = {}): Promise<AdminAuditList> {
+  const boundary = query.cursor ? decodeAuditCursor(query.cursor) : null;
+  const filter = toFilter(query);
+  let rows = await listAuditEvents(db, AUDIT_PAGE_SIZE + 1, boundary, filter);
   let from = boundary;
   if (boundary && rows.length === 0) {
     from = null;
-    rows = await listAuditEvents(db, AUDIT_PAGE_SIZE + 1, null);
+    rows = await listAuditEvents(db, AUDIT_PAGE_SIZE + 1, null, filter);
   }
   // Read newest-first from the start or after a Next boundary the extra row is the last; before a Previous boundary it is the first.
   const more = rows.length > AUDIT_PAGE_SIZE;
@@ -74,4 +92,9 @@ export async function getAuditEvent({ db }: { db: Db }, id: string): Promise<Adm
   const row = await findAuditEvent(db, id);
   if (!row) throw new DomainError(404, "Not Found", "not_found");
   return { id: row.id, createdAt: row.createdAt.toISOString(), action: row.action, outcome: row.outcome, reason: row.reason, actor: toActor(row), entityType: row.entityType, entityId: row.entityId, correlationId: row.correlationId, summary: row.changeSummary };
+}
+
+/** The Actor select's options: admins with at least one event. */
+export async function listAuditActorOptions({ db }: { db: Db }): Promise<AdminAuditActors> {
+  return { items: await listAuditActors(db) };
 }

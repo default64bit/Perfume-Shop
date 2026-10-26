@@ -1,14 +1,39 @@
 import { z } from "zod";
+import { AUDIT_GROUPS } from "../constants/audit-actions";
 import type { AuditFacts, AuditTarget } from "../utils/audit-sentence";
 
 /** The feed shows 20 events per page, newest first, paged with an opaque keyset cursor (no totals, no page numbers). */
 export const AUDIT_PAGE_SIZE = 20;
+const realDay = (value: string) => {
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+};
+/** A Gregorian `YYYY-MM-DD` Asia/Tehran day that exists on the calendar. */
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine(realDay);
+
+/**
+ * `GET /api/v1/admin/audit-log` (admin-audit-log spec "Filters" and "Cursor paging"). All parameters are optional and combine
+ * with AND. `q` is an exact entity or request id; `actor` is a user id or `system`; days are inclusive Tehran days.
+ */
 export const adminAuditListQuerySchema = z.object({
   cursor: z
     .string()
     .max(1024)
     .regex(/^[A-Za-z0-9_-]+$/)
     .optional(),
+  q: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .optional(),
+  group: z.enum(AUDIT_GROUPS).optional(),
+  actor: z.union([z.literal("system"), z.string().uuid()]).optional(),
+  from: day.optional(),
+  to: day.optional(),
 });
 export type AdminAuditListQuery = z.output<typeof adminAuditListQuerySchema>;
 
@@ -63,4 +88,9 @@ export interface AdminAuditEvent {
   entityId: string | null;
   correlationId: string | null;
   summary: unknown;
+}
+
+/** `GET /api/v1/admin/audit-log/actors`: every admin with at least one event, for the Actor select ("System" is added by the client). */
+export interface AdminAuditActors {
+  items: AdminAuditActor[];
 }

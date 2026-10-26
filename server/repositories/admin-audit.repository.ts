@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
 import { adminAuditEvents, orders, roles, users } from "../database/schema";
 
@@ -64,19 +64,37 @@ const selection = {
   actorPhoneE164: users.phoneE164,
 };
 
+/** The page's filters, already resolved: exact ids, the group's exact action keys, an actor, and a half-open time range. */
+export interface AuditFilter {
+  /** Matches an exact entity id or an exact request id (case-sensitive). */
+  q?: string;
+  actionKeys?: readonly string[];
+  /** A user id, or `system` for events with no actor. */
+  actor?: string;
+  from?: Date;
+  until?: Date;
+}
+
 /**
  * Events on `(created_at, id)`, newest first, strictly after (`next`, older) or strictly before (`previous`,
  * newer) the boundary key; with no boundary, from the newest. Returns up to `limit` rows in newest-first order
  * whichever way it was read. Read-only.
  */
-export async function listAuditEvents(db: Executor, limit: number, boundary: { direction: "next" | "previous"; createdAt: string; id: string } | null): Promise<AuditListRow[]> {
+export async function listAuditEvents(db: Executor, limit: number, boundary: { direction: "next" | "previous"; createdAt: string; id: string } | null, filter: AuditFilter = {}): Promise<AuditListRow[]> {
   const newer = boundary?.direction === "previous";
   const key = sql`(${adminAuditEvents.createdAt}, ${adminAuditEvents.id})`;
+  const conditions = [
+    filter.q === undefined ? undefined : or(eq(adminAuditEvents.entityId, filter.q), eq(adminAuditEvents.correlationId, filter.q)),
+    filter.actionKeys === undefined ? undefined : inArray(adminAuditEvents.action, filter.actionKeys),
+    filter.actor === undefined ? undefined : filter.actor === "system" ? isNull(adminAuditEvents.actorUserId) : eq(adminAuditEvents.actorUserId, filter.actor),
+    filter.from === undefined ? undefined : gte(adminAuditEvents.createdAt, filter.from),
+    filter.until === undefined ? undefined : lt(adminAuditEvents.createdAt, filter.until),
+  ];
   const rows = await db
     .select(selection)
     .from(adminAuditEvents)
     .leftJoin(users, eq(users.id, adminAuditEvents.actorUserId))
-    .where(boundary ? (newer ? sql`${key} > (${boundary.createdAt}::timestamptz, ${boundary.id}::uuid)` : sql`${key} < (${boundary.createdAt}::timestamptz, ${boundary.id}::uuid)`) : undefined)
+    .where(and(...conditions, boundary ? (newer ? sql`${key} > (${boundary.createdAt}::timestamptz, ${boundary.id}::uuid)` : sql`${key} < (${boundary.createdAt}::timestamptz, ${boundary.id}::uuid)`) : undefined))
     .orderBy(...(newer ? [asc(adminAuditEvents.createdAt), asc(adminAuditEvents.id)] : [desc(adminAuditEvents.createdAt), desc(adminAuditEvents.id)]))
     .limit(limit);
   return newer ? rows.reverse() : rows;
@@ -140,4 +158,13 @@ export async function lookupRoleNames(db: Executor, ids: readonly string[]): Pro
 export async function lookupOrderNumbers(db: Executor, ids: readonly string[]): Promise<Record<string, number>> {
   const rows = await db.select({ id: orders.id, orderNumber: orders.orderNumber }).from(orders).where(inArray(orders.id, [...ids]));
   return Object.fromEntries(rows.map((row) => [row.id, Number(row.orderNumber)]));
+}
+
+/** The distinct admins with at least one event, ordered by name then phone. Events with no actor are the client's "System" option. */
+export async function listAuditActors(db: Executor): Promise<{ id: string; givenName: string | null; familyName: string | null; phoneE164: string }[]> {
+  return db
+    .selectDistinct({ id: users.id, givenName: users.givenName, familyName: users.familyName, phoneE164: users.phoneE164 })
+    .from(adminAuditEvents)
+    .innerJoin(users, eq(users.id, adminAuditEvents.actorUserId))
+    .orderBy(asc(users.givenName), asc(users.familyName), asc(users.phoneE164));
 }

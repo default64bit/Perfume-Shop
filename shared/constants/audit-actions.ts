@@ -84,3 +84,6 @@ export function auditActionLabelPath(action: KnownAuditAction): string {
   const [first = "", ...rest] = action.split(/[._-]/);
   return `admin.auditLog.actions.${first}${rest.map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join("")}`;
 }
+
+/** The exact keys a group selects: the Action group filter is derived from the registry, never a second list. */
+export const auditKeysOfGroup = (group: AuditGroup): KnownAuditAction[] => (Object.keys(AUDIT_ACTIONS) as KnownAuditAction[]).filter((key) => AUDIT_ACTIONS[key].group === group);

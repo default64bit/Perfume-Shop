@@ -6,5 +6,5 @@ import { requirePermission } from "../../../../utils/require-auth";
 export default defineEventHandler(async (event) => {
   await requirePermission(event, "view-audit-log");
   const query = parseQuery(event, adminAuditListQuerySchema);
-  return listAuditLog({ db: useDb() }, query.cursor);
+  return listAuditLog({ db: useDb() }, query);
 });
