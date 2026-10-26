@@ -3,6 +3,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import ShopContentContactTab from "~/components/admin/ShopContentContactTab.vue";
+import ShopContentMessagesTab from "~/components/admin/ShopContentMessagesTab.vue";
 import { useUnsavedGuard } from "~/composables/admin/useUnsavedGuard";
 
 // Shop content (admin-shop-content spec): the public pages' content and the contact details, one tab per
@@ -16,16 +17,17 @@ useHead({ title: () => t("admin.nav.items.shopContent") });
 const route = useRoute();
 const router = useRouter();
 
-const TABS = ["contact"] as const;
+const TABS = ["contact", "messages"] as const;
 type TabKey = (typeof TABS)[number];
 const active = computed<TabKey>({
   get: () => TABS.find((key) => key === route.query.tab) ?? TABS[0],
   set: (key) => {
-    router.replace({ query: { ...route.query, tab: key } });
+    // The Messages list state belongs to its tab and is not carried to another one.
+    router.replace({ query: { tab: key } });
   },
 });
 
-const dirtyTabs = reactive<Record<TabKey, boolean>>({ contact: false });
+const dirtyTabs = reactive<Record<TabKey, boolean>>({ contact: false, messages: false });
 const dirty = computed(() => Object.values(dirtyTabs).some(Boolean));
 const guard = useUnsavedGuard(dirty);
 </script>
@@ -42,6 +44,9 @@ const guard = useUnsavedGuard(dirty);
       </TabsList>
       <TabsContent value="contact" force-mount class="data-[state=inactive]:hidden">
         <ShopContentContactTab @dirty="dirtyTabs.contact = $event" />
+      </TabsContent>
+      <TabsContent value="messages" force-mount class="data-[state=inactive]:hidden">
+        <ShopContentMessagesTab :active="active === 'messages'" />
       </TabsContent>
     </Tabs>
 

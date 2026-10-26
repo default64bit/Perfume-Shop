@@ -620,7 +620,8 @@
         "pendingReviews": "{label}، {count} مورد در انتظار تأیید",
         "ordersNeedingAction": "{label}، {count} مورد نیازمند اقدام",
         "pendingCancellationRequests": "{label}، {count} در انتظار",
-        "openReconciliationCases": "{label}، {count} مورد نیازمند بررسی"
+        "openReconciliationCases": "{label}، {count} مورد نیازمند بررسی",
+        "newContactMessages": "{label}، {count} پیام جدید"
       },
       "items": {
         "dashboard": "داشبورد",
@@ -2058,7 +2059,8 @@
     "shopContent": {
       "tabs": {
         "label": "بخش‌های محتوای فروشگاه",
-        "contact": "تماس"
+        "contact": "تماس",
+        "messages": "پیام‌ها"
       },
       "unsaved": "تغییرات ذخیره‌نشده",
       "lastChanged": "آخرین تغییر توسط {name}، {time}",
@@ -2147,6 +2149,36 @@
           "title": "پیوندهای شبکه‌های اجتماعی",
           "description": "پروفایل‌های اجتماعی (حداکثر ۸). برچسب به‌عنوان متن پیوند نمایش داده می‌شود."
         }
+      },
+      "messages": {
+        "tabs": {
+          "new": "جدید",
+          "handled": "رسیدگی‌شده"
+        },
+        "newCount": "جدید ({count})",
+        "tabsLabel": "وضعیت پیام",
+        "searchLabel": "جستجوی پیام‌ها",
+        "searchPlaceholder": "جستجو با نام، تلفن یا متن",
+        "clear": "پاک کردن",
+        "columns": {
+          "sender": "فرستنده",
+          "message": "پیام",
+          "received": "دریافت",
+          "handled": "رسیدگی"
+        },
+        "signedIn": "مشتری واردشده",
+        "purged": "اطلاعات شخصی حذف شده است",
+        "handlerNoName": "بدون نام",
+        "empty": {
+          "new": "پیامی در انتظار نیست",
+          "handled": "هنوز پیامی رسیدگی نشده است"
+        },
+        "noResults": {
+          "title": "پیامی پیدا نشد",
+          "description": "نام، شماره تلفن یا کلمهٔ دیگری را امتحان کنید."
+        },
+        "loadError": "بارگذاری پیام‌ها ممکن نشد.",
+        "tableLabel": "پیام‌های تماس"
       }
     },
     "orders": {

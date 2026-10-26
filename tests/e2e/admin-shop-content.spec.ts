@@ -11,7 +11,7 @@ import { expect, test } from "./support/test";
 // field and both link lists, duplicate labels, client validation, the dirty dot and discard guard, a stale save that
 // keeps the typed text, the load states, and axe in both locales, both colour schemes and two screen sizes. The
 // contact record is one shared row, so each test starts from an empty record and the run restores the original.
-// Only the Contact tab exists in this slice; About and Messages add their own cases when they land. Colour contrast
+// The Contact tab is covered here; the Messages tab has its own spec, and About adds its cases when it lands. Colour contrast
 // is left out of the scans like the other admin specs (the admin surface keeps the stock shadcn tokens).
 dotenv.config({ quiet: true });
 test.describe.configure({ mode: "serial", timeout: 90_000 });
@@ -97,15 +97,16 @@ test.describe("guard", () => {
 });
 
 test.describe("page and tabs", () => {
-  test("shows the Shop content title and only the Contact tab, in the URL, with no placeholder tabs", async ({ page }) => {
+  test("shows the Shop content title and the Contact and Messages tabs, in the URL, with no placeholder tabs", async ({ page }) => {
     await editor.signIn(page);
     await open(page, `${PATH}?tab=contact`);
     await expect(page.locator("h1")).toHaveText("Shop content");
     const tabs = page.getByRole("tab");
-    await expect(tabs).toHaveCount(1);
+    await expect(tabs).toHaveCount(2);
     await expect(tabs.first()).toHaveText("Contact");
     await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tab", { name: /About|Messages/ })).toHaveCount(0);
+    await expect(tabs.nth(1)).toHaveText("Messages");
+    await expect(page.getByRole("tab", { name: /About|FAQ|Policies/ })).toHaveCount(0);
   });
 
   test("an unknown tab in the URL falls back to the first tab, and a bare URL opens it too", async ({ page }) => {

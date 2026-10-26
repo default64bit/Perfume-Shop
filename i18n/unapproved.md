@@ -163,3 +163,7 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## About page (storefront; ticket "Public About page")
 
 All English wording is a draft and every Persian string is an agent draft awaiting owner approval. Keys: `about.page.*` (eyebrow "The house", title "About", the highlight index label), `about.bodyLabel` (the sticky body label, "The house"), `about.closing.*` (the lead question "Have a question about our perfumes?" and the link "Contact the shop"), `about.unavailable.*` ("About is not available yet" and its line "This page has not been published."; the "Back to home" link reuses `error.backHome`), and `about.error.*` ("We couldn’t load this page." and Retry).
+
+## Messages tab (admin; ticket "Messages tab: browse and search contact messages")
+
+All English wording is a draft and every Persian string is an agent draft awaiting owner approval. Keys: `admin.shopContent.tabs.messages` ("Messages"), `admin.shopContent.messages.*` (inner tabs "New" and "Handled", the label "New ({count})", the search label and placeholder, the table label "Contact messages", "Clear", the column names Sender, Message, Received and Handled, "Signed-in customer", "Personal details removed", the no-name handler line, the empty states "No messages waiting" and "No handled messages yet", the filtered-empty block, the load error) and `admin.nav.counts.newContactMessages` (the Shop content badge's accessible name, "{label}, {count} new messages").

@@ -9,6 +9,8 @@ export const adminNavCountsSchema = z.object({
   ordersNeedingAction: z.number().int().min(0).optional(),
   pendingCancellationRequests: z.number().int().min(0).optional(),
   openReconciliationCases: z.number().int().min(0).optional(),
+  /** Contact messages that are new and whose personal details have not been purged. */
+  newContactMessages: z.number().int().min(0).optional(),
 });
 export type AdminNavCounts = z.output<typeof adminNavCountsSchema>;
 

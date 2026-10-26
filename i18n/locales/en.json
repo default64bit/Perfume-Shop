@@ -620,7 +620,8 @@
         "pendingReviews": "{label}, {count} waiting for verification",
         "ordersNeedingAction": "{label}, {count} need action",
         "pendingCancellationRequests": "{label}, {count} waiting",
-        "openReconciliationCases": "{label}, {count} need review"
+        "openReconciliationCases": "{label}, {count} need review",
+        "newContactMessages": "{label}, {count} new messages"
       },
       "items": {
         "dashboard": "Dashboard",
@@ -2058,7 +2059,8 @@
     "shopContent": {
       "tabs": {
         "label": "Shop content sections",
-        "contact": "Contact"
+        "contact": "Contact",
+        "messages": "Messages"
       },
       "unsaved": "Unsaved changes",
       "lastChanged": "Last changed by {name}, {time}",
@@ -2147,6 +2149,36 @@
           "title": "Social links",
           "description": "Social profiles (at most 8). The label is shown as the link text."
         }
+      },
+      "messages": {
+        "tabs": {
+          "new": "New",
+          "handled": "Handled"
+        },
+        "newCount": "New ({count})",
+        "tabsLabel": "Message status",
+        "searchLabel": "Search messages",
+        "searchPlaceholder": "Search by name, phone or text",
+        "clear": "Clear",
+        "columns": {
+          "sender": "Sender",
+          "message": "Message",
+          "received": "Received",
+          "handled": "Handled"
+        },
+        "signedIn": "Signed-in customer",
+        "purged": "Personal details removed",
+        "handlerNoName": "No name",
+        "empty": {
+          "new": "No messages waiting",
+          "handled": "No handled messages yet"
+        },
+        "noResults": {
+          "title": "No messages match",
+          "description": "Try a different name, phone number or word."
+        },
+        "loadError": "The messages could not be loaded.",
+        "tableLabel": "Contact messages"
       }
     },
     "orders": {

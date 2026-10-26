@@ -1,6 +1,9 @@
-import { and, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNull, lt, or, sql, type SQL, type SQLWrapper } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { Executor } from "../database/types";
-import { contactMessages } from "../database/schema";
+import { contactMessages, users } from "../database/schema";
+import type { ContactMessageStatus } from "../../shared/constants/database-enums";
+import { CONTACT_MESSAGE_EXCERPT_MAX } from "../../shared/schemas/admin-contact-messages";
 
 export interface NewContactMessage {
   userId: string | null;
@@ -83,4 +86,109 @@ export async function purgePersonalDetails(tx: Executor, cutoffs: { handledBefor
     .returning({ status: t.status });
   const handled = rows.filter((r) => r.status === "handled").length;
   return { handled, unhandled: rows.length - handled };
+}
+
+// --- the admin Messages list (admin-shop-content spec "Messages tab") -------------------------------------------
+
+export interface MessageListFilters {
+  status: ContactMessageStatus;
+  /** An exact sender phone (`+98...`); takes precedence over `pattern`. */
+  phoneE164?: string;
+  /** `%text%` with LIKE metacharacters escaped, already normalized; matched against the names and the text. */
+  pattern?: string;
+}
+
+export interface MessageListRow {
+  id: string;
+  status: ContactMessageStatus;
+  givenName: string | null;
+  familyName: string | null;
+  phoneE164: string | null;
+  signedIn: boolean;
+  excerpt: string | null;
+  locale: "fa" | "en";
+  createdAt: Date;
+  handledAt: Date | null;
+  handlerId: string | null;
+  handlerGivenName: string | null;
+  handlerFamilyName: string | null;
+  personalPurgedAt: Date | null;
+}
+
+const handlers = alias(users, "contact_message_handlers");
+
+// The same normalization as `normalizeSearchText` (shared/utils/search-normalize.ts), applied to the stored text:
+// NFKD, drop Latin and Arabic marks, tatweel and ZWNJ, unify Yeh and Kaf, map Arabic-Indic and Persian digits, lowercase,
+// collapse whitespace. A message has no stored search column (its personal details are purged), so the stored side is
+// normalized in the query; the list is one small status slice.
+const NORMALIZE_DROP = "[\u0300-\u036f\u064b-\u065f\u0670\u0640\u200c]";
+const NORMALIZE_FROM = "يىئك٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹";
+const NORMALIZE_TO = "ییی" + "ک" + "0123456789" + "0123456789";
+const normalized = (column: SQLWrapper) =>
+  sql`regexp_replace(lower(translate(regexp_replace(normalize(${column}, NFKD), ${NORMALIZE_DROP}, '', 'g'), ${NORMALIZE_FROM}, ${NORMALIZE_TO})), '[[:space:]]+', ' ', 'g')`;
+
+const filtersToWhere = (f: MessageListFilters): SQL => {
+  const t = contactMessages;
+  const textMatch = f.pattern
+    ? or(sql`${normalized(t.givenName)} LIKE ${f.pattern}`, sql`${normalized(t.familyName)} LIKE ${f.pattern}`, sql`${normalized(t.body)} LIKE ${f.pattern}`)
+    : undefined;
+  return and(eq(t.status, f.status), f.phoneE164 ? eq(t.phoneE164, f.phoneE164) : textMatch)!;
+};
+
+/** New is first in first out; Handled shows the latest handled first. */
+const orderFor = (status: ContactMessageStatus): SQL[] =>
+  status === "new" ? [asc(contactMessages.createdAt), asc(contactMessages.id)] : [desc(contactMessages.handledAt), desc(contactMessages.id)];
+
+/** One page of a status slice. Served by `contact_messages_status_created_idx` when nothing is searched. */
+export async function listMessages(db: Executor, filters: MessageListFilters, page: { offset: number; limit: number }): Promise<MessageListRow[]> {
+  const t = contactMessages;
+  return db
+    .select({
+      id: t.id,
+      status: t.status,
+      givenName: t.givenName,
+      familyName: t.familyName,
+      phoneE164: t.phoneE164,
+      signedIn: sql<boolean>`${t.userId} IS NOT NULL`,
+      excerpt: sql<string | null>`left(${t.body}, ${CONTACT_MESSAGE_EXCERPT_MAX})`,
+      locale: t.locale,
+      createdAt: t.createdAt,
+      handledAt: t.handledAt,
+      handlerId: handlers.id,
+      handlerGivenName: handlers.givenName,
+      handlerFamilyName: handlers.familyName,
+      personalPurgedAt: t.personalPurgedAt,
+    })
+    .from(t)
+    .leftJoin(handlers, eq(handlers.id, t.handledBy))
+    .where(filtersToWhere(filters))
+    .orderBy(...orderFor(filters.status))
+    .limit(page.limit)
+    .offset(page.offset);
+}
+
+/** The size of the filtered status slice, to place a page past the end on the last page. */
+export async function countFiltered(db: Executor, filters: MessageListFilters): Promise<number> {
+  const [row] = await db.select({ total: sql<number>`count(*)::int` }).from(contactMessages).where(filtersToWhere(filters));
+  return row?.total ?? 0;
+}
+
+/** Every message in each status, uncut by the search. */
+export async function countByStatus(db: Executor): Promise<{ new: number; handled: number }> {
+  const [row] = await db
+    .select({
+      new: sql<number>`count(*) FILTER (WHERE ${contactMessages.status} = 'new')::int`,
+      handled: sql<number>`count(*) FILTER (WHERE ${contactMessages.status} = 'handled')::int`,
+    })
+    .from(contactMessages);
+  return { new: row?.new ?? 0, handled: row?.handled ?? 0 };
+}
+
+/** The menu badge: messages that are new and whose personal details are still there. */
+export async function countNewUnpurged(db: Executor): Promise<number> {
+  const [row] = await db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(contactMessages)
+    .where(and(eq(contactMessages.status, "new"), isNull(contactMessages.personalPurgedAt)));
+  return row?.total ?? 0;
 }
