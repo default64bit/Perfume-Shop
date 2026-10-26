@@ -1,4 +1,4 @@
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
 import { contactMessages } from "../database/schema";
 
@@ -57,4 +57,30 @@ export async function countSince(
 export async function insertMessage(tx: Executor, message: NewContactMessage): Promise<string | undefined> {
   const [row] = await tx.insert(contactMessages).values(message).onConflictDoNothing({ target: contactMessages.tokenId }).returning({ id: contactMessages.id });
   return row?.id;
+}
+
+export interface PurgeCounts {
+  handled: number;
+  unhandled: number;
+}
+
+/**
+ * Removes the personal details of messages past their retention clock: handled before `handledBefore`, or still
+ * new and received before `receivedBefore`. A row keeps its id, language, status and timestamps. The purged-time
+ * guard makes a rerun, and a run that waited on another one's row locks, skip rows that are already done.
+ */
+export async function purgePersonalDetails(tx: Executor, cutoffs: { handledBefore: Date; receivedBefore: Date; now: Date }): Promise<PurgeCounts> {
+  const t = contactMessages;
+  const rows = await tx
+    .update(t)
+    .set({ givenName: null, familyName: null, phoneE164: null, body: null, ipHash: null, userId: null, personalPurgedAt: cutoffs.now })
+    .where(
+      and(
+        isNull(t.personalPurgedAt),
+        or(and(eq(t.status, "handled"), lt(t.handledAt, cutoffs.handledBefore)), and(eq(t.status, "new"), lt(t.createdAt, cutoffs.receivedBefore))),
+      ),
+    )
+    .returning({ status: t.status });
+  const handled = rows.filter((r) => r.status === "handled").length;
+  return { handled, unhandled: rows.length - handled };
 }

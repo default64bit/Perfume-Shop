@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "../database/schema";
 import { purgeExpiredPayloads, processDue } from "../notifications/outbox";
+import { purgeContactMessages } from "../services/contact-message-retention.service";
 import { createExpiryTick } from "./expiry-tick";
 import { createTelegramChannel } from "../notifications/admin-channels";
 import { createBot } from "../notifications/telegram/bot";
@@ -101,6 +102,8 @@ while (!stopping) {
       lastPurge = Date.now();
       const purged = await purgeExpiredPayloads(db);
       if (purged) log({ level: "info", event: "retention_purge", purged });
+      const contact = await purgeContactMessages({ db, now: () => new Date() });
+      if (contact.purged) log({ level: "info", event: "contact_message_purge", ...contact });
     }
   } catch (error) {
     log({ level: "error", event: "loop_error", message: error instanceof Error ? error.name : "error" });
