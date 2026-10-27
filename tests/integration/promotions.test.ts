@@ -115,14 +115,18 @@ dbSuite("all-products promotions", () => {
         status: "active",
         enabled: true,
       });
-      const scheduled = await create({ titleEn: "Later", startsAt: iso(hour(2)), endsAt: iso(hour(4)) });
-      const ended = await create({ titleEn: "Past", startsAt: iso(hour(-5)), endsAt: iso(hour(-1)) });
-      const disabled = await create({ titleEn: "Off", enabled: false });
+      const scheduled = await create({ titleFa: "بعدا", titleEn: "Later", startsAt: iso(hour(2)), endsAt: iso(hour(4)) });
+      const ended = await create({ titleFa: "گذشته", titleEn: "Past", startsAt: iso(hour(-5)), endsAt: iso(hour(-1)) });
+      const disabled = await create({ titleFa: "خاموش", titleEn: "Off", enabled: false });
       const listed = await listAdminPromotions(deps(), { page: 1 });
       expect(listed.pageSize).toBe(20);
       expect(listed.items.find((row) => row.id === scheduled.id)?.status).toBe("scheduled");
       expect(listed.items.find((row) => row.id === ended.id)?.status).toBe("ended");
       expect(listed.items.find((row) => row.id === disabled.id)?.status).toBe("disabled");
+      expect((await listAdminPromotions(deps(), { page: 1, q: "spr" })).items.map((row) => row.id)).toEqual([created.id]);
+      expect((await listAdminPromotions(deps(), { page: 1, q: "بهار" })).items.map((row) => row.id)).toEqual([created.id]);
+      expect((await listAdminPromotions(deps(), { page: 1, status: "disabled" })).items.map((row) => row.id)).toEqual([disabled.id]);
+      expect((await listAdminPromotions(deps(), { page: 1, status: "scheduled" })).items.map((row) => row.id)).toEqual([scheduled.id]);
 
       const [event] = await fx.q("SELECT action, entity_type, entity_id, actor_user_id, outcome, change_summary FROM admin_audit_events WHERE entity_id = $1", [created.id]);
       expect(event).toMatchObject({ action: "promotion.create", entity_type: "promotion", entity_id: created.id, actor_user_id: actorId, outcome: "success" });

@@ -1,6 +1,7 @@
-import { and, asc, desc, eq, gt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, lte, or, sql, type SQL } from "drizzle-orm";
 import type { Executor } from "../database/types";
 import { promotions } from "../database/schema";
+import type { PromotionStatus } from "../../shared/utils/promotion-status";
 
 export interface PromotionRecord {
   id: string;
@@ -35,11 +36,36 @@ const columns = {
   updatedAt: promotions.updatedAt,
 };
 
+export interface PromotionListFilters {
+  /** `%text%` with LIKE metacharacters escaped, matched case-insensitively against either title. */
+  pattern?: string;
+  status?: PromotionStatus;
+}
+
+function statusCondition(status: PromotionStatus, now: Date): SQL {
+  const at = sql`${now.toISOString()}::timestamptz`;
+  switch (status) {
+    case "disabled":
+      return sql`NOT ${promotions.enabled}`;
+    case "scheduled":
+      return sql`(${promotions.enabled} AND ${at} < ${promotions.startsAt})`;
+    case "ended":
+      return sql`(${promotions.enabled} AND ${at} >= ${promotions.endsAt})`;
+    default:
+      return sql`(${promotions.enabled} AND ${at} >= ${promotions.startsAt} AND ${at} < ${promotions.endsAt})`;
+  }
+}
+
 /** Newest first, then id, so two Promotions saved in one step stay in a stable order. */
-export async function listPromotions(db: Executor, page: { offset: number; limit: number }) {
+export async function listPromotions(db: Executor, filters: PromotionListFilters, page: { offset: number; limit: number }, now: Date) {
+  const conditions = [
+    filters.pattern ? or(ilike(promotions.titleFa, filters.pattern), ilike(promotions.titleEn, filters.pattern)) : undefined,
+    filters.status ? statusCondition(filters.status, now) : undefined,
+  ].filter((condition): condition is SQL => condition !== undefined);
+  const where = conditions.length ? and(...conditions) : undefined;
   const [rows, [counted]] = await Promise.all([
-    db.select(columns).from(promotions).orderBy(desc(promotions.createdAt), desc(promotions.id)).limit(page.limit).offset(page.offset),
-    db.select({ total: sql<number>`count(*)::int` }).from(promotions),
+    db.select(columns).from(promotions).where(where).orderBy(desc(promotions.createdAt), desc(promotions.id)).limit(page.limit).offset(page.offset),
+    db.select({ total: sql<number>`count(*)::int` }).from(promotions).where(where),
   ]);
   return { rows, total: counted?.total ?? 0 };
 }

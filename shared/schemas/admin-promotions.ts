@@ -1,5 +1,6 @@
 import { z } from "zod";
-import type { PromotionStatus } from "../utils/promotion-status";
+import { adminListQuerySchema } from "./admin-list";
+import { PROMOTION_STATUSES, type PromotionStatus } from "../utils/promotion-status";
 
 export const PROMOTION_TITLE_MAX = 60;
 export const PROMOTION_PERCENTAGE_MIN = 1;
@@ -34,10 +35,8 @@ function withWindowRule<Out extends { startsAt: string; endsAt: string }, In>(sc
 /** `POST`: an all-products Promotion. Enabled defaults to on. */
 export const promotionCreateSchema = withWindowRule(z.object({ ...promotionFields, enabled: promotionFields.enabled.default(true) }));
 
-/** `GET` list: page only. This ticket has no search. */
-export const promotionListQuerySchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-});
+/** `GET` list: the shared `q` and `page`, plus the derived-status filter. */
+export const promotionListQuerySchema = adminListQuerySchema.extend({ status: z.enum(PROMOTION_STATUSES).optional() });
 
 export type PromotionCreateBody = z.output<typeof promotionCreateSchema>;
 export type PromotionListQuery = z.output<typeof promotionListQuerySchema>;

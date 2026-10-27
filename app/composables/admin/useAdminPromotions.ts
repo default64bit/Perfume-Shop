@@ -6,12 +6,15 @@ export const ADMIN_PROMOTIONS_KEY = ["admin", "promotions"] as const;
 const request: (url: string, options?: Record<string, unknown>) => Promise<unknown> = $fetch as never;
 const BASE = "/api/v1/admin/promotions";
 
-export function useAdminPromotionsList(page: Ref<number>) {
+export function useAdminPromotionsList(state: Ref<{ page: number; q?: string; status?: string }>, active: Ref<boolean> = ref(true)) {
   return useQuery({
-    queryKey: computed(() => [...ADMIN_PROMOTIONS_KEY, "list", page.value] as const),
-    queryFn: () => request(BASE, { query: { page: page.value }, headers: { accept: "application/json" } }) as Promise<AdminPromotionList>,
+    queryKey: computed(() => [...ADMIN_PROMOTIONS_KEY, "list", state.value.page, state.value.q ?? "", state.value.status ?? ""] as const),
+    queryFn: () => request(BASE, {
+      query: { page: state.value.page, q: state.value.q, status: state.value.status },
+      headers: { accept: "application/json" },
+    }) as Promise<AdminPromotionList>,
     placeholderData: keepPreviousData,
-    enabled: import.meta.client,
+    enabled: computed(() => import.meta.client && active.value),
     retry: false,
   });
 }

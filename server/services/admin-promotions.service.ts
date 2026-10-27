@@ -2,7 +2,9 @@ import type { Db } from "../database/types";
 import { ADMIN_PAGE_SIZE, pageOffset } from "../../shared/schemas/admin-list";
 import type { AdminPromotionList, AdminPromotionRow, PromotionCreateBody, PromotionListQuery } from "../../shared/schemas/admin-promotions";
 import { derivePromotionStatus } from "../../shared/utils/promotion-status";
+import { normalizeSearchText } from "../../shared/utils/search-normalize";
 import * as repository from "../repositories/promotions.repository";
+import { containsPattern } from "../repositories/search.repository";
 import { auditedTransaction, type AuditContext } from "./admin-audit.service";
 
 export interface PromotionDeps {
@@ -44,10 +46,16 @@ const summaryOf = (values: repository.PromotionValues) => ({
   targetKind: "all" as const,
 });
 
-/** The Promotions list: newest first, 20 per page, status derived at server time. */
+/** The Promotions list: newest first, 20 per page, status derived at server time. Search matches either title. */
 export async function listAdminPromotions({ db, now = () => new Date() }: PromotionDeps, query: PromotionListQuery): Promise<AdminPromotionList> {
   const at = now();
-  const { rows, total } = await repository.listPromotions(db, { offset: pageOffset(query.page), limit: ADMIN_PAGE_SIZE });
+  const normalized = query.q ? normalizeSearchText(query.q) : "";
+  const { rows, total } = await repository.listPromotions(
+    db,
+    { pattern: normalized ? containsPattern(normalized) : undefined, status: query.status },
+    { offset: pageOffset(query.page), limit: ADMIN_PAGE_SIZE },
+    at,
+  );
   return { items: rows.map((row) => toRow(row, at)), total, page: query.page, pageSize: ADMIN_PAGE_SIZE };
 }
 

@@ -1779,6 +1779,13 @@
     "promotions": {
       "tab": "پیشنهادها",
       "newButton": "پیشنهاد جدید",
+      "searchLabel": "جستجوی پیشنهادها",
+      "searchPlaceholder": "جستجو با عنوان",
+      "clearFilters": "پاک‌کردن فیلترها",
+      "filters": {
+        "status": "وضعیت",
+        "allStatuses": "همه‌ی وضعیت‌ها"
+      },
       "percent": "{value}٪",
       "windowFrom": "از {time}",
       "windowTo": "تا {time}",
@@ -1832,7 +1839,11 @@
         "title": "هنوز پیشنهادی نیست",
         "description": "درصدی بسازید که روی هر عطر منتشرشده اعمال شود."
       },
-      "loadError": "بارگذاری پیشنهادها ناموفق بود."
+      "loadError": "بارگذاری پیشنهادها ناموفق بود.",
+      "noResults": {
+        "title": "پیشنهادی پیدا نشد",
+        "description": "جستجو یا وضعیت دیگری را امتحان کنید."
+      }
     },
     "roles": {
       "superName": "مدیر کل",

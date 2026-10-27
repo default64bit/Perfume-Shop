@@ -48,6 +48,7 @@ const tint = computed(() => props.hue ?? (current.value ? ADMIN_NAV_HUES[current
           <component :is="icon" class="size-6" aria-hidden="true" />
         </div>
         <h1 class="text-2xl font-semibold tracking-tight">{{ title }}</h1>
+        <slot name="after-title" />
       </div>
       <div v-if="$slots.actions" class="flex shrink-0 items-center gap-2"><slot name="actions" /></div>
     </div>

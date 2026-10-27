@@ -40,6 +40,7 @@ import {
   useAdminDiscountsList,
   useDiscountMutations,
 } from "~/composables/admin/useAdminDiscounts";
+import { useAdminPromotionsList } from "~/composables/admin/useAdminPromotions";
 import { ADMIN_PAGE_SIZE } from "~~/shared/schemas/admin-list";
 import type { AdminDiscountRow } from "~~/shared/schemas/admin-discounts";
 import { parseApiError } from "~~/shared/utils/api-error-client";
@@ -55,6 +56,15 @@ import {
 import { formatDateTime } from "~~/shared/utils/format-date";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { formatToman } from "~~/shared/utils/mega-menu";
+import {
+  buildPromotionListUrlQuery,
+  parsePromotionListUrl,
+  type PromotionListState,
+} from "~~/shared/utils/promotion-list-url";
+import {
+  PROMOTION_STATUSES,
+  type PromotionStatus,
+} from "~~/shared/utils/promotion-status";
 
 // The admin Discounts list (admin-discounts spec): a server-driven table with search and a status
 // filter in the URL, Previous/Next pages, one dialog for create and edit, and confirms for Disable and Delete.
@@ -84,6 +94,13 @@ const setTab = (value: string | number) => {
   else void router.replace({ query: buildDiscountListUrlQuery(state.value) });
 };
 
+const promoState = computed(() => parsePromotionListUrl(route.query));
+const promoHasFilters = computed(() => Boolean(promoState.value.q || promoState.value.status));
+const setPromoState = (next: Partial<PromotionListState>) =>
+  router.replace({ query: buildPromotionListUrlQuery({ ...promoState.value, page: 1, ...next }) });
+const clearPromoFilters = () => router.replace({ query: { tab: "promotions" } });
+const promotionDialog = ref(false);
+
 const searchText = ref(state.value.q ?? "");
 watch(
   () => state.value.q,
@@ -94,13 +111,32 @@ const applySearch = useDebounceFn(
   300,
 );
 watch(searchText, (value) => {
+  if (tab.value !== "codes") return;
   if (value.trim() !== (state.value.q ?? "")) applySearch(value);
 });
 
+const promoSearchText = ref(promoState.value.q ?? "");
+watch(
+  () => promoState.value.q,
+  (value) => (promoSearchText.value = value ?? ""),
+);
+const applyPromoSearch = useDebounceFn(
+  (value: string) => setPromoState({ q: value.trim() || undefined }),
+  300,
+);
+watch(promoSearchText, (value) => {
+  if (tab.value !== "promotions") return;
+  if (value.trim() !== (promoState.value.q ?? "")) applyPromoSearch(value);
+});
+
 const list = useAdminDiscountsList(state);
+const promoList = useAdminPromotionsList(promoState, computed(() => tab.value === "promotions"));
 const total = computed(() => list.data.value?.total ?? 0);
 const isEmpty = computed(
   () => Boolean(list.data.value) && total.value === 0 && !hasFilters.value,
+);
+const promoIsEmpty = computed(
+  () => Boolean(promoList.data.value) && (promoList.data.value?.total ?? 0) === 0 && !promoHasFilters.value,
 );
 // A page past the end moves to the last page (the server answers 200 with no rows).
 watch(
@@ -316,20 +352,27 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminDiscountRow>[]>(
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
+  <Tabs :model-value="tab" class="flex flex-col gap-4" @update:model-value="setTab">
     <AdminPageHeader
       :title="t('admin.nav.items.discounts')"
       :icon="ADMIN_NAV_ICONS.discounts"
     >
-      <template v-if="tab === 'codes' && !isEmpty" #actions>
-        <Button type="button" data-slot="new-discount" @click="openCreate"
-          ><IconPlus aria-hidden="true" />{{
-            t("admin.discounts.newButton")
-          }}</Button
+      <template #after-title>
+        <TabsList>
+          <TabsTrigger value="codes">{{ t("admin.discounts.tab") }}</TabsTrigger>
+          <TabsTrigger value="promotions" data-slot="promotions-tab">{{ t("admin.promotions.tab") }}</TabsTrigger>
+        </TabsList>
+      </template>
+      <template v-if="(tab === 'codes' && !isEmpty) || (tab === 'promotions' && !promoIsEmpty)" #actions>
+        <Button v-if="tab === 'codes'" type="button" data-slot="new-discount" @click="openCreate"
+          ><IconPlus aria-hidden="true" />{{ t("admin.discounts.newButton") }}</Button
+        >
+        <Button v-else type="button" data-slot="new-promotion" @click="promotionDialog = true"
+          ><IconPlus aria-hidden="true" />{{ t("admin.promotions.newButton") }}</Button
         >
       </template>
-      <template v-if="tab === 'codes' && !isEmpty" #toolbar>
-        <div class="flex w-full flex-wrap items-center gap-2" role="search">
+      <template v-if="(tab === 'codes' && !isEmpty) || (tab === 'promotions' && !promoIsEmpty)" #toolbar>
+        <div v-if="tab === 'codes'" class="flex w-full flex-wrap items-center gap-2" role="search">
           <AdminSearchInput
             v-model="searchText"
             class="max-w-xs min-w-48 flex-1"
@@ -373,15 +416,45 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminDiscountRow>[]>(
             >{{ t("admin.discounts.clearFilters") }}</Button
           >
         </div>
+        <div v-else class="flex w-full flex-wrap items-center gap-2" role="search">
+          <AdminSearchInput
+            v-model="promoSearchText"
+            class="max-w-xs min-w-48 flex-1"
+            :aria-label="t('admin.promotions.searchLabel')"
+            :placeholder="t('admin.promotions.searchPlaceholder')"
+          />
+          <Select
+            :model-value="promoState.status ?? ALL"
+            @update:model-value="
+              (value) =>
+                setPromoState({
+                  status:
+                    value === ALL
+                      ? undefined
+                      : (String(value) as PromotionStatus),
+                })
+            "
+          >
+            <SelectTrigger
+              class="w-44"
+              :aria-label="t('admin.promotions.filters.status')"
+              ><SelectValue
+            /></SelectTrigger>
+            <SelectContent>
+              <SelectItem :value="ALL">{{ t("admin.promotions.filters.allStatuses") }}</SelectItem>
+              <SelectItem v-for="status in PROMOTION_STATUSES" :key="status" :value="status">{{
+                t(`admin.promotions.status.${status}`)
+              }}</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button v-if="promoHasFilters" type="button" variant="ghost" @click="clearPromoFilters">{{
+            t("admin.promotions.clearFilters")
+          }}</Button>
+        </div>
       </template>
     </AdminPageHeader>
 
-    <Tabs :model-value="tab" @update:model-value="setTab">
-      <TabsList>
-        <TabsTrigger value="codes">{{ t("admin.discounts.tab") }}</TabsTrigger>
-        <TabsTrigger value="promotions" data-slot="promotions-tab">{{ t("admin.promotions.tab") }}</TabsTrigger>
-      </TabsList>
-      <TabsContent value="codes" class="flex flex-col gap-4">
+    <TabsContent value="codes" class="flex flex-col gap-4">
 
     <div
       v-if="list.isError.value && !list.data.value"
@@ -493,8 +566,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminDiscountRow>[]>(
       </AlertDialog>
       </TabsContent>
       <TabsContent value="promotions">
-        <AdminPromotionsPanel v-if="tab === 'promotions'" />
+        <AdminPromotionsPanel v-if="tab === 'promotions'" v-model:create-open="promotionDialog" />
       </TabsContent>
     </Tabs>
-  </div>
 </template>

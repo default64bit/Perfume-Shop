@@ -1779,6 +1779,13 @@
     "promotions": {
       "tab": "Promotions",
       "newButton": "New promotion",
+      "searchLabel": "Search promotions",
+      "searchPlaceholder": "Search by title",
+      "clearFilters": "Clear filters",
+      "filters": {
+        "status": "Status",
+        "allStatuses": "All statuses"
+      },
       "percent": "{value}%",
       "windowFrom": "From {time}",
       "windowTo": "To {time}",
@@ -1832,7 +1839,11 @@
         "title": "No promotions yet",
         "description": "Create a percentage that applies to every published perfume."
       },
-      "loadError": "Promotions could not be loaded."
+      "loadError": "Promotions could not be loaded.",
+      "noResults": {
+        "title": "No promotions match",
+        "description": "Try a different search or status."
+      }
     },
     "roles": {
       "superName": "Super admin",

@@ -14,24 +14,32 @@ import { ADMIN_PAGE_SIZE } from "~~/shared/schemas/admin-list";
 import type { AdminPromotionRow } from "~~/shared/schemas/admin-promotions";
 import { formatDateTime } from "~~/shared/utils/format-date";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
+import { buildPromotionListUrlQuery, parsePromotionListUrl } from "~~/shared/utils/promotion-list-url";
 
-// The Promotions tab: a server-driven table of all-products Promotions, and one dialog to create one.
+// The Promotions list. The page header owns New promotion, search and the status filter.
+const createOpen = defineModel<boolean>("createOpen", { default: false });
 const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();
 const digits = computed(() => (locale.value === "en" ? "en" : "fa"));
 const num = (value: number) => toLocaleDigits(String(value), digits.value);
 
-const page = computed(() => {
-  const raw = Number(Array.isArray(route.query.page) ? route.query.page[0] : route.query.page);
-  return Number.isInteger(raw) && raw >= 1 ? raw : 1;
-});
-const setPage = (next: number) => router.replace({ query: { tab: "promotions", ...(next > 1 ? { page: String(next) } : {}) } });
-
-const list = useAdminPromotionsList(page);
+const state = computed(() => parsePromotionListUrl(route.query));
+const hasFilters = computed(() => Boolean(state.value.q || state.value.status));
+const list = useAdminPromotionsList(state);
 const total = computed(() => list.data.value?.total ?? 0);
-const isEmpty = computed(() => Boolean(list.data.value) && total.value === 0);
-const dialogOpen = ref(false);
+const isEmpty = computed(() => Boolean(list.data.value) && total.value === 0 && !hasFilters.value);
+const setPage = (next: number) => router.replace({ query: buildPromotionListUrlQuery({ ...state.value, page: next }) });
+const clearFilters = () => router.replace({ query: { tab: "promotions" } });
+
+watch(
+  () => list.data.value,
+  (data) => {
+    if (data && data.items.length === 0 && data.total > 0 && state.value.page > 1) {
+      void router.replace({ query: buildPromotionListUrlQuery({ ...state.value, page: Math.ceil(data.total / ADMIN_PAGE_SIZE) }) });
+    }
+  },
+);
 
 const titleOf = (row: AdminPromotionRow) => (locale.value === "en" ? row.title.en || row.title.fa : row.title.fa || row.title.en);
 const statusVariant = { active: "default", scheduled: "secondary", ended: "outline", disabled: "outline" } as const;
@@ -70,9 +78,6 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminPromotionRow>[]>(() =
 
 <template>
   <div class="flex flex-col gap-4">
-    <div v-if="!isEmpty" class="flex justify-end">
-      <Button type="button" data-slot="new-promotion" @click="dialogOpen = true"><IconPlus aria-hidden="true" />{{ t("admin.promotions.newButton") }}</Button>
-    </div>
     <div v-if="list.isError.value && !list.data.value" role="alert" class="flex flex-col items-start gap-3 rounded-lg border p-4">
       <p class="text-sm font-medium">{{ t("admin.promotions.loadError") }}</p>
       <Button type="button" variant="outline" size="sm" @click="list.refetch()">{{ t("admin.shell.retry") }}</Button>
@@ -82,16 +87,18 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminPromotionRow>[]>(() =
     </div>
     <AdminEmptyState v-else-if="isEmpty" :icon="ADMIN_NAV_ICONS.discounts" :title="t('admin.promotions.empty.title')" :description="t('admin.promotions.empty.description')">
       <template #actions>
-        <Button type="button" data-slot="new-promotion" @click="dialogOpen = true"><IconPlus aria-hidden="true" />{{ t("admin.promotions.newButton") }}</Button>
+        <Button type="button" data-slot="new-promotion" @click="createOpen = true"><IconPlus aria-hidden="true" />{{ t("admin.promotions.newButton") }}</Button>
       </template>
     </AdminEmptyState>
     <div v-else class="overflow-x-auto" :class="list.isPlaceholderData.value ? 'opacity-60' : undefined">
-      <DataTable :columns="columns" :data="list.data.value?.items ?? []" :row-count="total" :page-size="ADMIN_PAGE_SIZE" :page="page" @update:page="setPage">
+      <DataTable :columns="columns" :data="list.data.value?.items ?? []" :row-count="total" :page-size="ADMIN_PAGE_SIZE" :page="state.page" @update:page="setPage">
         <template #empty>
-          <DataTableEmpty :title="t('admin.promotions.empty.title')" :description="t('admin.promotions.empty.description')" />
+          <DataTableEmpty :title="t('admin.promotions.noResults.title')" :description="t('admin.promotions.noResults.description')">
+            <Button type="button" variant="outline" @click="clearFilters">{{ t("admin.promotions.clearFilters") }}</Button>
+          </DataTableEmpty>
         </template>
       </DataTable>
     </div>
-    <PromotionFormDialog v-model:open="dialogOpen" />
+    <PromotionFormDialog v-model:open="createOpen" />
   </div>
 </template>
