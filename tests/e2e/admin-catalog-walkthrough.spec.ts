@@ -151,7 +151,7 @@ test("an admin takes a new perfume from nothing to published, and the storefront
   // 9. The product form now has the size with the price just entered.
   await gotoHydrated(page, `/en/admin/products/${productId}`);
   await page.getByRole("tab", { name: "Prices" }).click();
-  await expect(page.getByLabel(`${SIZE_ML} ml`)).toHaveValue("1800000");
+  await expect(page.getByLabel(`${SIZE_ML} ml`)).toHaveValue("1,800,000");
   await expect(page.getByText("10 of 10 publication requirements met")).toBeVisible();
 
   // 10. Disabling takes the size out of the form again and keeps the stored price.

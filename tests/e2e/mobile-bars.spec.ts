@@ -36,7 +36,8 @@ for (const path of ["/", "/en"]) {
 
     test("tab order mirrors in RTL and Login opens the dialog, focus returning to the tab", async ({ page }) => {
       await gotoHydrated(page, path);
-      const tabs = page.locator('[data-slot="mobile-tab-bar"] > *');
+      // The tabs only: the cart's visually hidden live region sits beside them.
+      const tabs = page.locator('[data-slot="mobile-tab-bar"] > a, [data-slot="mobile-tab-bar"] > button');
       await expect(tabs).toHaveCount(4);
       const xs = await tabs.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().x));
       const rtl = path === "/";
@@ -48,13 +49,13 @@ for (const path of ["/", "/en"]) {
       await expect(tabs.nth(3)).toBeFocused();
     });
 
-    test("tabs link to the reserved routes and unbuilt pages answer the normal 404", async ({ page }) => {
+    test("tabs link to the shop routes and an unknown page answers the normal 404", async ({ page }) => {
       await gotoHydrated(page, path);
       await expect(page.locator('[data-slot="mobile-tab-bar"]')).toHaveCount(1);
       const hrefs = await page.locator('[data-slot="mobile-tab-bar"] a').evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
       const prefix = path === "/en" ? "/en" : "";
       expect(hrefs).toEqual([path === "/en" ? "/en" : "/", `${prefix}/shop`, `${prefix}/cart`]);
-      const response = await page.goto(`${prefix}/cart`);
+      const response = await page.goto(`${prefix}/no-such-page`);
       expect(response?.status()).toBe(404);
       await expect(page.locator('[data-slot="mobile-tab-bar"]')).toHaveCount(1);
       // an error page activates no tab

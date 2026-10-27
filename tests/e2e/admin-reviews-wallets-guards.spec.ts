@@ -99,7 +99,9 @@ test("a signed-in shopper gets 403 on every endpoint", async ({ page }) => {
 test("an admin without the key gets 403 on every endpoint", async ({ page }) => {
   await outsider.signIn(page);
   const calls = await callAll(page.request);
-  expect(Object.entries(calls).filter(([, call]) => call.status !== 403 || call.code !== "forbidden")).toEqual([]);
+  // Any admin may read the bell and queue counts (they only carry the queues the admin's permissions allow).
+  expect(calls["nav counts"]?.status).toBe(200);
+  expect(Object.entries(calls).filter(([name, call]) => name !== "nav counts" && (call.status !== 403 || call.code !== "forbidden"))).toEqual([]);
   expectNoStore(calls);
 });
 

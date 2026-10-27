@@ -91,7 +91,7 @@ for (const path of ["/", "/en"]) {
           await page.emulateMedia({ colorScheme: scheme });
           await page.setViewportSize(viewport);
           await page.goto(path);
-          await expect(page.locator('[data-slot="auth-slot"] button, [data-slot="mobile-tab-bar"] button')).toBeVisible();
+          await expect(page.locator('[data-slot="auth-slot"] button:visible, [data-slot="mobile-tab-bar"] button:visible')).toHaveCount(1);
           const results = await new AxeBuilder({ page }).disableRules(["color-contrast"]).analyze();
           expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
         });
@@ -105,9 +105,8 @@ test("home is the only active item on / and /en, and Shop on nested shop paths",
   for (const [path, label] of [["/en", "Home"], ["/en/shop", "Shop"], ["/en/about", "About"]] as const) {
     await page.goto(path);
     const current = page.locator('[data-slot="site-header"] nav [aria-current="page"]');
-    // Unbuilt routes answer the storefront 404 (which activates nothing), so only Home is assertable now.
-    if (label === "Home") await expect(current).toHaveText(label);
-    else await expect(current).toHaveCount(0);
+    // About is unpublished here, so it answers 404 with its own "not available" view, whose header item stays active.
+    await expect(current).toHaveText(label);
   }
 });
 

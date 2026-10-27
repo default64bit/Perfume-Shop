@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/test";
-import { gotoHydrated } from "./support/page";
+import { gotoHydrated, settleAnimations } from "./support/page";
 import { insertTestUser, openSignedIn, phoneInDatabase, removeTestAccount } from "./support/profile-session";
 
 // Profile slice 6: the Account page (names form, read-only phone). Needs the dev server with
@@ -25,7 +25,10 @@ const COPY = {
   en: { title: "Account", given: "Given name", family: "Family name", phone: "Phone", change: "Change", save: "Save", saved: "Your name was saved.", digits: "0912 555 0231", required: "This field is required.", failedLoad: "We couldn't load this section." },
   fa: { title: "حساب کاربری", given: "نام", family: "نام خانوادگی", phone: "شماره تلفن", change: "تغییر", save: "ذخیره", saved: "نام شما ذخیره شد.", digits: "۰۹۱۲ ۵۵۵ ۰۲۳۱", required: "این فیلد الزامی است.", failedLoad: "بارگذاری این بخش انجام نشد." },
 };
-const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+const axe = async (page: Page) => {
+  await settleAnimations(page);
+  return new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+};
 
 async function openAccount(page: Page, locale: "fa" | "en") {
   await openSignedIn(page, PHONE, `${prefixOf(locale)}/profile`);

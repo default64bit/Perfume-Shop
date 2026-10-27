@@ -3,7 +3,7 @@ import dotenv from "dotenv";
 import pg from "pg";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/test";
-import { gotoHydrated } from "./support/page";
+import { gotoHydrated, settleAnimations } from "./support/page";
 import { openSignedIn, removeTestAccount, seedAddresses, seedWallet } from "./support/profile-session";
 import { seedShopData, type ShopSeed } from "./support/shop-seed";
 
@@ -71,6 +71,7 @@ for (const scheme of ["light", "dark"] as const) {
           const checked: string[] = [];
           const check = async (label: string) => {
             checked.push(label);
+            await settleAnimations(page);
             const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
             for (const violation of results.violations) {
               violations.push(`${label}: ${violation.id} (${violation.impact}) ${violation.nodes.map((node) => node.target.join(" ")).join(" | ")}`);

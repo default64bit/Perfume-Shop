@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/test";
-import { gotoHydrated } from "./support/page";
+import { gotoHydrated, settleAnimations } from "./support/page";
 import { openSignedIn, removeTestAccount, seedAddresses } from "./support/profile-session";
 
 // Profile slice 10: the Addresses page and the shared address form. Needs the dev server with
@@ -19,7 +19,8 @@ const COPY = {
   en: { add: "Add address", saved: "Address saved.", defaultSet: "Default address changed.", removed: "Address removed.", limit: "You can keep up to 10 saved addresses. Remove one to add another.", empty: "No addresses yet", titleNew: "New address", titleEdit: "Edit address", badge: "Default" },
   fa: { add: "افزودن نشانی", saved: "نشانی ذخیره شد.", defaultSet: "نشانی پیش‌فرض تغییر کرد.", removed: "نشانی حذف شد.", limit: "می‌توانید حداکثر ۱۰ نشانی ذخیره کنید. برای افزودن نشانی تازه یکی را حذف کنید.", empty: "هنوز نشانی‌ای ندارید", titleNew: "نشانی جدید", titleEdit: "ویرایش نشانی", badge: "پیش‌فرض" },
 };
-const axe = (page: Page, include?: string) => {
+const axe = async (page: Page, include?: string) => {
+  await settleAnimations(page);
   const builder = new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]);
   return (include ? builder.include(include) : builder).analyze();
 };

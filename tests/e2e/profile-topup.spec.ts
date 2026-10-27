@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import pg from "pg";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/test";
-import { gotoHydrated } from "./support/page";
+import { gotoHydrated, settleAnimations } from "./support/page";
 import { openSignedIn, removeTestAccount } from "./support/profile-session";
 
 // Profile slice 18: the top-up flow through the dev-only mock gateway (success, NOK, unknown, late,
@@ -19,7 +19,10 @@ test.afterAll(() => removeTestAccount(PHONE));
 const prefixOf = (locale: "fa" | "en") => (locale === "en" ? "/en" : "");
 const toLocale = (text: string, locale: "fa" | "en") => (locale === "en" ? text : text.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]!).replaceAll(",", "٬"));
 const money = (amount: number, locale: "fa" | "en") => `${toLocale(amount.toLocaleString("en-US"), locale)} ${locale === "en" ? "Toman" : "تومان"}`;
-const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+const axe = async (page: Page) => {
+  await settleAnimations(page);
+  return new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+};
 
 const notice = (page: Page) => page.locator('[data-slot="wallet-topup-notice"]');
 const pendingRows = (page: Page) => page.locator('[data-slot="pending-topup"]');

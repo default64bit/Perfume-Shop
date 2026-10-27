@@ -174,8 +174,8 @@ describe.each(["en", "fa"] as const)("Transaction history (%s)", (locale) => {
     expect(list[0]!.find('[data-slot="transaction-direction"]').classes()).toContain("text-shop-destructive");
     expect(list[0]!.find('[data-slot="transaction-amount"]').classes()).toContain("text-shop-destructive");
     expect(list[1]!.find('[data-slot="transaction-amount"]').classes()).not.toContain("text-shop-destructive");
-    expect(list[1]!.find('[data-slot="transaction-amount"]').classes()).toContain("text-shop-success");
-    expect(list[1]!.find('[data-slot="transaction-direction"]').classes()).toContain("text-shop-success");
+    expect(list[1]!.find('[data-slot="transaction-amount"]').classes()).toContain("text-shop-success-ink");
+    expect(list[1]!.find('[data-slot="transaction-direction"]').classes()).toContain("text-shop-success-ink");
     expect(list[0]!.find('[data-slot="transaction-direction"] [data-slot="transaction-icon"]').exists()).toBe(true);
     expect(list[1]!.find('[data-slot="transaction-direction"] [data-slot="transaction-icon"]').exists()).toBe(true);
     expect(list[0]!.find('[data-slot="transaction-reference"]').text()).toBe("Duplicate promo credit");

@@ -18,7 +18,7 @@ import { randomUUID } from "node:crypto";
 dotenv.config({ quiet: true });
 test.describe.configure({ mode: "serial", timeout: 60_000 });
 
-const SHOPPER = "+989125550313";
+const SHOPPER = "+989125550319";
 const IBAN = "IR062960000000100324200001";
 const HOLDER = "Sara Rad Holder";
 let admin: AdminAccount;

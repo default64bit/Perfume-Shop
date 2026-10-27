@@ -18,7 +18,7 @@ watch(() => route.hash, focusHeadingForHash);
 </script>
 
 <template>
-  <section v-if="entries.length > 0" id="faq" class="mx-auto max-w-4xl scroll-mt-21.75 px-6 py-16" aria-labelledby="landing-faq-title">
+  <section v-if="entries.length > 0" id="faq" v-hydrated class="mx-auto max-w-4xl scroll-mt-21.75 px-6 py-16" aria-labelledby="landing-faq-title">
     <h2 id="landing-faq-title" ref="heading" tabindex="-1" class="text-center text-3xl font-semibold text-balance outline-none md:text-4xl">
       {{ t("landing.faq.title") }}
     </h2>

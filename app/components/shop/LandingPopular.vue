@@ -36,7 +36,7 @@ const viewAllHref = computed(() => routes.shopPopular(tabFilter(active.value)));
 </script>
 
 <template>
-  <section class="mx-auto max-w-7xl px-4 py-16 md:px-10" aria-labelledby="landing-popular-title">
+  <section v-hydrated class="mx-auto max-w-7xl px-4 py-16 md:px-10" aria-labelledby="landing-popular-title">
     <header class="text-center">
       <p class="text-shop-muted text-xs">{{ t("landing.popular.eyebrow") }}</p>
       <h2 id="landing-popular-title" class="mt-2 text-3xl font-semibold text-balance md:text-4xl">{{ t("landing.popular.title") }}</h2>

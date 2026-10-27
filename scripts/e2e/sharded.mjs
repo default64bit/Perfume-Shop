@@ -8,7 +8,13 @@
 //   - its own Playwright process running `--shard=i/N` (files stay serial inside a shard).
 // Nothing here touches the developer's database (`DATABASE_URL`'s database) or the Compose `app` service.
 //
-//   node scripts/e2e/sharded.mjs [--shards 3] [--server build|dev] [--keep] [-- <playwright args>]
+//   node scripts/e2e/sharded.mjs [--shards 3] [--server build|dev] [--keep] [--hold] [-- <playwright args>]
+//
+// `--hold` prepares the databases and servers, prints how to point Playwright at shard 1 and waits for Ctrl-C (for
+// iterating on one spec without rebuilding).
+//
+// A failing test is retried once (`--retries=1`, as in CI); one that passes on the retry is reported as flaky, not hidden.
+// Pass `--retries=0` after `--` to turn that off.
 //
 // `build` (default) builds the app once and serves it from N production servers: faster, and it does not suffer a
 // cold dev server re-optimizing dependencies in the middle of a flow. `dev` starts N `nuxt dev` servers instead.
@@ -32,6 +38,7 @@ const option = (name, fallback) => {
 const SHARDS = Number(option("shards", process.env.E2E_SHARDS ?? 3));
 const MODE = option("server", process.env.E2E_SERVER ?? "build");
 const KEEP = own.includes("--keep");
+const HOLD = own.includes("--hold");
 const BASE_PORT = Number(process.env.E2E_SHARD_BASE_PORT ?? 3200);
 const TEMPLATE = "perfume_e2e_template";
 const shardDb = (i) => `perfume_e2e_shard_${i}`;
@@ -171,7 +178,7 @@ async function waitFor(i, timeoutMs = 240_000) {
 
 function runShard(i) {
   mkdirSync(`test-results/shard-${i}`, { recursive: true });
-  const args = ["exec", "playwright", "test", `--shard=${i}/${SHARDS}`, `--output=test-results/shard-${i}`, "--reporter=line", "--pass-with-no-tests", ...passthrough];
+  const args = ["exec", "playwright", "test", `--shard=${i}/${SHARDS}`, `--output=test-results/shard-${i}`, "--reporter=line", "--pass-with-no-tests", "--retries=1", ...passthrough];
   const child = spawn("pnpm", args, { env: { ...process.env, ...serverEnv(i), PLAYWRIGHT_BASE_URL: originOf(i) }, stdio: ["ignore", "pipe", "pipe"], detached: true });
   children.push(child);
   const lines = [];
@@ -195,6 +202,10 @@ try {
   log(`starting ${SHARDS} ${MODE} server(s) on ports ${portOf(1)}..${portOf(SHARDS)}`);
   for (let i = 1; i <= SHARDS; i++) startServer(i);
   await Promise.all(Array.from({ length: SHARDS }, (_, k) => waitFor(k + 1)));
+  if (HOLD) {
+    log(`servers are up. For shard 1: DATABASE_URL=${urlFor(shardDb(1))} PLAYWRIGHT_BASE_URL=${originOf(1)} pnpm exec playwright test <spec>`);
+    await new Promise(() => {});
+  }
   log("servers are up; running the shards");
   const results = await Promise.all(Array.from({ length: SHARDS }, (_, k) => runShard(k + 1)));
   const minutes = ((Date.now() - started) / 60_000).toFixed(1);
@@ -203,6 +214,10 @@ try {
     const summary = output.split("\n").filter((line) => /^\s+\d+ (passed|failed|skipped|flaky|did not run)/.test(line)).map((line) => line.trim()).join(", ");
     console.log(`  shard ${shard}: ${code === 0 ? "ok" : `FAILED (exit ${code})`} ${summary}`);
     if (code !== 0) for (const line of output.split("\n").filter((l) => /^\s+\d+\) \[/.test(l))) console.log(`    ${line.trim()}`);
+    // The names Playwright lists under "N flaky" (failed, then passed on the retry).
+    const rows = output.split("\n");
+    const at = rows.findIndex((l) => /^\s+\d+ flaky/.test(l));
+    if (at !== -1) for (const line of rows.slice(at + 1).filter((l, k) => k < 40 && /^\s+\[chromium\]/.test(l))) console.log(`    flaky: ${line.trim()}`);
   }
   exitCode = results.every((r) => r.code === 0) ? 0 : 1;
 } catch (error) {

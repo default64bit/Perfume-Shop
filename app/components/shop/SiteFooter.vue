@@ -19,7 +19,7 @@ const linkClass = "hover:text-shop-ink underline-offset-4 hover:underline";
     <div class="px-shop-page mx-auto max-w-[calc(1312px+2*var(--spacing-shop-page))] py-10">
       <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div class="max-w-sm">
-          <NuxtLink :to="routes.about()" class="text-shop-ink font-semibold">{{ t("footer.aboutTitle") }}</NuxtLink>
+          <NuxtLink :to="routes.about()" :prefetch="false" class="text-shop-ink font-semibold">{{ t("footer.aboutTitle") }}</NuxtLink>
           <p class="mt-2">{{ t("footer.aboutBlurb") }}</p>
         </div>
 

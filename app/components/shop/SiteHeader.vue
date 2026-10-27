@@ -40,6 +40,7 @@ const items = computed<PillNavItem[]>(() => {
       label: t("nav.about"),
       to: routes.about(),
       active: active === "about",
+      prefetch: false,
     },
     ...(hasFaqs.value
       ? [{ key: "faq", label: t("nav.faq"), to: routes.faq(), active: false }]

@@ -20,7 +20,7 @@ const amount = computed(() =>
 );
 const isDecrease = computed(() => amount.value.direction === "decrease");
 const tone = computed(() =>
-  isDecrease.value ? "text-shop-destructive" : "text-shop-success",
+  isDecrease.value ? "text-shop-destructive" : "text-shop-success-ink",
 );
 const reference = computed(() => {
   if (props.transaction.orderNumber !== null)

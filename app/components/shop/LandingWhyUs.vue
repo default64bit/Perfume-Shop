@@ -41,6 +41,7 @@ watch(revealed, (value) => {
 
 <template>
   <section
+    v-hydrated
     class="mx-auto max-w-5xl px-6 py-24"
     aria-labelledby="landing-why-us-title"
   >

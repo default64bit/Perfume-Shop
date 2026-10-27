@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/test";
-import { gotoHydrated } from "./support/page";
+import { gotoHydrated, settleAnimations } from "./support/page";
 import { openSignedIn, removeTestAccount, seedWallet } from "./support/profile-session";
 
 // Profile slice 12: the Wallet page. Needs the dev server with NUXT_SMS_PROVIDER=mock; the spec signs
@@ -19,7 +19,10 @@ const money = (amount: number, locale: "fa" | "en") => {
   const grouped = amount.toLocaleString("en-US");
   return locale === "en" ? `${grouped} Toman` : `${grouped.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]!).replaceAll(",", "٬")} تومان`;
 };
-const axe = (page: Page) => new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+const axe = async (page: Page) => {
+  await settleAnimations(page);
+  return new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+};
 const rows = (page: Page) => page.locator('[data-slot="wallet-transaction"]');
 
 async function openWallet(page: Page, locale: "fa" | "en") {

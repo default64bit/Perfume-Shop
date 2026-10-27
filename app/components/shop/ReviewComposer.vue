@@ -122,7 +122,7 @@ const bodyChange = (event: Event) => (body.value = (event.target as HTMLTextArea
             :maxlength="REVIEW_MAX_LENGTH"
             :aria-invalid="textError ? 'true' : undefined"
             :aria-describedby="textError ? 'review-text-error review-count' : 'review-count'"
-            class="border-shop-line bg-shop-surface text-shop-ink placeholder:text-shop-muted focus-visible:ring-shop-ring w-full resize-none rounded-xl border p-3 text-sm outline-none focus-visible:ring-2"
+            class="border-shop-line bg-shop-surface text-shop-ink placeholder:text-shop-muted focus-visible:border-shop-ring focus-visible:ring-shop-ring/30 aria-invalid:border-shop-destructive aria-invalid:ring-shop-destructive/20 rounded-shop-card w-full resize-none border px-4 py-3 text-sm outline-none transition-[color,box-shadow] focus-visible:ring-2 aria-invalid:ring-2"
             :placeholder="t('shop.perfume.reviews.composer.placeholder')"
             @input="bodyChange"
           />

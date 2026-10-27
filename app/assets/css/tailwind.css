@@ -155,6 +155,7 @@
   --color-shop-secondary-foreground: var(--shop-secondary-foreground);
   --color-shop-destructive: var(--shop-destructive);
   --color-shop-success: var(--shop-success);
+  --color-shop-success-ink: var(--shop-success-ink);
   --color-shop-warning: var(--shop-warning);
   --color-shop-info: var(--shop-info);
   --color-shop-ring: var(--shop-ring);
@@ -327,6 +328,8 @@ html[data-surface="storefront"] {
   --shop-secondary-foreground: var(--shop-ink);
   --shop-destructive: #9c3b32;
   --shop-success: #2e9e61;
+  /* Inferred (not in Figma): `success` is 3.4:1 on white, below AA for text. Success-coloured text uses this darker green (5.8:1 on surface); bars and fills keep `success`. */
+  --shop-success-ink: #1c7444;
   --shop-warning: #d49129;
   --shop-info: #3b6ed9;
   /* Inferred (not in Figma): 2px ring, 2px offset in `bg`. */
@@ -387,6 +390,8 @@ html[data-surface="storefront"].dark {
   --shop-tint-lavender: #2c2940;
   --shop-secondary: #2a2a2a;
   --shop-destructive: #f0b4ae;
+  /* `success` itself is AA on the dark surfaces. */
+  --shop-success-ink: var(--shop-success);
 }
 
 html[data-surface="storefront"]:lang(fa) {

@@ -64,7 +64,7 @@ const value = computed({
         dir="auto"
         :aria-invalid="error ? 'true' : undefined"
         :aria-describedby="describedBy"
-        :class="[fieldClass, 'block min-h-24 w-full resize-y py-3 text-sm leading-snug outline-none']"
+        :class="[fieldClass, 'block min-h-24 w-full resize-y border py-3 text-base leading-snug outline-none transition-[color,box-shadow] disabled:cursor-not-allowed disabled:opacity-50 md:text-sm']"
         @input="emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
       />
       <Input

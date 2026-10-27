@@ -87,7 +87,7 @@ test("Mark all as read in the Popover clears the badge and moves the items to it
   await popover.locator("[data-slot='inbox-mark-all']").click();
   await expect(bell(page)).toHaveAccessibleName("Notifications");
   await expect(popover.locator("[data-slot='inbox-popover-empty']")).toBeVisible();
-  await popover.getByRole("tab", { name: "Read" }).click();
+  await popover.getByRole("tab", { name: "Read", exact: true }).click();
   await expect(popover.locator("[data-slot='inbox-item']")).toHaveCount(1);
   await expect(popover.locator("[data-slot='inbox-unread-dot']")).toHaveCount(0);
 });

@@ -115,6 +115,7 @@ const panelState = computed(() => {
         <NavigationMenuTrigger
           class="rounded-shop-pill h-9.25 px-4 text-sm font-medium"
           :class="active ? TRIGGER_ACTIVE : TRIGGER_IDLE"
+          :aria-current="active ? 'page' : undefined"
           @pointerenter="menuData.request()"
           @focus="menuData.request()"
         >

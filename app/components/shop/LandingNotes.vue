@@ -14,7 +14,7 @@ const initialOf = (name: { fa: string; en: string }) => [...nameOf(name)][0] ?? 
 </script>
 
 <template>
-  <section v-if="notes.length > 0" class="mx-auto max-w-5xl px-6 py-16" aria-labelledby="landing-notes-title">
+  <section v-if="notes.length > 0" v-hydrated class="mx-auto max-w-5xl px-6 py-16" aria-labelledby="landing-notes-title">
     <header class="text-center">
       <h2 id="landing-notes-title" class="text-3xl font-semibold text-balance md:text-4xl">{{ t("landing.notes.title") }}</h2>
       <p class="text-shop-muted mt-3 text-sm">{{ t("landing.notes.subline") }}</p>

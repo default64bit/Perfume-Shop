@@ -13,3 +13,15 @@ export async function gotoHydrated(page: Page, path: string, options: { fresh?: 
   await page.goto(options.fresh ? fresh(path) : path);
   await waitForHydration(page);
 }
+
+/**
+ * Waits for every finite animation (a dialog fading in, a toast sliding) to finish and for one more frame. An
+ * accessibility scan taken mid-animation judges half-faded colours, which are not what a visitor ends up seeing.
+ */
+export async function settleAnimations(page: Page) {
+  await page.evaluate(async () => {
+    const finite = () => document.getAnimations().filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime ?? 0));
+    await Promise.all(finite().map((animation) => animation.finished.catch(() => undefined)));
+    await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
+  });
+}

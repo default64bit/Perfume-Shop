@@ -49,8 +49,8 @@ test("an admin sets prices while creating a draft, and they are there after a re
   await gotoHydrated(page, `/en/admin/products/${productId}`);
   await page.getByRole("tab", { name: "Prices" }).click();
   const reloaded = page.locator('[role="tabpanel"][data-state="active"] input');
-  await expect(reloaded.nth(0)).toHaveValue("1500000");
-  await expect(reloaded.nth(1)).toHaveValue("2400000");
+  await expect(reloaded.nth(0)).toHaveValue("1,500,000");
+  await expect(reloaded.nth(1)).toHaveValue("2,400,000");
   await expect(reloaded.nth(2)).toHaveValue("");
 });
 

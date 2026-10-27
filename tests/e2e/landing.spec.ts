@@ -74,8 +74,8 @@ async function hydrateEverything(page: Page) {
   await page.waitForFunction(() => document.body !== null && document.readyState === "complete");
   const hydrated = (selector: string) =>
     page.evaluate((sel) => {
-      const el = document.querySelector(sel) as (Element & { __vueParentComponent?: unknown }) | null;
-      return el !== null && el.__vueParentComponent !== undefined;
+      // `v-hydrated` marks each section once it is mounted on the client (a production build leaves no other trace).
+      return document.querySelector(sel)?.closest("[data-section-hydrated]") != null;
     }, selector);
   await expect
     .poll(
@@ -384,7 +384,7 @@ test.describe("popular section", () => {
     await heart.click();
     expect(writes).toEqual([]); // nothing is saved before authentication
     await signInThroughDialog(page);
-    await expect(heart).toHaveAttribute("aria-pressed", "true");
+    await expect(heart).toHaveAttribute("aria-pressed", "true", { timeout: 15_000 }); // the resumed PUT can wait behind other shards' load
     const rows = await seed.query("SELECT count(*)::int AS n FROM favorites WHERE perfume_id = $1", [first.id]);
     expect(rows[0]!.n).toBe(1);
     expect(writes.filter((w) => w.startsWith("PUT"))).toEqual([`PUT /api/v1/me/favorites/${first.id}`]);
@@ -447,6 +447,9 @@ test("the cached landing HTML is identical for a guest and a signed-in visitor",
   await expect(page.getByRole("button", { name: /Account menu/ })).toBeVisible();
   const cookies = await page.context().cookies();
   expect(cookies.length).toBeGreaterThan(0);
+  // The first render after a server start is warming its caches and its payload differs slightly from later ones,
+  // whoever asks, so warm the server up before comparing.
+  await request.get(fresh("/en"));
   // Two separate renders (different cache keys), one with the session cookie and one without.
   const signedIn = await page.context().request.get(fresh("/en"));
   const guestContext = await browser.newContext();
@@ -462,5 +465,4 @@ test("the cached landing HTML is identical for a guest and a signed-in visitor",
   expect(normalize(await signedIn.text())).toBe(normalize(await guest.text()));
   expect(signedIn.headers()["set-cookie"]).toBeUndefined();
   await guestContext.close();
-  void request;
 });

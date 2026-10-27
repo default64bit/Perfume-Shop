@@ -166,7 +166,7 @@ function onKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div ref="root" class="relative mx-auto w-full max-w-4xl px-4 py-6 md:px-10">
+  <div ref="root" v-hydrated class="relative mx-auto w-full max-w-4xl px-4 py-6 md:px-10">
     <form
       role="search"
       method="get"
