@@ -6,7 +6,7 @@ Phase: **v1**. This feature is included in the first release.
 
 ## Purpose
 
-The public landing page has a fixed design and section order: **hero carousel, search, Popular, Why us, Notes, FAQ**, followed by the storefront footer. The page is not a general-purpose page builder. Search behavior is specified in `.specs/catalog-browsing/spec.md`; editable content and FAQ ordering are specified in `.specs/shop-content/spec.md`. The landing has no Best seller, Suggested, About-excerpt, category-link or contact section in v1 (Best seller and Suggested remain catalog sorts; About is reached through the shell navigation and footer; contact and social links live in the footer). Visual style follows Figma (file `CC2UAvtrSVZeDoH9pWni5m`, Landing frames `9:2` light and `10:2` dark); where this spec and Figma differ, this spec wins and the difference is recorded below.
+The public landing page has a fixed design and section order: **hero carousel, Offers, search, Popular, Why us, Notes, FAQ**, followed by the storefront footer. Offers is specified in `.specs/promotions/spec.md` and is omitted when nothing qualifies; search then sits directly under the hero. The page is not a general-purpose page builder. Search behavior is specified in `.specs/catalog-browsing/spec.md`; editable content and FAQ ordering are specified in `.specs/shop-content/spec.md`. The landing has no Best seller, Suggested, About-excerpt, category-link or contact section in v1 (Best seller and Suggested remain catalog sorts; About is reached through the shell navigation and footer; contact and social links live in the footer). Visual style follows Figma (file `CC2UAvtrSVZeDoH9pWni5m`, Landing frames `9:2` light and `10:2` dark); where this spec and Figma differ, this spec wins and the difference is recorded below.
 
 ## Requirements
 
@@ -17,7 +17,7 @@ A guest MUST be able to open the landing page. Its layout and section order MUST
 #### Scenario: Guest opens landing
 
 - **WHEN** a guest opens the landing page
-- **THEN** the fixed landing layout is displayed using the active locale and theme, in the order hero, search, Popular, Why us, Notes, FAQ
+- **THEN** the fixed landing layout is displayed using the active locale and theme, in the order hero, Offers, search, Popular, Why us, Notes, FAQ, with Offers omitted entirely when it has nothing to show
 
 ### Requirement: Hero carousel
 
