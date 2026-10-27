@@ -548,11 +548,11 @@
         "again": "Send another message"
       },
       "notices": {
-        "rate_limited": {
+        "rateLimited": {
           "title": "Please try again later",
           "body": "You have sent several messages recently. Try again a little later."
         },
-        "too_fast": {
+        "tooFast": {
           "title": "That was quick",
           "body": "Please send your message once more."
         },

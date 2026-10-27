@@ -18,6 +18,7 @@
     "test:zarinpal-smoke": "ZARINPAL_SANDBOX_SMOKE=1 vitest run tests/integration/payments/zarinpal-sandbox.smoke.test.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:e2e:sharded": "node scripts/e2e/sharded.mjs",
     "test:a11y": "playwright test --grep @a11y",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "db:ensure": "node scripts/db/ensure-database.mjs",

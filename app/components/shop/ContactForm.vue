@@ -19,6 +19,8 @@ const errors = ref<ContactFieldErrors>({});
 const honeypot = ref("");
 const status = ref<"idle" | "sent">("idle");
 const notice = ref<"rate_limited" | "too_fast" | "failed" | null>(null);
+// The message keys are lowerCamel; the kind stays the API's status code (and the `data-kind` the tests read).
+const NOTICE_KEYS = { rate_limited: "rateLimited", too_fast: "tooFast", failed: "failed" } as const;
 const announcement = ref("");
 const successTitle = useTemplateRef<HTMLElement>("successTitle");
 const touched = new Set<ContactField>();
@@ -140,8 +142,8 @@ function reset() {
         role="alert"
         :class="['rounded-shop-card border-2 p-4 text-sm', notice === 'failed' ? 'border-shop-destructive' : 'border-shop-warning']"
       >
-        <p class="text-shop-ink font-medium">{{ t(`contact.form.notices.${notice}.title`) }}</p>
-        <p class="text-shop-muted mt-1">{{ t(`contact.form.notices.${notice}.body`) }}</p>
+        <p class="text-shop-ink font-medium">{{ t(`contact.form.notices.${NOTICE_KEYS[notice]}.title`) }}</p>
+        <p class="text-shop-muted mt-1">{{ t(`contact.form.notices.${NOTICE_KEYS[notice]}.body`) }}</p>
       </div>
 
       <div class="flex flex-col items-start gap-3">

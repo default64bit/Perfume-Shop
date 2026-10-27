@@ -14,7 +14,7 @@ import { contactSaveSchema, type AdminContact } from "~~/shared/schemas/admin-sh
 import { parseApiError, parseFieldErrors } from "~~/shared/utils/api-error-client";
 import { formatDateTime } from "~~/shared/utils/format-date";
 import { localizedPath } from "~~/shared/utils/locale-path";
-import { bodyFromForm, errorMessageOf, fieldId, formFromContact, formSignature, type ContactForm } from "~~/shared/utils/shop-contact-form";
+import { bodyFromForm, errorMessageOf, fieldId, formFromContact, formSignature, type ContactDetailsForm } from "~~/shared/utils/shop-contact-form";
 
 // The Contact tab (admin-shop-content spec "Contact tab", "Saving, last editor and stale saves"): every
 // field and both link lists of the contact record, saved as one document. The form keeps what was typed
@@ -26,7 +26,7 @@ const query = useAdminContact();
 const save = useSaveContact();
 const data = computed(() => query.data.value);
 
-const form = ref<ContactForm | null>(null);
+const form = ref<ContactDetailsForm | null>(null);
 const baseline = ref("");
 const loadedVersion = ref("");
 const stale = ref(false);

@@ -30,7 +30,7 @@ export interface LinkDraft {
   url: string;
 }
 
-export interface ContactForm {
+export interface ContactDetailsForm {
   email: string;
   phone: string;
   hoursFa: string;
@@ -45,7 +45,7 @@ export interface ContactForm {
 let nextKey = 0;
 export const emptyLink = (): LinkDraft => ({ key: ++nextKey, platform: "", url: "" });
 
-export function formFromContact(contact: AdminContact): ContactForm {
+export function formFromContact(contact: AdminContact): ContactDetailsForm {
   const rows = (links: AdminContact["messagingLinks"]) => links.map((row) => ({ key: ++nextKey, platform: row.platform, url: row.url }));
   return {
     email: contact.email ?? "",
@@ -61,13 +61,13 @@ export function formFromContact(contact: AdminContact): ContactForm {
 }
 
 /** The request body for `PUT contact` (before the shared schema trims it and turns blanks into null). */
-export function bodyFromForm(form: ContactForm, expectedUpdatedAt: string) {
+export function bodyFromForm(form: ContactDetailsForm, expectedUpdatedAt: string) {
   const rows = (links: LinkDraft[]) => links.map(({ platform, url }) => ({ platform, url }));
   return { ...form, messagingLinks: rows(form.messagingLinks), socialLinks: rows(form.socialLinks), expectedUpdatedAt };
 }
 
 /** Equal while nothing the admin typed differs from what was loaded (the row keys do not count). */
-export function formSignature(form: ContactForm): string {
+export function formSignature(form: ContactDetailsForm): string {
   const rows = (links: LinkDraft[]) => links.map(({ platform, url }) => [platform, url]);
   return JSON.stringify({ ...form, messagingLinks: rows(form.messagingLinks), socialLinks: rows(form.socialLinks) });
 }

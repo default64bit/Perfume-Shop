@@ -133,6 +133,12 @@ playwright-install:
     corepack pnpm exec playwright install chromium
 
 # The profile acceptance walkthrough on a freshly created, migrated and seeded throwaway database with its own production build (needs `just services-up`).
+# The whole Playwright suite as N isolated shards in parallel (each with its own database and server). Extra
+# arguments go to Playwright, e.g. `just test-e2e-sharded 4 -- tests/e2e/admin-*.spec.ts`. Set E2E_POLLING=1 on a
+# machine near its inotify limit, and E2E_SERVER=dev to run dev servers instead of production builds.
+test-e2e-sharded shards="3" *args:
+    corepack pnpm test:e2e:sharded --shards {{shards}} {{ if args == "" { "" } else { "-- " + args } }}
+
 test-e2e-walkthrough:
     bash scripts/e2e/profile-walkthrough.sh
 
