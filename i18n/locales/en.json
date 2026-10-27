@@ -38,7 +38,21 @@
       "page": {
         "title": "Shop",
         "eyebrow": "The shop",
-        "heading": "All perfumes"
+        "heading": "All perfumes",
+        "sentence": {
+          "lead": "{temperature} {unisex} perfumes {gender}",
+          "temperature": { "cold": "cold", "warm": "warm" },
+          "unisex": "unisex",
+          "genderList": { "men": "men", "women": "women" },
+          "forGender": "for {list}",
+          "occasion": "ideal for {list}",
+          "note": "with {list} notes",
+          "brand": "by {list}",
+          "priceRange": "priced between {min} and {max} Toman",
+          "priceFrom": "priced from {min} Toman",
+          "priceUpTo": "priced up to {max} Toman",
+          "available": "available to buy"
+        }
       },
       "search": {
         "label": "Search the shop",

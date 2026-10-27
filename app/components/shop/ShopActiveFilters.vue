@@ -2,7 +2,6 @@
 import { IconX } from "@tabler/icons-vue";
 import type { FilterOptions } from "~~/shared/schemas/filter-options";
 import type { ShopState } from "~~/shared/schemas/shop-query";
-import { formatToman } from "~~/shared/utils/mega-menu";
 import type { ShopFilterGroup } from "~~/shared/utils/shop-filters";
 
 // The removable chips of the active filters, under the phone toolbar (Figma `Shop / Filters / Mobile`
@@ -18,42 +17,22 @@ const emit = defineEmits<{
   clear: [];
 }>();
 
-const { t, locale } = useI18n();
-const lang = computed(() => (locale.value === "en" ? "en" : "fa"));
-const nameOf = (name: { fa: string; en: string }) => name[lang.value] || name[lang.value === "en" ? "fa" : "en"];
-const toman = (amount: number) => formatToman(amount, lang.value);
-
-interface Chip {
-  key: string;
-  label: string;
-  remove: () => void;
-}
-const chips = computed<Chip[]>(() => {
-  const s = props.state;
-  const out: Chip[] = [];
-  for (const value of s.gender) out.push({ key: `gender:${value}`, label: t(`shop.catalog.filters.category.${value}`), remove: () => emit("remove", "gender", value) });
-  for (const value of s.temperature) out.push({ key: `temperature:${value}`, label: t(`shop.catalog.filters.temperature.${value}`), remove: () => emit("remove", "temperature", value) });
-  const named = (group: "occasion" | "note" | "brand", list: { id: string; name: { fa: string; en: string } }[] | undefined) => {
-    for (const id of s[group]) {
-      const entry = list?.find((candidate) => candidate.id === id);
-      if (entry) out.push({ key: `${group}:${id}`, label: nameOf(entry.name), remove: () => emit("remove", group, id) });
-    }
-  };
-  named("occasion", props.options?.occasions);
-  named("note", props.options?.notes);
-  named("brand", props.options?.brands);
-  if (s.priceMin !== undefined || s.priceMax !== undefined) {
-    const label =
-      s.priceMin !== undefined && s.priceMax !== undefined
-        ? t("shop.catalog.mobile.priceRange", { min: toman(s.priceMin), max: toman(s.priceMax) })
-        : s.priceMin !== undefined
-          ? t("shop.catalog.mobile.priceFrom", { min: toman(s.priceMin) })
-          : t("shop.catalog.mobile.priceUpTo", { max: toman(s.priceMax!) });
-    out.push({ key: "price", label, remove: () => emit("removePrice") });
-  }
-  if (s.available) out.push({ key: "available", label: t("shop.catalog.filters.available.title"), remove: () => emit("removeAvailable") });
-  return out;
-});
+const { t } = useI18n();
+const labels = useShopFilterLabels(
+  () => props.state,
+  () => props.options,
+);
+const chips = computed(() =>
+  labels.value.map((entry) => ({
+    key: entry.key,
+    label: entry.label,
+    remove: () => {
+      if (entry.kind === "price") emit("removePrice");
+      else if (entry.kind === "available") emit("removeAvailable");
+      else emit("remove", entry.group!, entry.value!);
+    },
+  })),
+);
 </script>
 
 <template>

@@ -175,3 +175,7 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## About tab (admin; ticket "About tab: excerpt, highlights, body editor and hero image")
 
 All English wording is a draft and every Persian string is an agent draft awaiting owner approval. Keys: `admin.shopContent.tabs.about` ("About"), `admin.shopContent.errors.tooManyHighlights` and `.unsupportedContent`, and `admin.shopContent.about.*`: the title and description, the badges "Published" and "Not published yet" with the not-published note, the Save button with the line under it ("Saving publishes both languages at once. There are no drafts."), the published toast, the load error, the card titles and descriptions (Intro, Hero image, Highlights, Body), the hero hint "Portrait photos work best", the arch-preview caption and the unusable-image error, the highlight row labels, Add, Remove and move names, and the editor texts (toolbar name, the seven tool names, the link dialog title, description, address label, the inline link error, "Apply link" and "Remove link").
+
+## Shop heading (filtered)
+
+- every key under `shop.catalog.page.sentence` (the filtered heading sentence)

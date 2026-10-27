@@ -38,7 +38,21 @@
       "page": {
         "title": "فروشگاه",
         "eyebrow": "فروشگاه",
-        "heading": "همه عطرها"
+        "heading": "همه عطرها",
+        "sentence": {
+          "lead": "عطرهای {temperature} {unisex} {gender}",
+          "temperature": { "cold": "سرد", "warm": "گرم" },
+          "unisex": "یونیسکس",
+          "genderList": { "men": "مردانه", "women": "زنانه" },
+          "forGender": "{list}",
+          "occasion": "مناسب {list}",
+          "note": "با نت {list}",
+          "brand": "از برند {list}",
+          "priceRange": "با قیمت بین {min} تا {max} تومان",
+          "priceFrom": "با قیمت از {min} تومان",
+          "priceUpTo": "با قیمت تا {max} تومان",
+          "available": "قابل خرید"
+        }
       },
       "search": {
         "label": "جستجو در فروشگاه",
