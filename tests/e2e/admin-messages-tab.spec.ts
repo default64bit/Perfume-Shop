@@ -130,7 +130,7 @@ test.describe("the tab and the list", () => {
     await message({ handledMinute: 9 });
     await editor.signIn(page);
     await gotoHydrated(page, "/en/admin/shop-content");
-    await expect(page.locator("#contact-email")).toBeVisible();
+    await expect(page.locator('[data-slot="about-tab"] #about-excerptFa')).toBeVisible(); // About is the default tab
     await page.getByRole("tab", { name: "Messages" }).click();
     await expect(page).toHaveURL(/tab=messages/);
     await expect(panel(page).getByRole("tab", { name: "New (2)" })).toHaveAttribute("aria-selected", "true");

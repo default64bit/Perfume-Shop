@@ -11,7 +11,7 @@ import { expect, test } from "./support/test";
 // field and both link lists, duplicate labels, client validation, the dirty dot and discard guard, a stale save that
 // keeps the typed text, the load states, and axe in both locales, both colour schemes and two screen sizes. The
 // contact record is one shared row, so each test starts from an empty record and the run restores the original.
-// The Contact tab is covered here; the Messages tab has its own spec, and About adds its cases when it lands. Colour contrast
+// The Contact tab is covered here; the About and Messages tabs have their own specs. Colour contrast
 // is left out of the scans like the other admin specs (the admin surface keeps the stock shadcn tokens).
 dotenv.config({ quiet: true });
 test.describe.configure({ mode: "serial", timeout: 90_000 });
@@ -62,7 +62,7 @@ const field = (page: Page, id: string) => page.locator(`#contact-${id}`);
 const saveButton = (page: Page) => tab(page).locator('button[type="submit"]');
 const card = (page: Page, id: string) => page.locator(`[data-slot="contact-card-${id}"]`);
 const toastText = (page: Page, text: string) => page.locator("[data-sonner-toast]").filter({ hasText: text });
-const open = async (page: Page, path = PATH) => {
+const open = async (page: Page, path = `${PATH}?tab=contact`) => {
   await gotoHydrated(page, path);
   await expect(page.locator("h1")).toBeVisible();
   await expect(page.locator('[data-slot="contact-skeleton"]')).toHaveCount(0);
@@ -97,24 +97,25 @@ test.describe("guard", () => {
 });
 
 test.describe("page and tabs", () => {
-  test("shows the Shop content title and the Contact and Messages tabs, in the URL, with no placeholder tabs", async ({ page }) => {
+  test("shows the Shop content title and the About, Contact and Messages tabs, in the URL, with no placeholder tabs", async ({ page }) => {
     await editor.signIn(page);
-    await open(page, `${PATH}?tab=contact`);
+    await open(page);
     await expect(page.locator("h1")).toHaveText("Shop content");
     const tabs = page.getByRole("tab");
-    await expect(tabs).toHaveCount(2);
-    await expect(tabs.first()).toHaveText("Contact");
-    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
-    await expect(tabs.nth(1)).toHaveText("Messages");
-    await expect(page.getByRole("tab", { name: /About|FAQ|Policies/ })).toHaveCount(0);
+    await expect(tabs).toHaveCount(3);
+    await expect(tabs.first()).toHaveText("About");
+    await expect(tabs.nth(1)).toHaveText("Contact");
+    await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    await expect(tabs.nth(2)).toHaveText("Messages");
+    await expect(page.getByRole("tab", { name: /FAQ|Policies/ })).toHaveCount(0);
   });
 
-  test("an unknown tab in the URL falls back to the first tab, and a bare URL opens it too", async ({ page }) => {
+  test("an unknown tab in the URL, and a bare URL, open About, the first tab", async ({ page }) => {
     await editor.signIn(page);
-    await open(page, `${PATH}?tab=nope`);
-    await expect(page.getByRole("tab", { name: "Contact" })).toHaveAttribute("aria-selected", "true");
-    await open(page);
-    await expect(tab(page)).toBeVisible();
+    await gotoHydrated(page, `${PATH}?tab=nope`);
+    await expect(page.getByRole("tab", { name: "About" })).toHaveAttribute("aria-selected", "true");
+    await gotoHydrated(page, PATH);
+    await expect(page.getByRole("tab", { name: "About" })).toHaveAttribute("aria-selected", "true");
   });
 
   test("the View page links open the Persian and English Contact pages in a new tab", async ({ page }) => {
@@ -148,7 +149,7 @@ test.describe("loading", () => {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       await route.continue();
     });
-    await gotoHydrated(page, PATH);
+    await gotoHydrated(page, `${PATH}?tab=contact`);
     await expect(page.locator('[data-slot="contact-skeleton"]')).toBeVisible();
     await expect(field(page, "email")).toBeVisible();
   });
@@ -156,7 +157,7 @@ test.describe("loading", () => {
   test("shows an error block with Retry when the load fails, then the form once it works", async ({ page }) => {
     await editor.signIn(page);
     await page.route(`**${CONTACT_API}`, (route) => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ statusCode: 500, data: { code: "internal_error" } }) }));
-    await gotoHydrated(page, PATH);
+    await gotoHydrated(page, `${PATH}?tab=contact`);
     await expect(page.locator('[data-slot="contact-error"]')).toBeVisible();
     await page.unroute(`**${CONTACT_API}`);
     await page.locator('[data-slot="contact-error"]').getByRole("button", { name: "Try again" }).click();
@@ -459,7 +460,7 @@ for (const locale of ["fa", "en"] as const) {
           const results = await new AxeBuilder({ page }).disableRules(["color-contrast"]).analyze();
           expect(results.violations.map((v) => `${name} — ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
         };
-        await open(page, `${prefix}/admin/shop-content`);
+        await open(page, `${prefix}/admin/shop-content?tab=contact`);
         await scan("empty");
 
         await field(page, "email").fill("hello@shop.example");

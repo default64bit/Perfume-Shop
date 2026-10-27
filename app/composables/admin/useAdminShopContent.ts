@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import type { AdminContact } from "~~/shared/schemas/admin-shop-content";
+import type { AdminAbout, AdminContact } from "~~/shared/schemas/admin-shop-content";
 
 export const ADMIN_SHOP_CONTENT_KEY = ["admin", "shop-content"] as const;
 
@@ -31,5 +31,24 @@ export function useSaveContact() {
   return useMutation({
     mutationFn: (body: unknown) => request(`${BASE}/contact`, { method: "PUT", body }) as Promise<AdminContact>,
     onSuccess: (saved) => queryClient.setQueryData([...ADMIN_SHOP_CONTENT_KEY, "contact"], saved),
+  });
+}
+
+export function useAdminAbout() {
+  return useQuery({
+    queryKey: [...ADMIN_SHOP_CONTENT_KEY, "about"] as const,
+    queryFn: () => request(`${BASE}/about`, { headers: { accept: "application/json" } }) as Promise<AdminAbout>,
+    enabled: import.meta.client,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Whole-document save of the About tab; a success replaces the cached record (the new version, editor, hero and badge). */
+export function useSaveAbout() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: unknown) => request(`${BASE}/about`, { method: "PUT", body }) as Promise<AdminAbout>,
+    onSuccess: (saved) => queryClient.setQueryData([...ADMIN_SHOP_CONTENT_KEY, "about"], saved),
   });
 }

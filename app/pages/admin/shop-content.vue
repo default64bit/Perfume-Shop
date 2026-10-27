@@ -2,12 +2,13 @@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
+import ShopContentAboutTab from "~/components/admin/ShopContentAboutTab.vue";
 import ShopContentContactTab from "~/components/admin/ShopContentContactTab.vue";
 import ShopContentMessagesTab from "~/components/admin/ShopContentMessagesTab.vue";
 import { useUnsavedGuard } from "~/composables/admin/useUnsavedGuard";
 
 // Shop content (admin-shop-content spec): the public pages' content and the contact details, one tab per
-// feature that exists. About and Messages are added by their own tickets, never as placeholders. The active
+// feature that exists, never as placeholders (About first, the default). The active
 // tab is in the URL (`tab`, replace); panels stay mounted so unsaved edits survive a tab switch, and a tab
 // with unsaved edits shows a dot. Leaving the page with unsaved edits asks first.
 definePageMeta({ permission: "manage-shop-content" });
@@ -17,7 +18,7 @@ useHead({ title: () => t("admin.nav.items.shopContent") });
 const route = useRoute();
 const router = useRouter();
 
-const TABS = ["contact", "messages"] as const;
+const TABS = ["about", "contact", "messages"] as const;
 type TabKey = (typeof TABS)[number];
 const active = computed<TabKey>({
   get: () => TABS.find((key) => key === route.query.tab) ?? TABS[0],
@@ -27,7 +28,7 @@ const active = computed<TabKey>({
   },
 });
 
-const dirtyTabs = reactive<Record<TabKey, boolean>>({ contact: false, messages: false });
+const dirtyTabs = reactive<Record<TabKey, boolean>>({ about: false, contact: false, messages: false });
 const dirty = computed(() => Object.values(dirtyTabs).some(Boolean));
 const guard = useUnsavedGuard(dirty);
 </script>
@@ -42,6 +43,9 @@ const guard = useUnsavedGuard(dirty);
           <span v-if="dirtyTabs[key]" class="sr-only">{{ t("admin.shopContent.unsaved") }}</span>
         </TabsTrigger>
       </TabsList>
+      <TabsContent value="about" force-mount class="data-[state=inactive]:hidden">
+        <ShopContentAboutTab @dirty="dirtyTabs.about = $event" />
+      </TabsContent>
       <TabsContent value="contact" force-mount class="data-[state=inactive]:hidden">
         <ShopContentContactTab @dirty="dirtyTabs.contact = $event" />
       </TabsContent>

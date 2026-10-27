@@ -2,7 +2,7 @@
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import type { DomainError } from "../../../server/utils/domain-errors";
-import { processImage, sniffImageType } from "../../../server/utils/image-processing";
+import { ABOUT_OUTPUT_LONGEST_SIDE, processImage, sniffImageType } from "../../../server/utils/image-processing";
 
 const canvas = (width: number, height: number) => sharp({ create: { width, height, channels: 3, background: { r: 200, g: 120, b: 40 } } });
 const rejection = async (promise: Promise<unknown>) => {
@@ -47,6 +47,15 @@ describe("processImage", () => {
     expect([tall.width, tall.height]).toEqual([800, 2400]);
     const small = await processImage(await canvas(100, 50).jpeg().toBuffer());
     expect([small.width, small.height]).toEqual([100, 50]);
+  });
+
+  it("caps the About hero at 1200 px on the longest side while other purposes keep 2400", async () => {
+    expect(ABOUT_OUTPUT_LONGEST_SIDE).toBe(1200);
+    const tall = await canvas(1800, 2400).jpeg().toBuffer();
+    const hero = await processImage(tall, ABOUT_OUTPUT_LONGEST_SIDE);
+    expect([hero.width, hero.height]).toEqual([900, 1200]);
+    const other = await processImage(tall);
+    expect([other.width, other.height]).toEqual([1800, 2400]);
   });
 
   it("strips all metadata (EXIF, GPS) from the stored bytes", async () => {
