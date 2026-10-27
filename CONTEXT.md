@@ -120,6 +120,17 @@ _Avoid_: inventory reservation, stock reservation
 An admin-defined percentage reduction from 1% to 99%, applied only to merchandise subtotal and rounded down to whole Toman. Codes are case-insensitive after trimming, cannot be stacked, and allow at most one successful paid order per user. Pending orders reserve use/limit capacity until safely released or consumed.
 _Avoid_: coupon, voucher
 
+**Promotion**:
+An admin-defined, automatic percentage markdown from 1% to 99% on perfumes, active only between its required start and end times. It has exactly one target: all products, specific perfumes, a brand, a note, an occasion, a gender, or a temperature. A shopper never enters it. Promotions never stack: for each perfume, the matching promotion with the highest percentage wins. Whether it also appears as a marquee banner or a slider card on the landing page is the admin's choice.
+_Avoid_: sale, deal, coupon, automatic discount code
+
+**Promoted price**:
+A perfume's price for one bottle size after its winning promotion: the **list price** minus the list price times the percentage, with that saving rounded down to whole Toman. A perfume with a promoted price is a **promoted item**. A discount code never discounts a promoted item's line.
+_Avoid_: sale price, compare-at price
+
+**List price**:
+A perfume's admin-set price for one bottle size before any promotion.
+
 **Refund**:
 A full-order repayment managed by an admin in v1. It is sent either as one wallet credit or as a manual bank-card/IBAN transfer outside the app. The admin chooses the destination; for a bank transfer the user then provides **refund details**, and full destination values are encrypted at rest, retained with the refund record for future operational reference, and accessible only to refund-authorized admins. Access is audited, the value is never logged, and CVV/PIN/authentication data is never collected. Gateway authentication data such as CVV is never collected. Once completed and recorded, the order enters `refunded`; partial refunds and provider refund APIs are out of scope.
 _Avoid_: partial refund
