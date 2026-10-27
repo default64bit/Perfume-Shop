@@ -2222,7 +2222,7 @@
         "toast": {
           "saved": "About page published"
         },
-        "save": "Save and publish",
+        "save": "Save",
         "publishNote": "Saving publishes both languages at once. There are no drafts.",
         "counter": "{count} / {max}",
         "intro": {
