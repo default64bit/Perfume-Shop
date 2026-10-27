@@ -3,6 +3,8 @@ import { IconChevronLeft, IconChevronRight, IconPlayerPause, IconPlayerPlay } fr
 import { OFFERS, SPECIMENS, promotedPrice } from "./offers-data";
 
 // Variant A — Billboard pair. Thin title ticker over two equal campaign banners.
+// The banners autoplay on the same rules as the landing hero: every 4 seconds, paused by
+// hover, focus, touch and a hidden tab, stopped under reduced motion, with its own Pause/Play.
 const emit = defineEmits<{ state: [line: string] }>();
 const { lang, labels, text, amount, href, digits } = useOfferLocale();
 const { reduced, locked, hovering, focused, playing, onFocusOut, toggle } = useMarqueePause();
@@ -10,12 +12,19 @@ const { reduced, locked, hovering, focused, playing, onFocusOut, toggle } = useM
 const index = ref(0);
 const count = OFFERS.length;
 const shown = computed(() => [OFFERS[index.value]!, OFFERS[(index.value + 1) % count]!]);
-const live = ref("");
+const cardLive = ref("");
+const cardsReady = ref(false);
+onMounted(() => (cardsReady.value = true));
 
 function step(direction: number) {
   index.value = (index.value + direction + count) % count;
-  live.value = text(shown.value[0]!.title);
+  cardLive.value = text(shown.value[0]!.title);
 }
+
+const cards = useCarouselAutoplay({
+  advance: () => step(1),
+  active: computed(() => cardsReady.value && count > 1),
+});
 
 function ink(offer: (typeof OFFERS)[number]) {
   if (offer.image) return "text-white";
@@ -41,15 +50,24 @@ const motion = computed(() => {
   return "playing";
 });
 
+const cardsMotion = computed(() => {
+  if (!cards.canAutoplay.value) return "static";
+  if (cards.userPaused.value) return "paused";
+  if (!cards.running.value) return "paused (hover or focus)";
+  return "playing";
+});
+
+const stateLine = computed(() => `marquee ${motion.value} · cards ${cardsMotion.value} · pair at ${index.value + 1} of ${count}`);
+
 watchEffect(() => {
-  emit("state", `marquee ${motion.value} · pair at ${index.value + 1} of ${count}`);
+  emit("state", stateLine.value);
 });
 </script>
 
 <template>
   <section class="mt-6" data-variant="a" :class="lang === 'en' ? 'is-ltr' : 'is-rtl'" aria-labelledby="offers-prototype-title">
     <h2 id="offers-prototype-title" class="sr-only">{{ labels.offers }}</h2>
-    <p class="sr-only" aria-live="polite">{{ live }}</p>
+    <p class="sr-only" :aria-live="cards.live.value">{{ cardLive }}</p>
 
     <div
       class="bg-shop-inverse text-shop-inverse-ink flex items-center"
@@ -96,12 +114,31 @@ watchEffect(() => {
           <IconButton :label="labels.prev" @click="step(-1)">
             <IconChevronLeft aria-hidden="true" class="size-5 rtl:rotate-180" />
           </IconButton>
+          <IconButton
+            v-if="cards.canAutoplay.value"
+            :label="cards.userPaused.value ? labels.playCards : labels.pauseCards"
+            :aria-pressed="cards.userPaused.value"
+            @click="cards.toggle"
+          >
+            <IconPlayerPlay v-if="cards.userPaused.value" aria-hidden="true" class="size-5" />
+            <IconPlayerPause v-else aria-hidden="true" class="size-5" />
+          </IconButton>
           <IconButton :label="labels.next" @click="step(1)">
             <IconChevronRight aria-hidden="true" class="size-5 rtl:rotate-180" />
           </IconButton>
         </div>
       </div>
-      <div :key="index" class="offers-swap grid grid-cols-1 gap-3 md:grid-cols-2">
+      <div
+        :key="index"
+        class="offers-swap grid grid-cols-1 gap-3 md:grid-cols-2"
+        @pointerenter="cards.handlers.onPointerEnter"
+        @pointerleave="cards.handlers.onPointerLeave"
+        @focusin="cards.handlers.onFocusIn"
+        @focusout="cards.handlers.onFocusOut"
+        @touchstart.passive="cards.handlers.onTouchStart"
+        @touchend="cards.handlers.onTouchEnd"
+        @touchcancel="cards.handlers.onTouchEnd"
+      >
         <article
           v-for="(offer, position) in shown"
           :key="offer.id"
@@ -124,7 +161,7 @@ watchEffect(() => {
       </div>
     </div>
 
-    <PrototypePriceFrame :state="`marquee ${motion} · pair at ${index + 1} of ${count}`">
+    <PrototypePriceFrame :state="stateLine">
       <template #shop>
         <article class="bg-shop-surface border-shop-line max-w-56 overflow-hidden rounded-shop-card border">
           <OfferStandIn image tint="lavender" class="aspect-4/3 w-full" />
