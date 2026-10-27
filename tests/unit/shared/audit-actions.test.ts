@@ -16,7 +16,7 @@ const EXPECTED = [
   "order.start_processing", "order.ship", "order.deliver", "order.update_tracking", "order.correct_delivery",
   "cancellation_request.approve", "cancellation_request.reject", "refund.choose_bank_transfer", "refund.wallet", "refund.switch_to_wallet", "refund.record_transfer",
   "refund_destination.reveal", "reconciliation.resolve", "reconciliation.request_return_details", "wallet.adjust",
-  "discount.create", "discount.update", "discount.enable", "discount.disable", "discount.delete", "review.verify", "review.reject", "review.hide", "shop_about.update", "shop_contact.update", "contact_message.purge",
+  "discount.create", "discount.update", "discount.enable", "discount.disable", "discount.delete", "review.verify", "review.reject", "review.hide", "shop_about.update", "shop_contact.update", "contact_message.mark_handled", "contact_message.purge",
   "user.create", "user.update", "user.promote", "user.roles", "user.disable", "user.enable", "user.demote", "role.create", "role.update", "role.delete",
   "shop_settings.update_delivery", "shop_settings.update_gift_wrap", "shop_settings.update_tracking", "admin_notification_preference.update",
   "telegram-binding.subscribe", "telegram-binding.rebind", "telegram-binding.stop", "telegram-binding.invalidate",
@@ -28,14 +28,14 @@ describe("audit action registry", () => {
   const keys = Object.keys(AUDIT_ACTIONS) as KnownAuditAction[];
 
   it("holds exactly the keys the code writes", () => {
-    expect(EXPECTED).toHaveLength(64);
+    expect(EXPECTED).toHaveLength(65);
     expect([...keys].sort()).toEqual([...EXPECTED].sort());
   });
 
   it("gives every key one of the five groups with the specified counts", () => {
     for (const key of keys) expect(AUDIT_GROUPS, key).toContain(AUDIT_ACTIONS[key].group);
     const counts = Object.fromEntries(AUDIT_GROUPS.map((group) => [group, keys.filter((key) => AUDIT_ACTIONS[key].group === group).length]));
-    expect(counts).toEqual({ catalog: 20, sales: 15, merchandising: 11, people: 10, system: 8 });
+    expect(counts).toEqual({ catalog: 20, sales: 15, merchandising: 12, people: 10, system: 8 });
   });
 
   it("has a non-empty label in en.json and fa.json for every key, naming the key when one is missing", () => {
