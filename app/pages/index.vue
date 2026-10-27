@@ -21,6 +21,8 @@ const faqEntries = computed(() => {
   const section = landing.section("faq");
   return section.status === "ok" ? section.data.entries : [];
 });
+// Throwaway Offers prototype (branch prototype/offers-section). Dev server only; not a landing section.
+const showOffersPrototype = import.meta.dev;
 </script>
 
 <template>
@@ -31,6 +33,8 @@ const faqEntries = computed(() => {
       :status="hero.status"
       @retry="landing.retry()"
     />
+    <!-- PROTOTYPE: Offers variants between the hero and search. Remove with the branch. -->
+    <OffersPrototype v-if="showOffersPrototype" />
     <!-- Below the fold: server-rendered, hydrated when scrolled into view. -->
     <!-- A real GET form, so it works before hydration; it hydrates as soon as it is visible. -->
     <LazyLandingSearch hydrate-on-visible />
