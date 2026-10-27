@@ -191,6 +191,8 @@ suite("public catalog list", () => {
       name: { fa: "قدیمی", en: "Older" },
       image: { url: `${BASE}/perfumes/older.webp`, alt: { fa: "alt-fa", en: "alt-en" }, width: 600, height: 800 },
       fromPriceToman: 180_000,
+      listFromPriceToman: 180_000,
+      promotionPercentage: null,
       unavailable: false,
       brand: { fa: "شانل", en: "Chanel" },
       notes: { fa: ["گل رز"], en: ["Rose"] },

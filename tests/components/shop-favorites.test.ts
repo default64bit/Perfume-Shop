@@ -14,6 +14,8 @@ const card = (n: number): ShopPerfumeCard => ({
   name: { fa: `عطر ${n}`, en: `Scent ${n}` },
   image: { url: `https://media.test/${n}.webp`, alt: { fa: `a${n}`, en: `a${n}` }, width: 600, height: 800 },
   fromPriceToman: 180_000,
+  listFromPriceToman: 180_000,
+  promotionPercentage: null,
   unavailable: false,
   brand: { fa: "برند", en: "Brand" },
   notes: { fa: ["گل"], en: ["Rose"] },

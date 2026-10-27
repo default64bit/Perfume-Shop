@@ -10,8 +10,10 @@ const bilingual = z.object({ fa: z.string(), en: z.string() });
 
 /**
  * A shop grid card (shop-page spec "Product card payload"): the shared card plus the brand, up to
- * two note names per locale, and the selected size. `fromPriceToman` is the lowest enabled-size
- * price, or the price of `sizeMl` when a valid `size` was requested (then `sizeMl` is set).
+ * two note names per locale, and the selected size. `fromPriceToman` is the price the shopper pays
+ * for the lowest enabled size, or for `sizeMl` when a valid `size` was requested (then `sizeMl` is
+ * set). `listFromPriceToman` is that size's list price. `promotionPercentage` is the winning
+ * all-products Promotion, or null when the list price is what the shopper pays.
  */
 export const shopPerfumeCardSchema = perfumeCardSchema.extend({
   brand: bilingual,
@@ -20,6 +22,8 @@ export const shopPerfumeCardSchema = perfumeCardSchema.extend({
     en: z.array(z.string()).max(CARD_NOTES_LIMIT),
   }),
   sizeMl: z.number().int().positive().nullable(),
+  listFromPriceToman: z.number().int().positive(),
+  promotionPercentage: z.number().int().min(1).max(99).nullable(),
 });
 export type ShopPerfumeCard = z.infer<typeof shopPerfumeCardSchema>;
 

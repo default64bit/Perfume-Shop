@@ -8,5 +8,6 @@ export * from "./payments";
 export * from "./wallet";
 export * from "./refunds";
 export * from "./discounts";
+export * from "./promotions";
 export * from "./notifications";
 export * from "./audit";

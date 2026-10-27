@@ -10,6 +10,8 @@ const card = (slug: string, over: Partial<ShopPerfumeCard> = {}): ShopPerfumeCar
   name: { fa: `عطر ${slug}`, en: `Scent ${slug}` },
   image: { url: `https://media.test/${slug}.webp`, alt: { fa: `تصویر ${slug}`, en: `Photo ${slug}` }, width: 600, height: 800 },
   fromPriceToman: 180_000,
+  listFromPriceToman: 180_000,
+  promotionPercentage: null,
   unavailable: false,
   brand: { fa: "برند", en: "Brand" },
   notes: { fa: ["گل"], en: ["Rose"] },

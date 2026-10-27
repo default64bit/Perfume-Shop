@@ -28,10 +28,11 @@ const detail = (over: Partial<PerfumeDetail> = {}): PerfumeDetail => ({
   detailRows: [],
   images: [image(1)],
   sizes: [
-    { ml: 10, priceToman: 180_000 },
-    { ml: 30, priceToman: 450_000 },
-    { ml: 50, priceToman: 700_000 },
+    { ml: 10, priceToman: 180_000, listPriceToman: 180_000 },
+    { ml: 30, priceToman: 450_000, listPriceToman: 450_000 },
+    { ml: 50, priceToman: 700_000, listPriceToman: 700_000 },
   ],
+  promotion: null,
   unavailable: false,
   rating: { average: null, count: 0 },
   ...over,
@@ -108,10 +109,30 @@ describe("PerfumeDetailView", () => {
   it("falls back to the smallest remaining size when the selected one is disabled meanwhile", async () => {
     const wrapper = await mountView(detail(), "/en/perfume/royal-oud");
     await wrapper.findAll("input[type='radio']")[1]!.setValue(true);
-    await wrapper.setProps({ detail: detail({ sizes: [{ ml: 10, priceToman: 180_000 }, { ml: 50, priceToman: 700_000 }] }) });
+    await wrapper.setProps({ detail: detail({ sizes: [{ ml: 10, priceToman: 180_000, listPriceToman: 180_000 }, { ml: 50, priceToman: 700_000, listPriceToman: 700_000 }] }) });
     const radios = wrapper.findAll("input[type='radio']");
     expect(radios).toHaveLength(2);
     expect((radios[0]!.element as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("shows the promoted price on a size, and no price when the perfume is unavailable", async () => {
+    const promoted = detail({
+      promotion: { id: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", percentage: 30 },
+      sizes: [{ ml: 10, priceToman: 126_000, listPriceToman: 180_000 }],
+    });
+    const wrapper = await mountView(promoted, "/en/perfume/royal-oud");
+    expect(wrapper.text()).toContain("126,000");
+    expect(wrapper.get("[data-slot='list-price']").text()).toContain("180,000");
+    expect(wrapper.get("[data-slot='promotion-pill']").attributes("dir")).toBe("ltr");
+    expect(wrapper.get("[data-slot='promotion-pill']").text()).toBe("-30%");
+    const unavailable = await mountView(detail({
+      unavailable: true,
+      promotion: { id: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", percentage: 30 },
+      sizes: [{ ml: 10, priceToman: 126_000, listPriceToman: 180_000 }],
+    }), "/en/perfume/royal-oud");
+    expect(unavailable.text()).toContain("Unavailable");
+    expect(unavailable.text()).not.toContain("126,000");
+    expect(unavailable.find("[data-slot='promotion-pill']").exists()).toBe(false);
   });
 
   it("shows the unavailable state: red label, disabled sizes and a disabled Unavailable button", async () => {

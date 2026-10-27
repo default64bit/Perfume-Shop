@@ -34,6 +34,8 @@ import AdminEmptyState from "~/components/admin/AdminEmptyState.vue";
 import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
 import DiscountFormDialog from "~/components/admin/DiscountFormDialog.vue";
 import DiscountRowActions from "~/components/admin/DiscountRowActions.vue";
+import AdminPromotionsPanel from "~/components/admin/AdminPromotionsPanel.vue";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   useAdminDiscountsList,
   useDiscountMutations,
@@ -76,6 +78,11 @@ const setState = (next: Partial<DiscountListState>) =>
     query: buildDiscountListUrlQuery({ ...state.value, page: 1, ...next }),
   });
 const clearFilters = () => router.replace({ query: {} });
+const tab = computed(() => (route.query.tab === "promotions" ? "promotions" : "codes"));
+const setTab = (value: string | number) => {
+  if (value === "promotions") void router.replace({ query: { tab: "promotions" } });
+  else void router.replace({ query: buildDiscountListUrlQuery(state.value) });
+};
 
 const searchText = ref(state.value.q ?? "");
 watch(
@@ -314,14 +321,14 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminDiscountRow>[]>(
       :title="t('admin.nav.items.discounts')"
       :icon="ADMIN_NAV_ICONS.discounts"
     >
-      <template v-if="!isEmpty" #actions>
+      <template v-if="tab === 'codes' && !isEmpty" #actions>
         <Button type="button" data-slot="new-discount" @click="openCreate"
           ><IconPlus aria-hidden="true" />{{
             t("admin.discounts.newButton")
           }}</Button
         >
       </template>
-      <template v-if="!isEmpty" #toolbar>
+      <template v-if="tab === 'codes' && !isEmpty" #toolbar>
         <div class="flex w-full flex-wrap items-center gap-2" role="search">
           <AdminSearchInput
             v-model="searchText"
@@ -368,6 +375,13 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminDiscountRow>[]>(
         </div>
       </template>
     </AdminPageHeader>
+
+    <Tabs :model-value="tab" @update:model-value="setTab">
+      <TabsList>
+        <TabsTrigger value="codes">{{ t("admin.discounts.tab") }}</TabsTrigger>
+        <TabsTrigger value="promotions" data-slot="promotions-tab">{{ t("admin.promotions.tab") }}</TabsTrigger>
+      </TabsList>
+      <TabsContent value="codes" class="flex flex-col gap-4">
 
     <div
       v-if="list.isError.value && !list.data.value"
@@ -476,6 +490,11 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminDiscountRow>[]>(
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
-    </AlertDialog>
+      </AlertDialog>
+      </TabsContent>
+      <TabsContent value="promotions">
+        <AdminPromotionsPanel v-if="tab === 'promotions'" />
+      </TabsContent>
+    </Tabs>
   </div>
 </template>

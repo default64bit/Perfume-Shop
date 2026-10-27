@@ -14,8 +14,8 @@ const detail = (over: Partial<PerfumeDetail> = {}): PerfumeDetail => ({
   id: "p1", slug: "royal", name: { fa: "رویال", en: "Royal" }, description: { fa: "d", en: "d" }, brand: { fa: "b", en: "b" },
   gender: "both", temperature: "warm", notes: [], occasions: [], detailRows: [],
   images: [{ url: "https://m/a.webp", alt: { fa: "ع", en: "pic" }, width: 600, height: 800 }],
-  sizes: [{ ml: 10, priceToman: 180_000 }, { ml: 30, priceToman: 450_000 }],
-  unavailable: false, rating: { average: null, count: 0 }, ...over,
+  sizes: [{ ml: 10, priceToman: 180_000, listPriceToman: 180_000 }, { ml: 30, priceToman: 450_000, listPriceToman: 450_000 }],
+  promotion: null, unavailable: false, rating: { average: null, count: 0 }, ...over,
 });
 
 interface FakeAnimation { onfinish: (() => void) | null; oncancel: (() => void) | null; keyframes: unknown }

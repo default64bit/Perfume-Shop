@@ -1,10 +1,17 @@
 <script setup lang="ts">
 import { formatToman } from "~~/shared/utils/mega-menu";
+import ShopPriceRow from "~/components/shop/ShopPriceRow.vue";
 
 // "Bottle size, in Toman" (shop-page spec "Bottle size selection"): one native radio group, so arrow
 // keys and screen-reader semantics come from the platform. Chips from `lg`, rows below it. Sizes are
 // dimmed and cannot be chosen for an unavailable perfume.
-const props = defineProps<{ sizes: { ml: number; priceToman: number }[]; disabled?: boolean; name: string }>();
+const props = defineProps<{
+  sizes: { ml: number; priceToman: number; listPriceToman?: number }[];
+  /** The winning Promotion's percentage, shared by every size of an all-products Promotion. */
+  percentage?: number | null;
+  disabled?: boolean;
+  name: string;
+}>();
 const selected = defineModel<number | null>({ required: true });
 
 const { t, locale } = useI18n();
@@ -32,7 +39,7 @@ const digits = computed(() => (locale.value === "en" ? "en" : "fa"));
           class="absolute inset-0 size-full cursor-[inherit] appearance-none opacity-0"
         >
         <span class="text-shop-ink font-medium">{{ t("shop.perfume.sizes.option", { ml: formatToman(size.ml, digits) }) }}</span>
-        <span class="text-shop-muted">{{ formatToman(size.priceToman, digits) }}</span>
+        <ShopPriceRow v-if="!disabled" class="text-shop-muted" :unit-toman="size.priceToman" :list-toman="size.listPriceToman ?? size.priceToman" :percentage="percentage" />
       </label>
     </div>
   </fieldset>

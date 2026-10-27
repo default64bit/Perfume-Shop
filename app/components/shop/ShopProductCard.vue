@@ -3,6 +3,7 @@ import type { ShopPerfumeCard } from "~~/shared/schemas/catalog-list";
 import { IconHeart } from "@tabler/icons-vue";
 import { formatToman } from "~~/shared/utils/mega-menu";
 import { isPlainPrimaryClick } from "~~/shared/utils/perfume-dialog";
+import ShopPriceRow from "~/components/shop/ShopPriceRow.vue";
 
 // One shop grid card (Figma `Shop product` 61:87): below `lg` the compact card (149 x 132 photo, no
 // notes line), from `lg` the desktop card (392 x 248 photo with the notes line). It is one component
@@ -35,10 +36,15 @@ const brand = computed(() => nameOf(props.perfume.brand));
 const alt = computed(() => (lang.value === "en" ? props.perfume.image.alt.en : props.perfume.image.alt.fa) || name.value);
 const notes = computed(() => new Intl.ListFormat(lang.value, { type: "unit", style: "short" }).format(props.perfume.notes[lang.value]));
 const hasNotes = computed(() => props.perfume.notes[lang.value].length > 0);
+const promoted = computed(() => props.perfume.promotionPercentage != null && props.perfume.listFromPriceToman !== props.perfume.fromPriceToman);
 const price = computed(() => {
   const amount = formatToman(props.perfume.fromPriceToman, lang.value);
   if (props.perfume.sizeMl === null) return t("shop.catalog.card.fromPrice", { price: amount });
   return t("shop.catalog.card.sizePrice", { size: formatToman(props.perfume.sizeMl, lang.value), price: amount });
+});
+const lead = computed(() => {
+  if (props.perfume.sizeMl === null) return t("shop.catalog.card.from");
+  return t("shop.catalog.card.sizeLead", { size: formatToman(props.perfume.sizeMl, lang.value) });
 });
 </script>
 
@@ -80,6 +86,10 @@ const price = computed(() => {
         :class="perfume.unavailable ? 'text-shop-destructive' : 'text-shop-ink'"
       >
         <template v-if="perfume.unavailable">{{ t("shop.catalog.card.unavailable") }}</template>
+        <span v-else-if="promoted" class="inline-flex flex-wrap items-baseline gap-x-1.5">
+          <span>{{ lead }}</span>
+          <ShopPriceRow :unit-toman="perfume.fromPriceToman" :list-toman="perfume.listFromPriceToman" :percentage="perfume.promotionPercentage" with-currency />
+        </span>
         <template v-else>{{ price }}</template>
       </p>
     </div>

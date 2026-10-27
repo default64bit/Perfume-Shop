@@ -37,8 +37,13 @@ export const perfumeDetailSchema = z.object({
       }),
     )
     .max(10),
-  /** Enabled sizes only, ascending by ml; prices are integer Toman. */
-  sizes: z.array(z.object({ ml: z.number().int().positive(), priceToman: z.number().int().positive() })),
+  /**
+   * Enabled sizes only, ascending by ml. `priceToman` is what the shopper pays. `listPriceToman` is
+   * the list price of that size. They are equal when no Promotion applies.
+   */
+  sizes: z.array(z.object({ ml: z.number().int().positive(), priceToman: z.number().int().positive(), listPriceToman: z.number().int().positive() })),
+  /** The winning all-products Promotion, or null. */
+  promotion: z.object({ id: z.string(), percentage: z.number().int().min(1).max(99) }).nullable(),
   unavailable: z.boolean(),
   /** A summary only: the full-precision verified average, null when no review is verified. */
   rating: z.object({ average: z.number().nullable(), count: z.number().int().nonnegative() }),

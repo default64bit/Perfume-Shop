@@ -4,11 +4,14 @@ import * as listRepository from "../repositories/catalog-list.repository";
 import * as repository from "../repositories/catalog-detail.repository";
 import { DomainError } from "../utils/domain-errors";
 import { faName, imageOf, ordered } from "./catalog-notes";
+import { priceOf, winningPromotion } from "./promotion-pricing";
 
 export interface GetPerfumeDetailDeps {
   db: Db;
   mediaBaseUrl: string;
   slug: string;
+  /** When the Promotion window is evaluated. Defaults to the current time. The pricing module does not read the clock. */
+  now?: Date;
 }
 
 /** A draft, archived, unknown or malformed slug: one answer, so nothing reveals that a perfume exists. */
@@ -24,13 +27,15 @@ export async function getPerfumeDetail(deps: GetPerfumeDetailDeps): Promise<Perf
   const row = await repository.findPublishedBySlug(db, deps.slug);
   if (!row || !row.slug || !row.gender || !row.temperature) throw perfumeNotFound();
 
-  const [images, sizes, occasionRows, detailRows, noteRows, rating] = await Promise.all([
+  const at = deps.now ?? new Date();
+  const [images, sizes, occasionRows, detailRows, noteRows, rating, winner] = await Promise.all([
     repository.imagesOf(db, row.id),
     repository.enabledSizesOf(db, row.id),
     repository.occasionsOf(db, row.id),
     repository.detailRowsOf(db, row.id),
     listRepository.notesOfPerfumes(db, [row.id]),
     repository.ratingOf(db, row.id),
+    winningPromotion(db, at),
   ]);
 
   const notes = ordered(noteRows.map((note) => ({ ...note, id: note.noteId })), "en", Infinity);
@@ -48,7 +53,11 @@ export async function getPerfumeDetail(deps: GetPerfumeDetailDeps): Promise<Perf
     occasions: sortedOccasions.map((occasion) => ({ id: occasion.id, name: { fa: occasion.nameFa, en: occasion.nameEn } })),
     detailRows: detailRows.map((r) => ({ label: { fa: r.labelFa, en: r.labelEn }, value: { fa: r.valueFa, en: r.valueEn } })),
     images: images.flatMap((image) => imageOf(image, { fa: image.altFa, en: image.altEn }, mediaBaseUrl) ?? []),
-    sizes,
+    sizes: sizes.map((size) => {
+      const priced = priceOf(size.priceToman, winner);
+      return { ml: size.ml, priceToman: priced.unitToman, listPriceToman: priced.listToman };
+    }),
+    promotion: winner,
     unavailable: row.availability === "unavailable",
     rating,
   });

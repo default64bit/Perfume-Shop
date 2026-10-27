@@ -134,6 +134,13 @@
       "when": 1793025032036,
       "tag": "0018_about-hero-highlights",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1793110534035,
+      "tag": "0019_promotions",
+      "breakpoints": true
     }
   ]
 }

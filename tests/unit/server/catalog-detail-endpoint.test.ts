@@ -17,7 +17,7 @@ describe("perfume detail contract", () => {
   it("requires a null average only through the schema's nullable rating", () => {
     const base = {
       id: "1", slug: "s", name: { fa: "a", en: "a" }, description: { fa: "a", en: "a" }, brand: { fa: "a", en: "a" },
-      gender: "both", temperature: "cold", notes: [], occasions: [], detailRows: [], images: [], sizes: [], unavailable: false,
+      gender: "both", temperature: "cold", notes: [], occasions: [], detailRows: [], images: [], sizes: [], promotion: null, unavailable: false,
     };
     expect(perfumeDetailSchema.safeParse({ ...base, rating: { average: null, count: 0 } }).success).toBe(true);
     expect(perfumeDetailSchema.safeParse({ ...base, rating: { average: 4.25, count: 4 } }).success).toBe(true);

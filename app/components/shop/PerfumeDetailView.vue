@@ -157,6 +157,7 @@ const favorited = computed(() => isFavorite(props.detail.id));
           v-if="detail.sizes.length > 0"
           v-model="selectedMl"
           :sizes="detail.sizes"
+          :percentage="detail.promotion?.percentage ?? null"
           :disabled="detail.unavailable"
           :name="detail.id"
         />

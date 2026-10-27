@@ -147,7 +147,8 @@ suite("public perfume detail", () => {
       occasions: [{ id: day, name: { fa: "روزانه", en: "Daily" } }],
       detailRows: [],
       images: [{ url: `${BASE}/a.webp`, alt: { fa: "fa-a.webp", en: "en-a.webp" }, width: 600, height: 800 }],
-      sizes: [{ ml: 10, priceToman: 180_000 }],
+      sizes: [{ ml: 10, priceToman: 180_000, listPriceToman: 180_000 }],
+      promotion: null,
       unavailable: false,
       rating: { average: null, count: 0 },
     });
@@ -178,8 +179,8 @@ suite("public perfume detail", () => {
   it("lists only enabled sizes, ascending", async () => {
     await perfume({ brandId: b, slug: "sizes", prices: [[s30, 300_000], [off, 50_000], [s10, 100_000]] });
     expect((await detail("sizes")).sizes).toEqual([
-      { ml: 10, priceToman: 100_000 },
-      { ml: 30, priceToman: 300_000 },
+      { ml: 10, priceToman: 100_000, listPriceToman: 100_000 },
+      { ml: 30, priceToman: 300_000, listPriceToman: 300_000 },
     ]);
   });
 

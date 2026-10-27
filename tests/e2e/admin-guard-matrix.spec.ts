@@ -117,6 +117,8 @@ const ENDPOINTS: Endpoint[] = [
   { file: "discounts/[id].delete.ts", method: "DELETE", url: `/discounts/${ID}`, allowed: ["manage-discounts"] },
   { file: "discounts/[id]/enable.post.ts", method: "POST", url: `/discounts/${ID}/enable`, allowed: ["manage-discounts"] },
   { file: "discounts/[id]/disable.post.ts", method: "POST", url: `/discounts/${ID}/disable`, allowed: ["manage-discounts"] },
+  { file: "promotions/index.get.ts", method: "GET", url: "/promotions", allowed: ["manage-discounts"] },
+  { file: "promotions/index.post.ts", method: "POST", url: "/promotions", allowed: ["manage-discounts"] },
   { file: "roles/index.get.ts", method: "GET", url: "/roles", allowed: ["view-roles"] },
   { file: "roles/[id].get.ts", method: "GET", url: `/roles/${ID}`, allowed: ["view-roles"] },
   { file: "roles/index.post.ts", method: "POST", url: "/roles", allowed: ["manage-roles"] },

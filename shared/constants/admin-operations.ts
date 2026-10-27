@@ -32,6 +32,7 @@ export const ADMIN_OPERATIONS: Record<string, AdminOperation> = {
   "POST discounts/:id/enable": op("discount.enable", "discount", "id"),
   "PUT discounts/:id": op("discount.update", "discount", "id"),
   "POST discounts": op("discount.create", "discount"),
+  "POST promotions": op("promotion.create", "promotion"),
   "POST media": op("media.upload", "media"),
   "DELETE notifications/:id/read": op("notification.mark_unread", "notification", "id"),
   "POST notifications/:id/read": op("notification.mark_read", "notification", "id"),

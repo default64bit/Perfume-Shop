@@ -160,7 +160,7 @@ Counts: Catalog 20, Sales 15, Merchandising 8, People 10, System 8 = 61.
 | Merchandising | `contact_message.mark_handled` | Contact message handled | پیام تماس رسیدگی‌شده ثبت شد |
 | Merchandising | `contact_message.purge` | Contact message details removed | اطلاعات شخصی پیام‌های تماس حذف شد |
 
-Their entities are `shop_about` (id `1`), `shop_contact` (id `1`) and `contact_message`; the purge is written by the system actor with counts only. Their safe summaries never contain text (see the Shop content spec); the Open link of a `contact_message.mark_handled` event goes to the Messages tab with `message=<id>`, and About and Contact events link to their tab. **Future keys.** FAQ and policy keys (`.specs/shop-content/spec.md`) are not named by any spec and not written by any code yet; the future effort that builds them adds its keys to the registry under **Merchandising** with `en` and `fa` labels; until then they show as Other.
+Their entities are `shop_about` (id `1`), `shop_contact` (id `1`) and `contact_message`; the purge is written by the system actor with counts only. Their safe summaries never contain text (see the Shop content spec); the Open link of a `contact_message.mark_handled` event goes to the Messages tab with `message=<id>`, and About and Contact events link to their tab. **Promotion keys.** Creating an all-products Promotion (`.specs/admin-promotions/spec.md`) adds `promotion.create` under Merchandising, so the registry holds 66 keys and Merchandising holds 13. The card label is "Promotion created" / "پیشنهاد ایجاد شد". It has no Open link. The other four Promotion keys join when edit, enable, disable and delete are built. **Future keys.** FAQ and policy keys (`.specs/shop-content/spec.md`) are not named by any spec and not written by any code yet; the future effort that builds them adds its keys to the registry under **Merchandising** with `en` and `fa` labels; until then they show as Other.
 
 **Registry test.** A unit test fails if any entry lacks a group among the five, or a non-empty label in `en.json` or `fa.json`; it also fails if the key set no longer contains the 61 keys above (the four Shop content keys are additional). The Action group filter is derived from the registry (a group selects its exact keys); no key list is duplicated elsewhere.
 
@@ -283,7 +283,7 @@ The whole card is the click target of an animated **Details panel**; the Details
 | `review.*` | `/admin/reviews?review={id}` |
 | `shop_settings.*` | `/admin/shop-settings` |
 | `bottle-size.prices` | `/admin/bottle-sizes/{id}/prices` |
-| brand, scent-note, occasion, other bottle-size keys, `discount.*`, `telegram-binding.*`, `admin_notification_preference.update`, every `*.delete`, unknown keys | none (list-only pages, deleted records or no page) |
+| brand, scent-note, occasion, other bottle-size keys, `discount.*`, `promotion.create`, `telegram-binding.*`, `admin_notification_preference.update`, every `*.delete`, unknown keys | none (list-only pages, deleted records or no page) |
 
 English links use the `/en` prefix.
 

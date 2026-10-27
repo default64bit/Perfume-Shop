@@ -46,6 +46,7 @@ export const AUDIT_ACTIONS = {
   "discount.enable": { group: "merchandising" },
   "discount.disable": { group: "merchandising" },
   "discount.delete": { group: "merchandising" },
+  "promotion.create": { group: "merchandising" },
   "review.verify": { group: "merchandising" },
   "review.reject": { group: "merchandising" },
   "review.hide": { group: "merchandising" },

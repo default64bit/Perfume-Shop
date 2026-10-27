@@ -11,6 +11,8 @@ const card = (over: Partial<ShopPerfumeCard> = {}): ShopPerfumeCard => ({
   name: { fa: "ساعت برگاموت", en: "Bergamot Hour" },
   image: { url: "https://media.test/bergamot.webp", alt: { fa: "بطری برگاموت", en: "Bergamot bottle" }, width: 600, height: 800 },
   fromPriceToman: 180_000,
+  listFromPriceToman: 180_000,
+  promotionPercentage: null,
   unavailable: false,
   brand: { fa: "شانل", en: "Chanel" },
   notes: { fa: ["برگاموت", "لیمو"], en: ["Bergamot", "lemon"] },
@@ -63,6 +65,28 @@ describe("ShopProductCard", () => {
     expect(sized.text()).not.toContain("From");
     const persian = await mount(card({ sizeMl: 30, fromPriceToman: 250_000 }));
     expect(persian.text()).toContain("۳۰ میلی‌لیتر · ۲۵۰٬۰۰۰ تومان");
+  });
+
+  it("shows Unavailable and no price when a Promotion matches an unavailable perfume", async () => {
+    const wrapper = await mount(card({ unavailable: true, fromPriceToman: 140_000, listFromPriceToman: 200_000, promotionPercentage: 30 }), {}, "/en");
+    expect(wrapper.text()).toContain("Unavailable");
+    expect(wrapper.text()).not.toContain("140,000");
+    expect(wrapper.text()).not.toContain("200,000");
+    expect(wrapper.find("[data-slot='promotion-pill']").exists()).toBe(false);
+  });
+
+  it("shows the promoted price, the struck list price and a left-to-right percentage", async () => {
+    const english = await mount(card({ fromPriceToman: 140_000, listFromPriceToman: 200_000, promotionPercentage: 30 }), {}, "/en");
+    expect(english.text()).toContain("From");
+    expect(english.text()).toContain("140,000 Toman");
+    expect(english.get("[data-slot='list-price']").text()).toContain("200,000 Toman");
+    const pill = english.get("[data-slot='promotion-pill']");
+    expect(pill.attributes("dir")).toBe("ltr");
+    expect(pill.text()).toBe("-30%");
+    const persian = await mount(card({ fromPriceToman: 140_000, listFromPriceToman: 200_000, promotionPercentage: 30 }));
+    expect(persian.text()).toContain("از");
+    expect(persian.text()).toContain("۱۴۰٬۰۰۰ تومان");
+    expect(persian.get("[data-slot='promotion-pill']").text()).toBe("-۳۰%");
   });
 
   it("marks an unavailable perfume with a destructive label in place of the price and dims the photo and name", async () => {

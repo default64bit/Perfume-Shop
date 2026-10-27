@@ -34,6 +34,9 @@
   },
   "shop": {
     "name": "Perfume Shop",
+    "price": {
+      "amount": "{price} Toman"
+    },
     "catalog": {
       "page": {
         "title": "Shop",
@@ -62,6 +65,8 @@
       },
       "card": {
         "fromPrice": "From {price} Toman",
+        "from": "From",
+        "sizeLead": "{size} ml",
         "sizePrice": "{size} ml · {price} Toman",
         "unavailable": "Unavailable",
         "favorite": "Favorite {name}"
@@ -1655,6 +1660,7 @@
       }
     },
     "discounts": {
+      "tab": "Codes",
       "newButton": "New code",
       "searchLabel": "Search codes",
       "searchPlaceholder": "Search by code",
@@ -1769,6 +1775,64 @@
         "description": "Try a different search or status."
       },
       "loadError": "Discount codes could not be loaded."
+    },
+    "promotions": {
+      "tab": "Promotions",
+      "newButton": "New promotion",
+      "percent": "{value}%",
+      "windowFrom": "From {time}",
+      "windowTo": "To {time}",
+      "columns": {
+        "title": "Title",
+        "percentage": "Percentage",
+        "target": "Applies to",
+        "window": "Window",
+        "status": "Status"
+      },
+      "target": {
+        "all": "All products"
+      },
+      "status": {
+        "active": "Active",
+        "scheduled": "Scheduled",
+        "ended": "Ended",
+        "disabled": "Disabled"
+      },
+      "fields": {
+        "titleFa": "Persian title",
+        "titleEn": "English title",
+        "percentage": "Percentage",
+        "startsAt": "Start",
+        "endsAt": "End",
+        "startDate": "Start date",
+        "startTime": "Start time",
+        "endDate": "End date",
+        "endTime": "End time",
+        "enabled": "Enabled"
+      },
+      "dialog": {
+        "createTitle": "New promotion",
+        "createDescription": "Every published perfume takes this percentage off its list price.",
+        "windowHint": "Dates and times are in Tehran time.",
+        "cancel": "Cancel",
+        "create": "Create promotion"
+      },
+      "errors": {
+        "required": "This field is required",
+        "titleLong": "Use at most {max} characters",
+        "percentageRange": "Enter a whole number from {low} to {high}",
+        "dateRequired": "Choose a date and a time",
+        "windowOrder": "The end must be after the start"
+      },
+      "toast": {
+        "created": "Saved. Shoppers will see the change within about a minute.",
+        "saveFailed": "The promotion could not be saved. Try again."
+      },
+      "empty": {
+        "title": "No promotions yet",
+        "description": "Create a percentage that applies to every published perfume."
+      },
+      "loadError": "Promotions could not be loaded."
     },
     "roles": {
       "superName": "Super admin",
@@ -3129,6 +3193,7 @@
         "discountEnable": "Discount enabled",
         "discountDisable": "Discount disabled",
         "discountDelete": "Discount deleted",
+        "promotionCreate": "Promotion created",
         "reviewVerify": "Review verified",
         "reviewReject": "Review rejected",
         "reviewHide": "Review hidden",

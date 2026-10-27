@@ -34,6 +34,9 @@
   },
   "shop": {
     "name": "عطر شاپ",
+    "price": {
+      "amount": "{price} تومان"
+    },
     "catalog": {
       "page": {
         "title": "فروشگاه",
@@ -62,6 +65,8 @@
       },
       "card": {
         "fromPrice": "از {price} تومان",
+        "from": "از",
+        "sizeLead": "{size} میلی‌لیتر",
         "sizePrice": "{size} میلی‌لیتر · {price} تومان",
         "unavailable": "ناموجود",
         "favorite": "علاقه‌مندی {name}"
@@ -1655,6 +1660,7 @@
       }
     },
     "discounts": {
+      "tab": "کدها",
       "newButton": "کد جدید",
       "searchLabel": "جستجوی کدها",
       "searchPlaceholder": "جستجو با کد",
@@ -1769,6 +1775,64 @@
         "description": "جستجو یا وضعیت دیگری را امتحان کنید."
       },
       "loadError": "بارگذاری کدهای تخفیف ناموفق بود."
+    },
+    "promotions": {
+      "tab": "پیشنهادها",
+      "newButton": "پیشنهاد جدید",
+      "percent": "{value}٪",
+      "windowFrom": "از {time}",
+      "windowTo": "تا {time}",
+      "columns": {
+        "title": "عنوان",
+        "percentage": "درصد",
+        "target": "شامل",
+        "window": "بازه",
+        "status": "وضعیت"
+      },
+      "target": {
+        "all": "همهٔ محصولات"
+      },
+      "status": {
+        "active": "فعال",
+        "scheduled": "زمان‌بندی‌شده",
+        "ended": "پایان‌یافته",
+        "disabled": "غیرفعال"
+      },
+      "fields": {
+        "titleFa": "عنوان فارسی",
+        "titleEn": "عنوان انگلیسی",
+        "percentage": "درصد",
+        "startsAt": "شروع",
+        "endsAt": "پایان",
+        "startDate": "تاریخ شروع",
+        "startTime": "ساعت شروع",
+        "endDate": "تاریخ پایان",
+        "endTime": "ساعت پایان",
+        "enabled": "فعال"
+      },
+      "dialog": {
+        "createTitle": "پیشنهاد جدید",
+        "createDescription": "این درصد از قیمت اصلی هر عطر منتشرشده کم می‌شود.",
+        "windowHint": "تاریخ و ساعت به وقت تهران است.",
+        "cancel": "انصراف",
+        "create": "ایجاد پیشنهاد"
+      },
+      "errors": {
+        "required": "این فیلد لازم است",
+        "titleLong": "حداکثر {max} نویسه",
+        "percentageRange": "یک عدد صحیح از {low} تا {high} وارد کنید",
+        "dateRequired": "تاریخ و ساعت را انتخاب کنید",
+        "windowOrder": "پایان باید بعد از شروع باشد"
+      },
+      "toast": {
+        "created": "ذخیره شد. خریداران تا حدود یک دقیقهٔ دیگر این تغییر را می‌بینند.",
+        "saveFailed": "ذخیرهٔ پیشنهاد ناموفق بود. دوباره تلاش کنید."
+      },
+      "empty": {
+        "title": "هنوز پیشنهادی نیست",
+        "description": "درصدی بسازید که روی هر عطر منتشرشده اعمال شود."
+      },
+      "loadError": "بارگذاری پیشنهادها ناموفق بود."
     },
     "roles": {
       "superName": "مدیر کل",
@@ -3129,6 +3193,7 @@
         "discountEnable": "تخفیف فعال شد",
         "discountDisable": "تخفیف غیرفعال شد",
         "discountDelete": "تخفیف حذف شد",
+        "promotionCreate": "پیشنهاد ایجاد شد",
         "reviewVerify": "نظر تأیید شد",
         "reviewReject": "نظر رد شد",
         "reviewHide": "نظر پنهان شد",
