@@ -90,8 +90,9 @@ export async function brandOptionRows(db: Executor, query: { pattern?: string; i
     (filter): filter is SQL => filter !== undefined,
   );
   return db
-    .select({ id: brands.id, nameEn: brands.nameEn, nameFa: brands.nameFa })
+    .select({ id: brands.id, nameEn: brands.nameEn, nameFa: brands.nameFa, objectKey: mediaObjects.objectKey })
     .from(brands)
+    .leftJoin(mediaObjects, eq(brands.imageMediaObjectId, mediaObjects.id))
     .where(filters.length ? and(...filters) : undefined)
     .orderBy(...inOrder)
     .limit(query.limit);

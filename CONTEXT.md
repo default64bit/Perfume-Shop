@@ -34,6 +34,18 @@ _Avoid_: product (except the admin "Products" label)
 A non-blocking list shown in an admin list page's empty state of the records to create before the first record of another kind. Each item is a **Prerequisite**; the checklist guides the admin but never prevents creating the record, and servers validate independently.
 _Avoid_: onboarding, wizard
 
+**Catalog import**:
+An admin action that appends brands, notes, occasions and perfumes from an uploaded file. An existing brand, note or occasion is reused; an existing perfume (matched by slug) is skipped. It never updates a record already in the catalog. The admin navigation item and page label say "Import".
+_Avoid_: bulk upload, seed, data migration, CSV import (CSV is one possible file shape, not the name)
+
+**Import preview**:
+The read-only report, shown before anything is written, of what a catalog import would create, reuse, skip or reject.
+_Avoid_: dry run, staging, draft import
+
+**Import commit**:
+The confirmed write of the valid subset from an import preview. Each created record is written on its own and gets its own audit event.
+_Avoid_: apply, execute, save import
+
 **Bottle**:
 One perfume in one bottle size. A cart line represents one unique perfume-size combination and has an integer quantity from 1 through 5. Adding the same combination increments the existing line up to 5; a different size is a separate line. At quantity 1, the decrement control is a trash/remove action. The single cart is browser-local for seven days after its last save and independent of login state. It is not owned by an account, does not merge or synchronize, and is unchanged across sign-in/sign-out; the authenticated account completing checkout owns the resulting order. People sharing the same browser profile see the same cart.
 _Avoid_: SKU, variant, line item

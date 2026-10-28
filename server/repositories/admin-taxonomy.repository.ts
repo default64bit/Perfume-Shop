@@ -134,9 +134,11 @@ export async function optionRows(db: Executor, d: TaxonomyDescriptor, query: { p
   const filters = [query.pattern ? like(d.table.searchText, query.pattern) : undefined, query.ids ? inArray(d.table.id, query.ids) : undefined].filter(
     (filter): filter is SQL => filter !== undefined,
   );
-  return db
-    .select({ id: d.table.id, nameEn: d.table.nameEn, nameFa: d.table.nameFa })
+  const base = db
+    .select({ id: d.table.id, nameEn: d.table.nameEn, nameFa: d.table.nameFa, objectKey: d.image ? mediaObjects.objectKey : sql<string | null>`NULL` })
     .from(d.table)
+    .$dynamic();
+  return (d.image ? base.leftJoin(mediaObjects, eq(d.image.mediaId, mediaObjects.id)) : base)
     .where(filters.length ? and(...filters) : undefined)
     .orderBy(...inOrder(d))
     .limit(query.limit);

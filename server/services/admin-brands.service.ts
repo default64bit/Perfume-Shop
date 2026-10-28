@@ -119,12 +119,13 @@ export async function deleteBrand({ db }: BrandDeps, context: AuditContext, id: 
   }
 }
 
-export async function brandOptions({ db }: BrandDeps, query: AdminOptionsQuery): Promise<{ items: BrandOption[] }> {
+export async function brandOptions({ db, mediaBaseUrl }: BrandDeps, query: AdminOptionsQuery): Promise<{ items: BrandOption[] }> {
   const normalized = query.q ? normalizeSearchText(query.q) : "";
-  const items = await repository.brandOptionRows(db, {
+  const rows = await repository.brandOptionRows(db, {
     pattern: normalized ? containsPattern(normalized) : undefined,
     ids: query.ids,
     limit: query.limit,
   });
+  const items = rows.map(({ objectKey, ...row }) => ({ ...row, imageUrl: objectKey ? publicMediaUrl(mediaBaseUrl ?? "", objectKey) : null }));
   return { items };
 }

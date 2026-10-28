@@ -136,9 +136,10 @@ export function createTaxonomyService(d: TaxonomyDescriptor) {
       }
     },
 
-    async options({ db }: TaxonomyDeps, query: AdminOptionsQuery): Promise<{ items: TaxonomyOption[] }> {
+    async options({ db, mediaBaseUrl }: TaxonomyDeps, query: AdminOptionsQuery): Promise<{ items: TaxonomyOption[] }> {
       const normalized = query.q ? normalizeSearchText(query.q) : "";
-      const items = await repository.optionRows(db, d, { pattern: normalized ? containsPattern(normalized) : undefined, ids: query.ids, limit: query.limit });
+      const rows = await repository.optionRows(db, d, { pattern: normalized ? containsPattern(normalized) : undefined, ids: query.ids, limit: query.limit });
+      const items = rows.map(({ objectKey, ...row }) => ({ ...row, imageUrl: objectKey ? publicMediaUrl(mediaBaseUrl ?? "", objectKey) : null }));
       return { items };
     },
   };
