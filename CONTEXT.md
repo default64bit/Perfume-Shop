@@ -35,7 +35,7 @@ A non-blocking list shown in an admin list page's empty state of the records to 
 _Avoid_: onboarding, wizard
 
 **Catalog import**:
-An admin action that appends brands, notes, occasions and perfumes from an uploaded file. An existing brand, note or occasion is reused; an existing perfume (matched by slug) is skipped. It never updates a record already in the catalog. The admin navigation item and page label say "Import".
+An admin action that appends brands, notes, occasions and perfumes from an uploaded file. Within its own kind, a brand, note, or occasion is identified by its English name. An existing one is reused unchanged. An existing perfume (matched by slug) is skipped. The import never updates a record already in the catalog. The admin navigation item and page label say "Import".
 _Avoid_: bulk upload, seed, data migration, CSV import (CSV is one possible file shape, not the name)
 
 **Import preview**:
