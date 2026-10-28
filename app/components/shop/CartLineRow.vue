@@ -5,6 +5,7 @@ import { toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { formatToman } from "~~/shared/utils/mega-menu";
 import { useCartStore } from "~/stores/cart";
 import type { CartRow } from "~/composables/useCartRows";
+import ShopPriceRow from "~/components/shop/ShopPriceRow.vue";
 
 // One cart line, as the header dropdown and the cart page show it (shop-page spec "Header cart dropdown
 // content"; checkout spec "Cart page"): photo, name, size, unit price, the quantity control (trash at 1,
@@ -34,7 +35,9 @@ const key = computed(() => ({ perfumeId: props.row.line.perfumeId, sizeMl: props
     <div class="flex min-w-0 flex-1 flex-col gap-1">
       <NuxtLink :to="routes.perfume(row.line.slug)" class="focus-visible:ring-shop-ring truncate rounded-sm text-sm font-medium outline-none focus-visible:ring-2" :class="row.purchasable ? 'text-shop-ink' : 'text-shop-muted'">{{ row.name }}</NuxtLink>
       <p class="text-shop-muted text-xs">{{ t("cart.dropdown.size", { ml: digits(row.line.sizeMl) }) }}</p>
-      <p class="text-sm" :class="row.purchasable ? 'text-shop-ink' : 'text-shop-muted'" data-slot="cart-line-price">{{ money(row.price) }}</p>
+      <p v-if="row.purchasable" class="text-shop-ink text-sm" data-slot="cart-line-price">
+        <ShopPriceRow :unit-toman="row.price" :list-toman="row.listPriceToman" :percentage="row.promotionPercentage" with-currency />
+      </p>
       <p v-if="row.priceChanged" data-slot="cart-price-changed" class="text-shop-ink text-xs font-medium underline decoration-dotted underline-offset-2">{{ t("cart.dropdown.priceChanged") }}</p>
       <p v-if="row.reason" data-slot="cart-line-reason" class="text-shop-destructive text-xs font-medium">{{ t(`cart.dropdown.reason.${row.reason}`) }}</p>
       <p v-if="showLineSubtotal && row.purchasable" data-slot="cart-line-subtotal" class="text-shop-ink text-sm font-semibold">{{ money(row.price * row.line.quantity) }}</p>

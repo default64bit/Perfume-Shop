@@ -225,7 +225,7 @@ describe("Brands page (en)", () => {
     await settle();
     const del = byText('[role="menuitem"]', "Delete")!;
     expect(del.getAttribute("data-disabled")).not.toBeNull();
-    expect(del.getAttribute("aria-description")).toBe("Used by 3 perfumes");
+    expect(del.getAttribute("aria-description")).toBe("In use (3)");
   });
 
   it("deletes an unreferenced brand after confirmation and refreshes the list", async () => {
@@ -253,7 +253,7 @@ describe("Brands page (en)", () => {
     await settle();
     byText('[role="alertdialog"] button', "Delete brand")!.click();
     await settle();
-    expect(toastError).toHaveBeenCalledWith("This brand is used by perfumes and cannot be deleted.");
+    expect(toastError).toHaveBeenCalledWith("This brand is in use and cannot be deleted.");
   });
 });
 

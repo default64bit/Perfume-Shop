@@ -1,6 +1,8 @@
 import type { Db } from "../database/types";
 import type { CartCheckResult } from "../../shared/schemas/cart-check";
+import { unitPriceOf } from "../../shared/utils/promotion-price";
 import * as repository from "../repositories/catalog-cart-check.repository";
+import { winnersForPerfumes } from "./promotion-pricing";
 
 /**
  * The current state of cart lines (shop-page spec "Cart availability check"). Public catalog data
@@ -9,17 +11,26 @@ import * as repository from "../repositories/catalog-cart-check.repository";
  * the perfume is `size_disabled`; otherwise `ok`. The price is the current one, or null if none.
  * Precedence: archived, unavailable, size_disabled. Nothing here is stock.
  */
-export async function checkCart(db: Db, lines: { perfumeId: string; sizeMl: number }[]): Promise<CartCheckResult> {
+export async function checkCart(db: Db, lines: { perfumeId: string; sizeMl: number }[], now: Date = new Date()): Promise<CartCheckResult> {
   const ids = [...new Set(lines.map((line) => line.perfumeId))];
-  const [states, prices] = await Promise.all([repository.perfumeStates(db, ids), repository.sizePrices(db, ids)]);
+  const [states, prices, winners] = await Promise.all([repository.perfumeStates(db, ids), repository.sizePrices(db, ids), winnersForPerfumes(db, ids, now)]);
   const stateOf = new Map(states.map((state) => [state.id, state]));
-  const priceOf = new Map(prices.map((price) => [`${price.perfumeId}:${price.sizeMl}`, price]));
+  const priceOfLine = new Map(prices.map((price) => [`${price.perfumeId}:${price.sizeMl}`, price]));
   return {
     lines: lines.map(({ perfumeId, sizeMl }) => {
       const state = stateOf.get(perfumeId);
-      const price = priceOf.get(`${perfumeId}:${sizeMl}`);
+      const price = priceOfLine.get(`${perfumeId}:${sizeMl}`);
       const status = !state || state.status !== "published" ? "archived" : state.availability === "unavailable" ? "unavailable" : !price || !price.enabled ? "size_disabled" : "ok";
-      return { perfumeId, sizeMl, status, priceToman: price ? Number(price.priceToman) : null };
+      const list = price ? Number(price.priceToman) : null;
+      const winner = list == null ? null : (winners.get(perfumeId) ?? null);
+      return {
+        perfumeId,
+        sizeMl,
+        status,
+        priceToman: list == null ? null : winner ? unitPriceOf(list, winner.percentage) : list,
+        listPriceToman: list,
+        promotionPercentage: winner?.percentage ?? null,
+      };
     }),
   };
 }

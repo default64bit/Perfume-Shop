@@ -251,7 +251,7 @@ describe.each(kinds)("$ns page", ({ kind, label, plural, Page, path, ns }) => {
     await open(wrapper);
     const del = byText('[role="menuitem"]', "Delete")!;
     expect(del.getAttribute("data-disabled")).not.toBeNull();
-    expect(del.getAttribute("aria-description")).toBe("Used by 3 perfumes");
+    expect(del.getAttribute("aria-description")).toBe("In use (3)");
   });
 
   it("deletes an unreferenced record after confirmation and refreshes the list", async () => {
@@ -277,7 +277,7 @@ describe.each(kinds)("$ns page", ({ kind, label, plural, Page, path, ns }) => {
     await settle();
     byText('[role="alertdialog"] button', `Delete ${label}`)!.click();
     await settle();
-    expect(toastError).toHaveBeenCalledWith(`This ${label} is used by perfumes and cannot be deleted.`);
+    expect(toastError).toHaveBeenCalledWith(`This ${label} is in use and cannot be deleted.`);
   });
 
   it("uses Persian digits and the Jalali date (fa)", async () => {

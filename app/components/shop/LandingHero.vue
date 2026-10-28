@@ -8,6 +8,7 @@ import {
 import { useMediaQuery } from "@vueuse/core";
 import type { PerfumeCard } from "~~/shared/schemas/perfume-card";
 import { formatToman } from "~~/shared/utils/mega-menu";
+import ShopFromPrice from "~/components/shop/ShopFromPrice.vue";
 import type { UnwrapRefCarouselApi } from "~/components/ui/carousel/interface";
 
 // Landing hero (landing spec): fixed copy and CTA above an arch-image carousel of perfumes. The
@@ -154,14 +155,8 @@ function onKeydownCapture(event: KeyboardEvent) {
                     <span
                       class="bg-shop-surface text-shop-ink rounded-shop-pill absolute inset-x-0 bottom-3 mx-auto w-fit px-3 py-1 text-xs font-medium"
                     >
-                      <template v-if="slide.unavailable">{{
-                        t("landing.hero.unavailable")
-                      }}</template>
-                      <template v-else>{{
-                        t("landing.hero.fromPrice", {
-                          price: formatToman(slide.fromPriceToman, digits),
-                        })
-                      }}</template>
+                      <template v-if="slide.unavailable">{{ t("landing.hero.unavailable") }}</template>
+                      <ShopFromPrice v-else :unit-toman="slide.fromPriceToman" :list-toman="slide.listFromPriceToman" :percentage="slide.promotionPercentage" />
                     </span>
                   </span>
                   <span class="mt-3 block text-center text-sm font-medium">{{

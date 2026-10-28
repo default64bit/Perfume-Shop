@@ -39,6 +39,8 @@ dbSuite("favorites items", () => {
           name: { fa: "عود شب", en: "Night Oud" },
           image: { url: `${MEDIA_BASE}/perfumes/${p.slug}.webp`, alt: { fa: "a-fa", en: "a-en" }, width: 600, height: 800 },
           fromPriceToman: 150_000,
+          listFromPriceToman: 150_000,
+          promotionPercentage: null,
           favoritedAt: at(0).toISOString(),
         },
       ]);

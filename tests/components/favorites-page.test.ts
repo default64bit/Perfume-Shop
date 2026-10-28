@@ -47,6 +47,8 @@ const item = (n: number, overrides: Partial<FavoriteItem> = {}): FavoriteItem =>
   name: { fa: `عطر ${n}`, en: `Perfume ${n}` },
   image: { url: `https://media.test/perfumes/${n}.webp`, alt: { fa: `بطری ${n}`, en: `Bottle ${n}` }, width: 600, height: 800 },
   fromPriceToman: 180_000 + n,
+  listFromPriceToman: 180_000 + n,
+  promotionPercentage: null,
   favoritedAt: new Date(Date.UTC(2026, 9, 23, 12, 0) - n * 60_000).toISOString(),
   ...overrides,
 });
@@ -126,7 +128,7 @@ describe.each(["en", "fa"] as const)("Favorites page rows (%s)", (locale) => {
     expect(row.find('[data-slot="favorite-link"]').exists()).toBe(true);
     expect(row.find('[data-slot="favorite-unavailable"]').text()).toBe(i18n().t("shop.catalog.card.unavailable"));
     expect(row.find('[data-slot="favorite-unavailable"]').classes()).toContain("text-shop-destructive");
-    expect(row.find('[data-slot="favorite-price"]').text()).toContain(digitsOf("180,001", locale));
+    expect(row.find('[data-slot="favorite-price"]').text()).not.toContain(digitsOf("180,001", locale));
   });
 
   it("shows an archived perfume dimmed, named, not linked, with No longer listed instead of the price, and Remove", async () => {

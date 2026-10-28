@@ -14,8 +14,12 @@ export const perfumeCardSchema = z.object({
     width: z.number().int().positive(),
     height: z.number().int().positive(),
   }),
-  /** Lowest enabled-size price in integer Toman; never parsed from a localized string. */
+  /** The price the shopper pays for the lowest enabled size, in integer Toman. */
   fromPriceToman: z.number().int().positive(),
+  /** The list price of the size that produced `fromPriceToman`. */
+  listFromPriceToman: z.number().int().positive().optional(),
+  /** The winning Promotion's percentage, or null when the list price is what the shopper pays. */
+  promotionPercentage: z.number().int().min(1).max(99).nullable().optional(),
   unavailable: z.boolean(),
 });
 

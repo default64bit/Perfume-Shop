@@ -4,7 +4,7 @@ import * as listRepository from "../repositories/catalog-list.repository";
 import * as repository from "../repositories/catalog-detail.repository";
 import { DomainError } from "../utils/domain-errors";
 import { faName, imageOf, ordered } from "./catalog-notes";
-import { priceOf, winningPromotion } from "./promotion-pricing";
+import { priceOf, winningPromotionForPerfume } from "./promotion-pricing";
 
 export interface GetPerfumeDetailDeps {
   db: Db;
@@ -35,7 +35,7 @@ export async function getPerfumeDetail(deps: GetPerfumeDetailDeps): Promise<Perf
     repository.detailRowsOf(db, row.id),
     listRepository.notesOfPerfumes(db, [row.id]),
     repository.ratingOf(db, row.id),
-    winningPromotion(db, at),
+    winningPromotionForPerfume(db, row.id, at),
   ]);
 
   const notes = ordered(noteRows.map((note) => ({ ...note, id: note.noteId })), "en", Infinity);

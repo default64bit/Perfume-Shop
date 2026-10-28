@@ -16,6 +16,7 @@ import { categoryMatchFor } from "../../shared/utils/catalog-categories";
 import { normalizeSearchText } from "../../shared/utils/search-normalize";
 import type { ShopGender, ShopState } from "../../shared/schemas/shop-query";
 import type { CatalogCursorPosition } from "../utils/catalog-cursor";
+import { unitPriceSql, winningPercentageSql } from "../services/promotion-pricing";
 import { rankingSubquery, type RankingSort } from "./catalog-ranking.repository";
 import { containsPattern, perfumeSearchCondition } from "./search.repository";
 
@@ -34,8 +35,12 @@ export interface CatalogListRow {
   availability: "available" | "unavailable";
   brandNameFa: string | null;
   brandNameEn: string;
-  /** The lowest enabled-size price, or the selected size's price: integer Toman. */
+  /** The price the shopper pays for the lowest enabled size, or the selected size: integer Toman. */
   price: number;
+  /** The list price of the size that produced `price`. */
+  listPrice: number;
+  /** The winning Promotion's percentage, or null when the list price is what the shopper pays. */
+  promotionPercentage: number | null;
   /** The sort key components the next cursor continues from (see `sortKeyShape`). */
   keys: (string | number)[];
 }
@@ -119,9 +124,17 @@ export async function listCatalogPage(db: Executor, params: CatalogListParams): 
   }
   if (state.gender.length) conditions.push(inArray(perfumes.gender, [...new Set(state.gender.flatMap((gender) => GENDER_VALUES[gender]))]));
   if (state.temperature.length) conditions.push(inArray(perfumes.temperature, state.temperature));
+  // One percentage covers every size, and the markdown is monotonic, so the lowest promoted price
+  // is the markdown of the lowest list price. The struck list is that size's list price.
+  const percentageSql = winningPercentageSql(
+    { id: sql`${perfumes.id}`, brandId: sql`${perfumes.brandId}`, gender: sql`${perfumes.gender}`, temperature: sql`${perfumes.temperature}` },
+    now,
+  );
+  const rate = sql`coalesce(${percentageSql}, 0)`;
+  const promoted = (list: SQL) => unitPriceSql(list, rate);
   if (state.available) conditions.push(eq(perfumes.availability, "available"));
-  if (state.priceMin !== undefined) conditions.push(sql`${prices.lo} >= ${state.priceMin}`);
-  if (state.priceMax !== undefined) conditions.push(sql`${prices.lo} <= ${state.priceMax}`);
+  if (state.priceMin !== undefined) conditions.push(sql`${promoted(sql`${prices.lo}`)} >= ${state.priceMin}`);
+  if (state.priceMax !== undefined) conditions.push(sql`${promoted(sql`${prices.lo}`)} <= ${state.priceMax}`);
   const normalizedQuery = state.q ? normalizeSearchText(state.q) : "";
   if (normalizedQuery) conditions.push(perfumeSearchCondition(db, containsPattern(normalizedQuery), categoryMatchFor(normalizedQuery)));
 
@@ -139,7 +152,7 @@ export async function listCatalogPage(db: Executor, params: CatalogListParams): 
       { expr: sql`${perfumes.publishedAt}`, desc: true, cast: "timestamptz", out: timestampText(perfumes.publishedAt) },
     );
   } else if (state.sort === "cheapest" || state.sort === "expensive") {
-    const price = state.sort === "cheapest" ? sql<number>`${prices.lo}` : sql<number>`${prices.hi}`;
+    const price = state.sort === "cheapest" ? promoted(sql`${prices.lo}`) : promoted(sql`${prices.hi}`);
     keys.push({ expr: price, desc: state.sort === "expensive", cast: "bigint", out: sql<number>`${price}`.mapWith(Number) });
   } else {
     keys.push({ expr: sql`${perfumes.publishedAt}`, desc: state.sort === "newest", cast: "timestamptz", out: timestampText(perfumes.publishedAt) });
@@ -162,7 +175,9 @@ export async function listCatalogPage(db: Executor, params: CatalogListParams): 
       availability: perfumes.availability,
       brandNameFa: brands.nameFa,
       brandNameEn: brands.nameEn,
-      price: sql<number>`${prices.lo}`.mapWith(Number),
+      price: sql<number>`${promoted(sql`${prices.lo}`)}`.mapWith(Number),
+      listPrice: sql<number>`${prices.lo}`.mapWith(Number),
+      promotionPercentage: sql<number | null>`${percentageSql}`.mapWith((value) => (value == null ? null : Number(value))),
       ...keyColumns,
     })
     .from(perfumes)
@@ -174,8 +189,20 @@ export async function listCatalogPage(db: Executor, params: CatalogListParams): 
     .orderBy(...keys.map((key) => (key.desc ? desc(key.expr) : asc(key.expr))), asc(perfumes.slug))
     .limit(limit);
   return rows.map((row) => {
-    const { id, slug, nameFa, nameEn, availability, brandNameFa, brandNameEn, price } = row;
-    return { id, slug, nameFa, nameEn, availability, brandNameFa, brandNameEn, price, keys: keys.map((_, index) => (row as Record<string, unknown>)[`key${index}`] as string | number) };
+    const { id, slug, nameFa, nameEn, availability, brandNameFa, brandNameEn, price, listPrice, promotionPercentage } = row;
+    return {
+      id,
+      slug,
+      nameFa,
+      nameEn,
+      availability,
+      brandNameFa,
+      brandNameEn,
+      price,
+      listPrice,
+      promotionPercentage,
+      keys: keys.map((_, index) => (row as Record<string, unknown>)[`key${index}`] as string | number),
+    };
   });
 }
 

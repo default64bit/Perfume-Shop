@@ -15,7 +15,7 @@ export interface BrandRecord {
 /** Image columns to write: omitted leaves the stored image alone, `null` removes it. */
 export type BrandImageValues = { mediaObjectId: string; altFa: string; altEn: string } | null;
 
-const perfumeCount = sql<number>`(SELECT count(*)::int FROM perfumes WHERE perfumes.brand_id = brands.id)`;
+const perfumeCount = sql<number>`(SELECT count(*)::int FROM perfumes WHERE perfumes.brand_id = brands.id) + (SELECT count(*)::int FROM promotion_targets WHERE promotion_targets.brand_id = brands.id)`;
 const columns = {
   id: brands.id,
   nameEn: brands.nameEn,

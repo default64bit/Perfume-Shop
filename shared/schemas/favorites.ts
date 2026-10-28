@@ -42,8 +42,12 @@ export interface FavoriteItem {
   name: { fa: string; en: string };
   /** The perfume's photo when it has one (an archived perfume may still show it, dimmed). */
   image: { url: string; alt: { fa: string; en: string }; width: number; height: number } | null;
-  /** Lowest enabled-size price in integer Toman; null for an archived perfume. */
+  /** The price the shopper pays for the lowest enabled size; null for an archived perfume. */
   fromPriceToman: number | null;
+  /** The list price of the size that produced `fromPriceToman`; null when there is no price. */
+  listFromPriceToman: number | null;
+  /** The winning Promotion's percentage, or null when nothing is promoted or there is no price. */
+  promotionPercentage: number | null;
   favoritedAt: string;
 }
 

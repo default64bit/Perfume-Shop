@@ -22,8 +22,8 @@ dbSuite("cart check", () => {
     const p = await make();
     expect(await check([p.id, 10], [p.id, 30])).toEqual({
       lines: [
-        { perfumeId: p.id, sizeMl: 10, status: "ok", priceToman: 180_000 },
-        { perfumeId: p.id, sizeMl: 30, status: "ok", priceToman: 450_000 },
+        { perfumeId: p.id, sizeMl: 10, status: "ok", priceToman: 180_000, listPriceToman: 180_000, promotionPercentage: null },
+        { perfumeId: p.id, sizeMl: 30, status: "ok", priceToman: 450_000, listPriceToman: 450_000, promotionPercentage: null },
       ],
     });
   });

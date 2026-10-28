@@ -111,7 +111,7 @@ dbSuite("all-products promotions", () => {
       expect(created).toMatchObject({
         title: { fa: "بهار", en: "Spring" },
         percentage: 15,
-        target: "all",
+        target: { kind: "all", count: 0, value: null },
         status: "active",
         enabled: true,
       });

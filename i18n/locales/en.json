@@ -693,7 +693,7 @@
         "edit": "Edit",
         "delete": "Delete"
       },
-      "usedBy": "Used by {count} perfume | Used by {count} perfumes",
+      "usedBy": "In use ({count}) | In use ({count})",
       "empty": {
         "title": "No brands yet",
         "description": "Brands group your perfumes. Create the first one."
@@ -725,7 +725,7 @@
         "deleted": "Brand deleted.",
         "saveFailed": "The brand could not be saved. Try again.",
         "deleteFailed": "The brand could not be deleted. Try again.",
-        "inUse": "This brand is used by perfumes and cannot be deleted."
+        "inUse": "This brand is in use and cannot be deleted."
       },
       "deleteDialog": {
         "title": "Delete this brand?",
@@ -751,7 +751,7 @@
         "edit": "Edit",
         "delete": "Delete"
       },
-      "usedBy": "Used by {count} perfume | Used by {count} perfumes",
+      "usedBy": "In use ({count}) | In use ({count})",
       "empty": {
         "title": "No scent notes yet",
         "description": "Scent notes describe a perfume's fragrance. Create the first one."
@@ -782,7 +782,7 @@
         "deleted": "Scent note deleted.",
         "saveFailed": "The scent note could not be saved. Try again.",
         "deleteFailed": "The scent note could not be deleted. Try again.",
-        "inUse": "This scent note is used by perfumes and cannot be deleted."
+        "inUse": "This scent note is in use and cannot be deleted."
       },
       "deleteDialog": {
         "title": "Delete this scent note?",
@@ -807,7 +807,7 @@
         "edit": "Edit",
         "delete": "Delete"
       },
-      "usedBy": "Used by {count} perfume | Used by {count} perfumes",
+      "usedBy": "In use ({count}) | In use ({count})",
       "empty": {
         "title": "No occasions yet",
         "description": "Occasions tell shoppers when a perfume suits. Create the first one."
@@ -838,7 +838,7 @@
         "deleted": "Occasion deleted.",
         "saveFailed": "The occasion could not be saved. Try again.",
         "deleteFailed": "The occasion could not be deleted. Try again.",
-        "inUse": "This occasion is used by perfumes and cannot be deleted."
+        "inUse": "This occasion is in use and cannot be deleted."
       },
       "deleteDialog": {
         "title": "Delete this occasion?",
@@ -1796,8 +1796,30 @@
         "window": "Window",
         "status": "Status"
       },
+      "kinds": {
+        "all": "All products",
+        "perfume": "Specific perfumes",
+        "brand": "Brand",
+        "note": "Note",
+        "occasion": "Occasion",
+        "gender": "Gender",
+        "temperature": "Temperature"
+      },
       "target": {
-        "all": "All products"
+        "all": "All products",
+        "perfume": "{count} perfume | {count} perfumes",
+        "brand": "{count} brand | {count} brands",
+        "note": "{count} note | {count} notes",
+        "occasion": "{count} occasion | {count} occasions",
+        "gender": {
+          "women": "Women (women and unisex)",
+          "men": "Men (men and unisex)",
+          "both": "Unisex only"
+        },
+        "temperature": {
+          "cold": "Cold",
+          "warm": "Warm"
+        }
       },
       "status": {
         "active": "Active",
@@ -1808,7 +1830,12 @@
       "fields": {
         "titleFa": "Persian title",
         "titleEn": "English title",
+        "subtitleFa": "Persian subtitle",
+        "subtitleEn": "English subtitle",
         "percentage": "Percentage",
+        "target": "Applies to",
+        "showInMarquee": "Show in marquee",
+        "showAsBanner": "Show as banner card",
         "startsAt": "Start",
         "endsAt": "End",
         "startDate": "Start date",
@@ -1819,7 +1846,13 @@
       },
       "dialog": {
         "createTitle": "New promotion",
-        "createDescription": "Every published perfume takes this percentage off its list price.",
+        "createDescription": "Choose who takes this percentage off the list price.",
+        "matchCount": "{count} published perfumes match",
+        "matchNone": "No published perfume matches. Shoppers will not see a new price.",
+        "matchLoading": "Counting published perfumes",
+        "perfumeSearch": "Search published and archived perfumes",
+        "archived": "Archived",
+        "removeValue": "Remove {name}",
         "windowHint": "Dates and times are in Tehran time.",
         "cancel": "Cancel",
         "create": "Create promotion"
@@ -1829,7 +1862,11 @@
         "titleLong": "Use at most {max} characters",
         "percentageRange": "Enter a whole number from {low} to {high}",
         "dateRequired": "Choose a date and a time",
-        "windowOrder": "The end must be after the start"
+        "windowOrder": "The end must be after the start",
+        "subtitlePair": "Fill both subtitles, or leave both empty",
+        "subtitleLong": "Use at most {max} characters",
+        "tooMany": "Choose at most {max}",
+        "targetRequired": "Choose at least one"
       },
       "toast": {
         "created": "Saved. Shoppers will see the change within about a minute.",

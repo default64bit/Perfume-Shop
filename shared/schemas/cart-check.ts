@@ -30,8 +30,12 @@ export const cartCheckResultSchema = z.object({
       perfumeId: z.string(),
       sizeMl: z.number().int().positive(),
       status: z.enum(CART_LINE_STATUSES),
-      /** The current price in integer Toman, or null when the perfume has no price in that size. */
+      /** The price the shopper pays now, in integer Toman, or null when the perfume has no price in that size. */
       priceToman: z.number().int().positive().nullable(),
+      /** That size's list price. Null when there is no price. */
+      listPriceToman: z.number().int().positive().nullable().optional(),
+      /** The winning Promotion's percentage, or null when the list price is what the shopper pays. */
+      promotionPercentage: z.number().int().min(1).max(99).nullable().optional(),
     }),
   ),
 });

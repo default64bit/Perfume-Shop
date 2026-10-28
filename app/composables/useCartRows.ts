@@ -11,6 +11,9 @@ export interface CartRow {
   reason: (typeof REASON)[keyof typeof REASON] | null;
   /** The current price when the availability check knows it, else the stored last-observed one. */
   price: number;
+  /** The list price that belongs to `price`, when this line is showing a Promotion. */
+  listPriceToman: number;
+  promotionPercentage: number | null;
   priceChanged: boolean;
 }
 
@@ -29,12 +32,16 @@ export function useCartRows() {
       const result = check.byKey.value.get(`${line.perfumeId}:${line.sizeMl}`);
       const status = result?.status ?? "ok";
       const purchasable = status === "ok";
+      const price = result?.priceToman ?? line.unitPriceToman;
+      const fromCheck = result?.listPriceToman != null;
       return {
         line,
         name: line.name[lang.value] || line.name.fa || line.name.en,
         purchasable,
         reason: purchasable ? null : REASON[status as keyof typeof REASON],
-        price: result?.priceToman ?? line.unitPriceToman,
+        price,
+        listPriceToman: fromCheck ? result.listPriceToman! : price === line.unitPriceToman ? (line.listPriceToman ?? price) : price,
+        promotionPercentage: fromCheck ? (result.promotionPercentage ?? null) : price === line.unitPriceToman ? (line.promotionPercentage ?? null) : null,
         priceChanged: purchasable && result?.priceToman != null && result.priceToman !== line.unitPriceToman,
       };
     }),

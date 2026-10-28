@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
 import { bottleSizes, occasions, perfumeOccasions, perfumeSizePrices, perfumes } from "../database/schema";
+import { unitPriceSql, winningPercentageSql } from "../services/promotion-pricing";
 
 export interface OccasionRow {
   id: string;
@@ -28,13 +29,18 @@ export async function occasionsWithPublishedPerfumes(db: Executor): Promise<Occa
  * The lowest and highest "From" price: each published perfume's lowest ENABLED-size price, then the
  * minimum and maximum of those, in integer Toman. Both null when no published perfume has one.
  */
-export async function publishedPriceBounds(db: Executor): Promise<{ min: number | null; max: number | null }> {
+export async function publishedPriceBounds(db: Executor, now: Date = new Date()): Promise<{ min: number | null; max: number | null }> {
+  const percentageSql = winningPercentageSql(
+    { id: sql`${perfumes.id}`, brandId: sql`${perfumes.brandId}`, gender: sql`${perfumes.gender}`, temperature: sql`${perfumes.temperature}` },
+    now,
+  );
+  const promoted = unitPriceSql(sql`${perfumeSizePrices.priceToman}`, sql`coalesce(${percentageSql}, 0)`);
   const lowest = db
-    .select({ price: sql<number>`min(${perfumeSizePrices.priceToman})`.as("price") })
+    .select({ price: sql<number>`min(${promoted})`.as("price") })
     .from(perfumeSizePrices)
     .innerJoin(bottleSizes, and(eq(bottleSizes.id, perfumeSizePrices.bottleSizeId), eq(bottleSizes.enabled, true)))
     .innerJoin(perfumes, and(eq(perfumes.id, perfumeSizePrices.perfumeId), eq(perfumes.status, "published")))
-    .groupBy(perfumeSizePrices.perfumeId)
+    .groupBy(perfumeSizePrices.perfumeId, perfumes.id)
     .as("lowest");
   const [row] = await db
     .select({

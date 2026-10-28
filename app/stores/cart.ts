@@ -92,6 +92,8 @@ export const useCartStore = defineStore("cart", {
           image: { url: image.url, alt: { ...image.alt }, width: image.width, height: image.height },
           sizeMl,
           unitPriceToman: size.priceToman,
+          listPriceToman: size.listPriceToman,
+          promotionPercentage: detail.promotion?.percentage ?? null,
         },
         detail.unavailable,
       );

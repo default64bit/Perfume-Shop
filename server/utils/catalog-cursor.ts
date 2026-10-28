@@ -25,11 +25,29 @@ export function sortKeyShape(sort: ShopSort): CursorKeyKind[] {
   }
 }
 
+/** A later catalog page keeps the first batch's prices only this long, then prices at the current time. */
+export const CATALOG_EVALUATION_MAX_AGE_MS = 10 * 60 * 1000;
+
 export interface CatalogCursorPosition {
   /** The last item's sort key components: ISO-8601 UTC timestamps (microseconds), integer Toman or counts. */
   keys: (string | number)[];
   /** The last item's canonical slug: the final tie-break of every sort. */
   slug: string;
+  /**
+   * The evaluation instant of the first batch. Absent on a cursor from before Promotions, which is
+   * priced at the current time.
+   */
+  at?: string;
+}
+
+/** The instant a page prices and sorts at. A missing instant, a future one, or one older than ten minutes is `requestNow`. */
+export function catalogEvaluationInstant(stored: string | undefined, requestNow: Date): Date {
+  if (!stored) return requestNow;
+  const instant = new Date(stored);
+  if (Number.isNaN(instant.getTime())) return requestNow;
+  const age = requestNow.getTime() - instant.getTime();
+  if (age < 0 || age > CATALOG_EVALUATION_MAX_AGE_MS) return requestNow;
+  return instant;
 }
 
 const VERSION = 1;
@@ -46,7 +64,9 @@ const validKey = (kind: CursorKeyKind, value: unknown): value is string | number
  * for and is never placed in the page URL.
  */
 export function encodeCatalogCursor(input: CatalogCursorPosition & { sort: ShopSort }): string {
-  return Buffer.from(JSON.stringify({ v: VERSION, s: input.sort, k: input.keys, l: input.slug })).toString("base64url");
+  const body: Record<string, unknown> = { v: VERSION, s: input.sort, k: input.keys, l: input.slug };
+  if (input.at) body.at = input.at;
+  return Buffer.from(JSON.stringify(body)).toString("base64url");
 }
 
 /** The position a cursor encodes for `sort`, or null when it is malformed or was issued for another sort. */
@@ -59,9 +79,11 @@ export function decodeCatalogCursor(token: string, sort: ShopSort): CatalogCurso
     return null;
   }
   if (typeof value !== "object" || value === null) return null;
-  const { v, s, k, l } = value as Record<string, unknown>;
+  const { v, s, k, l, at } = value as Record<string, unknown>;
   if (v !== VERSION || s !== sort || typeof l !== "string" || l.length === 0 || l.length > MAX_SLUG_LENGTH) return null;
+  if (at !== undefined && (typeof at !== "string" || !TIMESTAMP.test(at))) return null;
   const shape = sortKeyShape(sort);
   if (!Array.isArray(k) || k.length !== shape.length) return null;
-  return k.every((component, index) => validKey(shape[index]!, component)) ? { keys: k as (string | number)[], slug: l } : null;
+  if (!k.every((component, index) => validKey(shape[index]!, component))) return null;
+  return { keys: k as (string | number)[], slug: l, ...(typeof at === "string" ? { at } : {}) };
 }

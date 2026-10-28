@@ -62,7 +62,17 @@ export async function listFavoriteItems({ db, userId, cursor, mediaBaseUrl }: Ba
     const favoritedAt = row.createdAt.toISOString();
     const card = cards.get(row.perfumeId);
     if (card) {
-      return { perfumeId: card.id, state: card.unavailable ? "unavailable" : "listed", slug: card.slug, name: card.name, image: card.image, fromPriceToman: card.fromPriceToman, favoritedAt };
+      return {
+        perfumeId: card.id,
+        state: card.unavailable ? "unavailable" : "listed",
+        slug: card.slug,
+        name: card.name,
+        image: card.image,
+        fromPriceToman: card.fromPriceToman,
+        listFromPriceToman: card.listFromPriceToman ?? card.fromPriceToman,
+        promotionPercentage: card.promotionPercentage ?? null,
+        favoritedAt,
+      };
     }
     const basic = basicsById.get(row.perfumeId);
     const image = images.get(row.perfumeId);
@@ -77,6 +87,8 @@ export async function listFavoriteItems({ db, userId, cursor, mediaBaseUrl }: Ba
           ? { url: mediaUrl(mediaBaseUrl, image.objectKey), alt: { fa: image.altFa ?? "", en: image.altEn ?? "" }, width: image.width, height: image.height }
           : null,
       fromPriceToman: null,
+      listFromPriceToman: null,
+      promotionPercentage: null,
       favoritedAt,
     };
   });

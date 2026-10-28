@@ -16,6 +16,7 @@ const PURPOSE_PERMISSION: Record<(typeof MEDIA_PURPOSES)[number], PermissionKey>
   "scent-note": "manage-scent-notes",
   product: "manage-product-images",
   about: "manage-shop-content",
+  promotion: "manage-discounts",
 };
 
 /**

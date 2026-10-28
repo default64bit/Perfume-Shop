@@ -27,8 +27,10 @@ export const catalogMenuSchema = z.object({
         slug: z.string(),
         name: bilingual,
         image: menuImage,
-        /** Lowest enabled-size price in integer Toman; never parsed from a localized string. */
+        /** The price the shopper pays for the lowest enabled size, in integer Toman. */
         fromPriceToman: z.number().int().positive(),
+        listFromPriceToman: z.number().int().positive().optional(),
+        promotionPercentage: z.number().int().min(1).max(99).nullable().optional(),
         unavailable: z.boolean(),
       }),
     )

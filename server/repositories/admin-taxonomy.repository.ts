@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, like, sql, type SQL } from "drizzle-orm";
 import type { Executor } from "../database/types";
-import { mediaObjects, occasions, perfumeOccasions, perfumeScentNotes, scentNotes } from "../database/schema";
+import { mediaObjects, occasions, perfumeOccasions, perfumeScentNotes, promotionTargets, scentNotes } from "../database/schema";
 
 /**
  * Scent notes and occasions are the same shape (Persian and English names) and are linked to
@@ -36,7 +36,7 @@ const columns = (d: TaxonomyDescriptor) => ({
   id: d.table.id,
   nameFa: d.table.nameFa,
   nameEn: d.table.nameEn,
-  perfumeCount: sql<number>`(SELECT count(*)::int FROM ${d.link} WHERE ${d.linkRef} = ${d.table.id})`,
+  perfumeCount: sql<number>`(SELECT count(*)::int FROM ${d.link} WHERE ${d.linkRef} = ${d.table.id})`.mapWith(Number),
   updatedAt: d.table.updatedAt,
   mediaObjectId: d.image ? d.image.mediaId : sql<string | null>`NULL`,
   objectKey: d.image ? mediaObjects.objectKey : sql<string | null>`NULL`,
@@ -58,6 +58,19 @@ type SelectedRow = {
   altFa: string | null;
   altEn: string | null;
 };
+async function promotionUse(db: Executor, d: TaxonomyDescriptor, ids: string[]): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
+  const rows = d.kind === "occasion"
+    ? await db.select({ id: promotionTargets.occasionId, total: sql<number>`count(*)::int`.mapWith(Number) }).from(promotionTargets).where(inArray(promotionTargets.occasionId, ids)).groupBy(promotionTargets.occasionId)
+    : await db.select({ id: promotionTargets.scentNoteId, total: sql<number>`count(*)::int`.mapWith(Number) }).from(promotionTargets).where(inArray(promotionTargets.scentNoteId, ids)).groupBy(promotionTargets.scentNoteId);
+  return new Map(rows.flatMap((row) => (row.id ? [[row.id, row.total]] : [])));
+}
+
+async function withPromotionUse(db: Executor, d: TaxonomyDescriptor, records: TaxonomyRecord[]): Promise<TaxonomyRecord[]> {
+  const extra = await promotionUse(db, d, records.map((record) => record.id));
+  return records.map((record) => ({ ...record, perfumeCount: record.perfumeCount + (extra.get(record.id) ?? 0) }));
+}
+
 const toRecord = (d: TaxonomyDescriptor, row: SelectedRow): TaxonomyRecord => ({
   id: row.id,
   nameFa: row.nameFa,
@@ -88,12 +101,14 @@ export async function listRecords(db: Executor, d: TaxonomyDescriptor, query: { 
     selectRecords(db, d).where(where).orderBy(...inOrder(d)).limit(query.limit).offset(query.offset),
     db.select({ total: sql<number>`count(*)::int` }).from(d.table).where(where),
   ]);
-  return { rows: (rows as SelectedRow[]).map((row) => toRecord(d, row)), total: count?.total ?? 0 };
+  return { rows: await withPromotionUse(db, d, (rows as SelectedRow[]).map((row) => toRecord(d, row))), total: count?.total ?? 0 };
 }
 
 export async function findRecord(db: Executor, d: TaxonomyDescriptor, id: string): Promise<TaxonomyRecord | undefined> {
   const [row] = await selectRecords(db, d).where(eq(d.table.id, id));
-  return row ? toRecord(d, row as SelectedRow) : undefined;
+  if (!row) return undefined;
+  const [record] = await withPromotionUse(db, d, [toRecord(d, row as SelectedRow)]);
+  return record;
 }
 
 export async function insertRecord(db: Executor, d: TaxonomyDescriptor, values: { nameFa: string; nameEn: string; searchText: string; image?: TaxonomyImageValues }): Promise<string> {

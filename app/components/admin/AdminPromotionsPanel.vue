@@ -58,7 +58,12 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminPromotionRow>[]>(() =
   {
     id: "target",
     header: t("admin.promotions.columns.target"),
-    cell: () => t("admin.promotions.target.all"),
+    cell: ({ row }) => {
+      const target = row.original.target;
+      if (target.kind === "all") return t("admin.promotions.target.all");
+      if (target.kind === "gender" || target.kind === "temperature") return t(`admin.promotions.target.${target.kind}.${target.value}`);
+      return t(`admin.promotions.target.${target.kind}`, target.count);
+    },
   },
   {
     id: "window",

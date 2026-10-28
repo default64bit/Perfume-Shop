@@ -20,7 +20,7 @@ const line = (id: string, sizeMl: number, quantity: number, unitPriceToman = 100
   quantity,
 });
 
-let statuses: Record<string, { status: string; priceToman: number | null }> = {};
+let statuses: Record<string, { status: string; priceToman: number | null; listPriceToman?: number | null; promotionPercentage?: number | null }> = {};
 let checkRequests: string[] = [];
 let checkFails = false;
 registerEndpoint("/api/v1/catalog/cart-check", (event) => {
@@ -159,6 +159,17 @@ describe("cart content", () => {
     it("shows no note when the price is unchanged", async () => {
       const { wrapper } = await mount([line("a", 10, 1, 100_000)]);
       expect(rows(wrapper)[0]!.find("[data-slot='cart-price-changed']").exists()).toBe(false);
+    });
+
+    it("shows the promoted price row for the price the line is already showing", async () => {
+      statuses["a:10"] = { status: "ok", priceToman: 140_000, listPriceToman: 200_000, promotionPercentage: 30 };
+      const { wrapper } = await mount([line("a", 10, 1, 140_000)], "/en");
+      const row = rows(wrapper)[0]!;
+      expect(row.find("[data-slot='cart-line-price']").text()).toContain("140,000 Toman");
+      expect(row.find("[data-slot='list-price']").text()).toContain("200,000");
+      expect(row.find("[data-slot='promotion-pill']").attributes("dir")).toBe("ltr");
+      expect(row.find("[data-slot='promotion-pill']").text()).toBe("-30%");
+      expect(row.find("[data-slot='cart-price-changed']").exists()).toBe(false);
     });
   });
 

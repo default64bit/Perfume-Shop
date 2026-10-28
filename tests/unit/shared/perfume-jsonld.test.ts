@@ -39,6 +39,28 @@ describe("buildPerfumeJsonLd", () => {
     expect(ld.aggregateRating).toMatchObject({ ratingValue: 13 / 3, ratingCount: 3 });
   });
 
+  it("uses the promoted low and high prices and adds no sale end or percentage", () => {
+    const ld = buildPerfumeJsonLd(
+      detail({
+        name: { fa: "رویال", en: "Royal" },
+        description: { fa: "توضیح", en: "About" },
+        sizes: [
+          { ml: 10, priceToman: 70_000, listPriceToman: 100_000 },
+          { ml: 30, priceToman: 140_000, listPriceToman: 200_000 },
+        ],
+        promotion: { id: "p", percentage: 30 },
+      }),
+      "en",
+      URL_,
+    ) as { name: string; description: string; offers: Record<string, unknown> };
+    expect(ld.offers).toMatchObject({ lowPrice: 700_000, highPrice: 1_400_000 });
+    expect(JSON.stringify(ld)).not.toContain("priceValidUntil");
+    expect(JSON.stringify(ld)).not.toContain("SalePrice");
+    expect(ld.name).toBe("Royal");
+    expect(ld.description).toBe("About");
+    expect(JSON.stringify(ld)).not.toContain("%");
+  });
+
   it("follows the active locale", () => {
     expect(buildPerfumeJsonLd(detail(), "fa", URL_)).toMatchObject({ name: "رویال", brand: { name: "شانل" }, description: "توضیح" });
     expect(buildPerfumeJsonLd(detail(), "en", URL_)).toMatchObject({ name: "Royal", brand: { name: "Chanel" } });

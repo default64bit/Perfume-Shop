@@ -1,13 +1,34 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { decodeCatalogCursor, encodeCatalogCursor } from "~~/server/utils/catalog-cursor";
+import { catalogEvaluationInstant, decodeCatalogCursor, encodeCatalogCursor } from "~~/server/utils/catalog-cursor";
 
 const stamp = "2026-10-01T10:20:30.123456Z";
+
+describe("catalog evaluation instant", () => {
+  const now = new Date("2026-06-01T12:00:00.000Z");
+
+  it("uses the request time when the cursor has no instant, a future instant, or one older than ten minutes", () => {
+    expect(catalogEvaluationInstant(undefined, now)).toBe(now);
+    expect(catalogEvaluationInstant(new Date(now.getTime() + 60_000).toISOString(), now)).toBe(now);
+    expect(catalogEvaluationInstant(new Date(now.getTime() - 11 * 60_000).toISOString(), now)).toBe(now);
+    const fresh = new Date(now.getTime() - 60_000);
+    expect(catalogEvaluationInstant(fresh.toISOString(), now)).toEqual(fresh);
+  });
+});
 
 describe("catalog cursor", () => {
   it("round-trips the sort key and slug for a date-keyed sort", () => {
     const token = encodeCatalogCursor({ sort: "newest", keys: [stamp], slug: "oud-royal" });
     expect(decodeCatalogCursor(token, "newest")).toEqual({ keys: [stamp], slug: "oud-royal" });
+  });
+
+  it("round-trips the evaluation instant and treats a cursor from before Promotions as having none", () => {
+    const token = encodeCatalogCursor({ sort: "cheapest", keys: [100_000], slug: "a", at: stamp });
+    expect(decodeCatalogCursor(token, "cheapest")).toEqual({ keys: [100_000], slug: "a", at: stamp });
+    const older = encodeCatalogCursor({ sort: "cheapest", keys: [100_000], slug: "a" });
+    expect(decodeCatalogCursor(older, "cheapest")).toEqual({ keys: [100_000], slug: "a" });
+    const bad = Buffer.from(JSON.stringify({ v: 1, s: "cheapest", k: [100_000], l: "a", at: "yesterday" })).toString("base64url");
+    expect(decodeCatalogCursor(bad, "cheapest")).toBeNull();
   });
 
   it("round-trips an integer price key for the price sorts", () => {

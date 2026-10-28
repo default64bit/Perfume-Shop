@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { IconHeart } from "@tabler/icons-vue";
 import type { PerfumeCard } from "~~/shared/schemas/perfume-card";
-import { formatToman } from "~~/shared/utils/mega-menu";
+import ShopFromPrice from "~/components/shop/ShopFromPrice.vue";
 
 // One Popular card: image, name, "From" price (or an Unavailable label) and a favorite heart. The
 // whole card links to the perfume page; the heart sits above that link and reports its toggle to the
@@ -11,7 +11,6 @@ defineEmits<{ toggle: [] }>();
 
 const { t, locale } = useI18n();
 const routes = useShopRoutes();
-const digits = computed(() => (locale.value === "en" ? "en" : "fa"));
 const nameOf = (name: { fa: string; en: string }) => (locale.value === "en" ? name.en || name.fa : name.fa || name.en);
 const altOf = (card: PerfumeCard) => (locale.value === "en" ? card.image.alt.en : card.image.alt.fa) || nameOf(card.name);
 </script>
@@ -40,7 +39,7 @@ const altOf = (card: PerfumeCard) => (locale.value === "en" ? card.image.alt.en 
         <span class="text-sm font-medium">{{ nameOf(perfume.name) }}</span>
         <span class="text-shop-muted text-xs">
           <template v-if="perfume.unavailable">{{ t("landing.popular.unavailable") }}</template>
-          <template v-else>{{ t("landing.popular.fromPrice", { price: formatToman(perfume.fromPriceToman, digits) }) }}</template>
+          <ShopFromPrice v-else :unit-toman="perfume.fromPriceToman" :list-toman="perfume.listFromPriceToman" :percentage="perfume.promotionPercentage" />
         </span>
       </span>
     </NuxtLink>

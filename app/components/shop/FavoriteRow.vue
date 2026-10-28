@@ -3,12 +3,12 @@
 // the localized name and "From <price> Toman", and Remove. The photo and name are one link to the
 // dedicated perfume page (a stretched link over the photo-and-text block, so there is one link with
 // the name as its accessible name; Remove stays outside it). A published perfume marked unavailable
-// stays linked and adds the red "Unavailable" label beside the price. A perfume no longer shown in
+// stays linked and shows the red "Unavailable" label instead of a price. A perfume no longer shown in
 // the public catalog is dimmed, shows "No longer listed" in place of the price, is not a link and
 // keeps Remove. Dimming is the photo's opacity and the muted text colour (never an opacity over text,
 // which would fall below the contrast minimum).
 import type { FavoriteItem } from "~~/shared/schemas/favorites";
-import { formatToman } from "~~/shared/utils/mega-menu";
+import ShopFromPrice from "~/components/shop/ShopFromPrice.vue";
 
 const props = defineProps<{ item: FavoriteItem }>();
 const emit = defineEmits<{ remove: [] }>();
@@ -22,7 +22,6 @@ const name = computed(() => nameOf(props.item.name));
 const archived = computed(() => props.item.state === "archived");
 const href = computed(() => (!archived.value && props.item.slug ? routes.perfume(props.item.slug) : null));
 const alt = computed(() => (props.item.image ? (lang.value === "en" ? props.item.image.alt.en : props.item.image.alt.fa) || name.value : ""));
-const price = computed(() => (props.item.fromPriceToman === null ? null : t("shop.catalog.card.fromPrice", { price: formatToman(props.item.fromPriceToman, lang.value) })));
 </script>
 
 <template>
@@ -52,10 +51,10 @@ const price = computed(() => (props.item.fromPriceToman === null ? null : t("sho
           <template v-if="archived">
             <span data-slot="favorite-archived">{{ t("profile.favorites.noLongerListed") }}</span>
           </template>
-          <template v-else>
-            <span>{{ price }}</span>
-            <span v-if="item.state === 'unavailable'" data-slot="favorite-unavailable" class="text-shop-destructive font-medium">{{ t("shop.catalog.card.unavailable") }}</span>
+          <template v-else-if="item.state === 'unavailable'">
+            <span data-slot="favorite-unavailable" class="text-shop-destructive font-medium">{{ t("shop.catalog.card.unavailable") }}</span>
           </template>
+          <ShopFromPrice v-else-if="item.fromPriceToman != null" :unit-toman="item.fromPriceToman" :list-toman="item.listFromPriceToman ?? item.fromPriceToman" :percentage="item.promotionPercentage" />
         </p>
       </div>
     </div>

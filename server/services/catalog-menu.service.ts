@@ -3,6 +3,7 @@ import { MENU_LIMITS, catalogMenuSchema, type CatalogMenu } from "../../shared/s
 import * as repository from "../repositories/catalog-menu.repository";
 import { imageOf, ordered, taxonomyEntry, topNotes } from "./catalog-notes";
 import type { PopularRanking } from "./popular-ranking";
+import { priceOf, winnersForPerfumes } from "./promotion-pricing";
 
 export interface CatalogMenuDeps {
   db: Db;
@@ -27,9 +28,11 @@ export async function getCatalogMenu(deps: CatalogMenuDeps): Promise<CatalogMenu
   ]);
 
   const perfumeRows = await repository.publishedPerfumesByIds(db, rankedIds);
-  const [images, prices] = await Promise.all([
-    repository.cardImages(db, perfumeRows.map((row) => row.id)),
-    repository.lowestEnabledPrices(db, perfumeRows.map((row) => row.id)),
+  const perfumeIds = perfumeRows.map((row) => row.id);
+  const [images, prices, winners] = await Promise.all([
+    repository.cardImages(db, perfumeIds),
+    repository.lowestEnabledPrices(db, perfumeIds),
+    winnersForPerfumes(db, perfumeIds, new Date()),
   ]);
   const byId = new Map(perfumeRows.map((row) => [row.id, row]));
 
@@ -41,11 +44,14 @@ export async function getCatalogMenu(deps: CatalogMenuDeps): Promise<CatalogMenu
     const image = imageRow && imageOf(imageRow, { fa: imageRow.altFa, en: imageRow.altEn }, mediaBaseUrl);
     // A card needs a slug, an image and a price; anything else is dropped rather than half-shown.
     if (!perfume?.slug || !image || price === undefined) continue;
+    const priced = priceOf(price, winners.get(id) ?? null);
     popular.push({
       slug: perfume.slug,
       name: { fa: perfume.nameFa ?? perfume.nameEn ?? "", en: perfume.nameEn ?? perfume.nameFa ?? "" },
       image,
-      fromPriceToman: price,
+      fromPriceToman: priced.unitToman,
+      listFromPriceToman: priced.listToman,
+      promotionPercentage: priced.promotion?.percentage ?? null,
       unavailable: perfume.availability === "unavailable",
     });
     if (popular.length === MENU_LIMITS.popular) break;

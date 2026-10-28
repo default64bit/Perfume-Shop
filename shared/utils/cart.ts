@@ -20,6 +20,10 @@ export interface CartLine {
   sizeMl: number;
   /** The unit price last seen, in integer Toman. Informational: the server recalculates at checkout. */
   unitPriceToman: number;
+  /** The list price of this size when the line was added. Absent on a cart saved before Promotions. */
+  listPriceToman?: number;
+  /** The Promotion percentage shown with the line, when one applied at add time. */
+  promotionPercentage?: number | null;
   quantity: number;
 }
 
@@ -44,6 +48,7 @@ function sanitizeLine(raw: unknown): CartLine | null {
   if (!positiveInt(line.sizeMl) || !positiveInt(line.unitPriceToman)) return null;
   if (typeof line.quantity !== "number" || !Number.isFinite(line.quantity)) return null;
   const quantity = Math.min(CART_MAX_QUANTITY, Math.max(1, Math.trunc(line.quantity)));
+  const percentage = line.promotionPercentage;
   return {
     perfumeId: line.perfumeId,
     slug: line.slug,
@@ -51,6 +56,8 @@ function sanitizeLine(raw: unknown): CartLine | null {
     image: { url: image.url, alt: { fa: image.alt.fa, en: image.alt.en }, width: image.width, height: image.height },
     sizeMl: line.sizeMl,
     unitPriceToman: line.unitPriceToman,
+    ...(positiveInt(line.listPriceToman) ? { listPriceToman: line.listPriceToman } : {}),
+    ...(typeof percentage === "number" && Number.isInteger(percentage) && percentage >= 1 && percentage <= 99 ? { promotionPercentage: percentage } : {}),
     quantity,
   };
 }
@@ -100,7 +107,14 @@ export function addToLines(lines: CartLine[], item: NewLine, unavailable: boolea
   const existing = lines.find((line) => sameLine(line, item));
   if (existing) {
     if (existing.quantity >= CART_MAX_QUANTITY) return { lines, outcome: "max" };
-    return { lines: lines.map((line) => (line === existing ? { ...line, quantity: line.quantity + 1, unitPriceToman: item.unitPriceToman } : line)), outcome: "incremented" };
+    return {
+      lines: lines.map((line) =>
+        line === existing
+          ? { ...line, quantity: line.quantity + 1, unitPriceToman: item.unitPriceToman, listPriceToman: item.listPriceToman, promotionPercentage: item.promotionPercentage }
+          : line,
+      ),
+      outcome: "incremented",
+    };
   }
   if (lines.length >= CART_MAX_LINES) return { lines, outcome: "full" };
   return { lines: [...lines, { ...item, quantity: 1 }], outcome: "added" };

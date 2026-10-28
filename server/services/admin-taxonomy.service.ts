@@ -131,7 +131,7 @@ export function createTaxonomyService(d: TaxonomyDescriptor) {
         });
       } catch (error) {
         // A perfume that references the record between the check and the delete is stopped by the foreign key.
-        if (pgCode(error) === "23503") throw inUse();
+        if (pgCode(error) === "23503" || pgCode(error) === "23001") throw inUse();
         throw error;
       }
     },

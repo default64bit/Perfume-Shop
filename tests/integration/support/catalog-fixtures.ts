@@ -83,8 +83,9 @@ export function useCatalogFixtures() {
     await pool.query("ALTER TABLE admin_audit_events ENABLE TRIGGER ALL");
     // The About record names its hero image and last editor by restricting references.
     await pool.query("UPDATE shop_about SET hero_image_media_object_id = NULL, hero_image_alt_fa = NULL, hero_image_alt_en = NULL, updated_by = NULL");
-    for (const table of ["brands", "scent_notes", "occasions", "bottle_sizes", "media_objects"]) await pool.query(`DELETE FROM ${table}`);
+    // Targets restrict brand, note and occasion deletes, and a Promotion image restricts the media row.
     await pool.query("DELETE FROM promotions");
+    for (const table of ["brands", "scent_notes", "occasions", "bottle_sizes", "media_objects"]) await pool.query(`DELETE FROM ${table}`);
     await pool.query("DELETE FROM users"); // after media_objects: uploads reference their uploader
   });
 

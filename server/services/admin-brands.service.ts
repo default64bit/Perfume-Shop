@@ -114,7 +114,7 @@ export async function deleteBrand({ db }: BrandDeps, context: AuditContext, id: 
     });
   } catch (error) {
     // A perfume that references the brand between the check and the delete is stopped by the foreign key.
-    if (pgCode(error) === "23503") throw inUse();
+    if (pgCode(error) === "23503" || pgCode(error) === "23001") throw inUse();
     throw error;
   }
 }

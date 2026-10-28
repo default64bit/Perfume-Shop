@@ -15,10 +15,10 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   MEGA_PANELS,
-  formatToman,
   railKeyAction,
   type MegaPanel,
 } from "~~/shared/utils/mega-menu";
+import ShopFromPrice from "~/components/shop/ShopFromPrice.vue";
 import { IconChevronRight } from "@tabler/icons-vue";
 
 defineProps<{ label: string; active: boolean }>();
@@ -38,7 +38,6 @@ const { t, locale } = useI18n();
 const route = useRoute();
 const routes = useShopRoutes();
 const menuData = useCatalogMenu();
-const digits = computed(() => (locale.value === "en" ? "en" : "fa"));
 const dir = computed(() => (locale.value === "en" ? "ltr" : "rtl"));
 
 const isOpen = useHeaderOverlay("menu");
@@ -276,16 +275,10 @@ const panelState = computed(() => {
                       class="rounded-shop-card aspect-4/3 w-full object-cover"
                     />
                     <span class="font-medium">{{ nameOf(perfume.name) }}</span>
-                    <span class="text-shop-muted">{{
-                      t("megaMenu.fromPrice", {
-                        price: formatToman(perfume.fromPriceToman, digits),
-                      })
-                    }}</span>
-                    <span
-                      v-if="perfume.unavailable"
-                      class="text-shop-destructive text-xs"
-                      >{{ t("megaMenu.unavailable") }}</span
-                    >
+                    <span v-if="perfume.unavailable" class="text-shop-destructive text-xs">{{ t("megaMenu.unavailable") }}</span>
+                    <span v-else class="text-shop-muted">
+                      <ShopFromPrice :unit-toman="perfume.fromPriceToman" :list-toman="perfume.listFromPriceToman" :percentage="perfume.promotionPercentage" />
+                    </span>
                   </NuxtLink>
                 </li>
               </ul>

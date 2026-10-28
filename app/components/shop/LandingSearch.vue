@@ -7,7 +7,7 @@ import {
   type SearchSuggestions,
 } from "~~/shared/schemas/search-suggestions";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
-import { formatToman } from "~~/shared/utils/mega-menu";
+import ShopFromPrice from "~/components/shop/ShopFromPrice.vue";
 
 // Landing search (landing + catalog-browsing specs): an inline ARIA combobox with live suggestions
 // and an always-present last "See all results" option. It is a real GET form to the catalog, so it
@@ -284,7 +284,7 @@ function onKeydown(event: KeyboardEvent) {
                 <span class="text-shop-muted truncate text-xs">
                   <template v-if="p.brand">{{ nameOf(p.brand) }} · </template>
                   <template v-if="p.unavailable">{{ t("landing.search.unavailable") }}</template>
-                  <template v-else>{{ t("landing.search.fromPrice", { price: formatToman(p.fromPriceToman, digits) }) }}</template>
+                  <ShopFromPrice v-else :unit-toman="p.fromPriceToman" :list-toman="p.listFromPriceToman" :percentage="p.promotionPercentage" />
                 </span>
               </span>
             </NuxtLink>

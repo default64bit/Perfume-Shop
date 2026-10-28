@@ -67,6 +67,19 @@ describe("landing hero", () => {
     expect(second!.text()).toContain("تومان");
   });
 
+  it("shows the promoted price, the struck list price and a left-to-right pill, and hides both when unavailable", async () => {
+    const promoted = await mount({ slides: [card(1, { fromPriceToman: 140_000, listFromPriceToman: 200_000, promotionPercentage: 30 })] }, "/en");
+    expect(promoted.find("[data-slot='promotion-pill']").text()).toBe("-30%");
+    expect(promoted.find("[data-slot='promotion-pill']").attributes("dir")).toBe("ltr");
+    expect(promoted.find("[data-slot='list-price']").text()).toContain("200,000");
+    expect(promoted.text()).toContain("140,000 Toman");
+    promoted.unmount();
+    const hidden = await mount({ slides: [card(1, { unavailable: true, fromPriceToman: 140_000, listFromPriceToman: 200_000, promotionPercentage: 30 })] }, "/en");
+    expect(hidden.text()).toContain("Unavailable");
+    expect(hidden.text()).not.toContain("Toman");
+    expect(hidden.find("[data-slot='promotion-pill']").exists()).toBe(false);
+  });
+
   it("gives the first image high priority and every other slide lazy loading with fixed dimensions", async () => {
     const wrapper = await mount({ slides: [card(1), card(2), card(3)] });
     const imgs = wrapper.findAll('a[data-slot="hero-slide"] img');

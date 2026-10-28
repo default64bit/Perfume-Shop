@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, gt, ilike, lte, or, sql, type SQL } from "drizzle-orm";
-import type { Executor } from "../database/types";
-import { promotions } from "../database/schema";
+import { and, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
+import type { PromotionTarget } from "../../shared/schemas/admin-promotions";
 import type { PromotionStatus } from "../../shared/utils/promotion-status";
+import type { Executor } from "../database/types";
+import { brands, occasions, perfumeOccasions, perfumeScentNotes, perfumes, promotionTargets, promotions, scentNotes } from "../database/schema";
 
 export interface PromotionRecord {
   id: string;
@@ -11,6 +12,9 @@ export interface PromotionRecord {
   startsAt: Date;
   endsAt: Date;
   enabled: boolean;
+  targetKind: "all" | "perfume" | "brand" | "note" | "occasion" | "gender" | "temperature";
+  targetCount: number;
+  targetValue: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -18,10 +22,18 @@ export interface PromotionRecord {
 export interface PromotionValues {
   titleFa: string;
   titleEn: string;
+  subtitleFa: string | null;
+  subtitleEn: string | null;
   percentage: number;
   startsAt: Date;
   endsAt: Date;
   enabled: boolean;
+  showInMarquee: boolean;
+  showAsBanner: boolean;
+  imageMediaObjectId: string | null;
+  imageAltFa: string | null;
+  imageAltEn: string | null;
+  targetKind: PromotionRecord["targetKind"];
 }
 
 const columns = {
@@ -32,6 +44,9 @@ const columns = {
   startsAt: promotions.startsAt,
   endsAt: promotions.endsAt,
   enabled: promotions.enabled,
+  targetKind: promotions.targetKind,
+  targetCount: sql<number>`(SELECT count(*)::int FROM ${promotionTargets} WHERE ${promotionTargets.promotionId} = ${promotions.id})`.mapWith(Number),
+  targetValue: sql<string | null>`(SELECT COALESCE(${promotionTargets.gender}::text, ${promotionTargets.temperature}::text) FROM ${promotionTargets} WHERE ${promotionTargets.promotionId} = ${promotions.id} LIMIT 1)`,
   createdAt: promotions.createdAt,
   updatedAt: promotions.updatedAt,
 };
@@ -80,16 +95,81 @@ export async function insertPromotion(tx: Executor, values: PromotionValues, cre
   return row!.id;
 }
 
-/**
- * The one active all-products Promotion that wins at `now`: highest percentage, then soonest end,
- * then lowest id. The end is exclusive. `now` is an argument; this does not read the clock.
- */
-export async function winningAllProductsPromotion(db: Executor, now: Date): Promise<{ id: string; percentage: number } | null> {
-  const [row] = await db
-    .select({ id: promotions.id, percentage: promotions.percentage })
-    .from(promotions)
-    .where(and(eq(promotions.enabled, true), lte(promotions.startsAt, now), gt(promotions.endsAt, now)))
-    .orderBy(desc(promotions.percentage), asc(promotions.endsAt), asc(promotions.id))
-    .limit(1);
-  return row ?? null;
+export async function insertPromotionTargets(tx: Executor, promotionId: string, target: PromotionTarget): Promise<void> {
+  if (target.kind === "all") return;
+  const kind = target.kind;
+  const rows =
+    target.kind === "gender"
+      ? [{ promotionId, targetKind: kind, gender: target.value }]
+      : target.kind === "temperature"
+        ? [{ promotionId, targetKind: kind, temperature: target.value }]
+        : target.ids.map((id) => ({
+            promotionId,
+            targetKind: kind,
+            ...(kind === "perfume" ? { perfumeId: id } : kind === "brand" ? { brandId: id } : kind === "note" ? { scentNoteId: id } : { occasionId: id }),
+          }));
+  await tx.insert(promotionTargets).values(rows);
 }
+
+/** Published perfumes the target would cover, available or not. Drafts and archived perfumes are not counted. */
+export async function countPublishedMatches(db: Executor, target: PromotionTarget): Promise<number> {
+  const conditions: SQL[] = [eq(perfumes.status, "published")];
+  if (target.kind === "perfume") conditions.push(inArray(perfumes.id, target.ids));
+  else if (target.kind === "brand") conditions.push(inArray(perfumes.brandId, target.ids));
+  else if (target.kind === "note") {
+    conditions.push(sql`EXISTS (SELECT 1 FROM ${perfumeScentNotes} WHERE ${perfumeScentNotes.perfumeId} = ${perfumes.id} AND ${perfumeScentNotes.scentNoteId} IN (${sql.join(target.ids.map((id) => sql`${id}`), sql`, `)}))`);
+  } else if (target.kind === "occasion") {
+    conditions.push(sql`EXISTS (SELECT 1 FROM ${perfumeOccasions} WHERE ${perfumeOccasions.perfumeId} = ${perfumes.id} AND ${perfumeOccasions.occasionId} IN (${sql.join(target.ids.map((id) => sql`${id}`), sql`, `)}))`);
+  } else if (target.kind === "gender") {
+    const genders = target.value === "women" ? ["women", "both"] : target.value === "men" ? ["men", "both"] : ["both"];
+    conditions.push(inArray(perfumes.gender, genders as ("women" | "men" | "both")[]));
+  } else if (target.kind === "temperature") conditions.push(eq(perfumes.temperature, target.value));
+  const [row] = await db.select({ total: sql<number>`count(*)::int` }).from(perfumes).where(and(...conditions));
+  return row?.total ?? 0;
+}
+
+const GENDER_NAMES = {
+  women: { fa: "زنانه (زنانه و یونیسکس)", en: "Women (women and unisex)" },
+  men: { fa: "مردانه (مردانه و یونیسکس)", en: "Men (men and unisex)" },
+  both: { fa: "فقط یونیسکس", en: "Unisex only" },
+} as const;
+const TEMPERATURE_NAMES = {
+  cold: { fa: "سرد", en: "Cold" },
+  warm: { fa: "گرم", en: "Warm" },
+} as const;
+
+/** The bilingual names the chosen values have right now, in the order they were sent. Missing ids are omitted. */
+export async function targetNames(db: Executor, target: PromotionTarget): Promise<{ fa: string; en: string }[]> {
+  if (target.kind === "all") return [];
+  if (target.kind === "gender") return [GENDER_NAMES[target.value]];
+  if (target.kind === "temperature") return [TEMPERATURE_NAMES[target.value]];
+  if (target.kind === "perfume") {
+    const rows = await db.select({ id: perfumes.id, nameFa: perfumes.nameFa, nameEn: perfumes.nameEn, status: perfumes.status }).from(perfumes).where(inArray(perfumes.id, target.ids));
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return target.ids.flatMap((id) => {
+      const row = byId.get(id);
+      if (!row || row.status === "draft") return [];
+      return [{ fa: row.nameFa ?? row.nameEn ?? "", en: row.nameEn ?? row.nameFa ?? "" }];
+    });
+  }
+  const table = target.kind === "brand" ? brands : target.kind === "note" ? scentNotes : occasions;
+  const rows = await db.select({ id: table.id, nameFa: table.nameFa, nameEn: table.nameEn }).from(table).where(inArray(table.id, target.ids));
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return target.ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [{ fa: row.nameFa ?? row.nameEn, en: row.nameEn }] : [];
+  });
+}
+
+/** True when every id exists and, for perfumes, none of them is a draft. */
+export async function targetsExist(db: Executor, target: PromotionTarget): Promise<boolean> {
+  if (target.kind === "all" || target.kind === "gender" || target.kind === "temperature") return true;
+  if (target.kind === "perfume") {
+    const rows = await db.select({ id: perfumes.id, status: perfumes.status }).from(perfumes).where(inArray(perfumes.id, target.ids));
+    return rows.length === target.ids.length && rows.every((row) => row.status !== "draft");
+  }
+  const table = target.kind === "brand" ? brands : target.kind === "note" ? scentNotes : occasions;
+  const rows = await db.select({ id: table.id }).from(table).where(inArray(table.id, target.ids));
+  return rows.length === target.ids.length;
+}
+

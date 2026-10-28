@@ -77,7 +77,7 @@ describe("shop mega menu", () => {
     const card = document.querySelector<HTMLAnchorElement>('[data-slot="mega-panel"] a[href="/perfume/royal-oud"]');
     expect(card).not.toBeNull();
     expect(card!.textContent).toContain("ناموجود");
-    expect(card!.textContent).toContain("۱٬۲۵۰٬۰۰۰");
+    expect(card!.textContent).not.toContain("۱٬۲۵۰٬۰۰۰");
     rail()[1]!.click();
     await settle();
     expect(document.querySelector('a[href="/shop?note=n1"]')).not.toBeNull();

@@ -1,6 +1,7 @@
 import type { Executor } from "../database/types";
 import type { PerfumeCard } from "../../shared/schemas/perfume-card";
 import * as repository from "../repositories/catalog-menu.repository";
+import { priceOf, winnersForPerfumes } from "./promotion-pricing";
 
 /** Public image URL = the public bucket's base URL plus the object key. */
 export function mediaUrl(mediaBaseUrl: string, objectKey: string): string {
@@ -12,11 +13,13 @@ export function mediaUrl(mediaBaseUrl: string, objectKey: string): string {
  * published any more, or lacks a slug, a primary image or an enabled-size price, is dropped rather
  * than half-shown (the caller decides whether to back-fill).
  */
-export async function perfumeCards(db: Executor, ids: string[], mediaBaseUrl: string): Promise<PerfumeCard[]> {
+export async function perfumeCards(db: Executor, ids: string[], mediaBaseUrl: string, now: Date = new Date()): Promise<PerfumeCard[]> {
   const rows = await repository.publishedPerfumesByIds(db, ids);
-  const [images, prices] = await Promise.all([
-    repository.cardImages(db, rows.map((row) => row.id)),
-    repository.lowestEnabledPrices(db, rows.map((row) => row.id)),
+  const rowIds = rows.map((row) => row.id);
+  const [images, prices, winners] = await Promise.all([
+    repository.cardImages(db, rowIds),
+    repository.lowestEnabledPrices(db, rowIds),
+    winnersForPerfumes(db, rowIds, now),
   ]);
   const byId = new Map(rows.map((row) => [row.id, row]));
   const cards: PerfumeCard[] = [];
@@ -25,6 +28,7 @@ export async function perfumeCards(db: Executor, ids: string[], mediaBaseUrl: st
     const image = images.get(id);
     const price = prices.get(id);
     if (!row?.slug || !image?.objectKey || !image.width || !image.height || price === undefined) continue;
+    const priced = priceOf(price, winners.get(id) ?? null);
     cards.push({
       id: row.id,
       slug: row.slug,
@@ -35,7 +39,9 @@ export async function perfumeCards(db: Executor, ids: string[], mediaBaseUrl: st
         width: image.width,
         height: image.height,
       },
-      fromPriceToman: price,
+      fromPriceToman: priced.unitToman,
+      listFromPriceToman: priced.listToman,
+      promotionPercentage: priced.promotion?.percentage ?? null,
       unavailable: row.availability === "unavailable",
     });
   }

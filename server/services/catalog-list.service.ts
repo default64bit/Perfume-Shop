@@ -4,9 +4,8 @@ import { parseShopQuery } from "../../shared/schemas/shop-query";
 import * as menuRepository from "../repositories/catalog-menu.repository";
 import * as repository from "../repositories/catalog-list.repository";
 import { DomainError } from "../utils/domain-errors";
-import { decodeCatalogCursor, encodeCatalogCursor } from "../utils/catalog-cursor";
+import { catalogEvaluationInstant, decodeCatalogCursor, encodeCatalogCursor } from "../utils/catalog-cursor";
 import { faName, imageOf, ordered } from "./catalog-notes";
-import { priceOf, winningPromotion } from "./promotion-pricing";
 
 export interface ListPerfumesDeps {
   db: Db;
@@ -38,14 +37,17 @@ export async function listPerfumes(deps: ListPerfumesDeps): Promise<CatalogListP
   const cursor = deps.cursor ? decodeCatalogCursor(deps.cursor, state.sort) : null;
   if (deps.cursor && !cursor) throw invalidCursor();
 
-  const at = deps.now ?? new Date();
+  const requestNow = deps.now ?? new Date();
+  // Later batches keep the first batch's instant. One older than ten minutes, or a cursor from
+  // before Promotions (no instant), is priced at the current time.
+  const at = catalogEvaluationInstant(cursor?.at, requestNow);
   const rows = await repository.listCatalogPage(db, { state, cursor, limit: CATALOG_PAGE_SIZE + 1, now: at });
   const page = rows.slice(0, CATALOG_PAGE_SIZE);
   const last = page[page.length - 1];
-  const nextCursor = rows.length > CATALOG_PAGE_SIZE && last ? encodeCatalogCursor({ sort: state.sort, keys: last.keys, slug: last.slug }) : null;
+  const nextCursor = rows.length > CATALOG_PAGE_SIZE && last ? encodeCatalogCursor({ sort: state.sort, keys: last.keys, slug: last.slug, at: at.toISOString() }) : null;
 
   const ids = page.map((row) => row.id);
-  const [images, noteRows, winner] = await Promise.all([menuRepository.cardImages(db, ids), repository.notesOfPerfumes(db, ids), winningPromotion(db, at)]);
+  const [images, noteRows] = await Promise.all([menuRepository.cardImages(db, ids), repository.notesOfPerfumes(db, ids)]);
   const notesByPerfume = Map.groupBy(noteRows, (row) => row.perfumeId);
 
   const items: ShopPerfumeCard[] = [];
@@ -54,15 +56,14 @@ export async function listPerfumes(deps: ListPerfumesDeps): Promise<CatalogListP
     const imageValue = image && imageOf(image, { fa: image.altFa, en: image.altEn }, mediaBaseUrl);
     if (!imageValue) continue;
     const notes = (notesByPerfume.get(row.id) ?? []).map((note) => ({ id: note.noteId, nameFa: note.nameFa, nameEn: note.nameEn, publishedCount: note.publishedCount }));
-    const priced = priceOf(row.price, winner);
     items.push({
       id: row.id,
       slug: row.slug,
       name: { fa: row.nameFa ?? row.nameEn ?? "", en: row.nameEn ?? row.nameFa ?? "" },
       image: imageValue,
-      fromPriceToman: priced.unitToman,
-      listFromPriceToman: priced.listToman,
-      promotionPercentage: priced.promotion?.percentage ?? null,
+      fromPriceToman: row.price,
+      listFromPriceToman: row.listPrice,
+      promotionPercentage: row.promotionPercentage,
       unavailable: row.availability === "unavailable",
       brand: { fa: faName({ nameFa: row.brandNameFa, nameEn: row.brandNameEn }), en: row.brandNameEn },
       notes: {

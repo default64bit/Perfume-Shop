@@ -10,6 +10,8 @@ const item = (n: number): FavoriteItem => ({
   name: { fa: `عطر ${n}`, en: `Perfume ${n}` },
   image: null,
   fromPriceToman: 100_000 + n,
+  listFromPriceToman: 100_000 + n,
+  promotionPercentage: null,
   // A larger n is an older favorite.
   favoritedAt: new Date(Date.UTC(2026, 9, 23, 12, 0) - n * 60_000).toISOString(),
 });
