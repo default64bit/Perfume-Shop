@@ -9,7 +9,6 @@ Analytics - Dedicated page for custom reports.
 
 ## For Feuture
 
-- [] Bulk adding the initial data with a predefined format like Json.
 - [] PWA and Web Push Notifications for admins.
 - [] Kanban view for moving orders in admin panel (different view from table view).
 
