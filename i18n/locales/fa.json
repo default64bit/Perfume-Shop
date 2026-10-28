@@ -156,7 +156,9 @@
       "sizes": {
         "label": "حجم بطری، به تومان",
         "option": "{ml} میلی‌لیتر",
-        "optionLabel": "{ml} میلی‌لیتر، {price} تومان"
+        "optionLabel": "{ml} میلی‌لیتر، {price} تومان",
+        "prev": "اندازه‌های قبلی",
+        "next": "اندازه‌های بعدی"
       },
       "gallery": {
         "label": "تصاویر {name}",

@@ -153,7 +153,7 @@ function onKeydownCapture(event: KeyboardEvent) {
                       :class="slide.unavailable ? 'opacity-50' : ''"
                     />
                     <span
-                      class="bg-shop-surface text-shop-ink rounded-shop-pill absolute inset-x-0 bottom-3 mx-auto w-fit px-3 py-1 text-xs font-medium"
+                      class="bg-shop-surface text-shop-ink rounded-[1px] absolute inset-x-0 bottom-3 mx-auto w-fit px-3 py-1 text-xs font-medium"
                     >
                       <template v-if="slide.unavailable">{{ t("landing.hero.unavailable") }}</template>
                       <ShopFromPrice v-else :unit-toman="slide.fromPriceToman" :list-toman="slide.listFromPriceToman" :percentage="slide.promotionPercentage" />

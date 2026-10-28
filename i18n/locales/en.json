@@ -156,7 +156,9 @@
       "sizes": {
         "label": "Bottle size, in Toman",
         "option": "{ml} ml",
-        "optionLabel": "{ml} ml, {price} Toman"
+        "optionLabel": "{ml} ml, {price} Toman",
+        "prev": "Previous sizes",
+        "next": "Next sizes"
       },
       "gallery": {
         "label": "Photos of {name}",
