@@ -60,22 +60,22 @@ const sw = (page: Page, name: string) => page.getByRole("switch", { name, exact:
 const switches = (page: Page) => page.locator('[data-slot="permission-editor"]').getByRole("switch");
 const group = (page: Page, id: string) => page.locator(`[data-group="${id}"]`);
 
-test("the list: the super role first with its badge and 37 of 37, counts, search, and New role only for a manager", async ({ page }) => {
+test("the list: the super role first with its badge and 38 of 38, counts, search, and New role only for a manager", async ({ page }) => {
   await manager.signIn(page);
   await gotoHydrated(page, "/en/admin/roles");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Roles");
   await expect(rows(page).first()).toContainText("Super admin");
   await expect(rows(page).first().locator('[data-slot="badge"]')).toHaveText("Super admin");
-  await expect(rows(page).first()).toContainText("37 of 37");
+  await expect(rows(page).first()).toContainText("38 of 38");
   await expect(page.getByRole("columnheader")).toHaveText(["Name", "Permissions", "Members", "Last updated"]);
   await expect(page.locator('[data-slot="new-role"]')).toBeVisible();
 
   await page.getByRole("searchbox", { name: "Search roles" }).fill(TAG.toUpperCase());
   await expect(page).toHaveURL(/q=/);
   await expect(rows(page)).toHaveCount(3);
-  await expect(row(page, `Held ${TAG}`)).toContainText("1 of 37");
+  await expect(row(page, `Held ${TAG}`)).toContainText("1 of 38");
   await expect(row(page, `Held ${TAG}`).getByRole("cell").nth(2)).toHaveText("1");
-  await expect(row(page, `Support ${TAG}`)).toContainText("2 of 37");
+  await expect(row(page, `Support ${TAG}`)).toContainText("2 of 38");
   await expect((await rows(page).allTextContents()).map((text) => text.split(" ")[0])).toEqual(["Held", "Spare", "Support"]); // alphabetical
   await page.getByRole("button", { name: "Clear filters" }).first().click();
   await expect(page).toHaveURL(/\/en\/admin\/roles$/);
@@ -103,7 +103,7 @@ test("the editor: group counts, ticking a permission ticks what it needs, and a 
   await expect(sw(page, "Change prices")).toBeChecked();
   await expect(sw(page, "Edit products")).toBeChecked();
   await expect(sw(page, "View products")).toBeChecked();
-  await expect(group(page, "products").locator('[data-slot="group-count"]')).toHaveText("3/8");
+  await expect(group(page, "products").locator('[data-slot="group-count"]')).toHaveText("3/9");
   // Both needers block View products; Edit products is needed by Change prices.
   await expect(sw(page, "View products")).toBeDisabled();
   await expect(sw(page, "Edit products")).toBeDisabled();
@@ -116,10 +116,10 @@ test("the editor: group counts, ticking a permission ticks what it needs, and a 
 
   // Allow all, then Clear group.
   await page.locator('[data-slot="group-bulk"]').click();
-  await expect(group(page, "products").locator('[data-slot="group-count"]')).toHaveText("8/8");
+  await expect(group(page, "products").locator('[data-slot="group-count"]')).toHaveText("9/9");
   await expect(page.locator('[data-slot="group-bulk"]')).toHaveText("Clear group");
   await page.locator('[data-slot="group-bulk"]').click();
-  await expect(group(page, "products").locator('[data-slot="group-count"]')).toHaveText("0/8");
+  await expect(group(page, "products").locator('[data-slot="group-count"]')).toHaveText("0/9");
   // Allow all in Payments and wallets also switches on View orders, which the refund permissions need.
   await group(page, "money").click();
   await page.locator('[data-slot="group-bulk"]').click();

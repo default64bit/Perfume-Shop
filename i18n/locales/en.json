@@ -669,6 +669,7 @@
         "scentNotes": "Scent notes",
         "occasions": "Occasions",
         "bottleSizes": "Bottle sizes",
+        "import": "Import",
         "orders": "Orders",
         "cancellationRequests": "Cancellation requests",
         "paymentReconciliation": "Payment reconciliation",
@@ -866,6 +867,9 @@
         "confirm": "Delete occasion",
         "cancel": "Cancel"
       }
+    },
+    "importCatalog": {
+      "title": "Import catalog"
     },
     "bottleSizes": {
       "newButton": "New size",
@@ -1592,6 +1596,10 @@
         "manageProductImages": {
           "label": "Change images",
           "hint": "Upload, order and remove product photos."
+        },
+        "importCatalog": {
+          "label": "Import catalog",
+          "hint": "Add brands, notes, occasions and perfumes from a file. Complete perfumes are published."
         },
         "manageBottleSizes": {
           "label": "Manage bottle sizes",

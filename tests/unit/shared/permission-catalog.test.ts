@@ -22,8 +22,8 @@ const keys = (...list: PermissionKey[]) => new Set(list);
 const sorted = (list: Iterable<string>) => [...list].sort();
 
 describe("permission catalog completeness", () => {
-  it("has 37 keys in 8 groups, each key in exactly one group", () => {
-    expect(PERMISSION_KEYS).toHaveLength(37);
+  it("has 38 keys in 8 groups, each key in exactly one group", () => {
+    expect(PERMISSION_KEYS).toHaveLength(38);
     expect(PERMISSION_GROUP_IDS).toHaveLength(8);
     expect(PERMISSION_GROUPS.map((group) => group.id)).toEqual([...PERMISSION_GROUP_IDS]);
     const grouped = PERMISSION_GROUPS.flatMap((group) => group.keys);
@@ -72,6 +72,12 @@ describe("prerequisite closure", () => {
     expect(prerequisiteClosure("manage-brands")).toEqual([]);
   });
 
+  it("switching Import catalog on switches View products on, and View products stays while it is needed", () => {
+    expect(sorted(withPrerequisites(keys("import-catalog")))).toEqual(["import-catalog", "view-products"]);
+    expect(prerequisiteClosure("import-catalog")).toEqual(["view-products"]);
+    expect(sorted(neededBy("view-products", keys("view-products", "import-catalog")))).toEqual(["import-catalog"]);
+  });
+
   it("adds every prerequisite to a selection, and nothing else", () => {
     expect(sorted(withPrerequisites(keys("manage-product-prices")))).toEqual(["edit-products", "manage-product-prices", "view-products"]);
     expect(sorted(withPrerequisites(keys("adjust-wallets", "manage-brands")))).toEqual(["adjust-wallets", "manage-brands", "view-wallets"]);
@@ -84,6 +90,7 @@ describe("prerequisite closure", () => {
     direct(["manage-roles"], "view-roles");
     direct(["create-products", "edit-products", "publish-products", "archive-products", "manage-product-availability"], "view-products");
     direct(["manage-product-prices", "manage-product-images"], "edit-products");
+    direct(["import-catalog"], "view-products");
     direct(["manage-order-fulfillment", "review-cancellation-requests", "issue-refunds", "view-refund-destinations"], "view-orders");
     direct(["view-wallet-transactions", "adjust-wallets"], "view-wallets");
     direct(["resolve-payment-reconciliation"], "view-payment-reconciliation");

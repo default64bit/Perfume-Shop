@@ -669,6 +669,7 @@
         "scentNotes": "نت‌های رایحه",
         "occasions": "مناسبت‌ها",
         "bottleSizes": "اندازه‌های بطری",
+        "import": "وارد کردن",
         "orders": "سفارش‌ها",
         "cancellationRequests": "درخواست‌های لغو",
         "paymentReconciliation": "تطبیق پرداخت",
@@ -866,6 +867,9 @@
         "confirm": "حذف مناسبت",
         "cancel": "انصراف"
       }
+    },
+    "importCatalog": {
+      "title": "وارد کردن کاتالوگ"
     },
     "bottleSizes": {
       "newButton": "اندازه جدید",
@@ -1592,6 +1596,10 @@
         "manageProductImages": {
           "label": "تغییر تصویرها",
           "hint": "بارگذاری، چیدن و حذف عکس‌های محصول."
+        },
+        "importCatalog": {
+          "label": "وارد کردن کاتالوگ",
+          "hint": "افزودن برندها، نُت‌های بو، مناسبت‌ها و عطرها از یک فایل. عطر کامل در فروشگاه منتشر می‌شود."
         },
         "manageBottleSizes": {
           "label": "مدیریت اندازهٔ شیشه‌ها",

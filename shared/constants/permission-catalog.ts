@@ -14,7 +14,7 @@ export const PERMISSION_GROUPS: readonly { id: PermissionGroupId; keys: readonly
   { id: "roles", keys: ["view-roles", "manage-roles"] },
   {
     id: "products",
-    keys: ["view-products", "create-products", "edit-products", "publish-products", "archive-products", "manage-product-availability", "manage-product-prices", "manage-product-images"],
+    keys: ["view-products", "create-products", "edit-products", "publish-products", "archive-products", "manage-product-availability", "manage-product-prices", "manage-product-images", "import-catalog"],
   },
   { id: "taxonomy", keys: ["manage-bottle-sizes", "manage-brands", "manage-scent-notes", "manage-occasions"] },
   { id: "orders", keys: ["view-orders", "manage-order-fulfillment", "review-cancellation-requests"] },
@@ -53,6 +53,7 @@ export const PERMISSION_PREREQUISITES: Readonly<Record<PermissionKey, readonly P
   "manage-product-availability": ["view-products"],
   "manage-product-prices": ["edit-products"],
   "manage-product-images": ["edit-products"],
+  "import-catalog": ["view-products"],
   "manage-bottle-sizes": [],
   "manage-brands": [],
   "manage-scent-notes": [],

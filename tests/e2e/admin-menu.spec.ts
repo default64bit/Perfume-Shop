@@ -39,6 +39,33 @@ for (const [prefix, dir] of [["", "rtl"], ["/en", "ltr"]] as const) {
   });
 }
 
+test("Import is the last Catalog item, only for import-catalog, and its page is the 404 without the key", async ({ page }) => {
+  const hand = ["view-products", "create-products", "edit-products", "publish-products", "manage-product-prices", "manage-product-images", "manage-brands", "manage-scent-notes", "manage-occasions"] as const;
+  const noKey = await createAdminAccount("+989125550190", { permissions: [...hand] });
+  const withKey = await createAdminAccount("+989125550191", { permissions: ["view-products", "import-catalog"] });
+  try {
+    await noKey.signIn(page);
+    await gotoHydrated(page, "/en/admin");
+    await expect(page.locator('[data-slot="sidebar-menu"] a').filter({ hasText: "Import" })).toHaveCount(0);
+    expect((await page.goto("/en/admin/import"))?.status()).toBe(404);
+    await page.context().clearCookies();
+
+    await withKey.signIn(page);
+    await gotoHydrated(page, "/en/admin");
+    const links = page.locator('[data-slot="sidebar-menu"] a');
+    await expect(links.last()).toHaveText(/Import/);
+    await links.last().click();
+    await expect(page).toHaveURL(/\/en\/admin\/import$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Import catalog");
+    await gotoHydrated(page, "/admin/import");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("وارد کردن کاتالوگ");
+  } finally {
+    await noKey.cleanup();
+    await withKey.cleanup();
+  }
+});
+
 test("an admin without a permission neither sees the item nor reaches its page", async ({ page }) => {
   await ordersOnly.signIn(page);
   await gotoHydrated(page, "/en/admin");

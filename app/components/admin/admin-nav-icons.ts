@@ -1,5 +1,5 @@
 import {
-  IconPerfume, IconBuildingStore, IconCalendarEvent, IconDiscount2, IconFileText, IconFlower, IconHistory, IconLayoutDashboard,
+  IconPerfume, IconBuildingStore, IconCalendarEvent, IconDiscount2, IconFileImport, IconFileText, IconFlower, IconHistory, IconLayoutDashboard,
   IconMessageStar, IconPackage, IconReceiptRefund, IconRulerMeasure, IconScale, IconSettings, IconShieldLock, IconUsers, IconWallet,
 } from "@tabler/icons-vue";
 import type { Component } from "vue";
@@ -12,6 +12,7 @@ export const ADMIN_NAV_HUES: Record<string, number> = {
   "scent-notes": 150,
   occasions: 330,
   "bottle-sizes": 180,
+  import: 100,
   orders: 45,
   "cancellation-requests": 5,
   "payment-reconciliation": 60,
@@ -39,6 +40,7 @@ export const ADMIN_NAV_ICONS: Record<string, Component> = {
   "scent-notes": IconFlower,
   occasions: IconCalendarEvent,
   "bottle-sizes": IconRulerMeasure,
+  import: IconFileImport,
   orders: IconPackage,
   "cancellation-requests": IconReceiptRefund,
   "payment-reconciliation": IconScale,

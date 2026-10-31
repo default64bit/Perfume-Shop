@@ -61,6 +61,8 @@ suite("seeds", () => {
     expect(sizes.every((s) => s.enabled)).toBe(true);
     expect(await count("permissions")).toBe(PERMISSION_KEYS.length);
     expect(await count("role_permissions")).toBe(PERMISSION_KEYS.length);
+    const importGrant = await pool.query("SELECT 1 FROM role_permissions rp JOIN roles r ON r.id = rp.role_id WHERE r.name = 'super' AND rp.permission_key = 'import-catalog'");
+    expect(importGrant.rowCount).toBe(1);
     const [adminUser] = await db.select().from(schema.users).where(eq(schema.users.isDefaultAdmin, true));
     expect(adminUser).toMatchObject({ phoneE164: "+989123456789", givenName: "Ada", status: "active" });
     const roles = await pool.query(

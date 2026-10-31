@@ -179,6 +179,12 @@ dbSuite("admin roles API", () => {
       expect(await audits()).toHaveLength(1);
     });
 
+    it("refuses Import catalog without View products with 422 permission_prerequisites naming view-products", async () => {
+      const error = await failure(create({ permissions: ["import-catalog"] }));
+      expect([error?.statusCode, error?.data.code, error?.data.missing]).toEqual([422, "permission_prerequisites", [{ key: "import-catalog", needs: "view-products" }]]);
+      expect((await create({ permissions: ["import-catalog", "view-products"] })).permissions).toContain("import-catalog");
+    });
+
     it("refuses a role missing a prerequisite with 422 permission_prerequisites listing the pairs, and writes nothing", async () => {
       const error = await failure(create({ permissions: ["manage-product-prices", "adjust-wallets", "view-orders"] }));
       expect([error?.statusCode, error?.data.code]).toEqual([422, "permission_prerequisites"]);

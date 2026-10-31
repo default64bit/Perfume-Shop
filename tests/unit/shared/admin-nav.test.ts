@@ -11,8 +11,8 @@ const locale = (name: string) => JSON.parse(readFileSync(join(root, "i18n/locale
 const lookup = (tree: Record<string, unknown>, key: string) => key.split(".").reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], tree);
 
 describe("admin nav config", () => {
-  it("declares the Dashboard plus the 16 gated destinations", () => {
-    expect(ADMIN_NAV).toHaveLength(17);
+  it("declares the Dashboard plus the 17 gated destinations", () => {
+    expect(ADMIN_NAV).toHaveLength(18);
     expect(ADMIN_NAV.filter((item) => item.permission === null).map((item) => item.key)).toEqual(["dashboard"]);
   });
 
@@ -91,7 +91,7 @@ describe("visibleNavGroups", () => {
     const groups = visibleNavGroups(ADMIN_NAV, { permissions: [...PERMISSION_KEYS], availableRoutes: all });
     expect(groups.map((group) => group.group)).toEqual([...ADMIN_NAV_GROUPS]);
     expect(groups.find((group) => group.group === "catalog")!.items.map((item) => item.key)).toEqual([
-      "products", "brands", "scent-notes", "occasions", "bottle-sizes",
+      "products", "brands", "scent-notes", "occasions", "bottle-sizes", "import",
     ]);
   });
 });

@@ -21,6 +21,7 @@ export const PERMISSION_KEYS = [
   "manage-product-availability",
   "manage-product-prices",
   "manage-product-images",
+  "import-catalog",
   // Catalog taxonomy
   "manage-bottle-sizes",
   "manage-brands",

@@ -61,6 +61,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   item("scent-notes", "catalog", 2, "manage-scent-notes"),
   item("occasions", "catalog", 3, "manage-occasions"),
   item("bottle-sizes", "catalog", 4, "manage-bottle-sizes"),
+  item("import", "catalog", 5, "import-catalog"),
   item("orders", "sales", 0, "view-orders", "orders", "ordersNeedingAction"),
   item("cancellation-requests", "sales", 1, "review-cancellation-requests", "cancellation-requests", "pendingCancellationRequests"),
   item("payment-reconciliation", "sales", 2, "view-payment-reconciliation", "payment-reconciliation", "openReconciliationCases"),
