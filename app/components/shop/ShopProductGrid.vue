@@ -22,7 +22,13 @@ const props = defineProps<{
   /** Text for the polite live region (for example "24 more perfumes loaded"). */
   announcement: string;
 }>();
-const emit = defineEmits<{ retry: []; retryMore: []; loadMore: []; clearFilters: []; clearSearch: [] }>();
+const emit = defineEmits<{
+  retry: [];
+  retryMore: [];
+  loadMore: [];
+  clearFilters: [];
+  clearSearch: [];
+}>();
 
 const { t } = useI18n();
 const SKELETON_COUNT = 6;
@@ -30,7 +36,9 @@ const SKELETON_COUNT = 6;
 const PRIORITY_CARDS = 2;
 
 // Hearts: one lookup per loaded batch (never the whole grid), merged into one set.
-const { isFavorite, toggle } = useFavorites(computed(() => props.items.map((item) => item.id)));
+const { isFavorite, toggle } = useFavorites(
+  computed(() => props.items.map((item) => item.id)),
+);
 
 const sentinel = ref<HTMLElement | null>(null);
 // The observer's last report is only valid for the results it saw: it is stored with the `items`
@@ -41,7 +49,9 @@ const near = computed(() => reportedFor.value === props.items);
 const { pause, resume } = useIntersectionObserver(
   sentinel,
   (entries) => {
-    reportedFor.value = entries.some((entry) => entry.isIntersecting) ? props.items : null;
+    reportedFor.value = entries.some((entry) => entry.isIntersecting)
+      ? props.items
+      : null;
   },
   { rootMargin: "400px" },
 );
@@ -56,7 +66,9 @@ watch(
   { flush: "post" },
 );
 // A batch is requested whenever the sentinel is near, one is available and none is in flight.
-const canLoadMore = computed(() => props.hasNextPage && !props.isFetchingNextPage && !props.nextPageError);
+const canLoadMore = computed(
+  () => props.hasNextPage && !props.isFetchingNextPage && !props.nextPageError,
+);
 watchEffect(() => {
   if (near.value && canLoadMore.value) emit("loadMore");
 });
@@ -64,18 +76,32 @@ watchEffect(() => {
 
 <template>
   <div>
-    <p data-slot="shop-live" class="sr-only" role="status" aria-live="polite">{{ announcement }}</p>
+    <p data-slot="shop-live" class="sr-only" role="status" aria-live="polite">
+      {{ announcement }}
+    </p>
 
     <template v-if="status === 'loading'">
       <p class="sr-only" role="status">{{ t("shop.catalog.list.loading") }}</p>
-      <ul data-slot="shop-grid" aria-busy="true" class="grid grid-cols-2 gap-3 lg:gap-8">
-        <li v-for="index in SKELETON_COUNT" :key="index"><ShopProductCardSkeleton /></li>
+      <ul
+        data-slot="shop-grid"
+        aria-busy="true"
+        class="grid grid-cols-2 md:grid-cols-3 gap-3 lg:gap-8"
+      >
+        <li v-for="index in SKELETON_COUNT" :key="index">
+          <ShopProductCardSkeleton />
+        </li>
       </ul>
     </template>
 
-    <div v-else-if="status === 'error'" data-slot="shop-error" class="flex flex-col items-center gap-4 px-4 py-16 text-center">
+    <div
+      v-else-if="status === 'error'"
+      data-slot="shop-error"
+      class="flex flex-col items-center gap-4 px-4 py-16 text-center"
+    >
       <p class="text-shop-ink text-sm">{{ t("shop.catalog.list.error") }}</p>
-      <ShopButton data-slot="shop-retry" @click="emit('retry')">{{ t("shop.catalog.list.retry") }}</ShopButton>
+      <ShopButton data-slot="shop-retry" @click="emit('retry')">{{
+        t("shop.catalog.list.retry")
+      }}</ShopButton>
     </div>
 
     <EmptyState
@@ -109,7 +135,7 @@ watchEffect(() => {
         data-slot="shop-grid"
         :aria-label="t('shop.catalog.list.label')"
         :aria-busy="isFetchingNextPage ? 'true' : 'false'"
-        class="grid grid-cols-2 gap-3 lg:gap-8"
+        class="grid grid-cols-2 md:grid-cols-3 gap-3 lg:gap-8"
       >
         <li v-for="(perfume, index) in items" :key="perfume.id">
           <ShopProductCard
@@ -123,19 +149,32 @@ watchEffect(() => {
 
       <div ref="sentinel" aria-hidden="true" />
 
-      <div class="flex min-h-24 flex-col items-center justify-center gap-3 py-8 text-center">
+      <div
+        class="flex min-h-24 flex-col items-center justify-center gap-3 py-8 text-center"
+      >
         <p
           v-if="isFetchingNextPage"
           data-slot="shop-loading-more"
           role="status"
           class="text-shop-muted flex items-center gap-2 text-sm"
         >
-          <IconLoader2 aria-hidden="true" class="size-4 animate-spin motion-reduce:animate-none" />
+          <IconLoader2
+            aria-hidden="true"
+            class="size-4 animate-spin motion-reduce:animate-none"
+          />
           {{ t("shop.catalog.list.loadingMore") }}
         </p>
-        <div v-else-if="nextPageError" data-slot="shop-more-error" class="flex flex-col items-center gap-3">
-          <p class="text-shop-ink text-sm">{{ t("shop.catalog.list.moreError") }}</p>
-          <ShopButton data-slot="shop-more-retry" @click="emit('retryMore')">{{ t("shop.catalog.list.retry") }}</ShopButton>
+        <div
+          v-else-if="nextPageError"
+          data-slot="shop-more-error"
+          class="flex flex-col items-center gap-3"
+        >
+          <p class="text-shop-ink text-sm">
+            {{ t("shop.catalog.list.moreError") }}
+          </p>
+          <ShopButton data-slot="shop-more-retry" @click="emit('retryMore')">{{
+            t("shop.catalog.list.retry")
+          }}</ShopButton>
         </div>
         <ShopButton
           v-else-if="hasNextPage"
@@ -145,7 +184,9 @@ watchEffect(() => {
         >
           {{ t("shop.catalog.list.loadMore") }}
         </ShopButton>
-        <p v-else data-slot="shop-end" class="text-shop-muted text-sm">{{ t("shop.catalog.list.end") }}</p>
+        <p v-else data-slot="shop-end" class="text-shop-muted text-sm">
+          {{ t("shop.catalog.list.end") }}
+        </p>
       </div>
     </template>
   </div>
