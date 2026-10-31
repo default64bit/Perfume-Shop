@@ -357,12 +357,6 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminDiscountRow>[]>(
       :title="t('admin.nav.items.discounts')"
       :icon="ADMIN_NAV_ICONS.discounts"
     >
-      <template #after-title>
-        <TabsList>
-          <TabsTrigger value="codes">{{ t("admin.discounts.tab") }}</TabsTrigger>
-          <TabsTrigger value="promotions" data-slot="promotions-tab">{{ t("admin.promotions.tab") }}</TabsTrigger>
-        </TabsList>
-      </template>
       <template v-if="(tab === 'codes' && !isEmpty) || (tab === 'promotions' && !promoIsEmpty)" #actions>
         <Button v-if="tab === 'codes'" type="button" data-slot="new-discount" @click="openCreate"
           ><IconPlus aria-hidden="true" />{{ t("admin.discounts.newButton") }}</Button
@@ -371,7 +365,16 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminDiscountRow>[]>(
           ><IconPlus aria-hidden="true" />{{ t("admin.promotions.newButton") }}</Button
         >
       </template>
-      <template v-if="(tab === 'codes' && !isEmpty) || (tab === 'promotions' && !promoIsEmpty)" #toolbar>
+    </AdminPageHeader>
+
+    <div class="overflow-x-auto">
+      <TabsList>
+        <TabsTrigger value="codes">{{ t("admin.discounts.tab") }}</TabsTrigger>
+        <TabsTrigger value="promotions" data-slot="promotions-tab">{{ t("admin.promotions.tab") }}</TabsTrigger>
+      </TabsList>
+    </div>
+
+    <template v-if="(tab === 'codes' && !isEmpty) || (tab === 'promotions' && !promoIsEmpty)">
         <div v-if="tab === 'codes'" class="flex w-full flex-wrap items-center gap-2" role="search">
           <AdminSearchInput
             v-model="searchText"
@@ -451,8 +454,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminDiscountRow>[]>(
             t("admin.promotions.clearFilters")
           }}</Button>
         </div>
-      </template>
-    </AdminPageHeader>
+    </template>
 
     <TabsContent value="codes" class="flex flex-col gap-4">
 

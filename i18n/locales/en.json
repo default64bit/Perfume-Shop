@@ -44,9 +44,15 @@
         "heading": "All perfumes",
         "sentence": {
           "lead": "{temperature} {unisex} perfumes {gender}",
-          "temperature": { "cold": "cold", "warm": "warm" },
+          "temperature": {
+            "cold": "cold",
+            "warm": "warm"
+          },
           "unisex": "unisex",
-          "genderList": { "men": "men", "women": "women" },
+          "genderList": {
+            "men": "men",
+            "women": "women"
+          },
           "forGender": "for {list}",
           "occasion": "ideal for {list}",
           "note": "with {list} notes",
@@ -1900,7 +1906,12 @@
         "create": "Create promotion",
         "editTitle": "Edit promotion",
         "editDescription": "Changes reach shoppers within about a minute.",
-        "save": "Save changes"
+        "save": "Save changes",
+        "scrollPrevious": "Scroll to previous kinds",
+        "scrollNext": "Scroll to next kinds",
+        "selectedCount": "{count} of {max} selected",
+        "clearAll": "Clear all",
+        "addAllShown": "Select all shown"
       },
       "errors": {
         "required": "This field is required",

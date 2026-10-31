@@ -44,9 +44,15 @@
         "heading": "همه عطرها",
         "sentence": {
           "lead": "عطرهای {temperature} {unisex} {gender}",
-          "temperature": { "cold": "سرد", "warm": "گرم" },
+          "temperature": {
+            "cold": "سرد",
+            "warm": "گرم"
+          },
           "unisex": "یونیسکس",
-          "genderList": { "men": "مردانه", "women": "زنانه" },
+          "genderList": {
+            "men": "مردانه",
+            "women": "زنانه"
+          },
           "forGender": "{list}",
           "occasion": "مناسب {list}",
           "note": "با نت {list}",
@@ -1900,7 +1906,12 @@
         "create": "ایجاد پیشنهاد",
         "editTitle": "ویرایش پیشنهاد",
         "editDescription": "تغییرها تا حدود یک دقیقهٔ دیگر به خریداران می‌رسد.",
-        "save": "ذخیره‌ی تغییرات"
+        "save": "ذخیره‌ی تغییرات",
+        "scrollPrevious": "مشاهدهٔ گزینه‌های قبلی",
+        "scrollNext": "مشاهدهٔ گزینه‌های بعدی",
+        "selectedCount": "{count} از {max} انتخاب شده",
+        "clearAll": "پاک کردن همه",
+        "addAllShown": "انتخاب همهٔ نتایج"
       },
       "errors": {
         "required": "این فیلد لازم است",

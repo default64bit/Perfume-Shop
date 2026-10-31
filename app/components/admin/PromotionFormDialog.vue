@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { toast } from "vue-sonner";
-import { IconCheck, IconPhoto, IconPlus, IconX } from "@tabler/icons-vue";
+import {
+  IconCheck,
+  IconChevronLeft,
+  IconChevronRight,
+  IconPhoto,
+  IconX,
+} from "@tabler/icons-vue";
 import { Button } from "@/components/ui/button";
+import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carousel";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -270,6 +278,26 @@ function addChoice(choice: Choice) {
 function removeChoice(id: string) {
   selected.value = selected.value.filter((item) => item.id !== id);
 }
+const isSelected = (id: string) => selected.value.some((item) => item.id === id);
+function toggleChoice(choice: Choice) {
+  if (isSelected(choice.id)) removeChoice(choice.id);
+  else addChoice(choice);
+}
+// Adds every shown result that is not yet selected, up to the limit.
+function addAllShown() {
+  for (const choice of options.value) addChoice(choice);
+}
+const allShownSelected = computed(
+  () => options.value.length > 0 && options.value.every((choice) => isSelected(choice.id)),
+);
+const atLimit = computed(() => selected.value.length >= PROMOTION_TARGET_MAX);
+const tabsOptions = computed(() => ({
+  dragFree: true,
+  containScroll: "trimSnaps" as const,
+  direction: locale.value === "en" ? ("ltr" as const) : ("rtl" as const),
+}));
+const GENDERS = ["women", "men", "both"] as const;
+const TEMPERATURES = ["cold", "warm"] as const;
 
 function message(field: string): string {
   const codeName = errors.value[field]?.[0];
@@ -557,7 +585,7 @@ async function submit() {
                 @input="
                   percentageDigits(($event.target as HTMLInputElement).value)
                 "
-              />
+              >
               <InputGroupAddon align="inline-end">%</InputGroupAddon>
             </InputGroup>
             <p
@@ -616,29 +644,65 @@ async function submit() {
         </p>
 
         <Card class="gap-3 py-4" data-slot="promotion-target">
-          <!-- <CardHeader class="px-4">
-            <CardDescription>{{ t("admin.promotions.dialog.appliesToDescription") }}</CardDescription>
-          </CardHeader> -->
-          <CardContent class="grid gap-3 px-4">
+          <CardContent class="grid gap-4 px-4">
             <div class="grid min-w-0 gap-1.5">
               <Tabs
                 class="min-w-0"
                 :model-value="targetKind"
                 @update:model-value="pickKind(String($event))"
               >
-                <TabsList
-                  class="h-auto w-full flex-wrap justify-start gap-0.5"
-                  :aria-label="t('admin.promotions.fields.target')"
-                  data-slot="promotion-target-kind"
+                <Carousel
+                  v-slot="{ canScrollPrev, canScrollNext, scrollPrev, scrollNext }"
+                  class="flex min-w-0 items-center gap-1"
+                  tabindex="-1"
+                  role="presentation"
+                  :aria-roledescription="undefined"
+                  :opts="tabsOptions"
                 >
-                  <TabsTrigger
-                    v-for="kind in KINDS"
-                    :key="kind"
-                    :value="kind"
-                    class="h-9 flex-auto px-3"
-                    >{{ t(`admin.promotions.kinds.${kind}`) }}</TabsTrigger
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    class="shrink-0"
+                    tabindex="-1"
+                    :disabled="!canScrollPrev"
+                    :aria-label="t('admin.promotions.dialog.scrollPrevious')"
+                    @click="scrollPrev"
                   >
-                </TabsList>
+                    <IconChevronLeft class="size-4 rtl:rotate-180" aria-hidden="true" />
+                  </Button>
+                  <TabsList
+                    class="h-10 min-w-0 flex-1 justify-start"
+                    :aria-label="t('admin.promotions.fields.target')"
+                    data-slot="promotion-target-kind"
+                  >
+                    <CarouselContent class="ms-0 gap-1" @keydown.stop>
+                      <CarouselItem
+                        v-for="kind in KINDS"
+                        :key="kind"
+                        class="ps-0 basis-auto"
+                        role="presentation"
+                        :aria-roledescription="undefined"
+                      >
+                        <TabsTrigger :value="kind" class="h-8 px-3">{{
+                          t(`admin.promotions.kinds.${kind}`)
+                        }}</TabsTrigger>
+                      </CarouselItem>
+                    </CarouselContent>
+                  </TabsList>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    class="shrink-0"
+                    tabindex="-1"
+                    :disabled="!canScrollNext"
+                    :aria-label="t('admin.promotions.dialog.scrollNext')"
+                    @click="scrollNext"
+                  >
+                    <IconChevronRight class="size-4 rtl:rotate-180" aria-hidden="true" />
+                  </Button>
+                </Carousel>
               </Tabs>
               <p
                 v-if="errors.target?.length"
@@ -650,46 +714,41 @@ async function submit() {
               </p>
             </div>
 
-            <div
+            <RadioGroup
               v-if="targetKind === 'gender'"
-              class="grid gap-2"
-              role="radiogroup"
-              :aria-label="t('admin.promotions.fields.target')"
+              v-model="gender"
+              class="grid gap-2 sm:grid-cols-3"
+              :aria-label="t('admin.promotions.kinds.gender')"
+              data-slot="promotion-gender"
             >
-              <label
-                v-for="value in ['women', 'men', 'both'] as const"
+              <Label
+                v-for="value in GENDERS"
                 :key="value"
-                class="flex items-center gap-2 text-sm"
+                :for="`promotion-gender-${value}`"
+                class="has-data-[state=checked]:border-primary has-data-[state=checked]:bg-primary/5 hover:bg-muted/50 cursor-pointer rounded-lg border p-3 font-normal transition-colors"
               >
-                <input
-                  v-model="gender"
-                  type="radio"
-                  name="promotion-gender"
-                  :value="value"
-                />
+                <RadioGroupItem :id="`promotion-gender-${value}`" :value="value" />
                 {{ t(`admin.promotions.target.gender.${value}`) }}
-              </label>
-            </div>
-            <div
+              </Label>
+            </RadioGroup>
+            <RadioGroup
               v-else-if="targetKind === 'temperature'"
-              class="grid gap-2"
-              role="radiogroup"
-              :aria-label="t('admin.promotions.fields.target')"
+              v-model="temperature"
+              class="grid gap-2 sm:grid-cols-2"
+              :aria-label="t('admin.promotions.kinds.temperature')"
+              data-slot="promotion-temperature"
             >
-              <label
-                v-for="value in ['cold', 'warm'] as const"
+              <Label
+                v-for="value in TEMPERATURES"
                 :key="value"
-                class="flex items-center gap-2 text-sm"
+                :for="`promotion-temperature-${value}`"
+                class="has-data-[state=checked]:border-primary has-data-[state=checked]:bg-primary/5 hover:bg-muted/50 cursor-pointer rounded-lg border p-3 font-normal transition-colors"
               >
-                <input
-                  v-model="temperature"
-                  type="radio"
-                  name="promotion-temperature"
-                  :value="value"
-                />
+                <RadioGroupItem :id="`promotion-temperature-${value}`" :value="value" />
                 {{ t(`admin.promotions.target.temperature.${value}`) }}
-              </label>
-            </div>
+              </Label>
+            </RadioGroup>
+
             <div v-else-if="targetKind !== 'all'" class="grid gap-3">
               <AdminSearchInput
                 id="promotion-target-search"
@@ -699,9 +758,28 @@ async function submit() {
                 :placeholder="t('admin.promotions.dialog.searchPlaceholder')"
               />
 
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <p class="text-sm font-medium" data-slot="promotion-target-count">
+                  {{
+                    t("admin.promotions.dialog.selectedCount", {
+                      count: number(String(selected.length)),
+                      max: number(String(PROMOTION_TARGET_MAX)),
+                    })
+                  }}
+                </p>
+                <Button
+                  v-if="selected.length"
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  @click="selected = []"
+                  >{{ t("admin.promotions.dialog.clearAll") }}</Button
+                >
+              </div>
+
               <ul
                 v-if="selected.length"
-                class="grid gap-1.5"
+                class="flex max-h-28 flex-wrap gap-1.5 overflow-y-auto"
                 data-slot="promotion-target-selected"
                 :aria-label="
                   t('admin.promotions.dialog.selectedLabel', {
@@ -712,22 +790,20 @@ async function submit() {
                 <li
                   v-for="choice in selected"
                   :key="choice.id"
-                  class="bg-primary/5 border-primary/30 flex items-center gap-3 rounded-lg border p-2"
+                  class="bg-primary/5 border-primary/30 flex max-w-full items-center gap-1.5 rounded-full border py-0.5 ps-1 pe-0.5"
                 >
                   <span
-                    class="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md"
+                    class="bg-muted text-muted-foreground flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full"
                   >
                     <img
                       v-if="choice.imageUrl"
                       :src="choice.imageUrl"
                       alt=""
                       class="size-full object-cover"
-                    />
-                    <IconPhoto v-else class="size-5" aria-hidden="true" />
+                    >
+                    <IconPhoto v-else class="size-3.5" aria-hidden="true" />
                   </span>
-                  <span class="min-w-0 flex-1 truncate text-sm font-medium">{{
-                    nameOf(choice)
-                  }}</span>
+                  <span class="min-w-0 truncate text-sm">{{ nameOf(choice) }}</span>
                   <span
                     v-if="choice.archived"
                     class="text-muted-foreground text-xs"
@@ -737,6 +813,7 @@ async function submit() {
                     type="button"
                     variant="ghost"
                     size="icon-sm"
+                    class="size-6 rounded-full"
                     :aria-label="
                       t('admin.promotions.dialog.removeValue', {
                         name: nameOf(choice),
@@ -744,62 +821,73 @@ async function submit() {
                     "
                     @click="removeChoice(choice.id)"
                   >
-                    <IconX class="size-4" aria-hidden="true" />
+                    <IconX class="size-3.5" aria-hidden="true" />
                   </Button>
                 </li>
               </ul>
 
-              <ul
-                v-if="options.length"
-                class="divide-y max-h-64 overflow-y-auto rounded-lg border"
-                data-slot="promotion-target-options"
-                :aria-label="t('admin.promotions.dialog.resultsLabel')"
-              >
-                <li v-for="choice in options" :key="choice.id">
-                  <button
+              <div v-if="options.length" class="grid gap-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-muted-foreground text-xs">
+                    {{ t("admin.promotions.dialog.resultsLabel") }}
+                  </p>
+                  <Button
                     type="button"
-                    class="hover:bg-muted focus-visible:bg-muted flex w-full items-center gap-3 p-2 text-start transition-colors disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"
-                    :disabled="selected.some((item) => item.id === choice.id)"
-                    @click="addChoice(choice)"
+                    variant="ghost"
+                    size="sm"
+                    :disabled="allShownSelected || atLimit"
+                    @click="addAllShown"
+                    >{{ t("admin.promotions.dialog.addAllShown") }}</Button
                   >
-                    <span
-                      class="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md"
+                </div>
+                <ul
+                  class="max-h-64 divide-y overflow-y-auto rounded-lg border"
+                  data-slot="promotion-target-options"
+                  :aria-label="t('admin.promotions.dialog.resultsLabel')"
+                >
+                  <li v-for="choice in options" :key="choice.id">
+                    <button
+                      type="button"
+                      class="hover:bg-muted focus-visible:bg-muted aria-pressed:bg-primary/5 flex w-full items-center gap-3 p-2 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent"
+                      :aria-pressed="isSelected(choice.id)"
+                      :disabled="!isSelected(choice.id) && atLimit"
+                      @click="toggleChoice(choice)"
                     >
-                      <img
-                        v-if="choice.imageUrl"
-                        :src="choice.imageUrl"
-                        alt=""
-                        class="size-full object-cover"
-                        loading="lazy"
-                      />
-                      <IconPhoto v-else class="size-5" aria-hidden="true" />
-                    </span>
-                    <span class="min-w-0 flex-1 truncate text-sm">{{
-                      nameOf(choice)
-                    }}</span>
-                    <span
-                      v-if="choice.archived"
-                      class="text-muted-foreground text-xs"
-                      >{{ t("admin.promotions.dialog.archived") }}</span
-                    >
-                    <span
-                      class="text-muted-foreground flex shrink-0 items-center gap-1 text-xs"
-                    >
-                      <template
-                        v-if="selected.some((item) => item.id === choice.id)"
-                        ><IconCheck class="size-4" aria-hidden="true" />{{
-                          t("admin.promotions.dialog.added")
-                        }}</template
+                      <span
+                        class="border-input flex size-4 shrink-0 items-center justify-center rounded-[4px] border shadow-xs"
+                        :class="
+                          isSelected(choice.id)
+                            ? 'bg-primary border-primary text-primary-foreground'
+                            : ''
+                        "
+                        aria-hidden="true"
                       >
-                      <template v-else
-                        ><IconPlus class="size-4" aria-hidden="true" />{{
-                          t("admin.promotions.dialog.add")
-                        }}</template
+                        <IconCheck v-if="isSelected(choice.id)" class="size-3" />
+                      </span>
+                      <span
+                        class="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md"
                       >
-                    </span>
-                  </button>
-                </li>
-              </ul>
+                        <img
+                          v-if="choice.imageUrl"
+                          :src="choice.imageUrl"
+                          alt=""
+                          class="size-full object-cover"
+                          loading="lazy"
+                        >
+                        <IconPhoto v-else class="size-5" aria-hidden="true" />
+                      </span>
+                      <span class="min-w-0 flex-1 truncate text-sm">{{
+                        nameOf(choice)
+                      }}</span>
+                      <span
+                        v-if="choice.archived"
+                        class="text-muted-foreground text-xs"
+                        >{{ t("admin.promotions.dialog.archived") }}</span
+                      >
+                    </button>
+                  </li>
+                </ul>
+              </div>
               <p
                 v-else-if="query.trim()"
                 class="text-muted-foreground text-sm"
