@@ -5,6 +5,7 @@ import { Pool } from "pg";
 import * as schema from "../database/schema";
 import { purgeExpiredPayloads, processDue } from "../notifications/outbox";
 import { purgeContactMessages } from "../services/contact-message-retention.service";
+import { purgeOtpSendEvents } from "../services/otp-send-events-retention.service";
 import { createExpiryTick } from "./expiry-tick";
 import { createTelegramChannel } from "../notifications/admin-channels";
 import { createBot } from "../notifications/telegram/bot";
@@ -104,6 +105,8 @@ while (!stopping) {
       if (purged) log({ level: "info", event: "retention_purge", purged });
       const contact = await purgeContactMessages({ db, now: () => new Date() });
       if (contact.purged) log({ level: "info", event: "contact_message_purge", ...contact });
+      const otpSends = await purgeOtpSendEvents({ db, now: () => new Date() });
+      if (otpSends) log({ level: "info", event: "otp_send_event_purge", purged: otpSends });
     }
   } catch (error) {
     log({ level: "error", event: "loop_error", message: error instanceof Error ? error.name : "error" });

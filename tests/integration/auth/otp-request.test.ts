@@ -7,6 +7,7 @@ import pg from "pg";
 import * as schema from "../../../server/database/schema";
 import type { SmsMessage, SmsProvider } from "../../../server/notifications/providers";
 import { requestOtp, type AuthServiceDeps } from "../../../server/services/auth.service";
+import { purgeOtpSendEvents } from "../../../server/services/otp-send-events-retention.service";
 import { otpRequestSchema } from "../../../shared/schemas/auth";
 
 // Real-PostgreSQL contract for `otp/request`. Needs TEST_DATABASE_ADMIN_URL (a disposable superuser
@@ -206,6 +207,36 @@ suite("POST otp/request service", () => {
       ]);
     }
     expect(await failure(request())).toMatchObject({ data: { code: "otp_rate_limited" } });
+  });
+
+  describe("send event retention purge (24 hours)", () => {
+    const DAY_MS = 86_400 * 1000;
+    const purge = () => purgeOtpSendEvents({ db, now: () => clock });
+    const insertSend = (sentAt: Date, phone = PHONE) =>
+      pool.query("INSERT INTO otp_send_events (phone_e164, ip_hash, sent_at) VALUES ($1,$2,$3)", [phone, IP, sentAt]);
+    const sentAts = async () =>
+      (await pool.query("SELECT sent_at FROM otp_send_events ORDER BY sent_at")).rows.map((row) => (row.sent_at as Date).getTime());
+
+    it("deletes sends older than 24 hours and keeps one exactly 24 hours old and newer ones", async () => {
+      const outside = clock.getTime() - DAY_MS - 1;
+      const boundary = clock.getTime() - DAY_MS;
+      const inside = clock.getTime() - 60_000;
+      for (const at of [outside, boundary, inside]) await insertSend(new Date(at));
+      expect(await purge()).toBe(1);
+      expect(await sentAts()).toEqual([boundary, inside]);
+      expect(await purge()).toBe(0);
+    });
+
+    it("never lifts a rolling-day block early", async () => {
+      await insertSend(new Date(clock.getTime() - DAY_MS - 60_000));
+      for (let i = 0; i < 10; i += 1) await insertSend(new Date(clock.getTime() - (4000 + i * 3000) * 1000));
+      const before = await failure(request({ ipHash: "fresh" }));
+      expect(await purge()).toBe(1);
+      const after = await failure(request({ ipHash: "fresh" }));
+      expect(after).toMatchObject({ statusCode: 429, data: { code: "otp_rate_limited" } });
+      expect(after!.data.retryAfter).toBe(before!.data.retryAfter);
+      expect(sent).toHaveLength(0);
+    });
   });
 
   it("answers registered, unregistered and disabled phones with identical shape and status", async () => {
