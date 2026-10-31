@@ -184,3 +184,12 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 
 - every key under `admin.importCatalog` except `title` (`intro`, `kinds.*`, `upload.*`, `checking.*`,
   `preview.*`, `errors.*`, `reasons.*`); the title, nav label and permission copy are quoted in the spec
+
+## Admin catalog import (perfume preview slice)
+
+- `admin.importCatalog.reasons.*` for the perfume codes (`perfume_identity_missing`, `slug_repeated_in_file`,
+  `slug_exists`, `unknown_bottle_size`, `size_disabled_ignored`, `multiple_primary_images`, `primary_defaulted`,
+  `duplicate_image_in_perfume`, `image_path_invalid`, `image_file_missing`, `reference_blocked`,
+  `reference_unresolved`, `unreferenced_file`), and `admin.importCatalog.preview.*` additions (perfumes table,
+  checklist, `requirements.*`, `fieldNames.*`, `status_*`, the Create button and its breakdown line, `ml`).
+  The English wording is a draft; every Persian string is an agent draft awaiting owner approval.

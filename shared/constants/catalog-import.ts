@@ -41,5 +41,18 @@ export const IMPORT_REASON_CODES = [
   "occasion_image_ignored",
   "spellings_folded",
   "identical_repeat",
+  "perfume_identity_missing",
+  "slug_repeated_in_file",
+  "slug_exists",
+  "unknown_bottle_size",
+  "size_disabled_ignored",
+  "multiple_primary_images",
+  "primary_defaulted",
+  "duplicate_image_in_perfume",
+  "image_path_invalid",
+  "image_file_missing",
+  "reference_blocked",
+  "reference_unresolved",
+  "unreferenced_file",
 ] as const;
 export type ImportReasonCode = (typeof IMPORT_REASON_CODES)[number];

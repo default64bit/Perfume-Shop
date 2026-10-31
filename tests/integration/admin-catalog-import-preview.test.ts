@@ -49,15 +49,53 @@ dbSuite("catalog import preview", () => {
     expect(await rowCounts()).toEqual(before);
   });
 
-  it("refuses a whole file with the domain error and counts, and a non-empty perfumes list for now", async () => {
+  it("refuses a whole file with the domain error and counts, ", async () => {
     const invalid = await rejection(previewCatalogImport({ db: fx.db }, { catalog: catalog({ version: 2 }), files: [], fields: {} }));
     expect([invalid.statusCode, invalid.data.code, invalid.data.issues]).toEqual([422, "import_invalid_file", [{ code: "invalid_version", path: "version" }]]);
     const over = await rejection(previewCatalogImport({ db: fx.db }, { catalog: catalog({ perfumes: Array.from({ length: 51 }, () => ({})) }), files: [], fields: {} }));
     expect([over.data.code, over.data.cap, over.data.limit, over.data.actual]).toEqual(["import_over_cap", "perfumes", 50, 51]);
     const template = await rejection(previewCatalogImport({ db: fx.db }, { catalog: catalog({ _example: "x" }), files: [], fields: {} }));
     expect(template.data.code).toBe("import_is_template");
-    const pending = await rejection(previewCatalogImport({ db: fx.db }, { catalog: catalog({ perfumes: [{}] }), files: [], fields: {} }));
-    expect(pending.data.code).toBe("import_perfumes_pending");
+  });
+
+  it("previews perfumes against the catalog: existing slug skipped, existing brand reused, enabled and disabled sizes", async () => {
+    await fx.size(10, true);
+    await fx.size(20, true);
+    await fx.size(30, false);
+    await createBrand({ db: fx.db }, { actorUserId: userId }, { nameEn: "Noor Atelier", nameFa: "نور" });
+    await fx.note("Oud", "عود");
+    await fx.occasion("Evening", "شب");
+    const taken = await fx.perfume({ status: "draft" });
+    const complete = {
+      nameEn: "Oud Nuit", nameFa: "عود نویت", descriptionEn: "d", descriptionFa: "ت", brand: "noor atelier", notes: ["OUD"], occasions: ["Evening"], gender: "men", temperature: "warm",
+      prices: { "10": 650000, "20": 1150000, "30": 1 }, images: [{ file: "a.jpg", altEn: "a", altFa: "ا" }],
+    };
+    const upload = {
+      catalog: catalog({
+        perfumes: [
+          complete,
+          { nameEn: "Taken One" , slug: taken.slug },
+          { nameEn: "Half", brand: "Brand New", notes: ["Oud"] },
+          { nameEn: "Bad Size", prices: { "15": 5 } },
+          { nameEn: "Ghost Note", notes: ["Nope"] },
+        ],
+      }),
+      files: [{ name: "a.jpg", data: Buffer.from("x") }, { name: "stray.jpg", data: Buffer.from("y") }],
+      fields: {},
+    };
+    const before = await rowCounts();
+    const preview = await previewCatalogImport({ db: fx.db }, upload);
+    expect(preview.perfumes.map((p) => p.outcome)).toEqual(["published", "skipped", "draft", "left_out", "left_out"]);
+    expect(preview.perfumes[0]).toMatchObject({ slug: "oud-nuit", slugDerived: true, lowestPrice: 650000, prices: { "10": 650000, "20": 1150000 }, brand: { name: "Noor Atelier", isNew: false } });
+    expect(preview.perfumes[0]!.warnings.map((w) => w.code)).toEqual(["size_disabled_ignored", "primary_defaulted"]);
+    expect(preview.perfumes[1]!.reasons[0]).toMatchObject({ code: "slug_exists" });
+    expect(preview.perfumes[2]!.requirements.filter((r) => !r.met).map((r) => r.key)).toContain("prices");
+    expect(preview.perfumes[3]!.reasons[0]).toMatchObject({ code: "unknown_bottle_size" });
+    expect(preview.perfumes[4]!.reasons[0]).toMatchObject({ code: "reference_unresolved" });
+    expect(preview.brands.map((b) => [b.nameEn, b.outcome])).toEqual([["Brand New", "create"]]);
+    expect(preview.notices).toEqual([{ code: "unreferenced_file", path: "", params: { file: "stray.jpg" } }]);
+    expect(preview.toCreate).toMatchObject({ perfumes: 2, brands: 1, total: 3 });
+    expect(await rowCounts()).toEqual(before);
   });
 
   it("fingerprints the files: a changed byte, a renamed file or a different catalog changes it, part order does not", () => {

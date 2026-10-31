@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { PERFUME_GENDERS, PERFUME_TEMPERATURES } from "../constants/database-enums";
+import type { PublicationKey } from "../utils/publication-readiness";
+import { isValidSlug } from "../utils/slug";
 import type { ImportCapName, ImportReasonCode } from "../constants/catalog-import";
 
 // Catalog import (admin-catalog-import spec): the entry schemas reuse the existing field limits (names 200, alt texts
@@ -26,6 +29,43 @@ export const importScentNoteEntrySchema = importBrandEntrySchema;
 /** An occasion description; it never carries an image, so image fields are accepted only to be ignored with a warning. */
 export const importOccasionEntrySchema = importBrandEntrySchema;
 
+const perfumeText = (max: number) => z.string({ invalid_type_error: "invalid" }).trim().max(max, "too_long").optional();
+const enumValue = <T extends readonly [string, ...string[]]>(values: T) => z.enum(values, { errorMap: () => ({ message: "invalid" }) }).optional();
+/** A mention of a brand, note or occasion: its English name, as a string (there is no inline description form). */
+const mention = z.string({ required_error: "required", invalid_type_error: "invalid" }).trim().min(1, "required").max(200, "too_long");
+
+const importPerfumeImageSchema = z
+  .object({
+    file: z.string({ required_error: "required", invalid_type_error: "invalid" }).trim().min(1, "required").max(500, "too_long"),
+    altEn: perfumeText(300),
+    altFa: perfumeText(300),
+    primary: z.boolean({ invalid_type_error: "invalid" }).optional(),
+  })
+  .strict();
+
+const importDetailRowSchema = z.object({ labelEn: perfumeText(200), labelFa: perfumeText(200), valueEn: perfumeText(500), valueFa: perfumeText(500) }).strict();
+
+/** A perfume of the file. Every field is optional (an omitted one is incompleteness); what is sent must be valid. */
+export const importPerfumeEntrySchema = z
+  .object({
+    slug: perfumeText(120).refine((slug) => !slug || isValidSlug(slug), "invalid"),
+    nameEn: perfumeText(200),
+    nameFa: perfumeText(200),
+    descriptionEn: perfumeText(5000),
+    descriptionFa: perfumeText(5000),
+    brand: perfumeText(200),
+    notes: z.array(mention).max(100, "too_many").optional(),
+    occasions: z.array(mention).max(100, "too_many").optional(),
+    gender: enumValue(PERFUME_GENDERS),
+    temperature: enumValue(PERFUME_TEMPERATURES),
+    prices: z.record(z.string(), z.number({ invalid_type_error: "invalid" }).int("invalid").positive("invalid").safe("invalid")).optional(),
+    detailRows: z.array(importDetailRowSchema).max(30, "too_many").optional(),
+    images: z.array(importPerfumeImageSchema).max(10, "too_many").optional(),
+  })
+  .strict();
+
+export type ImportPerfumeEntry = z.output<typeof importPerfumeEntrySchema>;
+
 export type ImportTaxonomyEntry = z.output<typeof importBrandEntrySchema>;
 
 export type ImportTaxonomyKind = "brand" | "scent-note" | "occasion";
@@ -41,6 +81,45 @@ export interface ImportTaxonomyRecord {
   /** The image that will be stored with the record, or null. */
   image: { file: string; altEn: string; altFa: string } | null;
   /** What decided the outcome (`name_exists` for a reuse; the left-out causes). */
+  reasons: ImportReason[];
+  warnings: ImportReason[];
+}
+
+export type ImportPerfumeOutcome = "published" | "draft" | "skipped" | "left_out";
+
+/** One of the ten publication requirements with, for a miss, the fields behind it (prices: the missing sizes in ml). */
+export interface ImportRequirement {
+  key: PublicationKey;
+  met: boolean;
+  params: { fields?: string[]; missing?: number[] };
+}
+
+export interface ImportMentionRef {
+  name: string;
+  /** Will be created by this import (described in the file, or a brand mentioned only by name). */
+  isNew: boolean;
+}
+
+export interface ImportPerfumeRecord {
+  path: string;
+  outcome: ImportPerfumeOutcome;
+  nameEn: string | null;
+  nameFa: string | null;
+  slug: string | null;
+  slugDerived: boolean;
+  brand: ImportMentionRef | null;
+  notes: ImportMentionRef[];
+  occasions: ImportMentionRef[];
+  gender: string | null;
+  temperature: string | null;
+  /** Whole Toman by bottle size in ml, enabled sizes only. */
+  prices: Record<string, number>;
+  lowestPrice: number | null;
+  /** The image paths in the file, the primary one marked. */
+  images: { file: string; primary: boolean }[];
+  detailRowCount: number;
+  /** The ten requirements; empty for a skipped or left-out perfume. */
+  requirements: ImportRequirement[];
   reasons: ImportReason[];
   warnings: ImportReason[];
 }
@@ -66,6 +145,7 @@ export interface ImportPreview {
   brands: ImportTaxonomyRecord[];
   scentNotes: ImportTaxonomyRecord[];
   occasions: ImportTaxonomyRecord[];
+  perfumes: ImportPerfumeRecord[];
 }
 
 export interface ImportOverCapDetail {

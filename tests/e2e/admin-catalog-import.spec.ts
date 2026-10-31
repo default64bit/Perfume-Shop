@@ -119,6 +119,39 @@ for (const [prefix, dir] of [["/en", "ltr"], ["", "rtl"]] as const) {
   });
 }
 
+for (const [prefix, dir] of [["/en", "ltr"], ["", "rtl"]] as const) {
+  test(`perfumes tab (${prefix || "fa"}): draft with its checklist, new brand, left out with a path, nothing to create`, async ({ page }) => {
+    await importer.signIn(page);
+    await gotoHydrated(page, `${prefix}/admin/import`);
+    await expect(page.locator("html")).toHaveAttribute("dir", dir);
+    await choose(page, document({ perfumes: [{ nameEn: `${TAG} Oud Nuit`, nameFa: "عود", brand: `${TAG} Fresh` }, { nameEn: `${TAG} Typo`, descriptonEn: "x" }] }));
+    await page.getByTestId("import-start").click();
+    await expect(page.getByTestId("import-preview")).toBeVisible({ timeout: 20_000 });
+
+    const row = page.getByTestId("import-perfume-perfumes[0]");
+    await expect(row).toBeVisible();
+    await expect(row).toContainText(dir === "ltr" ? "Draft" : "پیش‌نویس");
+    await expect(row).toContainText(dir === "ltr" ? "New brand" : "برند جدید");
+    await page.getByTestId("import-expand-perfumes[0]").click();
+    await expect(page.getByTestId("import-req-prices")).toBeVisible();
+    await expect(page.getByTestId("import-req-images")).toBeVisible();
+    await expect(page.getByTestId("import-not-imported")).toContainText("perfumes[1].descriptonEn");
+    await expect(page.getByTestId("import-create")).toBeDisabled();
+    await expect(page.getByTestId("import-bar-text")).toContainText(dir === "ltr" ? "1 perfumes" : "۱ عطر");
+  });
+}
+
+test("a file with nothing to create disables the button and says so", async ({ page }) => {
+  await importer.signIn(page);
+  await gotoHydrated(page, "/en/admin/import");
+  await choose(page, document({ perfumes: [{ nameFa: "فقط فارسی" }] }));
+  await page.getByTestId("import-start").click();
+  await expect(page.getByTestId("import-preview")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("import-create")).toBeDisabled();
+  await expect(page.getByTestId("import-bar-text")).toContainText("Nothing can be created from this file.");
+  await expect(page.getByTestId("import-not-imported")).toContainText("perfumes[0]");
+});
+
 test("the page refuses an over-cap file before uploading and shows the error stage for a server refusal", async ({ page }) => {
   await importer.signIn(page);
   await gotoHydrated(page, "/en/admin/import");

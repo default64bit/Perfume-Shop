@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import type { Db, Executor, Tx } from "../database/types";
-import type { ImportPreview, ImportTaxonomyKind } from "../../shared/schemas/admin-catalog-import";
+import type { ImportPerfumeEntry, ImportPreview, ImportTaxonomyKind } from "../../shared/schemas/admin-catalog-import";
 import { countTaxonomy, identityKey, resolveTaxonomy, type ExistingTaxonomy } from "../../shared/utils/catalog-import/resolve-taxonomy";
+import { countPerfumes, resolvePerfumes, slugOf } from "../../shared/utils/catalog-import/resolve-perfumes";
+import { slugsInUse } from "../repositories/admin-product-document.repository";
 import { ImportFileError, parseCatalogDocument, type ParsedEntry } from "../../shared/utils/catalog-import/parse";
 import * as repository from "../repositories/admin-catalog-import.repository";
 import { DomainError } from "../utils/domain-errors";
@@ -59,24 +61,46 @@ export async function previewCatalogImport({ db }: CatalogImportDeps, upload: Im
     if (error instanceof ImportFileError) throw toDomainError(error);
     throw error;
   }
-  // Temporary: perfumes arrive with the perfume preview.
-  if (parsed.perfumeCount > 0) throw new DomainError(422, "Unprocessable Entity", "import_perfumes_pending");
-
-  const brands = resolveTaxonomy("brand", parsed.brands, await existingOf(db, "brand", parsed.brands));
+  const brandRecords = resolveTaxonomy("brand", parsed.brands, await existingOf(db, "brand", parsed.brands));
   const scentNotes = resolveTaxonomy("scent-note", parsed.scentNotes, await existingOf(db, "scent-note", parsed.scentNotes));
   const occasions = resolveTaxonomy("occasion", parsed.occasions, await existingOf(db, "occasion", parsed.occasions));
+
+  // Perfumes mention records by name: the ones the catalog already holds are found by the same identity.
+  const mentions = (pick: (entry: ImportPerfumeEntry) => string[]) => parsed.perfumes.flatMap((perfume) => (perfume.value ? pick(perfume.value) : []));
+  const mentioned = async (kind: ImportTaxonomyKind, names: string[]) => {
+    const found = await repository.findByEnglishNames(db, TABLE[kind], [...new Set(names)]);
+    return new Map(found.map((row) => [identityKey(row.input), row.nameEn]));
+  };
+  const slugs = parsed.perfumes.flatMap((perfume) => (perfume.value ? (slugOf(perfume.value)?.slug ?? []) : []));
+  const resolution = resolvePerfumes({
+    perfumes: parsed.perfumes,
+    records: { brand: brandRecords, "scent-note": scentNotes, occasion: occasions },
+    existing: {
+      brand: await mentioned("brand", mentions((entry) => (entry.brand ? [entry.brand] : []))),
+      "scent-note": await mentioned("scent-note", mentions((entry) => entry.notes ?? [])),
+      occasion: await mentioned("occasion", mentions((entry) => entry.occasions ?? [])),
+    },
+    takenSlugs: new Set((await slugsInUse(db, [...new Set(slugs)])).keys()),
+    sizes: await repository.listBottleSizes(db),
+    files: new Set(upload.files.map((file) => file.name)),
+    taxonomyFiles: new Set([...parsed.brands, ...parsed.scentNotes].flatMap((entry) => entry.value?.image?.file ?? [])),
+  });
+  // A brand mentioned only by name is a "to be created" brand beside the described ones.
+  const brands = [...brandRecords, ...resolution.mentionedBrands];
   const counts = { brands: countTaxonomy(brands), scentNotes: countTaxonomy(scentNotes), occasions: countTaxonomy(occasions) };
+  const perfumesToCreate = resolution.perfumes.filter((perfume) => perfume.outcome === "published" || perfume.outcome === "draft").length;
   return {
     fingerprint: fingerprintOf(upload),
-    counts: { perfumes: { published: 0, draft: 0, skipped: 0, leftOut: 0 }, ...counts },
+    counts: { perfumes: countPerfumes(resolution.perfumes), ...counts },
     toCreate: {
-      total: counts.brands.created + counts.scentNotes.created + counts.occasions.created,
-      perfumes: 0,
+      total: perfumesToCreate + counts.brands.created + counts.scentNotes.created + counts.occasions.created,
+      perfumes: perfumesToCreate,
       brands: counts.brands.created,
       scentNotes: counts.scentNotes.created,
       occasions: counts.occasions.created,
     },
-    notices: [],
+    notices: resolution.notices,
+    perfumes: resolution.perfumes,
     brands,
     scentNotes,
     occasions,

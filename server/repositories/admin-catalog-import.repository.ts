@@ -1,4 +1,5 @@
-import { sql } from "drizzle-orm";
+import { asc, sql } from "drizzle-orm";
+import { bottleSizes } from "../database/schema";
 import type { Executor, Tx } from "../database/types";
 
 export type ImportTable = "brands" | "scent_notes" | "occasions";
@@ -24,4 +25,9 @@ export async function findByEnglishNames(db: Executor, table: ImportTable, names
         JOIN ${sql.raw(table)} t ON lower(btrim(t.name_en)) = lower(btrim(i.name))`,
   );
   return result.rows as { input: string; nameEn: string; nameFa: string | null }[];
+}
+
+/** Every bottle size with whether it is enabled at this moment: prices are checked against it. */
+export async function listBottleSizes(db: Executor): Promise<{ sizeMl: number; enabled: boolean }[]> {
+  return db.select({ sizeMl: bottleSizes.sizeMl, enabled: bottleSizes.enabled }).from(bottleSizes).orderBy(asc(bottleSizes.sizeMl));
 }

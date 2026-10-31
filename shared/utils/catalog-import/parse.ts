@@ -3,6 +3,8 @@ import { IMPORT_CAPS, IMPORT_EXAMPLE_KEY, IMPORT_FORMAT, IMPORT_VERSION, type Im
 import {
   importBrandEntrySchema,
   importOccasionEntrySchema,
+  importPerfumeEntrySchema,
+  type ImportPerfumeEntry,
   importScentNoteEntrySchema,
   type ImportReason,
   type ImportTaxonomyEntry,
@@ -26,11 +28,18 @@ export interface ParsedEntry {
   reasons: ImportReason[];
 }
 
+/** One perfume of the list: the value when it is valid, else the reasons it is left out. */
+export interface ParsedPerfume {
+  path: string;
+  value: ImportPerfumeEntry | null;
+  reasons: ImportReason[];
+}
+
 export interface ParsedCatalog {
   brands: ParsedEntry[];
   scentNotes: ParsedEntry[];
   occasions: ParsedEntry[];
-  /** The perfumes are counted here; reading them arrives with the perfume preview. */
+  perfumes: ParsedPerfume[];
   perfumeCount: number;
 }
 
@@ -39,15 +48,18 @@ const TOP_LEVEL_KEYS = new Set(["format", "version", "brands", "scentNotes", "oc
 const joinPath = (base: string, segments: (string | number)[]) =>
   segments.reduce<string>((path, segment) => (typeof segment === "number" ? `${path}[${segment}]` : path ? `${path}.${segment}` : String(segment)), base);
 
-function reasonsOf(issues: ZodIssue[], base: string): ImportReason[] {
+export function reasonsOf(issues: ZodIssue[], base: string): ImportReason[] {
   const reasons: ImportReason[] = [];
   for (const issue of issues) {
     if (issue.code === "unrecognized_keys") {
       for (const key of issue.keys) reasons.push({ code: "unknown_key", path: joinPath(base, [...issue.path, key]), params: {} });
       continue;
     }
-    const schemaCode = issue.code === "too_big" ? "too_long" : issue.message === "required" || issue.message === "too_long" ? issue.message : "invalid";
-    reasons.push({ code: "invalid_value", path: joinPath(base, issue.path), params: { field: String(issue.path[issue.path.length - 1] ?? ""), schemaCode } });
+    const schemaCode =
+      issue.code === "too_big" && issue.type === "string" ? "too_long" : ["required", "too_long", "too_many"].includes(issue.message) ? issue.message : issue.code === "too_big" && issue.type === "array" ? "too_many" : "invalid";
+    // A price is keyed by its size, so its field is `prices`; everything else names its own key.
+    const field = issue.path[0] === "prices" ? "prices" : String(issue.path[issue.path.length - 1] ?? "");
+    reasons.push({ code: "invalid_value", path: joinPath(base, issue.path), params: { field, schemaCode } });
   }
   return reasons;
 }
@@ -95,7 +107,14 @@ export function parseCatalogDocument(source: Buffer | string): ParsedCatalog {
       return parsed.success ? { path, value: parsed.data, reasons: [] } : { path, value: null, reasons: reasonsOf(parsed.error.issues, path) };
     });
 
+  const perfumes = list("perfumes").map((raw, index): ParsedPerfume => {
+    const path = `perfumes[${index}]`;
+    const parsed = importPerfumeEntrySchema.safeParse(raw);
+    return parsed.success ? { path, value: parsed.data, reasons: [] } : { path, value: null, reasons: reasonsOf(parsed.error.issues, path) };
+  });
+
   return {
+    perfumes,
     brands: read("brands", importBrandEntrySchema),
     scentNotes: read("scentNotes", importScentNoteEntrySchema),
     occasions: read("occasions", importOccasionEntrySchema),

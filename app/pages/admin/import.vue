@@ -30,6 +30,9 @@ const preview = ref<ImportPreview | null>(null);
 const errorText = ref("");
 let controller: AbortController | null = null;
 
+// The browser's own files by the path the JSON names, for the thumbnails.
+const fileMap = computed(() => new Map(selection.value.images.map((image) => [image.path, image.file])));
+
 const previewMutation = useCatalogImportPreview();
 
 const capText = (cap: string, limit: number, actual: number) =>
@@ -129,7 +132,7 @@ onBeforeUnmount(() => controller?.abort());
       <div><button type="button" class="text-sm underline" data-testid="import-cancel" @click="backToUpload(false)">{{ t("admin.importCatalog.upload.cancel") }}</button></div>
     </div>
 
-    <CatalogImportPreview v-else-if="stage === 'preview' && preview" :preview="preview" @start-over="backToUpload()" />
+    <CatalogImportPreview v-else-if="stage === 'preview' && preview" :preview="preview" :files="fileMap" @start-over="backToUpload()" />
 
     <div v-else-if="stage === 'error'" class="grid gap-3 rounded-xl border p-6" role="alert" data-testid="import-error">
       <h2 class="font-medium">{{ t("admin.importCatalog.errors.title") }}</h2>

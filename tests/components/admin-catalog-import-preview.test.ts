@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import CatalogImportPreview from "~/components/admin/CatalogImportPreview.vue";
-import type { ImportPreview, ImportTaxonomyRecord } from "~~/shared/schemas/admin-catalog-import";
+import type { ImportPerfumeRecord, ImportPreview, ImportTaxonomyRecord } from "~~/shared/schemas/admin-catalog-import";
 
 const record = (over: Partial<ImportTaxonomyRecord>): ImportTaxonomyRecord => ({ kind: "brand", path: "brands[0]", nameEn: "Maison Aurel", nameFa: "مزون اورل", outcome: "create", image: null, reasons: [], warnings: [], ...over });
 const preview = (over: Partial<ImportPreview> = {}): ImportPreview => ({
@@ -16,6 +16,7 @@ const preview = (over: Partial<ImportPreview> = {}): ImportPreview => ({
   ],
   scentNotes: [],
   occasions: [],
+  perfumes: [],
   ...over,
 });
 
@@ -72,5 +73,62 @@ describe("the import preview in Persian", () => {
     expect(wrapper.get('[data-testid="import-row-brands[0]"]').text()).toContain("جدید");
     expect(wrapper.get('[data-testid="import-not-imported"]').text()).toContain("brands[2].nameFa");
     expect(wrapper.get('[data-testid="import-not-imported"]').text()).toContain("مقدارهای متفاوتی");
+  });
+});
+
+describe("the perfumes tab", () => {
+  const perfume = (over: Partial<ImportPerfumeRecord>): ImportPerfumeRecord => ({
+    path: "perfumes[0]", outcome: "draft", nameEn: "Oud Nuit", nameFa: "عود نویت", slug: "oud-nuit", slugDerived: true, brand: { name: "Fresh", isNew: true }, notes: [], occasions: [],
+    gender: "men", temperature: "warm", prices: { "10": 650000 }, lowestPrice: 650000, images: [{ file: "a.jpg", primary: true }], detailRowCount: 2,
+    requirements: [
+      { key: "names", met: true, params: {} },
+      { key: "prices", met: false, params: { missing: [20] } },
+      { key: "images", met: false, params: { fields: ["images.0.altFa"] } },
+    ],
+    reasons: [], warnings: [], ...over,
+  });
+  const withPerfumes = () =>
+    preview({
+      counts: { perfumes: { published: 0, draft: 1, skipped: 1, leftOut: 1 }, brands: { created: 0, reused: 0, leftOut: 0 }, scentNotes: { created: 0, reused: 0, leftOut: 0 }, occasions: { created: 0, reused: 0, leftOut: 0 } },
+      toCreate: { total: 1, perfumes: 1, brands: 0, scentNotes: 0, occasions: 0 },
+      brands: [],
+      perfumes: [
+        perfume({}),
+        perfume({ path: "perfumes[1]", outcome: "skipped", nameEn: "Old", slugDerived: false, slug: "old", reasons: [{ code: "slug_exists", path: "perfumes[1].slug", params: { slug: "old" } }] }),
+        perfume({ path: "perfumes[2]", outcome: "left_out", nameEn: "<i>X</i>", reasons: [{ code: "image_file_missing", path: "perfumes[2].images[0].file", params: {} }] }),
+      ],
+    });
+
+  it("lists perfumes with status, brand, slug, price and the expandable checklist (English)", async () => {
+    const wrapper = await mountIn("en", withPerfumes());
+    const row = wrapper.get('[data-testid="import-perfume-perfumes[0]"]');
+    expect(row.text()).toContain("Oud Nuit");
+    expect(row.text()).toContain("from name");
+    expect(row.text()).toContain("New brand");
+    expect(row.text()).toContain("Draft");
+    expect(row.text()).toContain("650,000");
+    expect(wrapper.find('[data-testid="import-detail-perfumes[0]"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="import-expand-perfumes[0]"]').trigger("click");
+    const detail = wrapper.get('[data-testid="import-detail-perfumes[0]"]');
+    expect(detail.get('[data-testid="import-req-prices"]').text()).toContain("20 ml");
+    expect(detail.get('[data-testid="import-req-images"]').text()).toContain("Persian alt text");
+    expect(wrapper.get('[data-testid="import-bar-text"]').text()).toContain("1 perfumes");
+    expect(wrapper.get('[data-testid="import-create"]').text()).toContain("Create 1 records");
+  });
+
+  it("lists skipped and left-out perfumes apart, as plain text, and renders in Persian", async () => {
+    const en = await mountIn("en", withPerfumes());
+    const apart = en.get('[data-testid="import-not-imported"]');
+    expect(apart.text()).toContain("perfumes[2].images[0].file");
+    expect(apart.text()).toContain("<i>X</i>");
+    expect(apart.find("i").exists()).toBe(false);
+    const fa = await mountIn("fa", withPerfumes());
+    expect(fa.get('[data-testid="import-perfume-perfumes[0]"]').text()).toContain("پیش‌نویس");
+    expect(fa.get('[data-testid="import-create"]').text()).toContain("ساخت ۱ رکورد");
+  });
+
+  it("disables the Create button at zero", async () => {
+    const wrapper = await mountIn("en", preview({ toCreate: { total: 0, perfumes: 0, brands: 0, scentNotes: 0, occasions: 0 } }));
+    expect(wrapper.get('[data-testid="import-create"]').attributes("disabled")).toBeDefined();
   });
 });
