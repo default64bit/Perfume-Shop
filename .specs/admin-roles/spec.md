@@ -22,7 +22,7 @@ Let admins build roles from the seeded permissions without creating useless comb
 
 ### Requirement: Roles list
 
-`/admin/roles` MUST render, for an admin holding `view-roles` (others get the admin 404), an `AdminPageHeader` titled "Roles" with a **New role** button (only with `manage-roles`), a search box (debounced, contains-match on the name) and a server-driven table with Previous/Next pagination (20 rows). Columns: Name (the super role with a "Super admin" badge), Permissions ("12 of 37"; the super role always "37 of 37"), Members (count), Last updated. Order: the super role first, then names alphabetically (case-insensitive), then `id`. A row click opens the role page. States as for other admin lists.
+`/admin/roles` MUST render, for an admin holding `view-roles` (others get the admin 404), an `AdminPageHeader` titled "Roles" with a **New role** button (only with `manage-roles`), a search box (debounced, contains-match on the name) and a server-driven table with Previous/Next pagination (20 rows). Columns: Name (the super role with a "Super admin" badge), Permissions ("12 of 38"; the super role always "38 of 38"), Members (count), Last updated. Order: the super role first, then names alphabetically (case-insensitive), then `id`. A row click opens the role page. States as for other admin lists.
 
 ### Requirement: Role page
 
@@ -57,7 +57,7 @@ The map lives in `shared/` beside the permission catalog and is enforced by both
 |---|---|
 | `create-users`, `edit-users`, `disable-users`, `promote-admins`, `demote-admins` | `view-users` |
 | `manage-roles` | `view-roles` |
-| `create-products`, `edit-products`, `publish-products`, `archive-products`, `manage-product-availability` | `view-products` |
+| `create-products`, `edit-products`, `publish-products`, `archive-products`, `manage-product-availability`, `import-catalog` | `view-products` |
 | `manage-product-prices`, `manage-product-images` | `edit-products` |
 | `manage-order-fulfillment`, `review-cancellation-requests`, `issue-refunds`, `view-refund-destinations` | `view-orders` |
 | `view-wallet-transactions`, `adjust-wallets` | `view-wallets` |
@@ -68,7 +68,7 @@ The catalog permissions (`manage-bottle-sizes`, `manage-brands`, `manage-scent-n
 
 ### Requirement: Permission labels
 
-Each of the 37 keys and the 8 groups has a label and a one-line hint in `fa` and `en` under `admin.permissions.*`, taken from the prototype as drafted copy flagged unapproved. Keys are never shown raw in the UI.
+Each of the 38 keys and the 8 groups has a label and a one-line hint in `fa` and `en` under `admin.permissions.*`, taken from the prototype as drafted copy flagged unapproved. Keys are never shown raw in the UI.
 
 ### Requirement: Role names
 

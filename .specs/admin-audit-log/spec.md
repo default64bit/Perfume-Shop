@@ -81,10 +81,11 @@ The actor is the actor's given and family name; an actor without a name is shown
 
 One static registry (a `shared/` constant, usable by server and client) is the only place that knows what action keys mean. Each entry has: the key, its **group**, an `en` label and an `fa` label (vue-i18n messages in `en.json` and `fa.json`), and optionally a sentence (next requirement) and the rules for its target and Open link. Labels read as short past-tense events ("Product published").
 
-The registry covers the 61 keys the code writes today:
+The registry covers the 62 keys the code writes today (the 61 listed before the Catalog import effort plus `catalog.import`):
 
 | Group | Key | `en` label | `fa` label (drafted, unapproved) |
 | --- | --- | --- | --- |
+| Catalog | `catalog.import` | Catalog imported | کاتالوگ وارد شد |
 | Catalog | `product.create` | Product created | محصول ایجاد شد |
 | Catalog | `product.update` | Product updated | محصول ویرایش شد |
 | Catalog | `product.publish` | Product published | محصول منتشر شد |
@@ -147,7 +148,7 @@ The registry covers the 61 keys the code writes today:
 | System | `telegram-binding.stop` | Telegram alerts stopped | هشدارهای تلگرام متوقف شد |
 | System | `telegram-binding.invalidate` | Telegram alerts disconnected | اتصال هشدارهای تلگرام قطع شد |
 
-Counts: Catalog 20, Sales 15, Merchandising 8, People 10, System 8 = 61.
+Counts: Catalog 21, Sales 15, Merchandising 8, People 10, System 8 = 62. `catalog.import` is the per-commit summary event of a catalog import (counts only, no names or text; see `.specs/admin-catalog-import/spec.md`). Its attempts are recorded under the family key `catalog.import_attempt`, which is not a success key and so not in this registry.
 
 **Unknown keys.** An event whose key is not in the registry is never hidden: its card shows the raw key in monospace as the label, the actor and the change count, with the group name **Other** («سایر») in the Details panel instead of a group. An event with an unknown key is returned only when no Action group filter is chosen.
 
@@ -162,7 +163,7 @@ Counts: Catalog 20, Sales 15, Merchandising 8, People 10, System 8 = 61.
 
 Their entities are `shop_about` (id `1`), `shop_contact` (id `1`) and `contact_message`; the purge is written by the system actor with counts only. Their safe summaries never contain text (see the Shop content spec); the Open link of a `contact_message.mark_handled` event goes to the Messages tab with `message=<id>`, and About and Contact events link to their tab. **Promotion keys.** Creating an all-products Promotion (`.specs/admin-promotions/spec.md`) adds `promotion.create` under Merchandising, so the registry holds 66 keys and Merchandising holds 13. The card label is "Promotion created" / "پیشنهاد ایجاد شد". It has no Open link. The other four Promotion keys join when edit, enable, disable and delete are built. **Future keys.** FAQ and policy keys (`.specs/shop-content/spec.md`) are not named by any spec and not written by any code yet; the future effort that builds them adds its keys to the registry under **Merchandising** with `en` and `fa` labels; until then they show as Other.
 
-**Registry test.** A unit test fails if any entry lacks a group among the five, or a non-empty label in `en.json` or `fa.json`; it also fails if the key set no longer contains the 61 keys above (the four Shop content keys are additional). The Action group filter is derived from the registry (a group selects its exact keys); no key list is duplicated elsewhere.
+**Registry test.** A unit test fails if any entry lacks a group among the five, or a non-empty label in `en.json` or `fa.json`; it also fails if the key set no longer contains the 62 keys above (the four Shop content keys are additional). The Action group filter is derived from the registry (a group selects its exact keys); no key list is duplicated elsewhere.
 
 #### Scenario: Unknown key
 
@@ -523,7 +524,7 @@ Promoted to v1 only when the owner says so.
 
 ## Verification and acceptance
 
-- **Unit:** the registry test (group and both labels for every entry; the 61 keys present); the sentence test (15 actions, every variant in both locales, no unsupplied parameter); the facts allow-list (no field outside it reaches the list item; free-text fields such as `evidenceReference`, `amountMismatchReason`, `reference`, the wallet reason and `trackingUrlPrefix` never do); the change-row function over each of the four stored shapes, zero-row inputs and the 14-entry price map, with `changeCount` equal to the row count; the target-reference and Open-link functions per action; query and cursor schemas; URL sanitising; `fa`/`en` Toman, digit and Jalali formatting.
+- **Unit:** the registry test (group and both labels for every entry; the 62 keys present); the sentence test (15 actions, every variant in both locales, no unsupplied parameter); the facts allow-list (no field outside it reaches the list item; free-text fields such as `evidenceReference`, `amountMismatchReason`, `reference`, the wallet reason and `trackingUrlPrefix` never do); the change-row function over each of the four stored shapes, zero-row inputs and the 14-entry price map, with `changeCount` equal to the row count; the target-reference and Open-link functions per action; query and cursor schemas; URL sanitising; `fa`/`en` Toman, digit and Jalali formatting.
 - **Server (integration, PostgreSQL):** each endpoint for success, validation and permission (guest 401, admin without `view-audit-log` 403, holder 200) and `cache-control: private, no-store`; each filter and their combination, including Tehran day boundaries and `system`; exact-ID and request-ID search; cursor paging over 45 rows, 30 identical timestamps and sub-millisecond neighbours (no gaps, no repeats), `previousCursor`/`nextCursor` at both ends, a malformed cursor; target lookups run at most once per entity type for a 20-row page and not at all for a page without references; a deleted role or missing user is unresolved; unknown actions listed and excluded by group; a fixture `denied` and `failed` row is returned with its outcome; reading writes no `admin_audit_events` row; the detail 404 and 400.
 - **Component/E2E (Playwright, axe, `fa` RTL and `en` LTR, light and dark, 1440 and 390 px):** day grouping; sentence and fallback cards; non-success badge; open/close by click and by keyboard, selection inside the panel, reduced motion, "Show all N changes", Open link with and without the page permission, no link for a deleted record; every filter and the chip with URL round-trip and reload; Previous/Next and their disabled ends; loading, empty, filtered-empty and error states; a detail request failure.
 - **Guard test:** every handler under `server/api/v1/admin/audit-log/` calls `requirePermission(`.
