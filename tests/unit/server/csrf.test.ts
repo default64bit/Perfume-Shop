@@ -180,7 +180,7 @@ describe("the media upload route (binary body allowlist)", () => {
   });
 });
 
-describe("the catalog import preview route (multipart allowlist)", () => {
+describe("the catalog import preview and commit routes (multipart allowlist)", () => {
   const post = (over: Partial<Parameters<typeof evaluateCsrf>[0]> = {}) =>
     evaluateCsrf({
       method: "POST",
@@ -192,7 +192,8 @@ describe("the catalog import preview route (multipart allowlist)", () => {
 
   it("accepts a same-origin multipart body on exactly that route and method", () => {
     expect(post()).toBeNull();
-    expect(post({ path: "/api/v1/admin/catalog-import/commit" })).toEqual({ statusCode: 415, code: "unsupported_media_type" });
+    expect(post({ path: "/api/v1/admin/catalog-import/commit" })).toBeNull();
+    expect(post({ path: "/api/v1/admin/catalog-import/template" })).toEqual({ statusCode: 415, code: "unsupported_media_type" });
     expect(post({ method: "PUT" })).toEqual({ statusCode: 415, code: "unsupported_media_type" });
   });
 

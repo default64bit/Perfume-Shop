@@ -1,6 +1,13 @@
 import { createHash } from "node:crypto";
 import type { Db, Executor, Tx } from "../database/types";
-import type { ImportPerfumeEntry, ImportPreview, ImportTaxonomyKind } from "../../shared/schemas/admin-catalog-import";
+import type { ObjectStorage } from "../utils/object-storage";
+import { auditedTransaction, type AuditContext } from "./admin-audit.service";
+import { createBrandIn } from "./admin-brands.service";
+import { discardStagingCopy, stageImage, type Promotion } from "./admin-media.service";
+import { occasionService, scentNoteService } from "./admin-taxonomy.service";
+import { writeLog } from "../utils/logger";
+import { IMPORT_CAPS } from "../../shared/constants/catalog-import";
+import type { ImportPerfumeEntry, ImportPreview, ImportReason, ImportResultCounts, ImportResultEntry, ImportResults, ImportTaxonomyKind, ImportTaxonomyRecord } from "../../shared/schemas/admin-catalog-import";
 import { countTaxonomy, identityKey, resolveTaxonomy, type ExistingTaxonomy } from "../../shared/utils/catalog-import/resolve-taxonomy";
 import { buildCatalogTemplate } from "../../shared/utils/catalog-import/template";
 import { applyImageDefects, countPerfumes, isValidImportPath, resolvePerfumes, slugOf } from "../../shared/utils/catalog-import/resolve-perfumes";
@@ -77,10 +84,10 @@ async function existingOf(db: Executor, kind: ImportTaxonomyKind, entries: Parse
 }
 
 /**
- * The import preview (spec "Preview"): reads the document, resolves every brand, scent note and occasion against the
- * catalog as it is now, and describes what a commit would do. It writes nothing.
+ * Reads the document and decides every record against the catalog as it is now: the one decision both the preview
+ * (which describes it) and the commit (which acts on it, after deciding again) are built on. It writes nothing.
  */
-export async function previewCatalogImport({ db }: CatalogImportDeps, upload: ImportUpload): Promise<ImportPreview> {
+async function resolveCatalog(db: Executor, upload: ImportUpload) {
   let parsed;
   try {
     parsed = parseCatalogDocument(upload.catalog);
@@ -125,6 +132,14 @@ export async function previewCatalogImport({ db }: CatalogImportDeps, upload: Im
     imageDefects: defects,
     taxonomyFiles: new Set([...parsed.brands, ...parsed.scentNotes].flatMap((entry) => entry.value?.image?.file ?? [])),
   });
+  return { parsed, brandRecords, scentNotes, occasions, resolution };
+}
+
+/**
+ * The import preview (spec "Preview"): describes what a commit would do against the catalog as it is now. It writes nothing.
+ */
+export async function previewCatalogImport({ db }: CatalogImportDeps, upload: ImportUpload): Promise<ImportPreview> {
+  const { brandRecords, scentNotes, occasions, resolution } = await resolveCatalog(db, upload);
   // A brand mentioned only by name is a "to be created" brand beside the described ones.
   const brands = [...brandRecords, ...resolution.mentionedBrands];
   const counts = { brands: countTaxonomy(brands), scentNotes: countTaxonomy(scentNotes), occasions: countTaxonomy(occasions) };
@@ -151,4 +166,133 @@ export async function previewCatalogImport({ db }: CatalogImportDeps, upload: Im
 export async function catalogImportTemplate({ db }: CatalogImportDeps) {
   const sizes = await repository.listBottleSizes(db);
   return buildCatalogTemplate(sizes.filter((size) => size.enabled).map((size) => size.sizeMl));
+}
+
+const CONSECUTIVE_FAILURES = 3;
+const emptyCounts = (): ImportResultCounts => ({ created: 0, reused: 0, skipped: 0, leftOut: 0, failed: 0, notAttempted: 0 });
+
+export interface CommitDeps {
+  db: Db;
+  /** Needed only when a logo is written; the preview and a file without logos never reach the store. */
+  storage: () => ObjectStorage;
+  now?: () => number;
+}
+
+/** What a single described record's own transaction did: it made the record, or found it already there (a concurrent import won). */
+type TaxonomyWrite = { id: string } | "exists";
+
+/**
+ * Writes one brand, scent note or occasion in its own transaction with its own audit event (spec "Commit"). A logo is
+ * processed again, stored with the acting admin as uploader and made public with the record; if the transaction
+ * fails, nothing of it stays. A unique violation on the English name means another import got there first: the
+ * record is reused, not an error.
+ */
+async function writeTaxonomy(deps: CommitDeps, context: AuditContext, record: ImportTaxonomyRecord, files: ReadonlyMap<string, Buffer>): Promise<TaxonomyWrite> {
+  let promotion: Promotion | undefined;
+  let staged: string | undefined;
+  try {
+    const id = await deps.db.transaction(async (tx) => {
+      const input: Record<string, unknown> = { nameEn: record.nameEn!, nameFa: record.nameFa ?? null };
+      if (record.image) {
+        const body = files.get(record.image.file);
+        if (!body) throw new Error("image_file_missing");
+        const media = await stageImage(tx, deps.storage(), { userId: context.actorUserId }, { purpose: record.kind === "brand" ? "brand" : "scent-note", body });
+        staged = media.objectKey;
+        Object.assign(input, { imageMediaObjectId: media.id, imageAltEn: record.image.altEn, imageAltFa: record.image.altFa });
+      }
+      const created =
+        record.kind === "brand"
+          ? await createBrandIn(tx, { storage: record.image ? deps.storage() : undefined }, context, input as never)
+          : await (record.kind === "scent-note" ? scentNoteService : occasionService).createIn(tx, { storage: record.image ? deps.storage() : undefined }, context, input as never);
+      promotion = created.promotion;
+      return created.id;
+    });
+    if (promotion) await discardStagingCopy(deps.storage(), promotion);
+    return { id };
+  } catch (error) {
+    if (staged && !promotion) await deps.storage().remove("private", staged).catch(() => undefined);
+    if (error instanceof DomainError && error.data?.code === "duplicate_name") return "exists";
+    throw error;
+  }
+}
+
+/**
+ * The import commit (spec "Commit"): checks the fingerprint, reads the files again and decides everything against
+ * the catalog as it is now (the preview is never used), then writes the described brands, scent notes and occasions
+ * in file order, each in its own transaction with its own audit event. A record that fails unexpectedly is reported
+ * and the next is tried; after three in a row, or after the deadline, the rest is reported as not attempted. The
+ * `catalog.import` event with counts only closes the commit in its own transaction.
+ */
+export async function commitCatalogImport(deps: CommitDeps, context: AuditContext, upload: ImportUpload): Promise<ImportResults> {
+  const requestId = context.correlationId ?? "";
+  if (upload.fields.fingerprint !== fingerprintOf(upload)) throw new DomainError(409, "Conflict", "import_file_changed");
+  const startedAt = (deps.now ?? Date.now)();
+  const { parsed, brandRecords, scentNotes, occasions, resolution } = await resolveCatalog(deps.db, upload);
+  // Perfumes are committed by the next slice; until then a file that would create one is refused before anything is written.
+  if (resolution.perfumes.some((perfume) => perfume.outcome === "published" || perfume.outcome === "draft")) throw new DomainError(422, "Unprocessable Entity", "import_perfumes_pending");
+
+  const files = new Map(upload.files.map((file) => [file.name, file.data]));
+  const eventContext: AuditContext = { ...context, summaryExtra: { import: true } };
+  const entries: ImportResultEntry[] = [];
+  let consecutive = 0;
+  let stopped: "consecutive_failures" | "deadline" | null = null;
+  for (const record of [...brandRecords, ...scentNotes, ...occasions]) {
+    const base = { kind: record.kind, path: record.path, nameEn: record.nameEn };
+    if (record.outcome === "reuse") entries.push({ ...base, outcome: "reused" });
+    else if (record.outcome === "left_out") entries.push({ ...base, outcome: "left_out", ...(record.reasons[0] ? { reason: record.reasons[0] } : {}) });
+    else if (stopped || (deps.now ?? Date.now)() - startedAt >= IMPORT_CAPS.commitDeadlineMs) {
+      stopped ??= "deadline";
+      entries.push({ ...base, outcome: "not_attempted", reason: { code: "not_attempted", path: record.path, params: { reason: stopped } } });
+    } else {
+      try {
+        const written = await writeTaxonomy(deps, eventContext, record, files);
+        consecutive = 0;
+        entries.push(written === "exists" ? { ...base, outcome: "reused" } : { ...base, outcome: "created", id: written.id });
+      } catch (error) {
+        consecutive += 1;
+        if (consecutive >= CONSECUTIVE_FAILURES) stopped = "consecutive_failures";
+        // Only the kind, the path and the error's own code are logged: never file text.
+        writeLog("error", "catalog import record failed", { kind: record.kind, path: record.path, code: (error as { code?: string }).code ?? (error as Error).name }, requestId);
+        entries.push({ ...base, outcome: "failed", reason: { code: "commit_failed", path: record.path, params: { requestId } } });
+      }
+    }
+  }
+  for (const perfume of resolution.perfumes) {
+    const base = { kind: "perfume" as const, path: perfume.path, nameEn: perfume.nameEn };
+    const reason: ImportReason | undefined = perfume.reasons[0];
+    entries.push({ ...base, outcome: perfume.outcome === "skipped" ? "skipped" : "left_out", ...(reason ? { reason } : {}) });
+  }
+
+  const results = summarize(requestId, entries);
+  await auditedTransaction(deps.db, { actorUserId: context.actorUserId, ...(context.correlationId ? { correlationId: context.correlationId } : {}) }, async () => ({
+    result: null,
+    audit: {
+      action: "catalog.import",
+      entityType: "catalog_import",
+      changeSummary: {
+        created: { perfumesPublished: results.counts.perfumes.published, perfumesDraft: results.counts.perfumes.draft, brands: results.counts.brands.created, scentNotes: results.counts.scentNotes.created, occasions: results.counts.occasions.created },
+        reused: results.totals.reused,
+        skipped: results.totals.skipped,
+        leftOut: results.totals.leftOut,
+        failed: results.totals.failed,
+        notAttempted: results.totals.notAttempted,
+        file: { records: parsed.brands.length + parsed.scentNotes.length + parsed.occasions.length + parsed.perfumes.length, images: upload.files.length },
+      },
+    },
+  }));
+  return results;
+}
+
+/** Counts the entries of a commit per kind and in total. */
+function summarize(requestId: string, entries: ImportResultEntry[]): ImportResults {
+  const counts = { perfumes: { ...emptyCounts(), published: 0, draft: 0 }, brands: emptyCounts(), scentNotes: emptyCounts(), occasions: emptyCounts() };
+  const key = { created: "created", reused: "reused", skipped: "skipped", left_out: "leftOut", failed: "failed", not_attempted: "notAttempted" } as const;
+  const group = { perfume: counts.perfumes, brand: counts.brands, "scent-note": counts.scentNotes, occasion: counts.occasions } as const;
+  const totals = emptyCounts();
+  for (const entry of entries) {
+    group[entry.kind][key[entry.outcome]] += 1;
+    totals[key[entry.outcome]] += 1;
+    if (entry.kind === "perfume" && entry.outcome === "created" && entry.status) counts.perfumes[entry.status] += 1;
+  }
+  return { requestId, totals, counts, entries };
 }

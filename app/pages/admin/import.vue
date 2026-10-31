@@ -2,17 +2,18 @@
 import { Button } from "@/components/ui/button";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import CatalogImportPreview from "~/components/admin/CatalogImportPreview.vue";
+import CatalogImportResults from "~/components/admin/CatalogImportResults.vue";
 import CatalogImportUpload from "~/components/admin/CatalogImportUpload.vue";
 import CatalogImportWaiting from "~/components/admin/CatalogImportWaiting.vue";
-import { useCatalogImportPreview } from "~/composables/admin/useAdminCatalogImport";
+import { useCatalogImportCommit, useCatalogImportPreview } from "~/composables/admin/useAdminCatalogImport";
 import { selectCatalog, formatBytes, type CatalogSelection } from "~/utils/catalog-import-files";
 import { CatalogImportRequestError } from "~/utils/catalog-import-upload";
-import type { ImportPreview } from "~~/shared/schemas/admin-catalog-import";
+import type { ImportPreview, ImportResults } from "~~/shared/schemas/admin-catalog-import";
 import { precheckImport } from "~~/shared/utils/catalog-import/precheck";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
 
-// Import catalog (admin-catalog-import spec): choose files, upload with progress, check, preview. Cancel returns to
-// the upload stage at any point before the commit, which arrives in a later slice. Nothing is saved by this page yet.
+// Import catalog (admin-catalog-import spec): choose files, upload with progress, check, preview, confirm, create, results.
+// Cancel returns to the upload stage at any point before the commit.
 definePageMeta({ permission: "import-catalog" });
 
 const { t, te, locale } = useI18n();
@@ -20,14 +21,16 @@ useHead({ title: () => t("admin.importCatalog.title") });
 const digitLocale = computed(() => (locale.value === "en" ? "en" : "fa"));
 const digits = (value: number | string) => toLocaleDigits(String(value), digitLocale.value);
 
-type Stage = "select" | "uploading" | "checking" | "preview" | "error";
+type Stage = "select" | "uploading" | "checking" | "preview" | "creating" | "results" | "error";
 const stage = ref<Stage>("select");
 const selection = ref<CatalogSelection>({ catalog: null, images: [], problem: null });
 const problem = ref<string | null>(null);
 const sent = ref(0);
 const total = ref(0);
 const preview = ref<ImportPreview | null>(null);
+const results = ref<ImportResults | null>(null);
 const errorText = ref("");
+const errorTitle = ref("");
 let controller: AbortController | null = null;
 
 // The browser's own files by the path the JSON names, for the thumbnails.
@@ -39,6 +42,7 @@ const checkingText = computed(() => {
 });
 
 const previewMutation = useCatalogImportPreview();
+const commitMutation = useCatalogImportCommit();
 
 const capText = (cap: string, limit: number, actual: number) =>
   t("admin.importCatalog.upload.overCap", { what: t(`admin.importCatalog.upload.caps.${cap}`), limit: digits(limit), actual: digits(actual) });
@@ -100,6 +104,25 @@ async function start() {
   } catch (error) {
     if (error instanceof CatalogImportRequestError && error.aborted) return;
     errorText.value = worded(error);
+    errorTitle.value = t("admin.importCatalog.errors.title");
+    stage.value = "error";
+  }
+}
+
+/** Confirm: the same files go up again with the preview's fingerprint, and the server decides everything anew. */
+async function create() {
+  if (!preview.value) return;
+  controller = new AbortController();
+  stage.value = "creating";
+  try {
+    results.value = await commitMutation.mutateAsync({ selection: selection.value, fingerprint: preview.value.fingerprint, hooks: { signal: controller.signal } });
+    stage.value = "results";
+  } catch (error) {
+    if (error instanceof CatalogImportRequestError && error.aborted) return;
+    // A dropped connection leaves the outcome unknown: the server finishes the commit whatever the browser does.
+    const unknown = error instanceof CatalogImportRequestError && error.network;
+    errorText.value = unknown ? t("admin.importCatalog.errors.commitNetwork") : worded(error);
+    errorTitle.value = unknown ? t("admin.importCatalog.errors.commitNetworkTitle") : t("admin.importCatalog.errors.title");
     stage.value = "error";
   }
 }
@@ -110,6 +133,7 @@ function backToUpload(clear = true) {
   if (clear) selection.value = { catalog: null, images: [], problem: null };
   problem.value = null;
   preview.value = null;
+  results.value = null;
   stage.value = "select";
 }
 onBeforeUnmount(() => controller?.abort());
@@ -137,10 +161,14 @@ onBeforeUnmount(() => controller?.abort());
       <div><button type="button" class="text-sm underline" data-testid="import-cancel" @click="backToUpload(false)">{{ t("admin.importCatalog.upload.cancel") }}</button></div>
     </div>
 
-    <CatalogImportPreview v-else-if="stage === 'preview' && preview" :preview="preview" :files="fileMap" @start-over="backToUpload()" />
+    <CatalogImportPreview v-else-if="stage === 'preview' && preview" :preview="preview" :files="fileMap" @start-over="backToUpload()" @confirm="create" />
+
+    <CatalogImportWaiting v-else-if="stage === 'creating'" :title="t('admin.importCatalog.creating.title')" :text="t('admin.importCatalog.creating.text')" />
+
+    <CatalogImportResults v-else-if="stage === 'results' && results" :results="results" @again="backToUpload()" />
 
     <div v-else-if="stage === 'error'" class="grid gap-3 rounded-xl border p-6" role="alert" data-testid="import-error">
-      <h2 class="font-medium">{{ t("admin.importCatalog.errors.title") }}</h2>
+      <h2 class="font-medium">{{ errorTitle }}</h2>
       <p class="text-muted-foreground text-sm">{{ errorText }}</p>
       <div><Button type="button" data-testid="import-try-again" @click="backToUpload(false)">{{ t("admin.importCatalog.errors.tryAgain") }}</Button></div>
     </div>

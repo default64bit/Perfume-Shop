@@ -1,5 +1,4 @@
 import { IMPORT_CATALOG_PART } from "~~/shared/constants/catalog-import";
-import type { ImportPreview } from "~~/shared/schemas/admin-catalog-import";
 import type { CatalogSelection } from "./catalog-import-files";
 
 /** A failed import request, as the page words it: the status, the standard error body's data, or no answer at all. */
@@ -36,7 +35,7 @@ export function buildImportForm(selection: CatalogSelection, extra: Record<strin
  * Posts an import request with `XMLHttpRequest`, for the real upload progress `fetch` cannot give (as the image upload
  * does). The browser sets the multipart content type and boundary itself.
  */
-export function sendCatalogImport(url: string, selection: CatalogSelection, hooks: SendHooks = {}, createXhr: () => XMLHttpRequest = () => new XMLHttpRequest()): Promise<ImportPreview> {
+export function sendCatalogImport<T>(url: string, selection: CatalogSelection, hooks: SendHooks = {}, createXhr: () => XMLHttpRequest = () => new XMLHttpRequest(), extra: Record<string, string> = {}): Promise<T> {
   return new Promise((resolve, reject) => {
     const xhr = createXhr();
     xhr.open("POST", url);
@@ -52,12 +51,12 @@ export function sendCatalogImport(url: string, selection: CatalogSelection, hook
       } catch {
         // A non-JSON answer is an unknown failure below.
       }
-      if (xhr.status >= 200 && xhr.status < 300 && body) resolve(body as ImportPreview);
+      if (xhr.status >= 200 && xhr.status < 300 && body) resolve(body as T);
       else reject(new CatalogImportRequestError(xhr.status, (body as { data?: CatalogImportRequestError["data"] } | null)?.data ?? {}));
     };
     xhr.onerror = () => reject(new CatalogImportRequestError(null, {}, true));
     xhr.onabort = () => reject(new CatalogImportRequestError(null, {}, false, true));
     hooks.signal?.addEventListener("abort", () => xhr.abort(), { once: true });
-    xhr.send(buildImportForm(selection));
+    xhr.send(buildImportForm(selection, extra));
   });
 }

@@ -26,6 +26,7 @@ export const AUDIT_ACTIONS = {
   "bottle-size.disable": { group: "catalog" },
   "bottle-size.delete": { group: "catalog" },
   "bottle-size.prices": { group: "catalog" },
+  "catalog.import": { group: "catalog" },
   "order.start_processing": { group: "sales" },
   "order.ship": { group: "sales" },
   "order.deliver": { group: "sales" },

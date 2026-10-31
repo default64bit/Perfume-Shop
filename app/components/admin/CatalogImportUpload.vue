@@ -81,6 +81,11 @@ async function onDrop(event: DragEvent) {
       <input ref="folderInput" type="file" class="sr-only" tabindex="-1" webkitdirectory multiple data-testid="import-folder-input" @change="onInput">
       <input ref="filesInput" type="file" class="sr-only" tabindex="-1" multiple data-testid="import-files-input" @change="onInput">
       <p class="text-muted-foreground text-xs">{{ t("admin.importCatalog.upload.split") }}</p>
+
+      <Button as-child variant="outline" data-testid="import-template">
+        <!-- eslint-disable-next-line link-checker/valid-route, link-checker/valid-sitemap-link -->
+        <a class="w-full max-w-2xs mx-auto" href="/api/v1/admin/catalog-import/template" download="catalog-import-template.json"><IconDownload class="size-4" aria-hidden="true" />{{ t("admin.importCatalog.template.download") }}</a>
+      </Button>
     </div>
 
     <div v-if="uploading" class="grid gap-3 rounded-xl border p-6">
@@ -92,18 +97,12 @@ async function onDrop(event: DragEvent) {
       </div>
     </div>
 
-    <div v-if="!uploading" class="grid gap-3 sm:grid-cols-[auto_1fr] sm:items-start">
-      <Button as-child variant="outline" data-testid="import-template">
-        <!-- eslint-disable-next-line link-checker/valid-route, link-checker/valid-sitemap-link -->
-        <a href="/api/v1/admin/catalog-import/template" download="catalog-import-template.json"><IconDownload class="size-4" aria-hidden="true" />{{ t("admin.importCatalog.template.download") }}</a>
-      </Button>
-      <details class="rounded-xl border p-4" data-testid="import-how">
-        <summary class="cursor-pointer text-sm font-medium">{{ t("admin.importCatalog.how.title") }}</summary>
-        <ul class="text-muted-foreground mt-3 grid list-disc gap-2 ps-5 text-sm">
-          <li v-for="rule in howRules" :key="rule">{{ t(`admin.importCatalog.how.${rule}`) }}</li>
-        </ul>
-      </details>
-    </div>
+    <details v-if="!uploading" class="rounded-xl border p-4 w-full" data-testid="import-how">
+      <summary class="cursor-pointer text-sm font-medium">{{ t("admin.importCatalog.how.title") }}</summary>
+      <ul class="text-muted-foreground mt-3 grid list-disc gap-2 ps-5 text-sm">
+        <li v-for="rule in howRules" :key="rule">{{ t(`admin.importCatalog.how.${rule}`) }}</li>
+      </ul>
+    </details>
 
     <div v-if="hasFiles" class="grid gap-2 rounded-xl border p-4">
       <h3 class="text-sm font-semibold">{{ t("admin.importCatalog.upload.selected") }}</h3>

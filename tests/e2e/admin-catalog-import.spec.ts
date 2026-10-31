@@ -137,7 +137,7 @@ for (const [prefix, dir] of [["/en", "ltr"], ["", "rtl"]] as const) {
     await expect(page.getByTestId("import-req-prices")).toBeVisible();
     await expect(page.getByTestId("import-req-images")).toBeVisible();
     await expect(page.getByTestId("import-not-imported")).toContainText("perfumes[1].descriptonEn");
-    await expect(page.getByTestId("import-create")).toBeDisabled();
+    await expect(page.getByTestId("import-create")).toBeEnabled();
     await expect(page.getByTestId("import-bar-text")).toContainText(dir === "ltr" ? "1 perfumes" : "۱ عطر");
   });
 }
@@ -193,4 +193,50 @@ test("the template downloads for an importer, is refused without the permission,
   await choose(page, text);
   await page.getByTestId("import-start").click();
   await expect(page.getByTestId("import-error")).toContainText("_example");
+});
+
+for (const [prefix, dir] of [["/en", "ltr"], ["", "rtl"]] as const) {
+  test(`upload, preview, confirm and results (${prefix || "fa"}); the same files again create nothing`, async ({ page }) => {
+    const run = `${TAG} ${dir}`;
+    await importer.signIn(page);
+    await gotoHydrated(page, `${prefix}/admin/import`);
+    const catalog = document({ brands: [{ nameEn: `${run} Brand`, nameFa: "برند" }], scentNotes: [{ nameEn: `${run} Note`, nameFa: "نت" }], occasions: [{ nameEn: `${run} Occasion`, nameFa: "مناسبت" }] });
+    await choose(page, catalog);
+    await page.getByTestId("import-start").click();
+    await expect(page.getByTestId("import-preview")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("import-create")).toContainText(dir === "ltr" ? "Create 3 records" : "ساخت ۳ رکورد");
+    await page.getByTestId("import-create").click();
+
+    await expect(page.getByTestId("import-results")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("import-result-created")).toContainText(dir === "ltr" ? "3" : "۳");
+    await expect(page.getByTestId("import-created-list")).toContainText(`${run} Brand`);
+    await expect(page.getByTestId("import-created-list").getByRole("link")).toHaveCount(3);
+
+    await page.getByTestId("import-again").click();
+    await expect(page.getByTestId("import-dropzone")).toBeVisible();
+    await choose(page, catalog);
+    await page.getByTestId("import-start").click();
+    await expect(page.getByTestId("import-preview")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId("import-create")).toBeDisabled();
+    await expect(page.getByTestId("import-bar-text")).toContainText(dir === "ltr" ? "Nothing can be created from this file." : "از این فایل چیزی ساخته نمی‌شود.");
+  });
+}
+
+test("a commit with a wrong or missing fingerprint is 409 import_file_changed", async ({ page }) => {
+  await importer.signIn(page);
+  await gotoHydrated(page, "/en");
+  const commit = (parts: { name: string; body: string; filename?: string }[]) =>
+    page.evaluate(async (parts) => {
+      const form = new FormData();
+      for (const part of parts) {
+        if (part.filename) form.append(part.name, new Blob([part.body]), part.filename);
+        else form.append(part.name, part.body);
+      }
+      const response = await fetch("/api/v1/admin/catalog-import/commit", { method: "POST", body: form });
+      return { status: response.status, body: await response.json().catch(() => null) };
+    }, parts);
+  const changed = await commit([{ name: "catalog", body: document({ brands: [{ nameEn: `${TAG} Never` }] }), filename: "catalog.json" }, { name: "fingerprint", body: "0".repeat(64) }]);
+  expect([changed.status, changed.body.data.code]).toEqual([409, "import_file_changed"]);
+  const missing = await commit([{ name: "catalog", body: document({}), filename: "catalog.json" }]);
+  expect([missing.status, missing.body.data.code]).toEqual([409, "import_file_changed"]);
 });

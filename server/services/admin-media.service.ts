@@ -37,6 +37,16 @@ export async function uploadStagedImage(
   input: { purpose: MediaPurpose; body: Buffer },
 ): Promise<UploadedMedia> {
   if ((await repository.countRecentUploads(db, actor.userId, now())) >= UPLOADS_PER_MINUTE) throw tooManyRequests("rate_limited", 60);
+  const { objectKey: _key, ...media } = await stageImage(db, storage, actor, input);
+  return media;
+}
+
+/**
+ * The upload without the per-minute limit: processes the bytes, stores them privately under a random `staging/` key
+ * and registers the row with its purpose and uploader. The catalog import stages its own images this way, inside
+ * the transaction of the record they belong to.
+ */
+export async function stageImage(db: Executor, storage: ObjectStorage, actor: { userId: string }, input: { purpose: MediaPurpose; body: Buffer }): Promise<UploadedMedia & { objectKey: string }> {
   const image = await processImage(input.body, input.purpose === "about" ? ABOUT_OUTPUT_LONGEST_SIDE : undefined);
   const objectKey = `staging/${randomUUID()}.${image.ext}`;
   await storage.put("private", objectKey, image.buffer, image.mimeType);
@@ -51,7 +61,7 @@ export async function uploadStagedImage(
       purpose: input.purpose,
       uploadedByUserId: actor.userId,
     });
-    return { id: row.id, mimeType: row.mimeType, byteSize: row.byteSize, width: row.width, height: row.height, previewUrl: previewUrlOf(row.id) };
+    return { id: row.id, mimeType: row.mimeType, byteSize: row.byteSize, width: row.width, height: row.height, previewUrl: previewUrlOf(row.id), objectKey };
   } catch (error) {
     await storage.remove("private", objectKey).catch(() => undefined);
     throw error;

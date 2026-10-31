@@ -21,6 +21,7 @@ export const CSRF_EXEMPT_PATHS: readonly string[] = [];
 export const CSRF_BINARY_ROUTES: readonly { method: string; path: string }[] = [
   { method: "POST", path: "/api/v1/admin/media" },
   { method: "POST", path: "/api/v1/admin/catalog-import/preview" },
+  { method: "POST", path: "/api/v1/admin/catalog-import/commit" },
 ];
 
 export type CsrfRejection =

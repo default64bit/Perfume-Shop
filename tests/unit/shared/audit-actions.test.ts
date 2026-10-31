@@ -12,7 +12,7 @@ const lookup = (tree: Record<string, unknown>, path: string) => path.split(".").
 const EXPECTED = [
   "product.create", "product.update", "product.publish", "product.archive", "product.restore", "product.availability",
   "brand.create", "brand.update", "brand.delete", "scent-note.create", "scent-note.update", "scent-note.delete",
-  "occasion.create", "occasion.update", "occasion.delete", "bottle-size.create", "bottle-size.enable", "bottle-size.disable", "bottle-size.delete", "bottle-size.prices",
+  "occasion.create", "occasion.update", "occasion.delete", "bottle-size.create", "bottle-size.enable", "bottle-size.disable", "bottle-size.delete", "bottle-size.prices", "catalog.import",
   "order.start_processing", "order.ship", "order.deliver", "order.update_tracking", "order.correct_delivery",
   "cancellation_request.approve", "cancellation_request.reject", "refund.choose_bank_transfer", "refund.wallet", "refund.switch_to_wallet", "refund.record_transfer",
   "refund_destination.reveal", "reconciliation.resolve", "reconciliation.request_return_details", "wallet.adjust",
@@ -28,14 +28,14 @@ describe("audit action registry", () => {
   const keys = Object.keys(AUDIT_ACTIONS) as KnownAuditAction[];
 
   it("holds exactly the keys the code writes", () => {
-    expect(EXPECTED).toHaveLength(70);
+    expect(EXPECTED).toHaveLength(71);
     expect([...keys].sort()).toEqual([...EXPECTED].sort());
   });
 
   it("gives every key one of the five groups with the specified counts", () => {
     for (const key of keys) expect(AUDIT_GROUPS, key).toContain(AUDIT_ACTIONS[key].group);
     const counts = Object.fromEntries(AUDIT_GROUPS.map((group) => [group, keys.filter((key) => AUDIT_ACTIONS[key].group === group).length]));
-    expect(counts).toEqual({ catalog: 20, sales: 15, merchandising: 17, people: 10, system: 8 });
+    expect(counts).toEqual({ catalog: 21, sales: 15, merchandising: 17, people: 10, system: 8 });
   });
 
   it("has a non-empty label in en.json and fa.json for every key, naming the key when one is missing", () => {

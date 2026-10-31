@@ -148,6 +148,45 @@ export interface ImportPreview {
   perfumes: ImportPerfumeRecord[];
 }
 
+export type ImportEntryKind = ImportTaxonomyKind | "perfume";
+export type ImportResultOutcome = "created" | "reused" | "skipped" | "left_out" | "failed" | "not_attempted";
+
+/** One record of the results: what the commit did with it. */
+export interface ImportResultEntry {
+  kind: ImportEntryKind;
+  path: string;
+  nameEn: string | null;
+  outcome: ImportResultOutcome;
+  /** The created record's id, for the page's Open link. */
+  id?: string;
+  /** A created perfume's status. */
+  status?: "published" | "draft";
+  /** Why a record failed or was not attempted, or was left out/skipped (a code and path, never text). */
+  reason?: ImportReason;
+}
+
+export interface ImportResultCounts {
+  created: number;
+  reused: number;
+  skipped: number;
+  leftOut: number;
+  failed: number;
+  notAttempted: number;
+}
+
+/** What a commit did (spec "Results payload"): counts per kind, one entry per record and the request id that matches the log. */
+export interface ImportResults {
+  requestId: string;
+  totals: ImportResultCounts;
+  counts: {
+    perfumes: ImportResultCounts & { published: number; draft: number };
+    brands: ImportResultCounts;
+    scentNotes: ImportResultCounts;
+    occasions: ImportResultCounts;
+  };
+  entries: ImportResultEntry[];
+}
+
 export interface ImportOverCapDetail {
   cap: ImportCapName;
   limit: number;

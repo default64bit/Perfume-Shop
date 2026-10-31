@@ -27,6 +27,7 @@ export const ADMIN_OPERATIONS: Record<string, AdminOperation> = {
   "POST brands": op("brand.create", "brand"),
   "POST cancellation-requests/:id/approve": op("cancellation_request.approve", "cancellation_request", "id"),
   "POST cancellation-requests/:id/reject": op("cancellation_request.reject", "cancellation_request", "id"),
+  "POST catalog-import/commit": op("catalog.import_attempt", "catalog_import"),
   "POST catalog-import/preview": op("catalog.import_attempt", "catalog_import"),
   "DELETE discounts/:id": op("discount.delete", "discount", "id"),
   "POST discounts/:id/disable": op("discount.disable", "discount", "id"),

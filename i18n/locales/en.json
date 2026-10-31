@@ -874,7 +874,8 @@
       "kinds": {
         "brand": "brand",
         "scent-note": "scent note",
-        "occasion": "occasion"
+        "occasion": "occasion",
+        "perfume": "perfume"
       },
       "upload": {
         "heading": "Choose your catalog file",
@@ -1017,7 +1018,11 @@
           "invalid_version": "\"version\" must be 1.",
           "unknown_key": "This key is not part of the format.",
           "catalog_part_required": "The catalog file is missing."
-        }
+        },
+        "import_file_changed": "The files changed since the preview. Nothing was created. Check the file again.",
+        "import_perfumes_pending": "Creating perfumes from a file is not available yet. Nothing was created.",
+        "commitNetworkTitle": "The result is not known",
+        "commitNetwork": "The connection dropped while creating. The server may still finish. Upload the same files again to see what was saved, or look in the Audit log."
       },
       "reasons": {
         "unknown_key": "Unknown key. Correct or remove it.",
@@ -1061,7 +1066,8 @@
         "image_too_large": "The image is larger than 10 MB.",
         "image_not_decodable": "The image could not be read. It may be damaged.",
         "image_too_many_pixels": "The image is larger than 8,000 pixels on a side or 40 megapixels.",
-        "image_animated": "Animated images are not allowed."
+        "image_animated": "Animated images are not allowed.",
+        "commit_failed": "This record could not be saved. Nothing of it was kept."
       },
       "template": {
         "download": "Download template"
@@ -1074,6 +1080,31 @@
         "images": "Image files are chosen together with catalog.json, ideally as one folder. The path in the file (for example brands/logo.jpg) must match the file's path in that folder exactly, including capital letters, with / separators.",
         "strict": "The file is read strictly. A misspelled key leaves that record out, and a value that is sent but wrong (a price like \"650,000\", an unknown bottle size) leaves it out too, while a value left out only makes a draft.",
         "template": "The template is filled with examples. Delete its \"_example\" line and replace the sample records with your own before uploading."
+      },
+      "creating": {
+        "title": "Creating your records",
+        "text": "Keep this page open until it finishes. Each record is saved on its own, so a problem with one does not stop the others."
+      },
+      "results": {
+        "heading": "Import finished",
+        "tiles": {
+          "created": "Created",
+          "skipped": "Skipped or reused",
+          "leftOut": "Left out",
+          "failed": "Failed",
+          "notAttempted": "Not attempted"
+        },
+        "created": "Created records",
+        "nothingCreated": "Nothing was created. Everything in the file already exists or was left out.",
+        "problems": "Needs attention",
+        "status_failed": "Failed",
+        "status_not_attempted": "Not attempted",
+        "notAttempted_consecutive_failures": "Not attempted: the import stopped after three failures in a row.",
+        "notAttempted_deadline": "Not attempted: the import ran out of time.",
+        "requestId": "Request id:",
+        "retry": "Upload the same files again to retry the records that failed or were not attempted; records already created are reused.",
+        "open": "Open",
+        "again": "Import another file"
       }
     },
     "bottleSizes": {
@@ -3501,6 +3532,7 @@
         "bottleSizeDisable": "Bottle size disabled",
         "bottleSizeDelete": "Bottle size deleted",
         "bottleSizePrices": "Bottle size prices changed",
+        "catalogImport": "Catalog imported",
         "orderStartProcessing": "Order processing started",
         "orderShip": "Order shipped",
         "orderDeliver": "Order delivered",

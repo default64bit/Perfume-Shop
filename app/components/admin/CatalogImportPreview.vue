@@ -13,8 +13,8 @@ import { formatToman } from "~~/shared/utils/mega-menu";
 // one tab per kind with counts, a Heads-up tab, and "Not imported" with each reason and its JSON path. All text that
 // comes from the file is rendered as plain text through interpolation.
 // Thumbnails come from the browser's own `File` objects (the server returns no image bytes), found by the path the JSON names.
-const props = withDefaults(defineProps<{ preview: ImportPreview; files?: ReadonlyMap<string, File>; canCommit?: boolean }>(), { files: () => new Map(), canCommit: false });
-const emit = defineEmits<{ startOver: [] }>();
+const props = withDefaults(defineProps<{ preview: ImportPreview; files?: ReadonlyMap<string, File>; canCommit?: boolean }>(), { files: () => new Map(), canCommit: true });
+const emit = defineEmits<{ startOver: []; confirm: [] }>();
 
 const { t, te, locale } = useI18n();
 const reasonText = useImportReasonText();
@@ -286,7 +286,7 @@ const reasonKey = (reason: ImportReason, index: number) => `${reason.code}-${rea
         <template v-else>{{ t("admin.importCatalog.preview.nothingToCreate") }}</template>
       </p>
       <Button type="button" variant="outline" data-testid="import-start-over" @click="emit('startOver')">{{ t("admin.importCatalog.preview.startOver") }}</Button>
-      <Button type="button" data-testid="import-create" :disabled="props.preview.toCreate.total === 0 || !props.canCommit">{{ t("admin.importCatalog.preview.createButton", { count: num(props.preview.toCreate.total) }) }}</Button>
+      <Button type="button" data-testid="import-create" :disabled="props.preview.toCreate.total === 0 || !props.canCommit" @click="emit('confirm')">{{ t("admin.importCatalog.preview.createButton", { count: num(props.preview.toCreate.total) }) }}</Button>
     </div>
   </div>
 </template>

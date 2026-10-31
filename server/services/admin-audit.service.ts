@@ -16,6 +16,8 @@ export interface AuditContext {
   actorUserId: string;
   /** The request id, so an audit event can be matched to the structured logs. */
   correlationId?: string;
+  /** Facts merged into every event's change summary (the catalog import marks its events `import: true`). */
+  summaryExtra?: Record<string, unknown>;
 }
 
 /**
@@ -51,7 +53,7 @@ export async function auditedIn<T>(
       entityType: entry.entityType,
       entityId: entry.entityId ?? null,
       outcome: "success",
-      changeSummary: entry.changeSummary ?? null,
+      changeSummary: context.summaryExtra ? { ...entry.changeSummary, ...context.summaryExtra } : (entry.changeSummary ?? null),
       reason: entry.reason ?? null,
       correlationId: context.correlationId ?? null,
     });
