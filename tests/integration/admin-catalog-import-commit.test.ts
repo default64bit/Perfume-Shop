@@ -1,7 +1,7 @@
 // @vitest-environment node
 import sharp from "sharp";
 import { beforeEach, describe, expect, it } from "vitest";
-import { commitCatalogImport, fingerprintOf } from "../../server/services/admin-catalog-import.service";
+import { commitCatalogImport, fingerprintOf, withImportLock } from "../../server/services/admin-catalog-import.service";
 import type { DomainError } from "../../server/utils/domain-errors";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
 import { MemoryStorage } from "./support/memory-storage";
@@ -196,5 +196,84 @@ dbSuite("catalog import commit", () => {
     );
     expect(results.entries.map((entry) => entry.outcome)).toEqual(["created", "not_attempted", "not_attempted"]);
     expect(results.entries[1]!.reason!.params).toEqual({ reason: "deadline" });
+  });
+
+  describe("resilience", () => {
+    const withLogo = async (names: string[]) => upload({ brands: names.map((n) => ({ nameEn: n, image: { file: `${n}.jpg`, altEn: "a", altFa: "ب" } })) }, await Promise.all(names.map(async (n) => ({ name: `${n}.jpg`, data: await jpeg() }))));
+
+    it("a perfume whose transaction fails is absent, the earlier ones stay and the next is attempted", async () => {
+      await fx.size(50, true);
+      const perfume = (n: string) => ({ nameEn: n, nameFa: "ع", descriptionEn: "d", descriptionFa: "ت", brand: `${n} Brand`, images: [{ file: "p.jpg", altEn: "a", altFa: "ب" }] });
+      let puts = 0;
+      const realPut = storage.put.bind(storage);
+      storage.put = async (...args: Parameters<typeof realPut>) => {
+        puts += 1;
+        if (puts === 3) throw new Error("down");
+        return realPut(...args);
+      };
+      const results = await commitCatalogImport(deps(), { actorUserId: userId, correlationId: "req-3rd" }, upload({ perfumes: ["One", "Two", "Three", "Four"].map(perfume) }, [{ name: "p.jpg", data: await jpeg() }]));
+      expect(results.entries.filter((entry) => entry.kind === "perfume").map((entry) => entry.outcome)).toEqual(["created", "created", "failed", "created"]);
+      expect(await fx.q(`SELECT name_en FROM perfumes ORDER BY name_en`)).toEqual([{ name_en: "Four" }, { name_en: "One" }, { name_en: "Two" }]);
+      expect(await fx.q(`SELECT count(*)::int AS n FROM brands WHERE name_en = 'Three Brand'`)).toEqual([{ n: 0 }]);
+      expect(results.entries.find((entry) => entry.outcome === "failed")).toMatchObject({ path: "perfumes[2]", nameEn: "Three", reason: { code: "commit_failed", params: { requestId: "req-3rd" } } });
+    });
+
+    it("a record another admin created in between is reused (brand) or skipped (perfume), never an error, and earlier records stay", async () => {
+      const racer = await fx.user();
+      let raced = false;
+      const realPut = storage.put.bind(storage);
+      storage.put = async (...args: Parameters<typeof realPut>) => {
+        if (!raced) {
+          raced = true;
+          // Another admin's import commits the same name while this one is mid-record.
+          await fx.q(`INSERT INTO brands (name_en, name_fa, search_text) VALUES ('Racing','x','racing')`);
+        }
+        return realPut(...args);
+      };
+      const results = await commitCatalogImport(deps(), { actorUserId: userId }, await withLogo(["Before", "Racing", "After"]));
+      expect(results.entries.map((entry) => [entry.nameEn, entry.outcome])).toEqual([["Before", "created"], ["Racing", "reused"], ["After", "created"]]);
+      expect(racer).toBeTruthy();
+      expect(await fx.q(`SELECT count(*)::int AS n FROM brands`)).toEqual([{ n: 3 }]);
+    });
+
+    it("a perfume whose slug was taken in between is skipped as slug_exists", async () => {
+      await fx.size(50, true);
+      let raced = false;
+      const realPut = storage.put.bind(storage);
+      storage.put = async (...args: Parameters<typeof realPut>) => {
+        if (!raced) {
+          raced = true;
+          const made = await fx.perfume({ brandId: await fx.brand("Other"), status: "draft", nameEn: "Taken", nameFa: "x" });
+          await fx.q(`UPDATE perfumes SET slug = NULL WHERE id = $1`, [made.id]);
+          await fx.q(`UPDATE perfume_slugs SET slug = 'taken-slug' WHERE perfume_id = $1`, [made.id]);
+          await fx.q(`UPDATE perfumes SET slug = 'taken-slug' WHERE id = $1`, [made.id]);
+        }
+        return realPut(...args);
+      };
+      const results = await commitCatalogImport(deps(), { actorUserId: userId }, upload({ perfumes: [{ slug: "taken-slug", nameEn: "Taken Slug", nameFa: "ع", images: [{ file: "p.jpg", altEn: "a", altFa: "ب" }] }] }, [{ name: "p.jpg", data: await jpeg() }]));
+      expect(results.entries[0]).toMatchObject({ outcome: "skipped", reason: { code: "slug_exists" } });
+    });
+
+    it("a commit runs to its end whatever the caller does, and the admin's next import is 429 until then", async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      const realPut = storage.put.bind(storage);
+      let started!: () => void;
+      const reached = new Promise<void>((resolve) => (started = resolve));
+      storage.put = async (...args: Parameters<typeof realPut>) => {
+        started();
+        await gate;
+        return realPut(...args);
+      };
+      // The caller never awaits the result (a closed tab): the commit is still running to its end.
+      const running = withImportLock(fx.db, userId, async () => commitCatalogImport(deps(), { actorUserId: userId }, await withLogo(["Slow"])));
+      await reached;
+      const second = await rejection(withImportLock(fx.db, userId, async () => "x"));
+      expect([second.statusCode, second.data.code]).toEqual([429, "import_in_progress"]);
+      release();
+      expect((await running).totals.created).toBe(1);
+      expect(await withImportLock(fx.db, userId, async () => "free")).toBe("free");
+      expect((await events()).at(-1)!.action).toBe("catalog.import");
+    });
   });
 });
