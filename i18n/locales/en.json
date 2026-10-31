@@ -129,6 +129,11 @@
         "newest": "Newest",
         "oldest": "Oldest"
       },
+      "promotion": {
+        "chip": "Promotion: {title}",
+        "unavailable": "This offer has ended or is not available. All perfumes are shown.",
+        "dismiss": "Dismiss"
+      },
       "mobile": {
         "close": "Close",
         "showResults": "Show results",

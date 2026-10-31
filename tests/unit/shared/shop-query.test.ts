@@ -14,6 +14,13 @@ describe("parseShopQuery", () => {
     expect(state).toEqual({ ...empty, gender: ["women"] });
   });
 
+  it("reads one Promotion id, lowercased, and ignores a malformed one", () => {
+    expect(parseShopQuery({ promotion: ID_A.toUpperCase() })).toEqual({ ...empty, promotion: ID_A });
+    expect(parseShopQuery({ promotion: [ID_B, ID_A] })).toEqual({ ...empty, promotion: ID_B });
+    expect(parseShopQuery({ promotion: "not-a-uuid" })).toEqual(empty);
+    expect(parseShopQuery({ promotion: ["bad", ID_C] })).toEqual({ ...empty, promotion: ID_C });
+  });
+
   it("returns the default state for an empty query and ignores unknown parameters", () => {
     expect(parseShopQuery({})).toEqual(empty);
     expect(parseShopQuery({ utm_source: "x", page: "3", cursor: "abc" })).toEqual(empty);

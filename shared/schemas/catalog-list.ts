@@ -36,5 +36,12 @@ export const catalogListPageSchema = z.object({
    * "Filters and sorting are reflected in the URL"), so the page can rewrite its URL without them.
    */
   unknownIds: z.array(z.string()),
+  /** The live Promotion the request filtered by, for the "Promotion: <title>" chip; null when there is none. */
+  promotion: z.object({ id: z.string(), title: bilingual }).nullable(),
+  /**
+   * True when the request named a Promotion that is unknown, disabled, scheduled or ended. The filter was
+   * ignored and every perfume is listed, so the page drops it from its URL and says why.
+   */
+  promotionUnavailable: z.boolean(),
 });
 export type CatalogListPage = z.infer<typeof catalogListPageSchema>;

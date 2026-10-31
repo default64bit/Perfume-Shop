@@ -54,7 +54,7 @@ export const PUBLIC_API_ALLOWLIST: readonly string[] = [
   "/api/v1/public/landing",
   "/api/v1/catalog/popular",
   // The shop catalog (shop-page spec). The list handler downgrades itself to `no-store` for
-  // requests carrying `q`, `priceMin`, `priceMax` or `size` (see `shopApiCacheControl`).
+  // requests carrying `q`, `priceMin`, `priceMax`, `size` or `promotion` (see `shopApiCacheControl`).
   "/api/v1/catalog/perfumes",
   "/api/v1/catalog/filter-options",
 ];
@@ -135,6 +135,8 @@ export interface ShopCacheFacts {
   priceMin?: number;
   priceMax?: number;
   size?: number;
+  /** A Promotion id: an unbounded value, and whether it is live changes with the clock. */
+  promotion?: string;
   brand?: readonly unknown[];
   note?: readonly unknown[];
   occasion?: readonly unknown[];
@@ -145,11 +147,11 @@ export interface ShopCacheFacts {
 /**
  * Whether a `/shop` state may be shared-cached (seo-and-performance "Shop server rendering and
  * shared-cache key"): only facet parameters, `available` and `sort` are cacheable, so `q`, price
- * bounds and `size` (unbounded values), or more than ten facet values in total, are rendered per
+ * bounds, `size` and `promotion` (unbounded values), or more than ten facet values in total, are rendered per
  * request and answered `no-store`.
  */
 export function isShopStateSharedCacheable(state: ShopCacheFacts): boolean {
-  if (state.q || state.priceMin !== undefined || state.priceMax !== undefined || state.size !== undefined) return false;
+  if (state.q || state.priceMin !== undefined || state.priceMax !== undefined || state.size !== undefined || state.promotion) return false;
   const facetValues = [state.brand, state.note, state.occasion, state.gender, state.temperature].reduce<number>((sum, group) => sum + (group?.length ?? 0), 0);
   return facetValues <= SHOP_CACHEABLE_MAX_FACET_VALUES;
 }
@@ -203,7 +205,7 @@ export function isPrivatePagePath(path: string): boolean {
  * The route rule sets the public header; the list handler calls this and overrides it per request.
  */
 export function shopApiCacheControl(state: ShopCacheFacts): string {
-  const unbounded = state.q || state.priceMin !== undefined || state.priceMax !== undefined || state.size !== undefined;
+  const unbounded = state.q || state.priceMin !== undefined || state.priceMax !== undefined || state.size !== undefined || state.promotion;
   return unbounded ? NO_STORE_CACHE_CONTROL : PUBLIC_API_CACHE_CONTROL;
 }
 

@@ -32,7 +32,7 @@ export async function listPerfumes(deps: ListPerfumesDeps): Promise<CatalogListP
   // published perfume still filters (and so yields the empty state).
   const known = await repository.existingEntityIds(db, parsed);
   const isKnown = (id: string) => known.has(id);
-  const state = { ...parsed, brand: parsed.brand.filter(isKnown), note: parsed.note.filter(isKnown), occasion: parsed.occasion.filter(isKnown) };
+  const state: typeof parsed = { ...parsed, brand: parsed.brand.filter(isKnown), note: parsed.note.filter(isKnown), occasion: parsed.occasion.filter(isKnown) };
   const unknownIds = [...parsed.brand, ...parsed.note, ...parsed.occasion].filter((id) => !known.has(id));
   const cursor = deps.cursor ? decodeCatalogCursor(deps.cursor, state.sort) : null;
   if (deps.cursor && !cursor) throw invalidCursor();
@@ -41,6 +41,10 @@ export async function listPerfumes(deps: ListPerfumesDeps): Promise<CatalogListP
   // Later batches keep the first batch's instant. One older than ten minutes, or a cursor from
   // before Promotions (no instant), is priced at the current time.
   const at = catalogEvaluationInstant(cursor?.at, requestNow);
+  // A Promotion that is not live (unknown, disabled, scheduled or ended) is dropped and every perfume is listed.
+  const livePromotion = state.promotion ? await repository.liveFilterPromotion(db, state.promotion, at) : null;
+  const promotionUnavailable = Boolean(state.promotion) && !livePromotion;
+  if (promotionUnavailable) delete state.promotion;
   const rows = await repository.listCatalogPage(db, { state, cursor, limit: CATALOG_PAGE_SIZE + 1, now: at });
   const page = rows.slice(0, CATALOG_PAGE_SIZE);
   const last = page[page.length - 1];
@@ -73,5 +77,11 @@ export async function listPerfumes(deps: ListPerfumesDeps): Promise<CatalogListP
       sizeMl: state.size ?? null,
     });
   }
-  return catalogListPageSchema.parse({ items, nextCursor, unknownIds });
+  return catalogListPageSchema.parse({
+    items,
+    nextCursor,
+    unknownIds,
+    promotion: livePromotion ? { id: livePromotion.id, title: { fa: livePromotion.titleFa, en: livePromotion.titleEn } } : null,
+    promotionUnavailable,
+  });
 }

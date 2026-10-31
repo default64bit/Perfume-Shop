@@ -68,6 +68,9 @@ useShopSeo();
           />
         </div>
 
+        <ShopPromotionNotice v-if="catalog.promotionNotice.value" @dismiss="catalog.promotionNotice.value = false" />
+        <ShopPromotionChip v-if="catalog.promotion.value" :title="catalog.promotion.value.title" @remove="catalog.clearPromotion" />
+
         <ShopProductGrid
           :items="catalog.items.value"
           :status="catalog.status.value"

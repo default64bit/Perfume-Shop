@@ -16,7 +16,8 @@ const keyFor = (queryString: string) => [...SHOP_CATALOG_KEY, queryString] as co
  *
  * Filter and sort changes elsewhere use history `replace`; a search is a deliberate new query and
  * uses `push`. A brand, note or occasion id the API reports as matching no entity is removed from
- * the URL with `replace` (the cached results are reused, no second request).
+ * the URL with `replace` (the cached results are reused, no second request). A Promotion filter that is
+ * not live is dropped the same way, and `promotionNotice` says why until the shopper dismisses it.
  */
 export function useShopCatalog() {
   const route = useRoute();
@@ -69,7 +70,8 @@ export function useShopCatalog() {
       s.priceMin !== undefined ||
       s.priceMax !== undefined ||
       s.size !== undefined ||
-      s.available
+      s.available ||
+      s.promotion !== undefined
     );
   });
 
@@ -124,6 +126,26 @@ export function useShopCatalog() {
     watch(() => query.data.value?.pages[0]?.unknownIds, dropUnknownIds);
   }
 
+  // The notice outlives the rewritten address: it stays until dismissed or a new live filter arrives.
+  const promotionNotice = ref(false);
+  function dropUnavailablePromotion() {
+    if (!query.data.value?.pages[0]?.promotionUnavailable || state.value.promotion === undefined) return;
+    const cleaned: ShopState = { ...state.value, promotion: undefined };
+    // The server listed every perfume, so those results are the cleaned address's results.
+    queryClient.setQueryData(keyFor(shopQueryString(cleaned)), query.data.value);
+    announcedFor = shopQueryString(cleaned);
+    promotionNotice.value = true;
+    void go(cleaned, true);
+  }
+  if (import.meta.client) {
+    onMounted(dropUnavailablePromotion);
+    watch(() => query.data.value?.pages[0]?.promotionUnavailable, dropUnavailablePromotion);
+  }
+  /** The live Promotion the results are filtered by, for the chip. */
+  const promotion = computed(() => (state.value.promotion ? (query.data.value?.pages[0]?.promotion ?? null) : null));
+  /** Removes only the Promotion filter; every other filter, `q` and `sort` stay. */
+  const clearPromotion = () => go({ ...state.value, promotion: undefined }, true);
+
   return {
     state,
     items,
@@ -140,5 +162,8 @@ export function useShopCatalog() {
     search,
     clearSearch,
     clearFilters,
+    promotion,
+    clearPromotion,
+    promotionNotice,
   };
 }

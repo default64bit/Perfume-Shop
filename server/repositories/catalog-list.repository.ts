@@ -10,13 +10,14 @@ import {
   perfumeScentNotes,
   perfumeSizePrices,
   perfumes,
+  promotions,
   scentNotes,
 } from "../database/schema";
 import { categoryMatchFor } from "../../shared/utils/catalog-categories";
 import { normalizeSearchText } from "../../shared/utils/search-normalize";
 import type { ShopGender, ShopState } from "../../shared/schemas/shop-query";
 import type { CatalogCursorPosition } from "../utils/catalog-cursor";
-import { unitPriceSql, winningPercentageSql } from "../services/promotion-pricing";
+import { promotionMatchesPerfume, unitPriceSql, winningPercentageSql } from "../services/promotion-pricing";
 import { rankingSubquery, type RankingSort } from "./catalog-ranking.repository";
 import { containsPattern, perfumeSearchCondition } from "./search.repository";
 
@@ -133,6 +134,22 @@ export async function listCatalogPage(db: Executor, params: CatalogListParams): 
   const rate = sql`coalesce(${percentageSql}, 0)`;
   const promoted = (list: SQL) => unitPriceSql(list, rate);
   if (state.available) conditions.push(eq(perfumes.availability, "available"));
+  // Target membership of the one named Promotion. It does not ask whether that Promotion wins the price.
+  if (state.promotion) {
+    conditions.push(
+      exists(
+        db
+          .select({ one: sql`1` })
+          .from(promotions)
+          .where(
+            and(
+              eq(promotions.id, state.promotion),
+              promotionMatchesPerfume({ id: sql`${perfumes.id}`, brandId: sql`${perfumes.brandId}`, gender: sql`${perfumes.gender}`, temperature: sql`${perfumes.temperature}` }),
+            ),
+          ),
+      ),
+    );
+  }
   if (state.priceMin !== undefined) conditions.push(sql`${promoted(sql`${prices.lo}`)} >= ${state.priceMin}`);
   if (state.priceMax !== undefined) conditions.push(sql`${promoted(sql`${prices.lo}`)} <= ${state.priceMax}`);
   const normalizedQuery = state.q ? normalizeSearchText(state.q) : "";
@@ -256,4 +273,18 @@ export async function existingEntityIds(db: Executor, ids: { brand: string[]; no
     }),
   );
   return known;
+}
+
+/**
+ * The Promotion a shop address names, when it is live at `at` (enabled, started, not yet ended): its id and
+ * both titles. Unknown, disabled, scheduled and ended all answer null, so the page treats them alike.
+ */
+export async function liveFilterPromotion(db: Executor, id: string, at: Date): Promise<{ id: string; titleFa: string; titleEn: string } | null> {
+  const instant = sql`${at.toISOString()}::timestamptz`;
+  const [row] = await db
+    .select({ id: promotions.id, titleFa: promotions.titleFa, titleEn: promotions.titleEn })
+    .from(promotions)
+    .where(and(eq(promotions.id, id), eq(promotions.enabled, true), sql`${promotions.startsAt} <= ${instant}`, sql`${promotions.endsAt} > ${instant}`))
+    .limit(1);
+  return row ?? null;
 }

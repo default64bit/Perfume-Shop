@@ -162,6 +162,7 @@ describe("isShopStateSharedCacheable", () => {
     expect(isShopStateSharedCacheable({ priceMin: 0 })).toBe(false);
     expect(isShopStateSharedCacheable({ priceMax: 1 })).toBe(false);
     expect(isShopStateSharedCacheable({ size: 50 })).toBe(false);
+    expect(isShopStateSharedCacheable({ promotion: "0b7d1c52-3f1e-4c55-9a1e-6a7a2f0d9a01" })).toBe(false);
   });
 
   it("allows at most the facet-value limit in total", () => {
@@ -215,6 +216,13 @@ describe("shopPageCacheKey", () => {
 
   it("keeps the two locales apart", () => {
     expect(shopPageCacheKey("/shop", "gender=men")).not.toBe(shopPageCacheKey("/en/shop", "gender=men"));
+  });
+});
+
+describe("shopPageSeo with a Promotion filter", () => {
+  it("stays out of the index and names the plain shop as canonical", () => {
+    expect(shopPageSeo("/shop", { promotion: "0b7d1c52-3f1e-4c55-9a1e-6a7a2f0d9a01" })).toEqual({ robots: "noindex,follow", canonical: "/shop" });
+    expect(shopPageSeo("/en/shop", { promotion: "x", brand: "y" })).toEqual({ robots: "noindex,follow", canonical: "/en/shop" });
   });
 });
 

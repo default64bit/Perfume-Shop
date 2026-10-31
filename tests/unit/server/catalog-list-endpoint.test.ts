@@ -7,7 +7,7 @@ import { createCatalogListHandler } from "../../../server/services/catalog-list.
 import { invalidCursor } from "../../../server/services/catalog-list.service";
 import { apiCacheControlFor, NO_STORE_CACHE_CONTROL, PUBLIC_API_CACHE_CONTROL } from "../../../shared/utils/route-rules";
 
-const empty: CatalogListPage = { items: [], nextCursor: null, unknownIds: [] };
+const empty: CatalogListPage = { items: [], nextCursor: null, unknownIds: [], promotion: null, promotionUnavailable: false };
 type Input = { query: Record<string, unknown>; cursor: string | null };
 function setup(list: (event: unknown, input: Input) => Promise<CatalogListPage> = async () => empty) {
   const spy = vi.fn(list);
@@ -29,9 +29,9 @@ describe("GET /api/v1/catalog/perfumes", () => {
     }
   });
 
-  it("answers no-store when the request carries q, priceMin, priceMax or size", async () => {
+  it("answers no-store when the request carries q, priceMin, priceMax, size or promotion", async () => {
     const { get } = setup();
-    for (const qs of ["?q=oud", "?priceMin=1000", "?priceMax=9000", "?size=50", "?gender=men&q=rose"]) {
+    for (const qs of ["?q=oud", "?priceMin=1000", "?priceMax=9000", "?size=50", "?gender=men&q=rose", "?promotion=0b7d1c52-3f1e-4c55-9a1e-6a7a2f0d9a01"]) {
       expect((await get(qs)).headers.get("cache-control"), qs).toBe(NO_STORE_CACHE_CONTROL);
     }
   });

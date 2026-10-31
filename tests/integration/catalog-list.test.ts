@@ -172,7 +172,7 @@ suite("public catalog list", () => {
   });
 
   it("returns an empty page for an empty catalog", async () => {
-    expect(await list()).toEqual({ items: [], nextCursor: null, unknownIds: [] });
+    expect(await list()).toEqual({ items: [], nextCursor: null, unknownIds: [], promotion: null, promotionUnavailable: false });
   });
 
   it("lists published, complete perfumes newest first with the card payload", async () => {

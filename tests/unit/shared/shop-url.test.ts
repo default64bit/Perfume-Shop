@@ -65,6 +65,20 @@ describe("shopQueryString", () => {
   });
 });
 
+describe("the Promotion filter in the address", () => {
+  it("is written after available and before sort, and round-trips", () => {
+    const state: ShopState = { ...parseShopQuery({}), brand: [ID_A], available: true, promotion: ID_B, sort: "cheapest" };
+    expect(shopQueryString(state)).toBe(`brand=${ID_A}&available=1&promotion=${ID_B}&sort=cheapest`);
+    expect(buildShopQuery({ promotion: ID_B })).toEqual({ promotion: ID_B });
+    expect(parseShopQuery(Object.fromEntries(new URLSearchParams(shopQueryString(state))))).toEqual(state);
+  });
+
+  it("makes the state uncacheable, since the id is unbounded and its liveness changes with the clock", () => {
+    expect(normalizeShopQuery({ promotion: ID_B }).cacheable).toBe(false);
+    expect(normalizeShopQuery({ promotion: "junk" })).toMatchObject({ cacheable: true, queryString: "" });
+  });
+});
+
 describe("normalizeShopQuery", () => {
   it("gives equivalent URLs one canonical query string and one cache key", () => {
     const one = normalizeShopQuery({ gender: "women", brand: ID_A, utm_source: "x" });

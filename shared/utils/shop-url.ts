@@ -2,7 +2,7 @@ import { SHOP_DEFAULT_SORT, parseShopQuery, type ParseShopQueryOptions, type Sho
 import { isShopStateSharedCacheable } from "./route-rules";
 
 /** The one stable order parameters are written in, so equivalent states produce identical URLs. */
-const PARAMETER_ORDER = ["q", "brand", "note", "occasion", "gender", "temperature", "priceMin", "priceMax", "size", "available", "sort"] as const;
+const PARAMETER_ORDER = ["q", "brand", "note", "occasion", "gender", "temperature", "priceMin", "priceMax", "size", "available", "promotion", "sort"] as const;
 
 const MULTI_KEYS = ["brand", "note", "occasion", "gender", "temperature"] as const;
 
@@ -25,6 +25,7 @@ export function buildShopQuery(state: Partial<ShopState>): Record<string, string
   if (state.priceMax !== undefined) query.priceMax = String(state.priceMax);
   if (state.size !== undefined) query.size = String(state.size);
   if (state.available) query.available = "1";
+  if (state.promotion) query.promotion = state.promotion;
   if (state.sort && state.sort !== SHOP_DEFAULT_SORT) query.sort = state.sort;
   return query;
 }

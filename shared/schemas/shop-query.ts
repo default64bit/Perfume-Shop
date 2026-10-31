@@ -33,6 +33,12 @@ export interface ShopState {
   size?: number;
   /** `available=1`: only published perfumes whose purchase availability is `available`. */
   available: boolean;
+  /**
+   * One Promotion id (lowercase UUID), after `available` and before `sort`: only perfumes that are among
+   * that Promotion's targets. It is not "this Promotion wins the price". Whether it is still live is a
+   * server question; an id that is not live is dropped from the URL.
+   */
+  promotion?: string;
   sort: ShopSort;
 }
 
@@ -124,6 +130,9 @@ export function parseShopQuery(query: Record<string, unknown>, options: ParseSho
     if (priceMin !== undefined) state.priceMin = priceMin;
     if (priceMax !== undefined) state.priceMax = priceMax;
   }
+
+  const promotion = firstValid(idSchema, query.promotion);
+  if (promotion) state.promotion = promotion;
 
   const size = firstValid(sizeSchema, query.size);
   if (size !== undefined && (!options.enabledSizes || options.enabledSizes.includes(size))) state.size = size;
