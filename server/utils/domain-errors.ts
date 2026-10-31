@@ -31,6 +31,8 @@ export interface DomainErrorData {
   limit?: number;
   actual?: number;
   issues?: { code: string; path: string }[];
+  /** `unsupported_type` for an animated image (the API body does not carry it; the import words it apart). */
+  animated?: boolean;
 }
 
 export class DomainError extends Error {

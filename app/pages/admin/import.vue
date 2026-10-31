@@ -33,6 +33,11 @@ let controller: AbortController | null = null;
 // The browser's own files by the path the JSON names, for the thumbnails.
 const fileMap = computed(() => new Map(selection.value.images.map((image) => [image.path, image.file])));
 
+const checkingText = computed(() => {
+  const count = selection.value.images.length;
+  return count ? `${t("admin.importCatalog.checking.text")} ${t("admin.importCatalog.checking.images", { count: digits(count) })}` : t("admin.importCatalog.checking.text");
+});
+
 const previewMutation = useCatalogImportPreview();
 
 const capText = (cap: string, limit: number, actual: number) =>
@@ -128,7 +133,7 @@ onBeforeUnmount(() => controller?.abort());
     />
 
     <div v-else-if="stage === 'checking'" class="grid gap-3">
-      <CatalogImportWaiting :title="t('admin.importCatalog.checking.title')" :text="t('admin.importCatalog.checking.text')" />
+      <CatalogImportWaiting :title="t('admin.importCatalog.checking.title')" :text="checkingText" />
       <div><button type="button" class="text-sm underline" data-testid="import-cancel" @click="backToUpload(false)">{{ t("admin.importCatalog.upload.cancel") }}</button></div>
     </div>
 

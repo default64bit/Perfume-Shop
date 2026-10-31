@@ -80,7 +80,7 @@ dbSuite("catalog import preview", () => {
           { nameEn: "Ghost Note", notes: ["Nope"] },
         ],
       }),
-      files: [{ name: "a.jpg", data: Buffer.from("x") }, { name: "stray.jpg", data: Buffer.from("y") }],
+      files: [{ name: "a.jpg", data: await (await import("sharp")).default({ create: { width: 8, height: 8, channels: 3, background: "#123456" } }).jpeg().toBuffer() }, { name: "stray.jpg", data: Buffer.from("y") }],
       fields: {},
     };
     const before = await rowCounts();
@@ -95,6 +95,30 @@ dbSuite("catalog import preview", () => {
     expect(preview.brands.map((b) => [b.nameEn, b.outcome])).toEqual([["Brand New", "create"]]);
     expect(preview.notices).toEqual([{ code: "unreferenced_file", path: "", params: { file: "stray.jpg" } }]);
     expect(preview.toCreate).toMatchObject({ perfumes: 2, brands: 1, total: 3 });
+    expect(await rowCounts()).toEqual(before);
+  });
+
+  it("decodes every referenced image in the preview, leaves out the owners of defects, and writes no row and no object", async () => {
+    const sharp = (await import("sharp")).default;
+    const good = await sharp({ create: { width: 3000, height: 2000, channels: 3, background: { r: 1, g: 2, b: 3 } } }).jpeg().toBuffer();
+    const before = await rowCounts();
+    const preview = await previewCatalogImport(
+      { db: fx.db },
+      {
+        catalog: catalog({
+          brands: [{ nameEn: "Bad Logo", image: { file: "bad.jpg", altEn: "a", altFa: "ا" } }, { nameEn: "Good Logo", image: { file: "good.jpg", altEn: "a", altFa: "ا" } }],
+          perfumes: [
+            { nameEn: "Uses Bad Brand", brand: "Bad Logo" },
+            { nameEn: "Shares", images: [{ file: "good.jpg" }] },
+            { nameEn: "Corrupt", images: [{ file: "bad.jpg", altEn: "a" }] },
+          ],
+        }),
+        files: [{ name: "good.jpg", data: good }, { name: "bad.jpg", data: Buffer.from("not an image") }],
+        fields: {},
+      },
+    );
+    expect(preview.brands.map((b) => [b.nameEn, b.outcome, b.reasons[0]?.code])).toEqual([["Bad Logo", "left_out", "image_unsupported_type"], ["Good Logo", "create", undefined]]);
+    expect(preview.perfumes.map((p) => [p.outcome, p.reasons[0]?.code])).toEqual([["left_out", "reference_blocked"], ["draft", undefined], ["left_out", "image_unsupported_type"]]);
     expect(await rowCounts()).toEqual(before);
   });
 

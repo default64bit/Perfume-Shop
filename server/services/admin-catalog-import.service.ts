@@ -2,11 +2,14 @@ import { createHash } from "node:crypto";
 import type { Db, Executor, Tx } from "../database/types";
 import type { ImportPerfumeEntry, ImportPreview, ImportTaxonomyKind } from "../../shared/schemas/admin-catalog-import";
 import { countTaxonomy, identityKey, resolveTaxonomy, type ExistingTaxonomy } from "../../shared/utils/catalog-import/resolve-taxonomy";
-import { countPerfumes, resolvePerfumes, slugOf } from "../../shared/utils/catalog-import/resolve-perfumes";
+import { applyImageDefects, countPerfumes, isValidImportPath, resolvePerfumes, slugOf } from "../../shared/utils/catalog-import/resolve-perfumes";
 import { slugsInUse } from "../repositories/admin-product-document.repository";
 import { ImportFileError, parseCatalogDocument, type ParsedEntry } from "../../shared/utils/catalog-import/parse";
 import * as repository from "../repositories/admin-catalog-import.repository";
+import { importDecodeGate } from "../utils/decode-gate";
 import { DomainError } from "../utils/domain-errors";
+import { processImage } from "../utils/image-processing";
+import type { ImportReasonCode } from "../../shared/constants/catalog-import";
 import type { ImportUpload } from "../utils/read-import-upload";
 
 export interface CatalogImportDeps {
@@ -42,6 +45,29 @@ export async function withImportLock<T>(db: Db, userId: string, work: (tx: Tx) =
   });
 }
 
+const DEFECT_OF: Record<string, ImportReasonCode> = { too_large: "image_too_large", unsupported_type: "image_unsupported_type", not_decodable: "image_not_decodable", too_many_pixels: "image_too_many_pixels" };
+
+/**
+ * Runs the hand-upload pipeline on each distinct file (decoded once however many records name it, at most four at a
+ * time server-wide) and throws the result away. Returns the files that failed, with the reason each earned.
+ */
+export async function decodeImages(files: ReadonlyMap<string, Buffer>): Promise<Map<string, ImportReasonCode>> {
+  const defects = new Map<string, ImportReasonCode>();
+  await Promise.all(
+    [...files].map(([name, data]) =>
+      importDecodeGate.run(async () => {
+        try {
+          await processImage(data);
+        } catch (error) {
+          const e = error as DomainError;
+          defects.set(name, e.data?.animated ? "image_animated" : (DEFECT_OF[e.data?.code] ?? "image_not_decodable"));
+        }
+      }),
+    ),
+  );
+  return defects;
+}
+
 /** Finds, for a kind, the catalog's records by the English names the file writes. */
 async function existingOf(db: Executor, kind: ImportTaxonomyKind, entries: ParsedEntry[]): Promise<Map<string, ExistingTaxonomy>> {
   const names = [...new Set(entries.flatMap((entry) => (entry.value ? [entry.value.nameEn] : [])))];
@@ -61,8 +87,20 @@ export async function previewCatalogImport({ db }: CatalogImportDeps, upload: Im
     if (error instanceof ImportFileError) throw toDomainError(error);
     throw error;
   }
-  const brandRecords = resolveTaxonomy("brand", parsed.brands, await existingOf(db, "brand", parsed.brands));
-  const scentNotes = resolveTaxonomy("scent-note", parsed.scentNotes, await existingOf(db, "scent-note", parsed.scentNotes));
+  const partNames = new Set(upload.files.map((file) => file.name));
+  const resolvedBrands = resolveTaxonomy("brand", parsed.brands, await existingOf(db, "brand", parsed.brands));
+  const resolvedNotes = resolveTaxonomy("scent-note", parsed.scentNotes, await existingOf(db, "scent-note", parsed.scentNotes));
+
+  // Every referenced file that was sent goes through the image pipeline once; the result is discarded.
+  const referenced = new Set<string>([
+    ...[...resolvedBrands, ...resolvedNotes].flatMap((record) => (record.outcome === "create" && record.image ? [record.image.file] : [])),
+    ...parsed.perfumes.flatMap((perfume) => perfume.value?.images?.map((image) => image.file) ?? []),
+  ]);
+  const toDecode = new Map<string, Buffer>();
+  for (const part of upload.files) if (referenced.has(part.name) && isValidImportPath(part.name) && !toDecode.has(part.name)) toDecode.set(part.name, part.data);
+  const defects = await decodeImages(toDecode);
+  const brandRecords = applyImageDefects(resolvedBrands, partNames, defects);
+  const scentNotes = applyImageDefects(resolvedNotes, partNames, defects);
   const occasions = resolveTaxonomy("occasion", parsed.occasions, await existingOf(db, "occasion", parsed.occasions));
 
   // Perfumes mention records by name: the ones the catalog already holds are found by the same identity.
@@ -82,7 +120,8 @@ export async function previewCatalogImport({ db }: CatalogImportDeps, upload: Im
     },
     takenSlugs: new Set((await slugsInUse(db, [...new Set(slugs)])).keys()),
     sizes: await repository.listBottleSizes(db),
-    files: new Set(upload.files.map((file) => file.name)),
+    files: partNames,
+    imageDefects: defects,
     taxonomyFiles: new Set([...parsed.brands, ...parsed.scentNotes].flatMap((entry) => entry.value?.image?.file ?? [])),
   });
   // A brand mentioned only by name is a "to be created" brand beside the described ones.

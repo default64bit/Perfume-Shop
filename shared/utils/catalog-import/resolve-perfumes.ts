@@ -24,6 +24,8 @@ export interface PerfumeResolveInput {
   sizes: readonly { sizeMl: number; enabled: boolean }[];
   /** The filenames of the image parts. */
   files: ReadonlySet<string>;
+  /** Files that failed the image pipeline, with the reason code each earned. */
+  imageDefects?: ReadonlyMap<string, ImportReason["code"]>;
   /** Image files that brand and note descriptions refer to (so they are not listed as unreferenced). */
   taxonomyFiles: ReadonlySet<string>;
 }
@@ -191,6 +193,7 @@ export function resolvePerfumes(input: PerfumeResolveInput): PerfumeResolution {
       if (!isValidImportPath(image.file)) reasons.push(reason("image_path_invalid", path));
       else if (seenFiles.has(image.file)) reasons.push(reason("duplicate_image_in_perfume", path));
       else if (!input.files.has(image.file)) reasons.push(reason("image_file_missing", path));
+      else if (input.imageDefects?.has(image.file)) reasons.push(reason(input.imageDefects.get(image.file)!, path));
       seenFiles.add(image.file);
     });
     const primaries = images.flatMap((image, at) => (image.primary ? [at] : []));
@@ -237,4 +240,18 @@ export function resolvePerfumes(input: PerfumeResolveInput): PerfumeResolution {
 export function countPerfumes(perfumes: ImportPerfumeRecord[]) {
   const count = (outcome: ImportPerfumeRecord["outcome"]) => perfumes.filter((perfume) => perfume.outcome === outcome).length;
   return { published: count("published"), draft: count("draft"), skipped: count("skipped"), leftOut: count("left_out") };
+}
+
+/**
+ * A brand or note that will be created with an image whose file is missing or fails the pipeline is left out (spec
+ * "Images"): a file defect, not incompleteness. Reused and already-left-out records are untouched.
+ */
+export function applyImageDefects(records: ImportTaxonomyRecord[], files: ReadonlySet<string>, defects: ReadonlyMap<string, ImportReason["code"]>): ImportTaxonomyRecord[] {
+  return records.map((record) => {
+    if (record.outcome !== "create" || !record.image) return record;
+    const file = record.image.file;
+    const code = !isValidImportPath(file) ? "image_path_invalid" : !files.has(file) ? "image_file_missing" : defects.get(file);
+    if (!code) return record;
+    return { ...record, outcome: "left_out", image: null, reasons: [reason(code, `${record.path}.image.file`)] };
+  });
 }

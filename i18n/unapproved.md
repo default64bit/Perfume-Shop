@@ -193,3 +193,7 @@ All English wording is a draft and every Persian string is an agent draft awaiti
   `reference_unresolved`, `unreferenced_file`), and `admin.importCatalog.preview.*` additions (perfumes table,
   checklist, `requirements.*`, `fieldNames.*`, `status_*`, the Create button and its breakdown line, `ml`).
   The English wording is a draft; every Persian string is an agent draft awaiting owner approval.
+
+## Admin catalog import (image decoding slice)
+
+- `admin.importCatalog.reasons.image_unsupported_type | image_too_large | image_not_decodable | image_too_many_pixels | image_animated` and `admin.importCatalog.checking.images`. English is a draft; Persian is an agent draft awaiting owner approval.

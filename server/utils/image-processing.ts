@@ -1,5 +1,5 @@
 import sharp, { type Metadata } from "sharp";
-import { notDecodable, tooLarge, tooManyPixels, unsupportedType } from "./domain-errors";
+import { DomainError, notDecodable, tooLarge, tooManyPixels, unsupportedType } from "./domain-errors";
 
 export type ImageMime = "image/jpeg" | "image/png" | "image/webp";
 
@@ -46,7 +46,7 @@ export async function processImage(input: Buffer, longestSide: number = OUTPUT_L
   } catch {
     throw notDecodable();
   }
-  if ((metadata.pages ?? 1) > 1) throw unsupportedType();
+  if ((metadata.pages ?? 1) > 1) throw new DomainError(415, "Unsupported Media Type", "unsupported_type", { animated: true });
   const { width = 0, height = 0 } = metadata;
   if (width < 1 || height < 1) throw notDecodable();
   if (width > MAX_SIDE || height > MAX_SIDE || width * height > MAX_PIXELS) throw tooManyPixels();

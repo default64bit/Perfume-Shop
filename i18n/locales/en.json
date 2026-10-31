@@ -902,7 +902,8 @@
       },
       "checking": {
         "title": "Checking your file",
-        "text": "The file is being read, the images decoded and every name compared with the shop. Nothing is saved yet."
+        "text": "The file is being read, the images decoded and every name compared with the shop. Nothing is saved yet.",
+        "images": "{count} images are being decoded."
       },
       "preview": {
         "heading": "Preview",
@@ -1055,7 +1056,12 @@
         "image_file_missing": "No selected file has this name.",
         "reference_blocked": "The {kind} \"{name}\" is left out, so this perfume cannot be created.",
         "reference_unresolved": "The {kind} \"{name}\" is not in the shop and not described in the file.",
-        "unreferenced_file": "The selected file {file} is not used by the catalog. It is ignored."
+        "unreferenced_file": "The selected file {file} is not used by the catalog. It is ignored.",
+        "image_unsupported_type": "The image must be a JPEG, PNG or WebP file.",
+        "image_too_large": "The image is larger than 10 MB.",
+        "image_not_decodable": "The image could not be read. It may be damaged.",
+        "image_too_many_pixels": "The image is larger than 8,000 pixels on a side or 40 megapixels.",
+        "image_animated": "Animated images are not allowed."
       }
     },
     "bottleSizes": {
