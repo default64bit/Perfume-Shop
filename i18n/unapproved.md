@@ -209,3 +209,7 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Admin catalog import (commit slice)
 
 - `admin.importCatalog.creating.*`, `admin.importCatalog.results.*`, `admin.importCatalog.kinds.perfume`, `admin.importCatalog.reasons.commit_failed`, `admin.importCatalog.errors.import_file_changed | commitNetworkTitle | commitNetwork`, and the audit label `admin.auditLog.actions.catalogImport`. English is a draft (the audit label is quoted in the spec); Persian is an agent draft awaiting owner approval.
+
+## Admin catalog import (Products empty-state slice)
+
+- `admin.products.empty.import` («یا کاتالوگ را از یک فایل وارد کنید» is quoted in the spec; English likewise). Every other string of the feature is listed in the sections above: `admin.importCatalog` (title excepted), the audit label `admin.auditLog.actions.catalogImport`, and the template's bilingual `_example` text.

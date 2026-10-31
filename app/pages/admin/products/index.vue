@@ -40,6 +40,7 @@ const digitLocale = computed(() => (locale.value === "en" ? "en" : "fa"));
 const localePath = (path: string) => localizedPath(path, digitLocale.value);
 const permissions = computed(() => (session.value?.loggedIn ? (session.value.user?.permissions ?? []) : []));
 const canCreate = computed(() => permissions.value.includes("create-products"));
+const canImport = computed(() => permissions.value.includes("import-catalog"));
 const canEdit = computed(() => permissions.value.includes("edit-products"));
 const canArchive = computed(() => permissions.value.includes("archive-products"));
 const showActions = computed(() => canEdit.value || canArchive.value);
@@ -215,8 +216,12 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminProductRow>[]>(() => 
     </div>
     <AdminEmptyState v-else-if="isEmpty" :icon="ADMIN_NAV_ICONS.products" :title="t('admin.products.empty.title')" :description="t('admin.products.empty.description')">
       <AdminSetupChecklist record="products" />
-      <template v-if="canCreate" #actions>
-        <Button as-child><NuxtLink :to="localePath('/admin/products/new')"><IconPlus aria-hidden="true" />{{ t("admin.products.newButton") }}</NuxtLink></Button>
+      <template v-if="canCreate || canImport" #actions>
+        <div class="flex flex-col items-center gap-3">
+          <Button v-if="canCreate" as-child><NuxtLink :to="localePath('/admin/products/new')"><IconPlus aria-hidden="true" />{{ t("admin.products.newButton") }}</NuxtLink></Button>
+          <!-- Not a setup-checklist item: the checklist stays the prerequisites of creating one perfume by hand. -->
+          <NuxtLink v-if="canImport" :to="localePath('/admin/import')" class="text-muted-foreground text-sm underline-offset-4 hover:underline" data-testid="products-import-link">{{ t("admin.products.empty.import") }}</NuxtLink>
+        </div>
       </template>
     </AdminEmptyState>
     <div v-else class="overflow-x-auto" :class="list.isPlaceholderData.value ? 'opacity-60' : undefined">

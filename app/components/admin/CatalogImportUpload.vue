@@ -78,8 +78,8 @@ async function onDrop(event: DragEvent) {
         <Button type="button" @click="folderInput?.click()"><IconFolderOpen class="size-4" aria-hidden="true" />{{ t("admin.importCatalog.upload.folder") }}</Button>
         <Button type="button" variant="outline" @click="filesInput?.click()">{{ t("admin.importCatalog.upload.files") }}</Button>
       </div>
-      <input ref="folderInput" type="file" class="sr-only" tabindex="-1" webkitdirectory multiple data-testid="import-folder-input" @change="onInput">
-      <input ref="filesInput" type="file" class="sr-only" tabindex="-1" multiple data-testid="import-files-input" @change="onInput">
+      <input ref="folderInput" type="file" class="sr-only" tabindex="-1" :aria-label="t('admin.importCatalog.upload.folder')" webkitdirectory multiple data-testid="import-folder-input" @change="onInput">
+      <input ref="filesInput" type="file" class="sr-only" tabindex="-1" :aria-label="t('admin.importCatalog.upload.files')" multiple data-testid="import-files-input" @change="onInput">
       <p class="text-muted-foreground text-xs">{{ t("admin.importCatalog.upload.split") }}</p>
 
       <Button as-child variant="outline" data-testid="import-template">
@@ -105,7 +105,7 @@ async function onDrop(event: DragEvent) {
     </details>
 
     <div v-if="hasFiles" class="grid gap-2 rounded-xl border p-4">
-      <h3 class="text-sm font-semibold">{{ t("admin.importCatalog.upload.selected") }}</h3>
+      <h2 class="text-sm font-semibold">{{ t("admin.importCatalog.upload.selected") }}</h2>
       <ul class="text-muted-foreground grid max-h-56 gap-1 overflow-auto text-sm" dir="ltr" data-testid="import-selected">
         <li v-for="row in rows" :key="row.path" class="flex items-center gap-2">
           <component :is="row.json ? IconBraces : IconPhoto" class="size-4 shrink-0" aria-hidden="true" />

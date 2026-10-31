@@ -1420,7 +1420,8 @@
       },
       "empty": {
         "title": "No products yet",
-        "description": "Products are the perfumes you sell. Create the first one."
+        "description": "Products are the perfumes you sell. Create the first one.",
+        "import": "Or import a catalog from a file"
       },
       "noResults": {
         "title": "No products match",

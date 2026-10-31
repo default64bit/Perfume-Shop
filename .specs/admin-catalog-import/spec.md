@@ -403,7 +403,7 @@ Security by default (VII): permission and origin check on every route, caps befo
 - Confirmed by the owner on 2026-10-31 while the spec was drafted: two perfumes in one file with the same slug are both left out, and a leading byte order mark is ignored.
 - Every English and Persian string other than those quoted above is a draft for the build to list in `i18n/unapproved.md`.
 - The production server size is unknown; Compose sets no CPU or memory limits and Caddy sets no body limit or timeouts, so the caps are the only guard.
-- The commit-time estimate (about 30 seconds for 50 perfumes) is not a measurement; slice 8 measures it.
+- **Measured 2026-10-31** with `tests/e2e/admin-catalog-import-fullsize.spec.ts` (`IMPORT_FULLSIZE=1`): 50 perfumes, 40 brands, 30 notes, 30 occasions, 150 image files of incompressible noise at 880 px (body 85.9 MiB, about 90% of the cap), five enabled sizes, against the Docker **dev** app on a 32-core, 31 GB workstation with PostgreSQL and RustFS on the same host and the client on localhost. Preview 0.8 s; commit 14.5 s, all 150 records created, none failed or not attempted, far inside the 4-minute deadline. The container peaked at about 1.57 GiB sampled every two seconds, but it already held about 1.5 GiB as a dev server, so the import's own share could not be separated at that resolution. The numbers do not transfer to the production server (unknown size, network upload time not included); re-run the spec there before the first large import. The caps stand. They have not been checked against a real catalog, which the owner has not supplied.
 
 ## Out of scope
 
