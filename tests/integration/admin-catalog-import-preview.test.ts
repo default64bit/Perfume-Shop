@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, expect, it } from "vitest";
 import { createBrand } from "../../server/services/admin-brands.service";
-import { fingerprintOf, previewCatalogImport, withImportLock } from "../../server/services/admin-catalog-import.service";
+import { catalogImportTemplate, fingerprintOf, previewCatalogImport, withImportLock } from "../../server/services/admin-catalog-import.service";
 import type { DomainError } from "../../server/utils/domain-errors";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
 
@@ -120,6 +120,22 @@ dbSuite("catalog import preview", () => {
     expect(preview.brands.map((b) => [b.nameEn, b.outcome, b.reasons[0]?.code])).toEqual([["Bad Logo", "left_out", "image_unsupported_type"], ["Good Logo", "create", undefined]]);
     expect(preview.perfumes.map((p) => [p.outcome, p.reasons[0]?.code])).toEqual([["left_out", "reference_blocked"], ["draft", undefined], ["left_out", "image_unsupported_type"]]);
     expect(await rowCounts()).toEqual(before);
+  });
+
+  it("builds the template from the enabled sizes only, and previews it without its example line as new records and left-out perfumes", async () => {
+    await fx.size(10, true);
+    await fx.size(30, false);
+    await fx.size(50, true);
+    const template = await catalogImportTemplate({ db: fx.db });
+    expect(Object.keys(template.perfumes[0]!.prices)).toEqual(["10", "50"]);
+    const { _example, ...rest } = template;
+    expect(_example).toBeTruthy();
+    const preview = await previewCatalogImport({ db: fx.db }, { catalog: Buffer.from(JSON.stringify(rest)), files: [], fields: {} });
+    expect([...preview.brands, ...preview.scentNotes, ...preview.occasions].filter((r) => r.outcome === "create").length).toBe(5);
+    expect(preview.brands[0]).toMatchObject({ nameEn: "Maison Aurel", outcome: "left_out", reasons: [{ code: "image_file_missing" }] });
+    expect(preview.perfumes.map((p) => p.outcome)).toEqual(Array(4).fill("left_out"));
+    expect(preview.perfumes.every((p) => p.reasons.some((r) => r.code === "image_file_missing"))).toBe(true);
+    expect(preview.perfumes[0]!.reasons.map((r) => r.code)).toContain("reference_blocked");
   });
 
   it("fingerprints the files: a changed byte, a renamed file or a different catalog changes it, part order does not", () => {

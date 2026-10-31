@@ -57,6 +57,7 @@ test("a guest gets 401 and an admin without import-catalog gets 403", async ({ p
   await ordersOnly.signIn(page);
   await gotoHydrated(page, "/en");
   expect((await post(page, [catalogPart()])).status).toBe(403);
+  expect(await page.evaluate(async () => (await fetch("/api/v1/admin/catalog-import/template")).status)).toBe(403);
 });
 
 test("the guards: cross-site 403, non-multipart 415, over-cap 422 and 413, a bad file 422; nothing is cached", async ({ page, request }) => {
@@ -170,4 +171,26 @@ test("the page refuses an over-cap file before uploading and shows the error sta
   await expect(page.getByTestId("import-error")).toContainText("_example");
   await page.getByTestId("import-try-again").click();
   await expect(page.getByTestId("import-dropzone")).toBeVisible();
+});
+
+test("the template downloads for an importer, is refused without the permission, and uploading it unchanged names the line to delete", async ({ page }) => {
+  await importer.signIn(page);
+  await gotoHydrated(page, "/en/admin/import");
+  await page.getByTestId("import-how").locator("summary").click();
+  await expect(page.getByTestId("import-how")).toContainText("Names identify records");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("import-template").click()]);
+  expect(download.suggestedFilename()).toBe("catalog-import-template.json");
+  const path = await download.path();
+  const text = (await import("node:fs")).readFileSync(path!, "utf8");
+  expect(Object.keys(JSON.parse(text))[0]).toBe("_example");
+
+  const head = await page.evaluate(async () => {
+    const response = await fetch("/api/v1/admin/catalog-import/template");
+    return { status: response.status, type: response.headers.get("content-type"), disposition: response.headers.get("content-disposition"), cache: response.headers.get("cache-control") };
+  });
+  expect(head).toEqual({ status: 200, type: "application/json; charset=utf-8", disposition: 'attachment; filename="catalog-import-template.json"', cache: "private, no-store" });
+
+  await choose(page, text);
+  await page.getByTestId("import-start").click();
+  await expect(page.getByTestId("import-error")).toContainText("_example");
 });

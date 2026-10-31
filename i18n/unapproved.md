@@ -197,3 +197,11 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Admin catalog import (image decoding slice)
 
 - `admin.importCatalog.reasons.image_unsupported_type | image_too_large | image_not_decodable | image_too_many_pixels | image_animated` and `admin.importCatalog.checking.images`. English is a draft; Persian is an agent draft awaiting owner approval.
+
+## Admin catalog import (template slice)
+
+- `admin.importCatalog.template.download` and `admin.importCatalog.how.*` ("How the file works" rules). English is a draft; Persian is an agent draft awaiting owner approval. The template's bilingual `_example` line and sample text are also drafts.
+
+## Admin catalog import (template slice)
+
+- `admin.importCatalog.template.download` and `admin.importCatalog.how.*` ("How the file works" rules). English is a draft; Persian is an agent draft awaiting owner approval. The template's bilingual `_example` line and sample text are also drafts.

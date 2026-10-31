@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { Db, Executor, Tx } from "../database/types";
 import type { ImportPerfumeEntry, ImportPreview, ImportTaxonomyKind } from "../../shared/schemas/admin-catalog-import";
 import { countTaxonomy, identityKey, resolveTaxonomy, type ExistingTaxonomy } from "../../shared/utils/catalog-import/resolve-taxonomy";
+import { buildCatalogTemplate } from "../../shared/utils/catalog-import/template";
 import { applyImageDefects, countPerfumes, isValidImportPath, resolvePerfumes, slugOf } from "../../shared/utils/catalog-import/resolve-perfumes";
 import { slugsInUse } from "../repositories/admin-product-document.repository";
 import { ImportFileError, parseCatalogDocument, type ParsedEntry } from "../../shared/utils/catalog-import/parse";
@@ -144,4 +145,10 @@ export async function previewCatalogImport({ db }: CatalogImportDeps, upload: Im
     scentNotes,
     occasions,
   };
+}
+
+/** The downloadable example: the only database read is which bottle sizes are enabled right now. */
+export async function catalogImportTemplate({ db }: CatalogImportDeps) {
+  const sizes = await repository.listBottleSizes(db);
+  return buildCatalogTemplate(sizes.filter((size) => size.enabled).map((size) => size.sizeMl));
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { IconBraces, IconFolderOpen, IconPhoto, IconUpload } from "@tabler/icons-vue";
+import { IconBraces, IconDownload, IconFolderOpen, IconPhoto, IconUpload } from "@tabler/icons-vue";
 import { Button } from "@/components/ui/button";
 import type { CatalogSelection } from "~/utils/catalog-import-files";
 import { formatBytes } from "~/utils/catalog-import-files";
@@ -25,6 +25,7 @@ const percent = computed(() => (props.total > 0 ? Math.min(100, Math.round((prop
 const rows = computed(() => [...(props.selection.catalog ? [{ ...props.selection.catalog, json: true }] : []), ...props.selection.images.map((image) => ({ ...image, json: false }))]);
 const hasFiles = computed(() => rows.value.length > 0);
 const dragging = ref(false);
+const howRules = ["names", "existing", "draft", "images", "strict", "template"] as const;
 
 const folderInput = ref<HTMLInputElement | null>(null);
 const filesInput = ref<HTMLInputElement | null>(null);
@@ -89,6 +90,19 @@ async function onDrop(event: DragEvent) {
       <div class="bg-muted h-2 overflow-hidden rounded-full" role="progressbar" :aria-label="t('admin.importCatalog.upload.progress')" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="percent">
         <div class="bg-primary h-full transition-all" :style="{ width: `${percent}%` }" />
       </div>
+    </div>
+
+    <div v-if="!uploading" class="grid gap-3 sm:grid-cols-[auto_1fr] sm:items-start">
+      <Button as-child variant="outline" data-testid="import-template">
+        <!-- eslint-disable-next-line link-checker/valid-route, link-checker/valid-sitemap-link -->
+        <a href="/api/v1/admin/catalog-import/template" download="catalog-import-template.json"><IconDownload class="size-4" aria-hidden="true" />{{ t("admin.importCatalog.template.download") }}</a>
+      </Button>
+      <details class="rounded-xl border p-4" data-testid="import-how">
+        <summary class="cursor-pointer text-sm font-medium">{{ t("admin.importCatalog.how.title") }}</summary>
+        <ul class="text-muted-foreground mt-3 grid list-disc gap-2 ps-5 text-sm">
+          <li v-for="rule in howRules" :key="rule">{{ t(`admin.importCatalog.how.${rule}`) }}</li>
+        </ul>
+      </details>
     </div>
 
     <div v-if="hasFiles" class="grid gap-2 rounded-xl border p-4">

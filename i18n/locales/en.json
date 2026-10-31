@@ -1062,6 +1062,18 @@
         "image_not_decodable": "The image could not be read. It may be damaged.",
         "image_too_many_pixels": "The image is larger than 8,000 pixels on a side or 40 megapixels.",
         "image_animated": "Animated images are not allowed."
+      },
+      "template": {
+        "download": "Download template"
+      },
+      "how": {
+        "title": "How the file works",
+        "names": "Names identify records. A brand, scent note or occasion is the same record when its English name matches, ignoring capital letters and spaces at the ends. A perfume is identified by its slug.",
+        "existing": "An existing record is never changed. If a name or slug is already in the shop it is reused or skipped, and nothing in the file is applied to it.",
+        "draft": "A perfume is published only when it meets every publication requirement: both names and descriptions, a slug, a brand, notes, occasions, gender and temperature, complete detail rows, a price for every enabled bottle size, and an image with both alt texts. Anything missing makes it a draft, and the preview lists what is missing.",
+        "images": "Image files are chosen together with catalog.json, ideally as one folder. The path in the file (for example brands/logo.jpg) must match the file's path in that folder exactly, including capital letters, with / separators.",
+        "strict": "The file is read strictly. A misspelled key leaves that record out, and a value that is sent but wrong (a price like \"650,000\", an unknown bottle size) leaves it out too, while a value left out only makes a draft.",
+        "template": "The template is filled with examples. Delete its \"_example\" line and replace the sample records with your own before uploading."
       }
     },
     "bottleSizes": {
