@@ -2,7 +2,7 @@ import { and, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { PromotionTarget } from "../../shared/schemas/admin-promotions";
 import type { PromotionStatus } from "../../shared/utils/promotion-status";
 import type { Executor } from "../database/types";
-import { brands, occasions, perfumeOccasions, perfumeScentNotes, perfumes, promotionTargets, promotions, scentNotes } from "../database/schema";
+import { brands, mediaObjects, occasions, perfumeImages, perfumeOccasions, perfumeScentNotes, perfumes, promotionTargets, promotions, scentNotes } from "../database/schema";
 
 export interface PromotionRecord {
   id: string;
@@ -36,6 +36,10 @@ export interface PromotionValues {
   targetKind: PromotionRecord["targetKind"];
 }
 
+// A select from one table renders its columns without the table name, so inside a correlated subquery a bare
+// `promotions.id` would name the inner table's own id. The qualified name keeps it pointing at the outer row.
+const outerId = sql.raw('"promotions"."id"');
+
 const columns = {
   id: promotions.id,
   titleFa: promotions.titleFa,
@@ -45,8 +49,8 @@ const columns = {
   endsAt: promotions.endsAt,
   enabled: promotions.enabled,
   targetKind: promotions.targetKind,
-  targetCount: sql<number>`(SELECT count(*)::int FROM ${promotionTargets} WHERE ${promotionTargets.promotionId} = ${promotions.id})`.mapWith(Number),
-  targetValue: sql<string | null>`(SELECT COALESCE(${promotionTargets.gender}::text, ${promotionTargets.temperature}::text) FROM ${promotionTargets} WHERE ${promotionTargets.promotionId} = ${promotions.id} LIMIT 1)`,
+  targetCount: sql<number>`(SELECT count(*)::int FROM ${promotionTargets} WHERE ${promotionTargets.promotionId} = ${outerId})`.mapWith(Number),
+  targetValue: sql<string | null>`(SELECT COALESCE(${promotionTargets.gender}::text, ${promotionTargets.temperature}::text) FROM ${promotionTargets} WHERE ${promotionTargets.promotionId} = ${outerId} LIMIT 1)`,
   createdAt: promotions.createdAt,
   updatedAt: promotions.updatedAt,
 };
@@ -143,6 +147,7 @@ export async function targetNames(db: Executor, target: PromotionTarget): Promis
   if (target.kind === "all") return [];
   if (target.kind === "gender") return [GENDER_NAMES[target.value]];
   if (target.kind === "temperature") return [TEMPERATURE_NAMES[target.value]];
+  if (target.ids.length === 0) return [];
   if (target.kind === "perfume") {
     const rows = await db.select({ id: perfumes.id, nameFa: perfumes.nameFa, nameEn: perfumes.nameEn, status: perfumes.status }).from(perfumes).where(inArray(perfumes.id, target.ids));
     const byId = new Map(rows.map((row) => [row.id, row]));
@@ -173,3 +178,110 @@ export async function targetsExist(db: Executor, target: PromotionTarget): Promi
   return rows.length === target.ids.length;
 }
 
+
+/** Everything the dialog edits, with the image's object key so the caller can build its public URL. */
+export interface PromotionDetailRecord extends PromotionRecord {
+  subtitleFa: string | null;
+  subtitleEn: string | null;
+  showInMarquee: boolean;
+  showAsBanner: boolean;
+  imageMediaObjectId: string | null;
+  imageAltFa: string | null;
+  imageAltEn: string | null;
+  imageObjectKey: string | null;
+  imageWidth: number | null;
+  imageHeight: number | null;
+}
+
+const detailColumns = {
+  ...columns,
+  subtitleFa: promotions.subtitleFa,
+  subtitleEn: promotions.subtitleEn,
+  showInMarquee: promotions.showInMarquee,
+  showAsBanner: promotions.showAsBanner,
+  imageMediaObjectId: promotions.imageMediaObjectId,
+  imageAltFa: promotions.imageAltFa,
+  imageAltEn: promotions.imageAltEn,
+  imageObjectKey: mediaObjects.objectKey,
+  imageWidth: mediaObjects.width,
+  imageHeight: mediaObjects.height,
+};
+
+export async function findPromotionDetail(db: Executor, id: string): Promise<PromotionDetailRecord | undefined> {
+  const [row] = await db.select(detailColumns).from(promotions).leftJoin(mediaObjects, eq(promotions.imageMediaObjectId, mediaObjects.id)).where(eq(promotions.id, id)).limit(1);
+  return row;
+}
+
+/** Locks the row until the transaction ends, so two saves (or a save and a delete) of one Promotion take turns. */
+export async function lockPromotion(tx: Executor, id: string): Promise<PromotionDetailRecord | undefined> {
+  const [row] = await tx.select({ id: promotions.id }).from(promotions).where(eq(promotions.id, id)).for("update").limit(1);
+  return row ? findPromotionDetail(tx, id) : undefined;
+}
+
+/** The Promotion's saved target as the schema describes it, so a save can compare it with the new one. */
+export async function readTarget(db: Executor, id: string, kind: PromotionRecord["targetKind"]): Promise<PromotionTarget> {
+  if (kind === "all") return { kind };
+  const rows = await db.select({ perfumeId: promotionTargets.perfumeId, brandId: promotionTargets.brandId, scentNoteId: promotionTargets.scentNoteId, occasionId: promotionTargets.occasionId, gender: promotionTargets.gender, temperature: promotionTargets.temperature }).from(promotionTargets).where(eq(promotionTargets.promotionId, id));
+  if (kind === "gender") return { kind, value: rows[0]!.gender! };
+  if (kind === "temperature") return { kind, value: rows[0]!.temperature! };
+  const ids = rows.map((row) => (kind === "perfume" ? row.perfumeId : kind === "brand" ? row.brandId : kind === "note" ? row.scentNoteId : row.occasionId)!);
+  return { kind, ids };
+}
+
+export async function updatePromotion(tx: Executor, id: string, values: PromotionValues): Promise<void> {
+  await tx.update(promotions).set(values).where(eq(promotions.id, id));
+}
+
+export async function setPromotionEnabled(tx: Executor, id: string, enabled: boolean): Promise<void> {
+  await tx.update(promotions).set({ enabled }).where(eq(promotions.id, id));
+}
+
+/** The target rows go first: they reference the Promotion's kind, so the kind can only change once none are left. */
+export async function clearPromotionTargets(tx: Executor, id: string): Promise<void> {
+  await tx.delete(promotionTargets).where(eq(promotionTargets.promotionId, id));
+}
+
+export async function deletePromotionRow(tx: Executor, id: string): Promise<void> {
+  await tx.delete(promotions).where(eq(promotions.id, id));
+}
+
+/** The chosen perfumes, brands, notes or occasions with both names, in the order the ids are given, for the edit dialog. */
+export async function targetChoices(db: Executor, target: PromotionTarget): Promise<{ id: string; fa: string; en: string; archived: boolean; objectKey: string | null }[]> {
+  if (target.kind === "all" || target.kind === "gender" || target.kind === "temperature" || target.ids.length === 0) return [];
+  if (target.kind === "perfume") {
+    const rows = await db.select({ id: perfumes.id, nameFa: perfumes.nameFa, nameEn: perfumes.nameEn, status: perfumes.status }).from(perfumes).where(inArray(perfumes.id, target.ids));
+    const images = await db
+      .select({ perfumeId: perfumeImages.perfumeId, objectKey: mediaObjects.objectKey })
+      .from(perfumeImages)
+      .innerJoin(mediaObjects, eq(perfumeImages.mediaObjectId, mediaObjects.id))
+      .where(inArray(perfumeImages.perfumeId, target.ids))
+      .orderBy(perfumeImages.perfumeId, sql`${perfumeImages.isPrimary} DESC`, perfumeImages.position, perfumeImages.id);
+    const keyOf = new Map<string, string>();
+    for (const image of images) if (!keyOf.has(image.perfumeId)) keyOf.set(image.perfumeId, image.objectKey);
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return target.ids.flatMap((id) => {
+      const row = byId.get(id);
+      return row ? [{ id, fa: row.nameFa ?? row.nameEn ?? "", en: row.nameEn ?? row.nameFa ?? "", archived: row.status === "archived", objectKey: keyOf.get(id) ?? null }] : [];
+    });
+  }
+  // Occasions carry no picture; brands and scent notes do.
+  if (target.kind === "occasion") {
+    const rows = await db.select({ id: occasions.id, nameFa: occasions.nameFa, nameEn: occasions.nameEn }).from(occasions).where(inArray(occasions.id, target.ids));
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    return target.ids.flatMap((id) => {
+      const row = byId.get(id);
+      return row ? [{ id, fa: row.nameFa ?? row.nameEn, en: row.nameEn, archived: false, objectKey: null }] : [];
+    });
+  }
+  const table = target.kind === "brand" ? brands : scentNotes;
+  const rows = await db
+    .select({ id: table.id, nameFa: table.nameFa, nameEn: table.nameEn, objectKey: mediaObjects.objectKey })
+    .from(table)
+    .leftJoin(mediaObjects, eq(table.imageMediaObjectId, mediaObjects.id))
+    .where(inArray(table.id, target.ids));
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return target.ids.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [{ id, fa: row.nameFa ?? row.nameEn, en: row.nameEn, archived: false, objectKey: row.objectKey }] : [];
+  });
+}

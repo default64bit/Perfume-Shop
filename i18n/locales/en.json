@@ -1796,7 +1796,25 @@
         "percentage": "Percentage",
         "target": "Applies to",
         "window": "Window",
-        "status": "Status"
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "actions": {
+        "open": "Actions for {title}",
+        "edit": "Edit",
+        "enable": "Enable",
+        "disable": "Disable",
+        "delete": "Delete"
+      },
+      "confirmDisable": {
+        "title": "Disable {title}?",
+        "description": "It stops lowering prices right away. Orders already placed keep the price they paid.",
+        "confirm": "Disable"
+      },
+      "confirmDelete": {
+        "title": "Delete {title}?",
+        "description": "The promotion is removed. This cannot be undone.",
+        "confirm": "Delete"
       },
       "kinds": {
         "all": "All products",
@@ -1867,7 +1885,10 @@
         "add": "Add",
         "added": "Added",
         "cancel": "Cancel",
-        "create": "Create promotion"
+        "create": "Create promotion",
+        "editTitle": "Edit promotion",
+        "editDescription": "Changes reach shoppers within about a minute.",
+        "save": "Save changes"
       },
       "errors": {
         "required": "This field is required",
@@ -1882,7 +1903,18 @@
       },
       "toast": {
         "created": "Saved. Shoppers will see the change within about a minute.",
-        "saveFailed": "The promotion could not be saved. Try again."
+        "saveFailed": "The promotion could not be saved. Try again.",
+        "saved": "Saved. Shoppers will see the change within about a minute.",
+        "enabled": "Promotion enabled. Shoppers will see the change within about a minute.",
+        "disabled": "Promotion disabled. Shoppers will see the change within about a minute.",
+        "deleted": "Promotion deleted",
+        "stale": "This promotion was changed by someone else. The list was refreshed.",
+        "invalidTransition": "This promotion is already in that state. The list was refreshed.",
+        "inUse": "A promotion that an order used can't be deleted. Disable it instead.",
+        "notFound": "This promotion no longer exists. The list was refreshed.",
+        "loadOneFailed": "The promotion could not be opened. Try again.",
+        "stateFailed": "The promotion could not be updated. Try again.",
+        "deleteFailed": "The promotion could not be deleted. Try again."
       },
       "empty": {
         "title": "No promotions yet",
@@ -3254,6 +3286,10 @@
         "discountDisable": "Discount disabled",
         "discountDelete": "Discount deleted",
         "promotionCreate": "Promotion created",
+        "promotionUpdate": "Promotion updated",
+        "promotionEnable": "Promotion enabled",
+        "promotionDisable": "Promotion disabled",
+        "promotionDelete": "Promotion deleted",
         "reviewVerify": "Review verified",
         "reviewReject": "Review rejected",
         "reviewHide": "Review hidden",

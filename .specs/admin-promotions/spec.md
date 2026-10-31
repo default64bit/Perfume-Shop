@@ -62,7 +62,7 @@ Each mutation writes one Merchandising audit event in the same transaction. The 
 | `promotion.disable` | Promotion disabled | پیشنهاد غیرفعال شد |
 | `promotion.delete` | Promotion deleted | پیشنهاد حذف شد |
 
-Create records the saved fields, whether an image is set, its alt texts, the target kind, and the chosen values by the names they had then, in both languages. Update records before and after for each changed field, Added and Removed target names, and image set, replaced, or removed with alt-text before and after. Enable and disable record the two titles. Delete records the two titles and the percentage. The image file is never stored. The entity type is `promotion`.
+Create records the saved fields, whether an image is set, its alt texts, the target kind, and the chosen values by the names they had then, in both languages. Update records before and after for each changed field, Added and Removed target names (each as "Persian / English"), and image set, replaced, or removed with alt-text before and after. A save that changes nothing writes nothing and leaves the update timestamp alone. Enable and disable record the two titles. Delete records the two titles and the percentage. The image file is never stored. The entity type is `promotion`.
 
 #### Scenario: Target edited
 
@@ -78,10 +78,11 @@ All handlers require `manage-discounts`, send `cache-control: private, no-store`
 | --- | --- |
 | `GET /api/v1/admin/promotions` | List, 20 per page, optional `q` and `status` |
 | `POST /api/v1/admin/promotions` | Create |
+| `GET /api/v1/admin/promotions/{id}` | One Promotion with subtitles, switches, image, and the chosen values by both names, read fresh for the edit dialog |
 | `PUT /api/v1/admin/promotions/{id}` | Save, with the expected update timestamp |
 | `POST /api/v1/admin/promotions/{id}/enable` | Enable |
 | `POST /api/v1/admin/promotions/{id}/disable` | Disable |
-| `DELETE /api/v1/admin/promotions/{id}` | Delete when no order line references it |
+| `DELETE /api/v1/admin/promotions/{id}` | Delete when no order line references it; sends no update timestamp |
 | `POST /api/v1/admin/promotions/preview-matches` | Read-only count for a kind and at most 50 values |
 
 Errors include `409 stale_version`, `409 in_use`, `400 validation_failed`, and `404 not_found`.

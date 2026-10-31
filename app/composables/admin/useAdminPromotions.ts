@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import type { AdminPromotionList, AdminPromotionRow, PromotionCreateBody } from "~~/shared/schemas/admin-promotions";
+import type { AdminPromotionDetail, AdminPromotionList, AdminPromotionRow, PromotionCreateBody, PromotionSaveBody } from "~~/shared/schemas/admin-promotions";
 
 export const ADMIN_PROMOTIONS_KEY = ["admin", "promotions"] as const;
 
@@ -27,5 +27,31 @@ export function usePromotionMutations() {
       mutationFn: (body: PromotionCreateBody) => request(BASE, { method: "POST", body }) as Promise<AdminPromotionRow>,
       onSuccess: refresh,
     }),
+    save: useMutation({
+      mutationFn: ({ id, body }: { id: string; body: PromotionSaveBody }) => request(`${BASE}/${id}`, { method: "PUT", body }) as Promise<AdminPromotionRow>,
+      onSuccess: refresh,
+    }),
+    setEnabled: useMutation({
+      mutationFn: ({ id, enabled, expectedUpdatedAt }: { id: string; enabled: boolean; expectedUpdatedAt: string }) =>
+        request(`${BASE}/${id}/${enabled ? "enable" : "disable"}`, { method: "POST", body: { expectedUpdatedAt } }) as Promise<AdminPromotionRow>,
+      onSuccess: refresh,
+    }),
+    remove: useMutation({
+      mutationFn: ({ id }: { id: string }) => request(`${BASE}/${id}`, { method: "DELETE" }),
+      onSuccess: refresh,
+    }),
   };
+}
+
+/** Reads one Promotion for the edit dialog. It is never served from the cache: the update timestamp must be the current one. */
+export function usePromotionDetailLoader() {
+  const queryClient = useQueryClient();
+  return (id: string) =>
+    queryClient.fetchQuery({
+      queryKey: [...ADMIN_PROMOTIONS_KEY, "detail", id] as const,
+      queryFn: () => request(`${BASE}/${id}`, { headers: { accept: "application/json" } }) as Promise<AdminPromotionDetail>,
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+    });
 }

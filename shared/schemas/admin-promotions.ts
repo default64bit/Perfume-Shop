@@ -56,13 +56,22 @@ const promotionFields = {
   ...ownerImageShape,
 };
 
-/** `POST`: one Promotion. Enabled defaults to on, the Offers switches to off, and the target to all products. */
-export const promotionCreateSchema = withOwnerImageRule(z.object({ ...promotionFields, enabled: promotionFields.enabled.default(true) })).superRefine((value, ctx) => {
+/** The rules both writes share: the window runs forward and the two subtitles are both filled or both empty. */
+function windowAndSubtitleRules(value: { startsAt: string; endsAt: string; subtitleFa: string; subtitleEn: string }, ctx: z.RefinementCtx) {
   if (new Date(value.endsAt).getTime() <= new Date(value.startsAt).getTime()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["endsAt"], message: "window_order" });
   const fa = value.subtitleFa.trim();
   const en = value.subtitleEn.trim();
   if ((fa.length === 0) !== (en.length === 0)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["subtitleEn"], message: "subtitle_pair" });
-});
+}
+
+/** `POST`: one Promotion. Enabled defaults to on, the Offers switches to off, and the target to all products. */
+export const promotionCreateSchema = withOwnerImageRule(z.object({ ...promotionFields, enabled: promotionFields.enabled.default(true) })).superRefine(windowAndSubtitleRules);
+
+/** `PUT`: the whole Promotion again, with the update timestamp the dialog opened with (a mismatch is `409 stale_version`). */
+export const promotionSaveSchema = withOwnerImageRule(z.object({ ...promotionFields, expectedUpdatedAt: instant })).superRefine(windowAndSubtitleRules);
+
+/** `POST .../enable` and `.../disable`: the update timestamp the row was loaded at. */
+export const promotionStateBodySchema = z.object({ expectedUpdatedAt: instant });
 
 /** `POST /preview-matches`: a target, and nothing else. It does not save. */
 export const promotionPreviewSchema = z.object({ target: promotionTargetSchema });
@@ -71,6 +80,7 @@ export const promotionPreviewSchema = z.object({ target: promotionTargetSchema }
 export const promotionListQuerySchema = adminListQuerySchema.extend({ status: z.enum(PROMOTION_STATUSES).optional() });
 
 export type PromotionCreateBody = z.output<typeof promotionCreateSchema>;
+export type PromotionSaveBody = z.output<typeof promotionSaveSchema>;
 export type PromotionPreviewBody = z.output<typeof promotionPreviewSchema>;
 export type PromotionListQuery = z.output<typeof promotionListQuerySchema>;
 
@@ -99,4 +109,22 @@ export interface AdminPromotionList {
   total: number;
   page: number;
   pageSize: number;
+}
+
+/** One chosen value as the edit dialog shows it: both names, whether a perfume is archived, and a picture when it has one. */
+export interface AdminPromotionChoice {
+  id: string;
+  fa: string;
+  en: string;
+  archived: boolean;
+  imageUrl: string | null;
+}
+
+/** One Promotion with everything the dialog edits. `choices` are the chosen perfumes, brands, notes or occasions; gender and temperature carry their value in `target.value`. */
+export interface AdminPromotionDetail extends AdminPromotionRow {
+  subtitle: { fa: string; en: string };
+  showInMarquee: boolean;
+  showAsBanner: boolean;
+  image: { mediaObjectId: string; url: string; width: number; height: number; altFa: string; altEn: string } | null;
+  choices: AdminPromotionChoice[];
 }

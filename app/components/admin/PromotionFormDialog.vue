@@ -25,6 +25,7 @@ import { usePromotionMutations } from "~/composables/admin/useAdminPromotions";
 import { cleanPriceInput } from "~/utils/product-form";
 import type { AdminProductRow } from "~~/shared/schemas/admin-products";
 import {
+  type AdminPromotionDetail,
   PROMOTION_PERCENTAGE_MAX,
   PROMOTION_PERCENTAGE_MIN,
   PROMOTION_SUBTITLE_MAX,
@@ -39,10 +40,13 @@ import {
 } from "~~/shared/utils/api-error-client";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
 
-// Creates one Promotion. Editing is a later ticket. The live count is asked 300 ms after the target
-// changes and never saves.
+// Creates one Promotion, or edits the one it is given. An edit sends the update timestamp it opened with;
+// a mismatch closes the dialog and says the copy is stale (`stale`, so the page refetches). The live count
+// is asked 300 ms after the target changes and never saves.
+const props = defineProps<{ promotion?: AdminPromotionDetail | null }>();
 const open = defineModel<boolean>("open", { required: true });
-const emit = defineEmits<{ saved: [] }>();
+const emit = defineEmits<{ saved: []; stale: [] }>();
+const editing = computed(() => Boolean(props.promotion));
 
 const KINDS = [
   "all",
@@ -63,8 +67,8 @@ type Choice = {
 
 const { t, locale } = useI18n();
 const digits = computed(() => (locale.value === "en" ? "en" : "fa"));
-const { create } = usePromotionMutations();
-const pending = computed(() => create.isPending.value);
+const { create, save } = usePromotionMutations();
+const pending = computed(() => create.isPending.value || save.isPending.value);
 const request: (
   url: string,
   options?: Record<string, unknown>,
@@ -98,23 +102,39 @@ watch(
   open,
   (isOpen) => {
     if (!isOpen) return;
-    titleFa.value = "";
-    titleEn.value = "";
-    subtitleFa.value = "";
-    subtitleEn.value = "";
-    percentage.value = "";
-    startsAt.value = new Date(
-      Math.floor(Date.now() / 60_000) * 60_000,
-    ).toISOString();
-    endsAt.value = "";
-    enabled.value = true;
-    showInMarquee.value = false;
-    showAsBanner.value = false;
-    image.value = null;
-    targetKind.value = "all";
-    gender.value = "women";
-    temperature.value = "cold";
-    selected.value = [];
+    const current = props.promotion;
+    titleFa.value = current?.title.fa ?? "";
+    titleEn.value = current?.title.en ?? "";
+    subtitleFa.value = current?.subtitle.fa ?? "";
+    subtitleEn.value = current?.subtitle.en ?? "";
+    percentage.value = current ? String(current.percentage) : "";
+    startsAt.value =
+      current?.startsAt ??
+      new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString();
+    endsAt.value = current?.endsAt ?? "";
+    enabled.value = current?.enabled ?? true;
+    showInMarquee.value = current?.showInMarquee ?? false;
+    showAsBanner.value = current?.showAsBanner ?? false;
+    image.value = current?.image
+      ? {
+          mediaObjectId: current.image.mediaObjectId,
+          altFa: current.image.altFa,
+          altEn: current.image.altEn,
+          previewUrl: current.image.url,
+          width: current.image.width,
+          height: current.image.height,
+        }
+      : null;
+    targetKind.value = current?.target.kind ?? "all";
+    gender.value =
+      current?.target.kind === "gender"
+        ? (current.target.value as "women" | "men" | "both")
+        : "women";
+    temperature.value =
+      current?.target.kind === "temperature"
+        ? (current.target.value as "cold" | "warm")
+        : "cold";
+    selected.value = current ? current.choices.map((choice) => ({ ...choice })) : [];
     query.value = "";
     options.value = [];
     matchCount.value = null;
@@ -330,34 +350,47 @@ async function submit() {
   errors.value = validate();
   const target = targetBody();
   if (Object.keys(errors.value).length > 0 || !target) return;
-  try {
-    await create.mutateAsync({
-      titleFa: titleFa.value.trim(),
-      titleEn: titleEn.value.trim(),
-      subtitleFa: subtitleFa.value.trim(),
-      subtitleEn: subtitleEn.value.trim(),
-      percentage: Number(percentage.value),
-      startsAt: startsAt.value,
-      endsAt: endsAt.value,
-      enabled: enabled.value,
-      showInMarquee: showInMarquee.value,
-      showAsBanner: showAsBanner.value,
-      target,
-      ...(image.value
-        ? {
-            imageMediaObjectId: image.value.mediaObjectId,
-            imageAltFa: image.value.altFa.trim(),
-            imageAltEn: image.value.altEn.trim(),
-          }
+  const body = {
+    titleFa: titleFa.value.trim(),
+    titleEn: titleEn.value.trim(),
+    subtitleFa: subtitleFa.value.trim(),
+    subtitleEn: subtitleEn.value.trim(),
+    percentage: Number(percentage.value),
+    startsAt: startsAt.value,
+    endsAt: endsAt.value,
+    enabled: enabled.value,
+    showInMarquee: showInMarquee.value,
+    showAsBanner: showAsBanner.value,
+    target,
+    // The image part is explicit on an edit: set (id and alt texts), removed (`null`), or left out when there was none and none was chosen.
+    ...(image.value
+      ? {
+          imageMediaObjectId: image.value.mediaObjectId,
+          imageAltFa: image.value.altFa.trim(),
+          imageAltEn: image.value.altEn.trim(),
+        }
+      : props.promotion?.image
+        ? { imageMediaObjectId: null }
         : {}),
-    });
-    toast.success(t("admin.promotions.toast.created"));
+  };
+  try {
+    if (props.promotion)
+      await save.mutateAsync({
+        id: props.promotion.id,
+        body: { ...body, expectedUpdatedAt: props.promotion.updatedAt },
+      });
+    else await create.mutateAsync(body);
+    toast.success(t(editing.value ? "admin.promotions.toast.saved" : "admin.promotions.toast.created"));
     open.value = false;
     emit("saved");
   } catch (error) {
     const parsed = parseApiError(error);
     const fieldErrors = parseFieldErrors(error);
-    if (Object.keys(fieldErrors).length > 0) errors.value = fieldErrors;
+    if (parsed.code === "stale_version") {
+      toast.error(t("admin.promotions.toast.stale"));
+      open.value = false;
+      emit("stale");
+    } else if (Object.keys(fieldErrors).length > 0) errors.value = fieldErrors;
     else if (parsed.status !== 401 && parsed.status !== 403)
       toast.error(t("admin.promotions.toast.saveFailed"));
   }
@@ -372,10 +405,14 @@ async function submit() {
     >
       <DialogHeader>
         <DialogTitle>{{
-          t("admin.promotions.dialog.createTitle")
+          editing
+            ? t("admin.promotions.dialog.editTitle")
+            : t("admin.promotions.dialog.createTitle")
         }}</DialogTitle>
         <DialogDescription>{{
-          t("admin.promotions.dialog.createDescription")
+          editing
+            ? t("admin.promotions.dialog.editDescription")
+            : t("admin.promotions.dialog.createDescription")
         }}</DialogDescription>
       </DialogHeader>
       <form class="grid gap-4" novalidate @submit.prevent="submit">
@@ -836,7 +873,11 @@ async function submit() {
             data-slot="promotion-create"
             :loading="pending"
             :disabled="uploading"
-            >{{ t("admin.promotions.dialog.create") }}</Button
+            >{{
+              editing
+                ? t("admin.promotions.dialog.save")
+                : t("admin.promotions.dialog.create")
+            }}</Button
           >
         </DialogFooter>
       </form>

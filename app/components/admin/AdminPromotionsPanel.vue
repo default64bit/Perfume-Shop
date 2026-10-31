@@ -1,17 +1,30 @@
 <script setup lang="ts">
 import { IconPlus } from "@tabler/icons-vue";
 import { h } from "vue";
+import { toast } from "vue-sonner";
 import type { ColumnDef } from "@tanstack/vue-table";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, DataTableEmpty, type DataTableFeatures } from "@/components/ui/data-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import AdminEmptyState from "~/components/admin/AdminEmptyState.vue";
 import PromotionFormDialog from "~/components/admin/PromotionFormDialog.vue";
+import PromotionRowActions from "~/components/admin/PromotionRowActions.vue";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
-import { useAdminPromotionsList } from "~/composables/admin/useAdminPromotions";
+import { useAdminPromotionsList, usePromotionDetailLoader, usePromotionMutations } from "~/composables/admin/useAdminPromotions";
 import { ADMIN_PAGE_SIZE } from "~~/shared/schemas/admin-list";
-import type { AdminPromotionRow } from "~~/shared/schemas/admin-promotions";
+import type { AdminPromotionDetail, AdminPromotionRow } from "~~/shared/schemas/admin-promotions";
+import { parseApiError } from "~~/shared/utils/api-error-client";
 import { formatDateTime } from "~~/shared/utils/format-date";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { buildPromotionListUrlQuery, parsePromotionListUrl } from "~~/shared/utils/promotion-list-url";
@@ -43,6 +56,66 @@ watch(
 
 const titleOf = (row: AdminPromotionRow) => (locale.value === "en" ? row.title.en || row.title.fa : row.title.fa || row.title.en);
 const statusVariant = { active: "default", scheduled: "secondary", ended: "outline", disabled: "outline" } as const;
+
+// --- edit, enable, disable and delete ----------------------------------------------------------
+const editing = ref<AdminPromotionDetail | null>(null);
+const editOpen = ref(false);
+const loadDetail = usePromotionDetailLoader();
+const { setEnabled, remove } = usePromotionMutations();
+type Confirm = { kind: "disable" | "delete"; promotion: AdminPromotionRow };
+const confirming = ref<Confirm | null>(null);
+const confirmOpen = ref(false);
+const ask = (kind: Confirm["kind"], promotion: AdminPromotionRow) => {
+  confirming.value = { kind, promotion };
+  confirmOpen.value = true;
+};
+
+/** A conflict (another admin got there first, or the Promotion is gone) refetches the list and says so. */
+function failed(error: unknown, fallbackKey: string) {
+  const parsed = parseApiError(error);
+  if (parsed.code === "stale_version") toast.error(t("admin.promotions.toast.stale"));
+  else if (parsed.code === "invalid_transition") toast.error(t("admin.promotions.toast.invalidTransition"));
+  else if (parsed.code === "in_use") toast.error(t("admin.promotions.toast.inUse"));
+  else if (parsed.status === 404) toast.error(t("admin.promotions.toast.notFound"));
+  else if (parsed.status !== 401 && parsed.status !== 403) toast.error(t(fallbackKey));
+  if (parsed.status === 409 || parsed.status === 404) void list.refetch();
+}
+
+// The dialog opens on a fresh copy, so the update timestamp it sends is the one the server holds now.
+async function openEdit(promotion: AdminPromotionRow) {
+  try {
+    editing.value = await loadDetail(promotion.id);
+    editOpen.value = true;
+  } catch (error) {
+    failed(error, "admin.promotions.toast.loadOneFailed");
+  }
+}
+async function enable(promotion: AdminPromotionRow) {
+  try {
+    await setEnabled.mutateAsync({ id: promotion.id, enabled: true, expectedUpdatedAt: promotion.updatedAt });
+    toast.success(t("admin.promotions.toast.enabled"));
+  } catch (error) {
+    failed(error, "admin.promotions.toast.stateFailed");
+  }
+}
+// `confirming` outlives the dialog's closing: the confirm button closes the dialog before its click handler runs.
+async function confirmAction() {
+  const current = confirming.value;
+  if (!current) return;
+  try {
+    if (current.kind === "disable") {
+      await setEnabled.mutateAsync({ id: current.promotion.id, enabled: false, expectedUpdatedAt: current.promotion.updatedAt });
+      toast.success(t("admin.promotions.toast.disabled"));
+    } else {
+      await remove.mutateAsync({ id: current.promotion.id });
+      toast.success(t("admin.promotions.toast.deleted"));
+    }
+  } catch (error) {
+    failed(error, current.kind === "disable" ? "admin.promotions.toast.stateFailed" : "admin.promotions.toast.deleteFailed");
+  } finally {
+    confirming.value = null;
+  }
+}
 
 const columns = computed<ColumnDef<DataTableFeatures, AdminPromotionRow>[]>(() => [
   {
@@ -78,6 +151,18 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminPromotionRow>[]>(() =
     header: t("admin.promotions.columns.status"),
     cell: ({ row }) => h(Badge, { variant: statusVariant[row.original.status] }, () => t(`admin.promotions.status.${row.original.status}`)),
   },
+  {
+    id: "actions",
+    header: () => h("span", { class: "sr-only" }, t("admin.promotions.columns.actions")),
+    cell: ({ row }) =>
+      h(PromotionRowActions, {
+        promotion: row.original,
+        onEdit: () => void openEdit(row.original),
+        onEnable: () => void enable(row.original),
+        onDisable: () => ask("disable", row.original),
+        onDelete: () => ask("delete", row.original),
+      }),
+  },
 ]);
 </script>
 
@@ -105,5 +190,27 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminPromotionRow>[]>(() =
       </DataTable>
     </div>
     <PromotionFormDialog v-model:open="createOpen" />
+    <PromotionFormDialog v-model:open="editOpen" :promotion="editing" @stale="list.refetch()" />
+
+    <AlertDialog v-model:open="confirmOpen">
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{{
+            confirming?.kind === "delete"
+              ? t("admin.promotions.confirmDelete.title", { title: confirming ? titleOf(confirming.promotion) : "" })
+              : t("admin.promotions.confirmDisable.title", { title: confirming ? titleOf(confirming.promotion) : "" })
+          }}</AlertDialogTitle>
+          <AlertDialogDescription>{{
+            confirming?.kind === "delete" ? t("admin.promotions.confirmDelete.description") : t("admin.promotions.confirmDisable.description")
+          }}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{{ t("admin.promotions.dialog.cancel") }}</AlertDialogCancel>
+          <AlertDialogAction :variant="confirming?.kind === 'delete' ? 'destructive' : 'default'" @click="confirmAction">
+            {{ confirming?.kind === "delete" ? t("admin.promotions.confirmDelete.confirm") : t("admin.promotions.confirmDisable.confirm") }}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </div>
 </template>
