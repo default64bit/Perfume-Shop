@@ -49,6 +49,8 @@ interface Server {
   thresholdToman: number;
   giftWrapFeeToman: number | null;
   codes: Record<string, { percentage: number; error?: { code: string; minSubtotalToman?: number } }>;
+  /** The percentage of the Promotion that wins a line (`perfumeId:ml`), when one does. */
+  promotions: Record<string, number>;
   failure: { status: number; code: string; current?: unknown } | null;
   failOnce: { status: number; code: string } | null;
   /** What `POST /api/v1/me/orders` answers: a refusal, or the order when null. */
@@ -73,6 +75,7 @@ const fresh = (): Server => ({
   feeToman: 50_000,
   thresholdToman: 2_000_000,
   giftWrapFeeToman: 30_000,
+  promotions: {},
   codes: { HOUSE10: { percentage: 10 }, USEDUP: { percentage: 10, error: { code: "discount_used_up" } }, BIG: { percentage: 10, error: { code: "discount_below_minimum", minSubtotalToman: 9_000_000 } } },
   failure: null,
   failOnce: null,
@@ -86,13 +89,31 @@ const fresh = (): Server => ({
 
 function fakeQuote(body: CheckoutQuoteRequest): CheckoutQuote {
   const lines = body.lines.map((l) => {
-    const unit = server.prices[`${l.perfumeId}:${l.sizeMl}`]!;
-    return { perfumeId: l.perfumeId, sizeMl: l.sizeMl, quantity: l.quantity, unitPriceToman: unit, lineSubtotalToman: unit * l.quantity, priceChanged: unit !== l.lastSeenPriceToman, previousPriceToman: unit !== l.lastSeenPriceToman ? l.lastSeenPriceToman : null };
+    const list = server.prices[`${l.perfumeId}:${l.sizeMl}`]!;
+    const percentage = server.promotions[`${l.perfumeId}:${l.sizeMl}`];
+    const unit = percentage ? list - Math.floor((list * percentage) / 100) : list;
+    return {
+      perfumeId: l.perfumeId,
+      sizeMl: l.sizeMl,
+      quantity: l.quantity,
+      unitPriceToman: unit,
+      listUnitPriceToman: list,
+      promotion: percentage ? { id: "0190a000-0000-7000-8000-0000000000c1", percentage, titleFa: "بهار", titleEn: "Spring" } : null,
+      lineSubtotalToman: unit * l.quantity,
+      priceChanged: unit !== l.lastSeenPriceToman,
+      previousPriceToman: unit !== l.lastSeenPriceToman ? l.lastSeenPriceToman : null,
+    };
   });
   const merchandise = lines.reduce((sum, l) => sum + l.lineSubtotalToman, 0);
+  const listSubtotal = lines.reduce((sum, l) => sum + l.listUnitPriceToman * l.quantity, 0);
+  // A code applies to the lines no Promotion priced.
+  const eligible = lines.filter((l) => l.promotion === null);
+  const qualifying = eligible.reduce((sum, l) => sum + l.lineSubtotalToman, 0);
   const rule = body.discountCode ? server.codes[body.discountCode.trim().toUpperCase()] : undefined;
-  const discountError = body.discountCode ? (rule?.error ? { code: rule.error.code, ...(rule.error.minSubtotalToman ? { minSubtotalToman: rule.error.minSubtotalToman } : {}) } : !rule ? { code: "discount_invalid" } : null) : null;
-  const discount = rule && !rule.error ? { code: body.discountCode!.trim().toUpperCase(), percentage: rule.percentage, amountToman: discountAmount(merchandise, rule.percentage) } : null;
+  const discountError = body.discountCode ? (rule?.error ? { code: rule.error.code, ...(rule.error.minSubtotalToman ? { minSubtotalToman: rule.error.minSubtotalToman } : {}) } : !rule ? { code: "discount_invalid" } : eligible.length === 0 ? { code: "discount_no_eligible_items" } : null) : null;
+  const discount = rule && !rule.error && eligible.length > 0
+    ? { code: body.discountCode!.trim().toUpperCase(), percentage: rule.percentage, amountToman: discountAmount(qualifying, rule.percentage), qualifyingSubtotalToman: qualifying, appliedLineCount: eligible.length, lineCount: lines.length }
+    : null;
   const priced = priceOrder({ merchandiseToman: merchandise, discountToman: discount?.amountToman ?? 0, deliveryFeeToman: server.feeToman, freeDeliveryThresholdToman: server.thresholdToman, giftWrapFeeToman: body.giftWrap ? server.giftWrapFeeToman : null, availableToman: server.available });
   if (!priced.ok) throw createError({ statusCode: 422, statusMessage: "x", data: { code: priced.code } });
   const fieldErrors: Record<string, string[]> = {};
@@ -106,6 +127,8 @@ function fakeQuote(body: CheckoutQuoteRequest): CheckoutQuote {
   return {
     lines,
     merchandiseToman: merchandise,
+    listSubtotalToman: listSubtotal,
+    promotionSavingsToman: listSubtotal - merchandise,
     discount,
     discountError: discountError as CheckoutQuote["discountError"],
     delivery: { feeToman: server.feeToman, thresholdToman: server.thresholdToman, chargeToman: priced.deliveryChargeToman, free: priced.freeDelivery },
@@ -432,6 +455,78 @@ describe("checkout page", () => {
     });
   });
 
+  describe("promotions", () => {
+    const two = () => [line(P1, 50, 2, 400_000), line(P2, 30, 1, 150_000)];
+    const onPromotion = () => {
+      server.promotions = { [`${P1}:50`]: 25 };
+    };
+
+    it("shows the promoted-price row, the per-line label, the hint, and totals in order with Promotions and You saved", async () => {
+      onPromotion();
+      await openCheckout(two());
+      const lines = $$("[data-slot='checkout-line']");
+      expect(lines[0]!.querySelector("[data-slot='promoted-price']")).not.toBeNull();
+      expect(lines[0]!.textContent).toContain("600,000 Toman");
+      expect(lines[0]!.textContent).toContain("800,000 Toman");
+      expect(lines[0]!.textContent).toContain("-25%");
+      expect(text("[data-slot='checkout-line-promotion']")).toBe("Promotion applied · code not applicable");
+      expect($$("[data-slot='checkout-line-promotion']")).toHaveLength(1);
+      expect(lines[1]!.querySelector("[data-slot='promoted-price']")).toBeNull();
+      expect(text("[data-slot='checkout-discount-hint']")).toBe("Items already on promotion are excluded from discount codes.");
+      expect(text("[data-slot='checkout-merchandise']")).toBe("950,000");
+      expect(text("[data-slot='checkout-promotions']")).toBe("−200,000");
+      expect(text("[data-slot='checkout-saved']")).toBe("You saved 200,000 Toman");
+      // Merchandise at list prices, Promotions, Delivery, then Total (no code or gift wrap here).
+      const labels = $$("[data-slot='checkout-rows'] > div").slice(0, 4).map((row) => row.querySelector("span")?.textContent?.trim());
+      expect(labels).toEqual(["Merchandise", "Promotions", "Delivery", "Total"]);
+    });
+
+    it("hides the hint, the label, the Promotions row and You saved when nothing is promoted", async () => {
+      await openCheckout(two());
+      expect($("[data-slot='checkout-discount-hint']")).toBeNull();
+      expect($("[data-slot='checkout-line-promotion']")).toBeNull();
+      expect($("[data-slot='checkout-promotions-row']")).toBeNull();
+      expect($("[data-slot='checkout-saved']")).toBeNull();
+    });
+
+    it("counts lines, not bottles, and names the qualifying subtotal once a code applies to the non-promoted lines", async () => {
+      onPromotion();
+      await openCheckout(two());
+      await type("#checkout-discount-input", "house10");
+      $("[data-slot='checkout-discount-apply']")!.click();
+      await settle();
+      expect(text("[data-slot='checkout-discount-percent']")).toBe("10% off");
+      expect(text("[data-slot='checkout-discount-applied']")).toBe("Applied to 1 of 2 products · On a subtotal of 150,000 Toman");
+      expect(text("[data-slot='checkout-discount-row']")).toContain("−15,000");
+      expect(text("[data-slot='checkout-saved']")).toBe("You saved 215,000 Toman");
+      // The hint stays while a line is promoted.
+      expect($("[data-slot='checkout-discount-hint']")).not.toBeNull();
+    });
+
+    it("says why a code can't be used when every line is promoted", async () => {
+      server.promotions = { [`${P1}:50`]: 25, [`${P2}:30`]: 10 };
+      await openCheckout(two());
+      await type("#checkout-discount-input", "house10");
+      $("[data-slot='checkout-discount-apply']")!.click();
+      await settle();
+      expect(text("[data-slot='checkout-discount-error']")).toBe("This code can't be used: every item in your cart is already on promotion.");
+      expect($("[data-slot='checkout-discount-row']")).toBeNull();
+    });
+
+    it("lists a price change that a Promotion caused, in both directions", async () => {
+      onPromotion();
+      await openCheckout(two());
+      expect(text("[data-slot='checkout-price-changed']")).toContain("Prices changed since you added these items");
+      expect($$("[data-slot='checkout-price-changed-row']")).toHaveLength(1);
+    });
+
+    it("does not rewrite the cart's stored unit price from a quote", async () => {
+      onPromotion();
+      await openCheckout(two());
+      expect(useCartStore().lines[0]!.unitPriceToman).toBe(400_000);
+    });
+  });
+
   describe("the discount code", () => {
     it("Apply asks at once; a valid code becomes a chip with Remove, a Discount row and the new total", async () => {
       await openCheckout();
@@ -441,7 +536,8 @@ describe("checkout page", () => {
       await settle();
       expect(last().discountCode).toBe("house10");
       expect(text("[data-slot='checkout-discount-chip']")).toContain("HOUSE10");
-      expect(text("[data-slot='checkout-discount-percent']")).toBe("10% off merchandise");
+      expect(text("[data-slot='checkout-discount-percent']")).toBe("10% off");
+      expect(text("[data-slot='checkout-discount-applied']")).toContain("Applied to 1 of 1 products");
       expect(text("[data-slot='checkout-discount-row']")).toContain("−80,000");
       expect(value("[data-slot='checkout-total']")).toBe("770000");
       expect($("#checkout-discount-input")).toBeNull();

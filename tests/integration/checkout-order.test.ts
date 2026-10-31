@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { quoteCheckout } from "../../server/services/checkout-quote.service";
+import { createPromotion } from "../../server/services/admin-promotions.service";
 import { placeOrder } from "../../server/services/checkout-order.service";
+import { promotionCreateSchema } from "../../shared/schemas/admin-promotions";
 import type { CheckoutQuoteRequest } from "../../shared/schemas/checkout-quote";
 import { createAddressFactory } from "../fixtures/address-factory";
 import { createDiscountFactory } from "../fixtures/discount-factory";
@@ -199,6 +201,81 @@ dbSuite("placing a wallet-only order", () => {
       const token = (await quote()).token!;
       expect(await failure(place(token, { givenName: " " }))).toMatchObject({ statusCode: 400, data: { code: "validation_failed" } });
       expect(await count("orders")).toBe(0);
+    });
+  });
+
+  describe("promotions in the order snapshot", () => {
+    const promote = (over: Record<string, unknown> = {}) =>
+      createPromotion({ db: fx.db, now: () => NOW }, { actorUserId: userId }, promotionCreateSchema.parse({ titleFa: "بهار", titleEn: "Spring", percentage: 25, startsAt: new Date(NOW.getTime() - 3_600_000).toISOString(), endsAt: new Date(NOW.getTime() + 3_600_000).toISOString(), enabled: true, target: { kind: "perfume", ids: [perfumeId] }, ...over }));
+    let plainId: string;
+    beforeEach(async () => {
+      plainId = (await fx.perfume({ brandId: await fx.brand("Plain"), nameEn: "Plain", nameFa: "ساده", prices: [[sizeId, 150_000]] })).id;
+    });
+    const mixed = (extra: Partial<CheckoutQuoteRequest> = {}): Partial<CheckoutQuoteRequest> => ({
+      lines: [{ perfumeId, sizeMl: 50, quantity: 2, lastSeenPriceToman: 400_000 }, { perfumeId: plainId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 150_000 }],
+      ...extra,
+    });
+
+    it("keeps the price paid, the list price, the Promotion and both titles on each line, and the list subtotal and savings on the order", async () => {
+      const promotion = await promote();
+      await discountFactory().discount({ code: "TEN", percentage: 10 });
+      await quoteAndPlace(mixed({ discountCode: "TEN" }));
+      const items = await fx.q("SELECT perfume_id, unit_price_toman, list_unit_price_toman, promotion_id, promotion_title_fa, promotion_title_en, promotion_percentage, line_subtotal_toman FROM order_items ORDER BY unit_price_toman DESC");
+      expect(items).toEqual([
+        { perfume_id: perfumeId, unit_price_toman: "300000", list_unit_price_toman: "400000", promotion_id: promotion.id, promotion_title_fa: "بهار", promotion_title_en: "Spring", promotion_percentage: 25, line_subtotal_toman: "600000" },
+        { perfume_id: plainId, unit_price_toman: "150000", list_unit_price_toman: "150000", promotion_id: null, promotion_title_fa: null, promotion_title_en: null, promotion_percentage: null, line_subtotal_toman: "150000" },
+      ]);
+      const [order] = await fx.q("SELECT merchandise_subtotal_toman, list_subtotal_toman, promotion_savings_toman, discount_toman, discount_qualifying_subtotal_toman, payable_total_toman FROM orders");
+      // The code takes 10% of the non-promoted 150,000 only.
+      expect(order).toEqual({ merchandise_subtotal_toman: "750000", list_subtotal_toman: "950000", promotion_savings_toman: "200000", discount_toman: "15000", discount_qualifying_subtotal_toman: "150000", payable_total_toman: "785000" });
+    });
+
+    it("stores equal list and paid prices and no Promotion when nothing is promoted", async () => {
+      await quoteAndPlace();
+      expect((await fx.q("SELECT unit_price_toman, list_unit_price_toman, promotion_id FROM order_items"))[0]).toEqual({ unit_price_toman: "400000", list_unit_price_toman: "400000", promotion_id: null });
+      expect((await fx.q("SELECT list_subtotal_toman, merchandise_subtotal_toman, promotion_savings_toman FROM orders"))[0]).toEqual({ list_subtotal_toman: "800000", merchandise_subtotal_toman: "800000", promotion_savings_toman: "0" });
+    });
+
+    it("does not change when the Promotion is edited, disabled or renamed afterwards", async () => {
+      const promotion = await promote();
+      await quoteAndPlace();
+      await fx.q("UPDATE promotions SET percentage = 40, title_en = 'Changed', title_fa = 'عوض', enabled = false WHERE id = $1", [promotion.id]);
+      expect((await fx.q("SELECT unit_price_toman, list_unit_price_toman, promotion_title_en, promotion_percentage FROM order_items"))[0]).toEqual({ unit_price_toman: "300000", list_unit_price_toman: "400000", promotion_title_en: "Spring", promotion_percentage: 25 });
+      expect((await fx.q("SELECT payable_total_toman FROM orders"))[0].payable_total_toman).toBe("650000");
+    });
+
+    it("a Promotion that starts or changes after the quote makes the token stale, and the fresh quote carries it", async () => {
+      const token = (await quote()).token!;
+      const promotion = await promote();
+      const error = await failure(place(token));
+      expect(error).toMatchObject({ statusCode: 409, data: { code: "quote_stale" } });
+      expect(await count("orders")).toBe(0);
+      const fresh = error!.data.current as { lines: { promotion: { id: string } | null }[]; token: string };
+      expect(fresh.lines[0]!.promotion?.id).toBe(promotion.id);
+      expect((await place(fresh.token)).order.status).toBe("paid");
+    });
+
+    it("decides the winner again inside the transaction: a better Promotion than the quoted one is never stored silently", async () => {
+      await promote({ percentage: 10 });
+      const token = (await quote()).token!;
+      const better = await promote({ percentage: 30, titleEn: "Better" });
+      expect(await failure(place(token))).toMatchObject({ statusCode: 409, data: { code: "quote_stale" } });
+      expect(await count("order_items")).toBe(0);
+      const result = await quoteAndPlace();
+      expect(result.order.status).toBe("paid");
+      expect((await fx.q("SELECT promotion_id, promotion_percentage, unit_price_toman FROM order_items"))[0]).toEqual({ promotion_id: better.id, promotion_percentage: 30, unit_price_toman: "280000" });
+    });
+
+    it("refuses to delete a Promotion an order used", async () => {
+      const promotion = await promote();
+      await quoteAndPlace();
+      await expect(fx.q("DELETE FROM promotions WHERE id = $1", [promotion.id])).rejects.toThrow(/foreign key|order_items_promotion/);
+    });
+
+    it("the database refuses a line or order whose list price, savings or Promotion snapshot do not add up", async () => {
+      await quoteAndPlace();
+      await expect(fx.q("UPDATE order_items SET list_unit_price_toman = 500000")).rejects.toThrow(/order_items_promotion_snapshot/);
+      await expect(fx.q("UPDATE orders SET promotion_savings_toman = 5")).rejects.toThrow(/orders_promotion_savings_consistent/);
     });
   });
 

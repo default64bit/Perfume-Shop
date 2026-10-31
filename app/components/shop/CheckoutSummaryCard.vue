@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CHIP_POP_MS, RING_FLASH_MS, SHAKE_MS, TOTAL_FLASH_MS } from "~~/shared/utils/checkout-motion";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { formatToman } from "~~/shared/utils/mega-menu";
+import ShopPriceRow from "~/components/shop/ShopPriceRow.vue";
 import { useCartStore } from "~/stores/cart";
 
 // The Summary ("Order" in Figma `Checkout / Light`; checkout spec "Checkout page"): the cart's lines
@@ -37,9 +38,19 @@ const lines = computed(() =>
   cart.lines.map((line) => {
     const priced = quote.value?.lines.find((candidate) => candidate.perfumeId === line.perfumeId && candidate.sizeMl === line.sizeMl);
     const name = line.name[lang.value] || line.name.fa || line.name.en;
-    return { line, name, subtotal: priced?.lineSubtotalToman ?? line.unitPriceToman * line.quantity };
+    const subtotal = priced?.lineSubtotalToman ?? line.unitPriceToman * line.quantity;
+    return {
+      line,
+      name,
+      subtotal,
+      // The list price of the line, and the Promotion's percentage when one applies to it.
+      listSubtotal: priced ? priced.listUnitPriceToman * priced.quantity : subtotal,
+      percentage: priced?.promotion?.percentage ?? null,
+    };
   }),
 );
+// "You saved": what Promotions and the discount code took off, shown only when above zero.
+const saved = computed(() => (quote.value ? quote.value.promotionSavingsToman + (quote.value.discount?.amountToman ?? 0) : 0));
 const changed = computed(() =>
   (quote.value?.lines ?? [])
     .filter((line) => line.priceChanged && line.previousPriceToman !== null)
@@ -105,8 +116,11 @@ const onKeydown = (event: KeyboardEvent) => {
         <div class="flex min-w-0 flex-1 flex-col">
           <span class="text-shop-ink truncate text-sm font-medium">{{ row.name }}</span>
           <span class="text-shop-muted text-xs">{{ t("checkout.summary.lineMeta", { ml: digits(row.line.sizeMl), count: digits(row.line.quantity) }) }}</span>
+          <span v-if="row.percentage !== null" data-slot="checkout-line-promotion" class="text-shop-muted text-xs">{{ t("checkout.summary.promotionApplied") }}</span>
         </div>
-        <span data-slot="checkout-line-subtotal" class="text-shop-ink shrink-0 text-sm">{{ price(row.subtotal) }}</span>
+        <span data-slot="checkout-line-subtotal" class="text-shop-ink shrink-0 text-end text-sm">
+          <ShopPriceRow :unit-toman="row.subtotal" :list-toman="row.listSubtotal" :percentage="row.percentage" with-currency />
+        </span>
       </li>
     </ul>
 
@@ -129,6 +143,10 @@ const onKeydown = (event: KeyboardEvent) => {
           </span>
           <span data-slot="checkout-discount-percent" class="text-shop-muted text-sm">{{ t("checkout.discount.percentOff", { percent: digits(ctx.appliedDiscount.value.percentage) }) }}</span>
         </div>
+        <p data-slot="checkout-discount-applied" class="text-shop-muted text-xs">
+          {{ t("checkout.discount.appliedTo", { applied: digits(ctx.appliedDiscount.value.appliedLineCount), total: digits(ctx.appliedDiscount.value.lineCount) }) }}
+          · {{ t("checkout.discount.qualifying", { price: price(ctx.appliedDiscount.value.qualifyingSubtotalToman) }) }}
+        </p>
       </template>
       <template v-else>
         <Label for="checkout-discount-input" class="text-shop-muted text-[13px] leading-none font-normal">{{ t("checkout.discount.label") }}</Label>
@@ -152,13 +170,19 @@ const onKeydown = (event: KeyboardEvent) => {
         </div>
         <p v-if="ctx.codeError.value" id="checkout-discount-error" data-slot="checkout-discount-error" class="text-shop-destructive text-[13px] leading-snug" :data-slide="reduced ? undefined : 'true'">{{ ctx.codeError.value.message }}</p>
       </template>
+      <!-- Only here, and only while a line is promoted: those lines never take a code. -->
+      <p v-if="ctx.anyPromoted.value" data-slot="checkout-discount-hint" class="text-shop-muted text-xs">{{ t("checkout.discount.promotionHint") }}</p>
     </div>
 
     <!-- The rows. -->
     <div v-if="quote" data-slot="checkout-rows" class="flex flex-col gap-3 text-sm" :class="ctx.quoteApi.stale.value && 'opacity-70'">
       <div class="flex items-center justify-between">
         <span class="text-shop-muted">{{ t("checkout.summary.merchandise") }}</span>
-        <span data-slot="checkout-merchandise" class="text-shop-ink">{{ amount(quote.merchandiseToman) }}</span>
+        <span data-slot="checkout-merchandise" class="text-shop-ink">{{ amount(quote.listSubtotalToman) }}</span>
+      </div>
+      <div v-if="quote.promotionSavingsToman > 0" data-slot="checkout-promotions-row" class="flex items-center justify-between">
+        <span class="text-shop-muted">{{ t("checkout.summary.promotions") }}</span>
+        <span data-slot="checkout-promotions" class="text-shop-ink">−{{ amount(quote.promotionSavingsToman) }}</span>
       </div>
       <Transition name="checkout-row">
         <div v-if="quote.discount" data-slot="checkout-discount-row" class="flex items-center justify-between">
@@ -184,6 +208,7 @@ const onKeydown = (event: KeyboardEvent) => {
         <span class="text-shop-ink">{{ t("checkout.summary.total") }}</span>
         <AnimatedAmount data-slot="checkout-total" class="text-shop-ink" :value="quote.payableTotalToman" :format="amount" />
       </div>
+      <p v-if="saved > 0" data-slot="checkout-saved" class="text-shop-muted -mt-1 text-end text-xs">{{ t("checkout.summary.saved", { price: price(saved) }) }}</p>
 
       <div data-slot="checkout-payment" class="border-shop-line flex flex-col gap-2 border-t pt-3">
         <div v-if="quote.walletContributionToman > 0" class="flex items-center justify-between">

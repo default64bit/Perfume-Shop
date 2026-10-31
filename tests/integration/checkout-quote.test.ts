@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createPromotion } from "../../server/services/admin-promotions.service";
 import { quoteCheckout } from "../../server/services/checkout-quote.service";
+import { promotionCreateSchema } from "../../shared/schemas/admin-promotions";
 import type { CheckoutQuoteRequest } from "../../shared/schemas/checkout-quote";
 import { createAddressFactory } from "../fixtures/address-factory";
 import { createDiscountFactory } from "../fixtures/discount-factory";
@@ -70,9 +72,11 @@ dbSuite("checkout quote", () => {
   describe("pricing", () => {
     it("prices lines from the database, never from the client, and totals them with delivery", async () => {
       const result = await quote();
-      expect(result.lines).toEqual([{ perfumeId, sizeMl: 50, quantity: 2, unitPriceToman: 400_000, lineSubtotalToman: 800_000, priceChanged: false, previousPriceToman: null }]);
+      expect(result.lines).toEqual([{ perfumeId, sizeMl: 50, quantity: 2, unitPriceToman: 400_000, listUnitPriceToman: 400_000, promotion: null, lineSubtotalToman: 800_000, priceChanged: false, previousPriceToman: null }]);
       expect(result).toMatchObject({
         merchandiseToman: 800_000,
+        listSubtotalToman: 800_000,
+        promotionSavingsToman: 0,
         discount: null,
         discountError: null,
         delivery: { feeToman: 50_000, thresholdToman: 2_000_000, chargeToman: 50_000, free: false },
@@ -193,7 +197,7 @@ dbSuite("checkout quote", () => {
     it("applies an eligible code, case-insensitively, to merchandise only", async () => {
       const { code } = await discountFactory().discount({ code: "Spring10", percentage: 10 });
       const result = await quote({ discountCode: `  ${code.toUpperCase()} ` });
-      expect(result.discount).toEqual({ code: "Spring10", percentage: 10, amountToman: 80_000 });
+      expect(result.discount).toEqual({ code: "Spring10", percentage: 10, amountToman: 80_000, qualifyingSubtotalToman: 800_000, appliedLineCount: 1, lineCount: 1 });
       expect(result.payableTotalToman).toBe(770_000);
       expect(result.discountError).toBeNull();
     });
@@ -243,6 +247,96 @@ dbSuite("checkout quote", () => {
       const { code, id } = await discountFactory().discount({ maxRedemptions: 1 });
       await discountFactory().reservation({ discountCodeId: id, userId, status: "released" });
       expect((await quote({ discountCode: code })).discount?.code).toBe(code);
+    });
+  });
+
+  describe("promotions", () => {
+    const promote = (over: Record<string, unknown> = {}) =>
+      createPromotion({ db: fx.db, now: () => NOW }, { actorUserId: userId }, promotionCreateSchema.parse({ titleFa: "بهار", titleEn: "Spring", percentage: 25, startsAt: new Date(NOW.getTime() - 3_600_000).toISOString(), endsAt: new Date(NOW.getTime() + 3_600_000).toISOString(), enabled: true, target: { kind: "perfume", ids: [perfumeId] }, ...over }));
+    const both = (over: Partial<CheckoutQuoteRequest> = {}) =>
+      quote({ lines: [{ perfumeId, sizeMl: 50, quantity: 2, lastSeenPriceToman: 400_000 }, { perfumeId: otherPerfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 150_000 }], ...over });
+
+    it("prices a promoted line at the promoted price and keeps the list price, the Promotion and the totals apart", async () => {
+      const promotion = await promote();
+      const result = await quote();
+      expect(result.lines[0]).toMatchObject({ unitPriceToman: 300_000, listUnitPriceToman: 400_000, lineSubtotalToman: 600_000, priceChanged: true, previousPriceToman: 400_000, promotion: { id: promotion.id, percentage: 25, titleFa: "بهار", titleEn: "Spring" } });
+      expect(result).toMatchObject({ merchandiseToman: 600_000, listSubtotalToman: 800_000, promotionSavingsToman: 200_000, payableTotalToman: 650_000 });
+    });
+
+    it("lists a price change in both directions: a drop by a Promotion and a rise by a price edit", async () => {
+      await promote();
+      expect((await quote({ lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 400_000 }] })).lines[0]).toMatchObject({ priceChanged: true, previousPriceToman: 400_000, unitPriceToman: 300_000 });
+      expect((await quote({ lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 250_000 }] })).lines[0]).toMatchObject({ priceChanged: true, previousPriceToman: 250_000, unitPriceToman: 300_000 });
+    });
+
+    it("applies a code to the non-promoted lines only and counts lines, not bottles", async () => {
+      await promote();
+      await discountFactory().discount({ code: "TEN", percentage: 10 });
+      const result = await both({ discountCode: "TEN" });
+      // 600,000 promoted (excluded) + 150,000 plain: the code takes 10% of 150,000.
+      expect(result.discount).toEqual({ code: "TEN", percentage: 10, amountToman: 15_000, qualifyingSubtotalToman: 150_000, appliedLineCount: 1, lineCount: 2 });
+      expect(result).toMatchObject({ merchandiseToman: 750_000, listSubtotalToman: 950_000, promotionSavingsToman: 200_000, payableTotalToman: 785_000 });
+    });
+
+    it("uses the non-promoted subtotal for the minimum", async () => {
+      await promote();
+      const { code } = await discountFactory().discount({ minSubtotalToman: 200_000 });
+      expect((await both({ discountCode: code })).discountError).toEqual({ code: "discount_below_minimum", minSubtotalToman: 200_000 });
+      const { code: lower } = await discountFactory().discount({ code: "LOWMIN", minSubtotalToman: 150_000 });
+      expect((await both({ discountCode: lower })).discount?.qualifyingSubtotalToman).toBe(150_000);
+    });
+
+    it("reports no eligible items when every line is promoted, never the minimum, and reserves nothing", async () => {
+      await promote({ target: { kind: "all" } });
+      const { code } = await discountFactory().discount({ minSubtotalToman: 50_000_000 });
+      const before = await fx.q("SELECT sum(used_count)::int AS n FROM discount_codes");
+      const result = await both({ discountCode: code });
+      expect(result.discountError).toEqual({ code: "discount_no_eligible_items" });
+      expect(result.discount).toBeNull();
+      expect(result.token).not.toBeNull();
+      expect(await fx.q("SELECT sum(used_count)::int AS n FROM discount_codes")).toEqual(before);
+      expect(await fx.q("SELECT 1 FROM discount_reservations")).toHaveLength(0);
+    });
+
+    it("checks no eligible items after unknown, not started and ended, and before the minimum, used and used up", async () => {
+      await promote({ target: { kind: "all" } });
+      const day = 86_400_000;
+      const factory = discountFactory();
+      const future = await factory.discount({ startsAt: new Date(NOW.getTime() + day), endsAt: new Date(NOW.getTime() + 2 * day) });
+      const past = await factory.discount({ startsAt: new Date(NOW.getTime() - 2 * day), endsAt: new Date(NOW.getTime() - day) });
+      expect((await quote({ discountCode: "NOPE" })).discountError).toEqual({ code: "discount_invalid" });
+      expect((await quote({ discountCode: future.code })).discountError).toEqual({ code: "discount_not_started" });
+      expect((await quote({ discountCode: past.code })).discountError).toEqual({ code: "discount_ended" });
+      const used = await factory.discount();
+      await factory.reservation({ discountCodeId: used.id, userId, status: "consumed" });
+      expect((await quote({ discountCode: used.code })).discountError).toEqual({ code: "discount_no_eligible_items" });
+    });
+
+    it("decides free delivery on merchandise after Promotions, minus the code", async () => {
+      await setSettings(50_000, 700_000, null);
+      await discountFactory().discount({ code: "TEN", percentage: 10 });
+      // List 950,000; the Promotion leaves 750,000; the code takes 15,000: 735,000 still reaches 700,000.
+      await promote();
+      expect((await both()).delivery).toMatchObject({ free: true, chargeToman: 0 });
+      expect((await both({ discountCode: "TEN" })).delivery).toMatchObject({ free: true });
+      await setSettings(50_000, 740_000, null);
+      expect((await both({ discountCode: "TEN" })).delivery).toMatchObject({ free: false, chargeToman: 50_000 });
+      expect((await both()).delivery).toMatchObject({ free: true });
+    });
+
+    it("binds the Promotion id, percentage and list price to the token, but not the titles", async () => {
+      const promotion = await promote();
+      await quote();
+      await fx.q("UPDATE promotions SET title_en = 'Renamed', title_fa = 'نام' WHERE id = $1", [promotion.id]);
+      await quote();
+      await fx.q("UPDATE promotions SET percentage = 30 WHERE id = $1", [promotion.id]);
+      await quote();
+      await fx.q("UPDATE promotions SET enabled = false WHERE id = $1", [promotion.id]);
+      await quote();
+      const [first, renamed, percentage, gone] = await storedFingerprints();
+      expect(renamed).toBe(first);
+      expect(percentage).not.toBe(first);
+      expect(gone).not.toBe(percentage);
     });
   });
 

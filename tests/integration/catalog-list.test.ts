@@ -119,15 +119,15 @@ async function order(state: OrderState, paidAt: Date | null, lines: Array<{ perf
   const subtotal = lines.reduce((sum, line) => sum + 100 * line.quantity, 0);
   const [row] = await q(
     `INSERT INTO orders (user_id, state, checkout_locale, purchaser_given_name, purchaser_family_name, purchaser_phone_snapshot, delivery_province, delivery_city,
-       delivery_postal_code, delivery_address_text, recipient_phone, merchandise_subtotal_toman, discount_toman, delivery_base_fee_toman, free_delivery_threshold_toman,
+       delivery_postal_code, delivery_address_text, recipient_phone, merchandise_subtotal_toman, list_subtotal_toman, discount_toman, delivery_base_fee_toman, free_delivery_threshold_toman,
        qualifying_subtotal_toman, free_delivery_applied, delivery_charge_toman, gift_wrap_selected, gift_wrap_fee_toman, payable_total_toman, paid_at)
-     VALUES ($1,$2,'fa','A','B','+989120000000','Tehran','Tehran','1234567890','street','+989120000001',$3,0,50,999999,$3,false,50,false,0,$4,$5) RETURNING id`,
+     VALUES ($1,$2,'fa','A','B','+989120000000','Tehran','Tehran','1234567890','street','+989120000001',$3,$3,0,50,999999,$3,false,50,false,0,$4,$5) RETURNING id`,
     [userId, state, subtotal, subtotal + 50, paidAt],
   );
   for (const line of lines) {
     await q(
-      `INSERT INTO order_items (order_id, perfume_id, bottle_size_id, perfume_slug, perfume_name_fa, perfume_name_en, size_ml, unit_price_toman, quantity, line_subtotal_toman, image_media_object_id, image_object_key)
-       VALUES ($1,$2,$3,'slug','ن','N',10,100,$4,$5,$6,'order.webp')`,
+      `INSERT INTO order_items (order_id, perfume_id, bottle_size_id, perfume_slug, perfume_name_fa, perfume_name_en, size_ml, unit_price_toman, list_unit_price_toman, quantity, line_subtotal_toman, image_media_object_id, image_object_key)
+       VALUES ($1,$2,$3,'slug','ن','N',10,100,100,$4,$5,$6,'order.webp')`,
       [row.id, line.perfumeId, line.sizeId, line.quantity, 100 * line.quantity, mediaId],
     );
   }

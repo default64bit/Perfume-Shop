@@ -210,7 +210,7 @@ test.describe("checkout page (desktop)", () => {
     await page.locator("#checkout-discount-input").fill(CODE.toLowerCase());
     await page.locator("[data-slot='checkout-discount-apply']").click();
     await expect(page.locator("[data-slot='checkout-discount-chip']")).toContainText(CODE);
-    await expect(page.locator("[data-slot='checkout-discount-percent']")).toHaveText("10% off merchandise");
+    await expect(page.locator("[data-slot='checkout-discount-percent']")).toHaveText("10% off");
     // 10% of 300,000 merchandise = 30,000; 300,000 - 30,000 + 50,000 delivery.
     await expect(page.locator("[data-slot='checkout-discount-row']")).toContainText("−30,000");
     await expect(total(page)).toHaveAttribute("data-value", "320000");

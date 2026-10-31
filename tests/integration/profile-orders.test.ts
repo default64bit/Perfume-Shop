@@ -180,11 +180,11 @@ dbSuite("profile orders", () => {
         delivery: { recipientGivenName: "Sara", recipientFamilyName: "Rad", recipientPhone: "+989120000001", province: "Tehran", city: "Tehran", postalCode: "1234567890", addressText: "street", correctedAt: null },
         giftWrap: false,
         tracking: null,
-        summary: { merchandiseToman: 1000, discount: null, giftWrapToman: null, deliveryToman: 50, deliveryFree: false, totalToman: 1050 },
+        summary: { merchandiseToman: 1000, listToman: 1000, promotionsToman: 0, discount: null, giftWrapToman: null, deliveryToman: 50, deliveryFree: false, totalToman: 1050 },
         cancellationRequest: null,
         flags: { canContinue: false, canCancel: false, canRequestCancellation: true, needsRefundDestination: false },
       });
-      expect(result.items).toEqual([{ perfumeNameFa: "ع", perfumeNameEn: "Factory perfume", sizeMl: 50, quantity: 2, lineSubtotalToman: 1000, imageUrl: `${MEDIA}/order.webp` }]);
+      expect(result.items).toEqual([{ perfumeNameFa: "ع", perfumeNameEn: "Factory perfume", sizeMl: 50, quantity: 2, lineSubtotalToman: 1000, listSubtotalToman: 1000, promotionPercentage: null, imageUrl: `${MEDIA}/order.webp` }]);
       expect(result.dates.map((date) => date.key)).toEqual(["placed", "paid"]);
     });
 
@@ -201,7 +201,20 @@ dbSuite("profile orders", () => {
       await fx.q("ALTER TABLE orders ENABLE TRIGGER ALL");
       const { summary, giftWrap } = await detail(userId, order.id);
       expect(giftWrap).toBe(true);
-      expect(summary).toEqual({ merchandiseToman: 100, discount: { code: "TEN", toman: 10 }, giftWrapToman: 30, deliveryToman: 0, deliveryFree: true, totalToman: 120 });
+      expect(summary).toEqual({ merchandiseToman: 100, listToman: 100, promotionsToman: 0, discount: { code: "TEN", toman: 10 }, giftWrapToman: 30, deliveryToman: 0, deliveryFree: true, totalToman: 120 });
+    });
+
+    it("shows what the order paid next to the list price and the Promotion's percentage, and the savings in the summary", async () => {
+      const f = orders();
+      const userId = await f.user();
+      const order = await f.order({ userId, state: "paid", lines: [{ unitPriceToman: 500, quantity: 2 }] });
+      const [promotion] = await fx.q("INSERT INTO promotions (title_fa, title_en, percentage, starts_at, ends_at) VALUES ('بهار', 'Spring', 20, now() - interval '1 day', now() + interval '1 day') RETURNING id");
+      // List 625 less 20% (125) is the 500 that was paid; two bottles list at 1,250 and the order saved 250.
+      await fx.q("UPDATE order_items SET list_unit_price_toman = 625, promotion_id = $2, promotion_title_fa = 'بهار', promotion_title_en = 'Spring', promotion_percentage = 20 WHERE order_id = $1", [order.id, promotion!.id]);
+      await fx.q("UPDATE orders SET list_subtotal_toman = 1250, promotion_savings_toman = 250 WHERE id = $1", [order.id]);
+      const result = await detail(userId, order.id);
+      expect(result.items[0]).toMatchObject({ lineSubtotalToman: 1000, listSubtotalToman: 1250, promotionPercentage: 20 });
+      expect(result.summary).toMatchObject({ merchandiseToman: 1000, listToman: 1250, promotionsToman: 250 });
     });
 
     it("shows the active destination after a pre-shipment correction, with when it was corrected", async () => {

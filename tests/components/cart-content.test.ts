@@ -173,6 +173,33 @@ describe("cart content", () => {
     });
   });
 
+  describe("a Promotion after the line was added", () => {
+    it("shows the promoted-price row instead of a note for a drop a Promotion caused, and keeps the stored price", async () => {
+      statuses["a:10"] = { status: "ok", priceToman: 140_000, listPriceToman: 200_000, promotionPercentage: 30 };
+      const { wrapper, cart } = await mount([line("a", 10, 1, 200_000)], "/en");
+      const row = rows(wrapper)[0]!;
+      expect(row.find("[data-slot='promoted-price']").exists()).toBe(true);
+      expect(row.find("[data-slot='cart-line-price']").text()).toContain("140,000 Toman");
+      expect(row.find("[data-slot='list-price']").text()).toContain("200,000");
+      expect(row.find("[data-slot='cart-price-changed']").exists()).toBe(false);
+      expect(wrapper.get("[data-slot='cart-subtotal']").text()).toBe("140,000 Toman");
+      // A quote never rewrites the stored price: it changes only when the line is added again.
+      expect(cart.lines[0]!.unitPriceToman).toBe(200_000);
+    });
+
+    it("still shows the note for a later increase, even with a Promotion on the line", async () => {
+      statuses["a:10"] = { status: "ok", priceToman: 160_000, listPriceToman: 200_000, promotionPercentage: 20 };
+      const { wrapper } = await mount([line("a", 10, 1, 140_000)], "/en");
+      expect(rows(wrapper)[0]!.find("[data-slot='cart-price-changed']").text()).toBe("Price changed");
+    });
+
+    it("shows the note for a drop that no Promotion caused", async () => {
+      statuses["a:10"] = { status: "ok", priceToman: 90_000 };
+      const { wrapper } = await mount([line("a", 10, 1, 100_000)], "/en");
+      expect(rows(wrapper)[0]!.find("[data-slot='cart-price-changed']").text()).toBe("Price changed");
+    });
+  });
+
   describe("check failure", () => {
     it("keeps the stored data with a quiet note and no error page", async () => {
       checkFails = true;

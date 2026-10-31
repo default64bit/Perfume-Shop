@@ -20,7 +20,8 @@ export interface CartRow {
 /**
  * The cart's lines as the dropdown and the cart page show them: the availability check's status and
  * current price joined to each stored line, plus the estimated subtotal of purchasable lines at current
- * prices. Read-only: the stored last-observed price is never rewritten here.
+ * prices. Read-only: the stored unit price (from when the line was added) is never rewritten here or by a quote;
+ * it changes only when the line is added again.
  */
 export function useCartRows() {
   const { locale } = useI18n();
@@ -42,7 +43,8 @@ export function useCartRows() {
         price,
         listPriceToman: fromCheck ? result.listPriceToman! : price === line.unitPriceToman ? (line.listPriceToman ?? price) : price,
         promotionPercentage: fromCheck ? (result.promotionPercentage ?? null) : price === line.unitPriceToman ? (line.promotionPercentage ?? null) : null,
-        priceChanged: purchasable && result?.priceToman != null && result.priceToman !== line.unitPriceToman,
+        // A later increase shows the price-changed note. A drop a Promotion caused shows the promoted-price row instead.
+        priceChanged: purchasable && result?.priceToman != null && result.priceToman !== line.unitPriceToman && !(result.priceToman < line.unitPriceToman && result.promotionPercentage != null),
       };
     }),
   );

@@ -73,6 +73,8 @@ export interface LineRow {
   sizeMl: number;
   quantity: number;
   lineSubtotalToman: number;
+  listUnitPriceToman: number;
+  promotionPercentage: number | null;
   imageObjectKey: string;
 }
 
@@ -87,6 +89,8 @@ export async function linesOf(db: Executor, orderIds: string[]): Promise<LineRow
       sizeMl: orderItems.sizeMl,
       quantity: orderItems.quantity,
       lineSubtotalToman: orderItems.lineSubtotalToman,
+      listUnitPriceToman: orderItems.listUnitPriceToman,
+      promotionPercentage: orderItems.promotionPercentage,
       imageObjectKey: orderItems.imageObjectKey,
     })
     .from(orderItems)
@@ -177,6 +181,8 @@ export interface OrderRecord {
   recipientGivenName: string | null;
   recipientFamilyName: string | null;
   merchandiseSubtotalToman: number;
+  listSubtotalToman: number;
+  promotionSavingsToman: number;
   discountCode: string | null;
   discountToman: number;
   freeDeliveryApplied: boolean;
@@ -208,6 +214,8 @@ export async function findOrder(db: Executor, userId: string, orderId: string): 
       recipientGivenName: orders.recipientGivenName,
       recipientFamilyName: orders.recipientFamilyName,
       merchandiseSubtotalToman: orders.merchandiseSubtotalToman,
+      listSubtotalToman: orders.listSubtotalToman,
+      promotionSavingsToman: orders.promotionSavingsToman,
       discountCode: orders.discountCode,
       discountToman: orders.discountToman,
       freeDeliveryApplied: orders.freeDeliveryApplied,

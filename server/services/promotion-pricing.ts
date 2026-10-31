@@ -8,10 +8,16 @@ export interface PromotionWinner {
   percentage: number;
 }
 
-export interface PricedAmount {
+/** A winner with both titles, for the surfaces that snapshot it (checkout and orders keep the titles as they were). */
+export interface TitledPromotionWinner extends PromotionWinner {
+  titleFa: string;
+  titleEn: string;
+}
+
+export interface PricedAmount<W extends PromotionWinner = PromotionWinner> {
   listToman: number;
   unitToman: number;
-  promotion: PromotionWinner | null;
+  promotion: W | null;
 }
 
 /** Columns of the perfume a Promotion is matched against. Callers pass the outer query's columns. */
@@ -97,15 +103,17 @@ export async function winningPromotionForPerfume(db: Executor, perfumeId: string
 }
 
 /** The winner of each given perfume, for card surfaces that price a known set. */
-export async function winnersForPerfumes(db: Executor, perfumeIds: string[], at: Date): Promise<Map<string, PromotionWinner>> {
-  const winners = new Map<string, PromotionWinner>();
+export async function winnersForPerfumes(db: Executor, perfumeIds: string[], at: Date): Promise<Map<string, TitledPromotionWinner>> {
+  const winners = new Map<string, TitledPromotionWinner>();
   if (perfumeIds.length === 0) return winners;
   const instant = sql`${at.toISOString()}::timestamptz`;
-  const result = await db.execute<{ perfume_id: string; promotion_id: string; percentage: number }>(sql`
+  const result = await db.execute<{ perfume_id: string; promotion_id: string; percentage: number; title_fa: string; title_en: string }>(sql`
     SELECT DISTINCT ON (${perfumes.id})
       ${perfumes.id} AS perfume_id,
       ${promotions.id} AS promotion_id,
-      ${promotions.percentage} AS percentage
+      ${promotions.percentage} AS percentage,
+      ${promotions.titleFa} AS title_fa,
+      ${promotions.titleEn} AS title_en
     FROM ${perfumes}
     INNER JOIN ${promotions}
       ON ${promotions.enabled}
@@ -116,12 +124,12 @@ export async function winnersForPerfumes(db: Executor, perfumeIds: string[], at:
     ORDER BY ${perfumes.id} ASC, ${promotions.percentage} DESC, ${promotions.endsAt} ASC, ${promotions.id} ASC
   `);
   const rows = "rows" in result ? result.rows : result;
-  for (const row of rows) winners.set(row.perfume_id, { id: row.promotion_id, percentage: Number(row.percentage) });
+  for (const row of rows) winners.set(row.perfume_id, { id: row.promotion_id, percentage: Number(row.percentage), titleFa: row.title_fa, titleEn: row.title_en });
   return winners;
 }
 
 /** List price, the price the shopper pays, and the winner. No winner leaves the list price unchanged. */
-export function priceOf(listToman: number, winner: PromotionWinner | null): PricedAmount {
+export function priceOf<W extends PromotionWinner = PromotionWinner>(listToman: number, winner: W | null): PricedAmount<W> {
   if (!winner) return { listToman, unitToman: listToman, promotion: null };
-  return { listToman, unitToman: unitPriceOf(listToman, winner.percentage), promotion: { id: winner.id, percentage: winner.percentage } };
+  return { listToman, unitToman: unitPriceOf(listToman, winner.percentage), promotion: winner };
 }

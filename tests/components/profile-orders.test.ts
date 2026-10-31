@@ -70,7 +70,7 @@ registerEndpoint(`/api/v1/me/orders/${ID}/payment/redirect`, {
   },
 });
 
-const line = (n: number) => ({ perfumeNameFa: `عطر ${n}`, perfumeNameEn: `Perfume ${n}`, sizeMl: 50, quantity: 2, lineSubtotalToman: 100_000 * n, imageUrl: `https://media.test/p${n}.webp` });
+const line = (n: number) => ({ perfumeNameFa: `عطر ${n}`, perfumeNameEn: `Perfume ${n}`, sizeMl: 50, quantity: 2, lineSubtotalToman: 100_000 * n, listSubtotalToman: 100_000 * n, promotionPercentage: null as number | null, imageUrl: `https://media.test/p${n}.webp` });
 const card = (n: number, overrides: Partial<OrderListItem> = {}): OrderListItem => ({
   id: `0190a000-0000-7000-8000-${String(n).padStart(12, "0")}`,
   orderNumber: 100_000 + n,
@@ -95,7 +95,7 @@ const orderDetail = (overrides: Partial<OrderDetail> = {}): OrderDetail => ({
   delivery: { recipientGivenName: "Sara", recipientFamilyName: "Rad", recipientPhone: "+989121110001", province: "Tehran", city: "Tehran", postalCode: "1234567890", addressText: "Valiasr St", correctedAt: null },
   giftWrap: false,
   tracking: null,
-  summary: { merchandiseToman: 600_000, discount: null, giftWrapToman: null, deliveryToman: 50_000, deliveryFree: false, totalToman: 650_000 },
+  summary: { merchandiseToman: 600_000, listToman: 600_000, promotionsToman: 0, discount: null, giftWrapToman: null, deliveryToman: 50_000, deliveryFree: false, totalToman: 650_000 },
   transactions: [{ kind: "hold", amountToman: 200_000 }, { kind: "bank_pending", amountToman: 450_000, underReview: false }],
   dates: [{ key: "placed", at: "2026-10-25T08:00:00.000Z" }],
   cancellationRequest: null,
@@ -173,6 +173,7 @@ describe("the orders list", () => {
     // The line's subtotal carries the Toman unit like the total does.
     expect(first!.querySelector("[data-slot='order-tile']")!.textContent).toContain("100,000 Toman");
     expect($$("[data-slot='order-card']")[1]!.querySelector("[data-slot='order-pay-by']")).toBeNull();
+    expect(first!.querySelector("[data-slot='promoted-price']")).toBeNull();
     // The whole card is one link to the dialog and there are no actions on it.
     expect(first!.querySelectorAll("a")).toHaveLength(1);
     expect(first!.querySelector("a")!.getAttribute("href")).toBe(`/en/profile/orders/${first!.dataset.orderId}`);
@@ -382,7 +383,7 @@ describe("the order dialog", () => {
   it("shows the discount with its code, the gift wrap, a free delivery and the corrected destination note", async () => {
     detail = orderDetail({
       giftWrap: true,
-      summary: { merchandiseToman: 600_000, discount: { code: "TEN", toman: 60_000 }, giftWrapToman: 30_000, deliveryToman: 0, deliveryFree: true, totalToman: 570_000 },
+      summary: { merchandiseToman: 600_000, listToman: 600_000, promotionsToman: 0, discount: { code: "TEN", toman: 60_000 }, giftWrapToman: 30_000, deliveryToman: 0, deliveryFree: true, totalToman: 570_000 },
       delivery: { ...orderDetail().delivery, correctedAt: "2026-10-25T09:00:00.000Z" },
     });
     await open(`/profile/orders/${ID}`);
@@ -390,6 +391,23 @@ describe("the order dialog", () => {
     expect(text("[data-slot='order-summary']")).toContain("Free");
     expect(text("[data-slot='order-gift-wrap']")).toBe("Gift wrap included");
     expect(text("[data-slot='order-corrected']")).toMatch(/^Updated by the shop on 25 Oct 2026$/);
+  });
+
+  it("shows the promoted-price row on each promoted line and the Promotions and You saved rows, with the code on the rest", async () => {
+    detail = orderDetail({
+      items: [{ ...line(1), lineSubtotalToman: 600_000, listSubtotalToman: 800_000, promotionPercentage: 25 }, line(2)],
+      summary: { merchandiseToman: 800_000, listToman: 1_000_000, promotionsToman: 200_000, discount: { code: "TEN", toman: 20_000 }, giftWrapToman: null, deliveryToman: 0, deliveryFree: true, totalToman: 780_000 },
+    });
+    await open(`/profile/orders/${ID}`);
+    const [promoted, plain] = $$("[data-slot='order-line']");
+    expect(promoted!.querySelector("[data-slot='promoted-price']")).not.toBeNull();
+    expect(promoted!.textContent).toContain("600,000 Toman");
+    expect(promoted!.querySelector("[data-slot='list-price']")!.textContent).toContain("800,000");
+    expect(promoted!.querySelector("[data-slot='promotion-pill']")!.textContent).toBe("-25%");
+    expect(plain!.querySelector("[data-slot='promoted-price']")).toBeNull();
+    expect(text("[data-slot='order-summary-merchandise']")).toBe("1,000,000");
+    expect(text("[data-slot='order-summary-promotions']")).toBe("Promotions−200,000");
+    expect(text("[data-slot='order-summary-saved']")).toBe("You saved 220,000 Toman");
   });
 
   it("shows the pending order's hold and bank rows", async () => {

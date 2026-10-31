@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ShopPriceRow from "~/components/shop/ShopPriceRow.vue";
 // One order in the list (Figma `Order card` 127:405, resolved by the Orders effort; profile spec "Orders
 // list"): the state badge, "Order ۱۰۰۰۰۷" and the placement date, the first three line tiles (photo,
 // name, "50 ml · 2", line subtotal; no brand) then "+N more items", the payable total, the payment label
@@ -45,7 +46,7 @@ const number = computed(() => t("profile.orders.card.order", { number: digits(pr
         <span class="flex min-w-0 flex-col">
           <span class="text-shop-ink truncate text-sm font-medium">{{ nameOf(line) }}</span>
           <span class="text-shop-muted text-xs">{{ t("profile.orders.card.itemMeta", { ml: digits(line.sizeMl), count: digits(line.quantity) }) }}</span>
-          <span class="text-shop-ink text-xs">{{ amount(line.lineSubtotalToman) }}</span>
+          <span data-slot="order-tile-price" class="text-shop-ink text-xs"><ShopPriceRow :unit-toman="line.lineSubtotalToman" :list-toman="line.listSubtotalToman" :percentage="line.promotionPercentage" with-currency /></span>
         </span>
       </li>
       <li v-if="order.moreItems > 0" data-slot="order-more" class="text-shop-muted self-center text-sm">{{ t("profile.orders.card.moreItems", { count: digits(order.moreItems) }) }}</li>

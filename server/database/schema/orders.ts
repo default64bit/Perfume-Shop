@@ -20,6 +20,7 @@ import {
 } from "./enums";
 import { bottleSizes, mediaObjects, perfumes } from "./catalog";
 import { users } from "./identity";
+import { promotions } from "./promotions";
 
 // Single-use, five-minute confirmation token. Only the token's hash is stored; `fingerprint` is a
 // hash of every bound input (cart lines, prices, address/contact, locale, discount result, ...).
@@ -81,8 +82,11 @@ export const orders = pgTable(
     recipientGivenName: text(),
     recipientFamilyName: text(),
 
-    // Money snapshot (integer Toman).
+    // Money snapshot (integer Toman). The merchandise subtotal is after Promotions; the list subtotal is
+    // before them, so their difference is the promotion savings.
     merchandiseSubtotalToman: toman().notNull(),
+    listSubtotalToman: toman().notNull(),
+    promotionSavingsToman: toman().notNull().default(0),
     discountCode: text(),
     discountPercentage: smallint(),
     discountQualifyingSubtotalToman: toman(),
@@ -131,6 +135,7 @@ export const orders = pgTable(
       sql`(${t.discountCode} IS NULL AND ${t.discountPercentage} IS NULL AND ${t.discountQualifyingSubtotalToman} IS NULL AND ${t.discountToman} = 0)
         OR (${t.discountCode} IS NOT NULL AND ${t.discountPercentage} BETWEEN 1 AND 99 AND ${t.discountQualifyingSubtotalToman} IS NOT NULL)`,
     ),
+    check("orders_promotion_savings_consistent", sql`${t.promotionSavingsToman} >= 0 AND ${t.listSubtotalToman} - ${t.merchandiseSubtotalToman} = ${t.promotionSavingsToman}`),
     check("orders_gift_wrap_fee_matches_choice", sql`${t.giftWrapSelected} OR ${t.giftWrapFeeToman} = 0`),
     check("orders_free_delivery_consistent", sql`NOT ${t.freeDeliveryApplied} OR ${t.deliveryChargeToman} = 0`),
     check(
@@ -161,7 +166,14 @@ export const orderItems = pgTable(
     perfumeNameFa: text().notNull(),
     perfumeNameEn: text().notNull(),
     sizeMl: integer().notNull(),
+    // The price paid. With a Promotion the list price minus it is the rounded saving; without one they are equal.
     unitPriceToman: toman().notNull(),
+    listUnitPriceToman: toman().notNull(),
+    // The Promotion that applied when the order was placed, kept as it was then. RESTRICT: one an order used cannot be deleted.
+    promotionId: uuid().references(() => promotions.id, { onDelete: "restrict" }),
+    promotionTitleFa: text(),
+    promotionTitleEn: text(),
+    promotionPercentage: smallint(),
     quantity: smallint().notNull(),
     lineSubtotalToman: toman().notNull(),
     // RESTRICT: a media object shown by any historical order line can never be removed.
@@ -175,9 +187,16 @@ export const orderItems = pgTable(
     index("order_items_perfume_idx").on(t.perfumeId),
     index("order_items_bottle_size_idx").on(t.bottleSizeId),
     index("order_items_media_idx").on(t.imageMediaObjectId),
+    index("order_items_promotion_idx").on(t.promotionId).where(sql`${t.promotionId} IS NOT NULL`),
     check("order_items_quantity_range", sql`${t.quantity} BETWEEN 1 AND 5`),
     check("order_items_unit_price_positive", sql`${t.unitPriceToman} > 0`),
     check("order_items_subtotal_consistent", sql`${t.lineSubtotalToman} = ${t.unitPriceToman} * ${t.quantity}`),
+    check(
+      "order_items_promotion_snapshot",
+      sql`(${t.promotionId} IS NULL AND ${t.promotionTitleFa} IS NULL AND ${t.promotionTitleEn} IS NULL AND ${t.promotionPercentage} IS NULL AND ${t.listUnitPriceToman} = ${t.unitPriceToman})
+        OR (${t.promotionId} IS NOT NULL AND ${t.promotionTitleFa} IS NOT NULL AND ${t.promotionTitleEn} IS NOT NULL AND ${t.promotionPercentage} BETWEEN 1 AND 99
+          AND ${t.unitPriceToman} = ${t.listUnitPriceToman} - floor(${t.listUnitPriceToman} * ${t.promotionPercentage} / 100))`,
+    ),
   ],
 );
 

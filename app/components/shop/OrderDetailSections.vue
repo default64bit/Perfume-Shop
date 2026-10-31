@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ShopPriceRow from "~/components/shop/ShopPriceRow.vue";
 // The order dialog's contents, in the specified order (profile spec "Order dialog"; Figma `Profile /
 // Order` 130:6249): header line (state badge, payment label, Pay by), Items, Your details, Delivery, the
 // gift-wrap line, Tracking, Summary, Transactions and Status dates, plus the cancellation request note.
@@ -16,6 +17,8 @@ const lang = computed(() => (locale.value === "en" ? "en" : "fa"));
 const digits = (n: number | string) => toLocaleDigits(String(n), lang.value);
 const money = (toman: number) => formatToman(toman, lang.value);
 const amount = (toman: number) => t("profile.orders.card.price", { amount: money(toman) });
+/** "You saved": what Promotions and the discount code took off, shown only when above zero. */
+const saved = computed(() => props.order.summary.promotionsToman + (props.order.summary.discount?.toman ?? 0));
 const nameOf = (line: OrderDetail["items"][number]) => (lang.value === "en" ? line.perfumeNameEn : line.perfumeNameFa) || line.perfumeNameFa;
 const phone = (value: string) => formatPhoneForDisplay(value, lang.value);
 
@@ -100,7 +103,7 @@ const request = computed(() => props.order.cancellationRequest);
             <span class="text-shop-ink text-sm font-medium">{{ nameOf(line) }}</span>
             <span class="text-shop-muted text-xs">{{ t("profile.orders.card.itemMeta", { ml: digits(line.sizeMl), count: digits(line.quantity) }) }}</span>
           </span>
-          <span class="text-shop-ink shrink-0 text-sm">{{ amount(line.lineSubtotalToman) }}</span>
+          <span data-slot="order-line-price" class="text-shop-ink shrink-0 text-sm"><ShopPriceRow :unit-toman="line.lineSubtotalToman" :list-toman="line.listSubtotalToman" :percentage="line.promotionPercentage" with-currency /></span>
         </li>
       </ul>
     </section>
@@ -142,11 +145,13 @@ const request = computed(() => props.order.cancellationRequest);
     <section data-slot="order-summary" class="border-shop-line flex flex-col gap-2 border-t pt-4" aria-labelledby="order-summary-title">
       <h3 id="order-summary-title" :class="heading">{{ t("profile.orders.dialog.summary") }}</h3>
       <dl>
-        <div :class="row"><dt class="text-shop-muted">{{ t("profile.orders.dialog.merchandise") }}</dt><dd class="text-shop-ink">{{ money(order.summary.merchandiseToman) }}</dd></div>
+        <div :class="row"><dt class="text-shop-muted">{{ t("profile.orders.dialog.merchandise") }}</dt><dd data-slot="order-summary-merchandise" class="text-shop-ink">{{ money(order.summary.listToman) }}</dd></div>
+        <div v-if="order.summary.promotionsToman > 0" data-slot="order-summary-promotions" :class="row"><dt class="text-shop-muted">{{ t("profile.orders.dialog.promotions") }}</dt><dd class="text-shop-ink">−{{ money(order.summary.promotionsToman) }}</dd></div>
         <div v-if="order.summary.discount" data-slot="order-summary-discount" :class="row"><dt class="text-shop-muted">{{ t("profile.orders.dialog.discount", { code: order.summary.discount.code }) }}</dt><dd class="text-shop-ink">−{{ money(order.summary.discount.toman) }}</dd></div>
         <div v-if="order.summary.giftWrapToman !== null" :class="row"><dt class="text-shop-muted">{{ t("profile.orders.dialog.giftWrapFee") }}</dt><dd class="text-shop-ink">{{ money(order.summary.giftWrapToman) }}</dd></div>
         <div :class="row"><dt class="text-shop-muted">{{ t("profile.orders.dialog.deliveryFee") }}</dt><dd class="text-shop-ink">{{ order.summary.deliveryFree ? t("profile.orders.dialog.free") : money(order.summary.deliveryToman) }}</dd></div>
         <div :class="[row, 'pt-2 text-base font-semibold']"><dt class="text-shop-ink">{{ t("profile.orders.dialog.total") }}</dt><dd data-slot="order-summary-total" class="text-shop-ink">{{ amount(order.summary.totalToman) }}</dd></div>
+        <p v-if="saved > 0" data-slot="order-summary-saved" class="text-shop-muted pt-1 text-end text-xs">{{ t("profile.orders.dialog.youSaved", { amount: amount(saved) }) }}</p>
       </dl>
     </section>
 

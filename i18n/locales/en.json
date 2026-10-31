@@ -384,6 +384,9 @@
     },
     "summary": {
       "title": "Order",
+      "promotions": "Promotions",
+      "saved": "You saved {price}",
+      "promotionApplied": "Promotion applied · code not applicable",
       "lineMeta": "{ml} ml · {count}",
       "merchandise": "Merchandise",
       "discount": "Discount",
@@ -404,7 +407,10 @@
       "placeholder": "Discount code",
       "apply": "Apply",
       "remove": "Remove code {code}",
-      "percentOff": "{percent}% off merchandise",
+      "percentOff": "{percent}% off",
+      "promotionHint": "Items already on promotion are excluded from discount codes.",
+      "appliedTo": "Applied to {applied} of {total} products",
+      "qualifying": "On a subtotal of {price}",
       "removed": "Discount code removed.",
       "appliedAnnouncement": "Discount applied. Your total is now {price} Toman.",
       "errors": {
@@ -413,7 +419,8 @@
         "ended": "This code has expired.",
         "belowMinimum": "This code needs at least {price} Toman of merchandise.",
         "usedUp": "This code has been used up.",
-        "alreadyUsed": "You've already used this code."
+        "alreadyUsed": "You've already used this code.",
+        "noEligibleItems": "This code can't be used: every item in your cart is already on promotion."
       }
     },
     "errors": {
@@ -3840,6 +3847,8 @@
         "discount": "Discount ({code})",
         "giftWrapFee": "Gift wrap",
         "deliveryFee": "Delivery",
+        "promotions": "Promotions",
+        "youSaved": "You saved {amount}",
         "free": "Free",
         "total": "Total",
         "transactions": "Transactions",

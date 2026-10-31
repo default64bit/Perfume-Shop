@@ -58,6 +58,8 @@ const lineOf = (row: repository.LineRow, mediaBaseUrl: string): OrderLine => ({
   sizeMl: row.sizeMl,
   quantity: row.quantity,
   lineSubtotalToman: row.lineSubtotalToman,
+  listSubtotalToman: row.listUnitPriceToman * row.quantity,
+  promotionPercentage: row.promotionPercentage,
   imageUrl: row.imageObjectKey ? publicMediaUrl(mediaBaseUrl, row.imageObjectKey) : null,
 });
 
@@ -194,6 +196,8 @@ export async function getProfileOrder({ db, userId, orderId, mediaBaseUrl, now =
     tracking,
     summary: {
       merchandiseToman: order.merchandiseSubtotalToman,
+      listToman: order.listSubtotalToman,
+      promotionsToman: order.promotionSavingsToman,
       discount: order.discountCode ? { code: order.discountCode, toman: order.discountToman } : null,
       giftWrapToman: order.giftWrapSelected ? order.giftWrapFeeToman : null,
       deliveryToman: order.deliveryChargeToman,

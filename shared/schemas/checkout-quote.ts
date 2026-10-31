@@ -6,7 +6,9 @@ export const QUOTE_MAX_LINES = 20;
 export const QUOTE_TTL_MS = 5 * 60 * 1000;
 export const DISCOUNT_CODE_MAX = 64;
 
-export const DISCOUNT_ERROR_CODES = ["discount_invalid", "discount_not_started", "discount_ended", "discount_below_minimum", "discount_used_up", "discount_already_used"] as const;
+// Checked in this order: unknown or disabled, not started, ended, no eligible items, below the minimum, already
+// used, used up. "No eligible items" is every line already being on promotion; it is never reported as "below the minimum".
+export const DISCOUNT_ERROR_CODES = ["discount_invalid", "discount_not_started", "discount_ended", "discount_no_eligible_items", "discount_below_minimum", "discount_already_used", "discount_used_up"] as const;
 export type DiscountErrorCode = (typeof DISCOUNT_ERROR_CODES)[number];
 
 const text = z.string().max(400);
@@ -47,7 +49,12 @@ export interface QuoteLine {
   perfumeId: string;
   sizeMl: number;
   quantity: number;
+  /** The price the shopper pays for one bottle: the promoted price when a Promotion applies, else the list price. */
   unitPriceToman: number;
+  /** That size's list price. Equal to `unitPriceToman` when no Promotion applies. */
+  listUnitPriceToman: number;
+  /** The Promotion that won this line at quote time, with both titles, or null. A discount code never applies to a promoted line. */
+  promotion: { id: string; percentage: number; titleFa: string; titleEn: string } | null;
   lineSubtotalToman: number;
   priceChanged: boolean;
   /** The price the shopper last saw, set only when the line changed. */
@@ -56,9 +63,17 @@ export interface QuoteLine {
 
 export interface CheckoutQuote {
   lines: QuoteLine[];
+  /** Merchandise after Promotions: the order's merchandise subtotal. */
   merchandiseToman: number;
-  /** The applied code and what it takes off merchandise, or null. */
-  discount: { code: string; percentage: number; amountToman: number } | null;
+  /** Merchandise at list prices, before Promotions. */
+  listSubtotalToman: number;
+  /** What Promotions take off: `listSubtotalToman - merchandiseToman`. Zero when nothing is promoted. */
+  promotionSavingsToman: number;
+  /**
+   * The applied code and what it takes off, or null. It applies to the non-promoted lines only:
+   * `qualifyingSubtotalToman` is their subtotal, and the counts are lines (not bottles).
+   */
+  discount: { code: string; percentage: number; amountToman: number; qualifyingSubtotalToman: number; appliedLineCount: number; lineCount: number } | null;
   /** Why a submitted code was not applied; the quote is then priced without it. */
   discountError: { code: DiscountErrorCode; minSubtotalToman?: number } | null;
   delivery: { feeToman: number; thresholdToman: number; chargeToman: number; free: boolean };

@@ -76,8 +76,8 @@ export function createOrderFactory(q: Query) {
       await q("INSERT INTO media_objects (bucket, object_key, mime_type, byte_size, width, height) VALUES ('public',$1,'image/webp',1000,600,800) RETURNING id", [`order-factory/${randomUUID()}.webp`])
     )[0]!.id as string;
     await q(
-      `INSERT INTO order_items (order_id, perfume_id, bottle_size_id, perfume_slug, perfume_name_fa, perfume_name_en, size_ml, unit_price_toman, quantity, line_subtotal_toman, image_media_object_id, image_object_key)
-       VALUES ($1,$2,$3,$4,'ع','Factory perfume',$5,$6,$7,$8,$9,'order.webp')`,
+      `INSERT INTO order_items (order_id, perfume_id, bottle_size_id, perfume_slug, perfume_name_fa, perfume_name_en, size_ml, unit_price_toman, list_unit_price_toman, quantity, line_subtotal_toman, image_media_object_id, image_object_key)
+       VALUES ($1,$2,$3,$4,'ع','Factory perfume',$5,$6,$6,$7,$8,$9,'order.webp')`,
       [orderId, perfumeId, await bottleSize(options.sizeMl ?? 50), `factory-${lineCount}`, options.sizeMl ?? 50, unitPrice, quantity, unitPrice * quantity, mediaId],
     );
   }
@@ -92,10 +92,10 @@ export function createOrderFactory(q: Query) {
     const paidAt = options.paidAt === undefined ? (PAID_STATES.includes(state) ? new Date() : null) : options.paidAt;
     const rows = await q(
       `INSERT INTO orders (user_id, state, checkout_locale, purchaser_given_name, purchaser_family_name, purchaser_phone_snapshot, delivery_province, delivery_city,
-         delivery_postal_code, delivery_address_text, recipient_phone, recipient_given_name, recipient_family_name, merchandise_subtotal_toman, discount_toman,
+         delivery_postal_code, delivery_address_text, recipient_phone, recipient_given_name, recipient_family_name, merchandise_subtotal_toman, list_subtotal_toman, discount_toman,
          delivery_base_fee_toman, free_delivery_threshold_toman, qualifying_subtotal_toman, free_delivery_applied, delivery_charge_toman, gift_wrap_selected,
          gift_wrap_fee_toman, payable_total_toman, paid_at, created_at)
-       VALUES ($1,$2,'fa','A','B','+989120000000','Tehran','Tehran','1234567890','street','+989120000001',$3,$4,$5,0,$6,999999999,$5,false,$6,false,0,$7,$8,$9)
+       VALUES ($1,$2,'fa','A','B','+989120000000','Tehran','Tehran','1234567890','street','+989120000001',$3,$4,$5,$5,0,$6,999999999,$5,false,$6,false,0,$7,$8,$9)
        RETURNING id, order_number`,
       [
         userId,

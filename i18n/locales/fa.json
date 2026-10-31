@@ -384,6 +384,9 @@
     },
     "summary": {
       "title": "سفارش",
+      "promotions": "پیشنهادها",
+      "saved": "{price} صرفه‌جویی کردید",
+      "promotionApplied": "پیشنهاد اعمال شده · کد تخفیف قابل استفاده نیست",
       "lineMeta": "{ml} میلی‌لیتر · {count}",
       "merchandise": "جمع کالاها",
       "discount": "تخفیف",
@@ -404,7 +407,10 @@
       "placeholder": "کد تخفیف",
       "apply": "اعمال",
       "remove": "حذف کد {code}",
-      "percentOff": "{percent}٪ تخفیف روی کالاها",
+      "percentOff": "{percent}٪ تخفیف",
+      "promotionHint": "کالاهای دارای پیشنهاد از کد تخفیف مستثنی هستند.",
+      "appliedTo": "برای {applied} از {total} محصول اعمال شد",
+      "qualifying": "روی جمع {price}",
       "removed": "کد تخفیف حذف شد.",
       "appliedAnnouncement": "تخفیف اعمال شد. مبلغ قابل پرداخت اکنون {price} تومان است.",
       "errors": {
@@ -413,7 +419,8 @@
         "ended": "مهلت این کد تمام شده است.",
         "belowMinimum": "این کد حداقل به {price} تومان کالا نیاز دارد.",
         "usedUp": "ظرفیت این کد تمام شده است.",
-        "alreadyUsed": "شما قبلاً از این کد استفاده کرده‌اید."
+        "alreadyUsed": "شما قبلاً از این کد استفاده کرده‌اید.",
+        "noEligibleItems": "این کد قابل استفاده نیست: همهٔ کالاهای سبد شما از قبل پیشنهاد دارند."
       }
     },
     "errors": {
@@ -3840,6 +3847,8 @@
         "discount": "تخفیف ({code})",
         "giftWrapFee": "بسته‌بندی هدیه",
         "deliveryFee": "هزینه ارسال",
+        "promotions": "پیشنهادها",
+        "youSaved": "{amount} صرفه‌جویی کردید",
         "free": "رایگان",
         "total": "مبلغ کل",
         "transactions": "تراکنش‌ها",

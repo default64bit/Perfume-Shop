@@ -28,7 +28,12 @@ export interface OrderLine {
   perfumeNameEn: string;
   sizeMl: number;
   quantity: number;
+  /** What the shopper paid for the line (after a Promotion). */
   lineSubtotalToman: number;
+  /** The line at list prices. Equal to `lineSubtotalToman` when no Promotion applied. */
+  listSubtotalToman: number;
+  /** The percentage of the Promotion that applied when the order was placed, else null. */
+  promotionPercentage: number | null;
   /** The snapshot photo, or null (the dialog then shows its fixed "Image unavailable" placeholder). */
   imageUrl: string | null;
 }
@@ -96,7 +101,11 @@ export interface OrderDetail {
   giftWrap: boolean;
   tracking: { code: string; url: string | null } | null;
   summary: {
+    /** Merchandise after Promotions: what the order's discount code and delivery were worked out from. */
     merchandiseToman: number;
+    /** Merchandise at list prices, and what Promotions took off it (0 when none applied). */
+    listToman: number;
+    promotionsToman: number;
     discount: { code: string; toman: number } | null;
     giftWrapToman: number | null;
     deliveryToman: number;

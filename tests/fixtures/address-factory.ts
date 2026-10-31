@@ -65,9 +65,9 @@ export function createAddressFactory(q: Query) {
   async function orderFrom(saved: AddressRecord) {
     const rows = await q(
       `INSERT INTO orders (user_id, state, checkout_locale, purchaser_given_name, purchaser_family_name, purchaser_phone_snapshot, delivery_province, delivery_city,
-         delivery_postal_code, delivery_address_text, recipient_phone, merchandise_subtotal_toman, discount_toman, delivery_base_fee_toman, free_delivery_threshold_toman,
+         delivery_postal_code, delivery_address_text, recipient_phone, merchandise_subtotal_toman, list_subtotal_toman, discount_toman, delivery_base_fee_toman, free_delivery_threshold_toman,
          qualifying_subtotal_toman, free_delivery_applied, delivery_charge_toman, gift_wrap_selected, gift_wrap_fee_toman, payable_total_toman)
-       VALUES ($1,'pending_payment','fa','A','B','+989120000000',$2,$3,$4,$5,$6,100,0,50,999999,100,false,50,false,0,150) RETURNING id`,
+       VALUES ($1,'pending_payment','fa','A','B','+989120000000',$2,$3,$4,$5,$6,100,100,0,50,999999,100,false,50,false,0,150) RETURNING id`,
       [saved.userId, saved.province, saved.city, saved.postalCode, saved.addressText, saved.recipientPhone],
     );
     return rows[0]!.id as string;

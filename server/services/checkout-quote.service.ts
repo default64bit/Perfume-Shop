@@ -29,6 +29,7 @@ import {
   orderAmountTooSmall,
 } from "../utils/domain-errors";
 import { fingerprintOf, hashQuoteToken, newQuoteToken } from "../utils/quote-token";
+import { priceOf as promotedPrice, winnersForPerfumes } from "./promotion-pricing";
 
 export interface QuoteDeps {
   db: Db;
@@ -39,12 +40,21 @@ export interface QuoteDeps {
 
 type DiscountOutcome = { discount: NonNullable<CheckoutQuote["discount"]> & { id: string }; error: null } | { discount: null; error: NonNullable<CheckoutQuote["discountError"]> } | { discount: null; error: null };
 
+/** What a discount code may apply to: the lines no Promotion has priced (promotions spec "Cart, quote, and discount codes"). */
+interface DiscountBasis {
+  /** Their subtotal at the price paid (which is the list price). */
+  qualifyingToman: number;
+  eligibleLineCount: number;
+  lineCount: number;
+}
+
 /**
- * Evaluates the code against the pre-discount merchandise subtotal (discounts spec). A failure leaves
- * the quote priced without it and creates no reservation. Order of checks: unknown or disabled, not
- * started, ended, below the minimum, already used by this shopper, used up.
+ * Evaluates the code against the subtotal of the non-promoted lines (discounts and promotions specs). A
+ * failure leaves the quote priced without it and creates no reservation. Order of checks: unknown or
+ * disabled, not started, ended, no eligible items, below the minimum, already used by this shopper, used
+ * up. A cart whose every line is promoted is "no eligible items", never "below the minimum".
  */
-async function evaluateDiscount(db: Executor, userId: string, raw: string | null | undefined, merchandiseToman: number, now: Date, lock: boolean): Promise<DiscountOutcome> {
+async function evaluateDiscount(db: Executor, userId: string, raw: string | null | undefined, basis: DiscountBasis, now: Date, lock: boolean): Promise<DiscountOutcome> {
   const code = (raw ?? "").trim();
   if (code === "") return { discount: null, error: null };
   const fail = (failure: DiscountErrorCode, minSubtotalToman?: number): DiscountOutcome => ({ discount: null, error: { code: failure, ...(minSubtotalToman !== undefined ? { minSubtotalToman } : {}) } });
@@ -53,10 +63,22 @@ async function evaluateDiscount(db: Executor, userId: string, raw: string | null
   if (!row || !row.enabled) return fail("discount_invalid");
   if (now < row.startsAt) return fail("discount_not_started");
   if (now >= row.endsAt) return fail("discount_ended");
-  if (row.minSubtotalToman !== null && merchandiseToman < row.minSubtotalToman) return fail("discount_below_minimum", row.minSubtotalToman);
+  if (basis.eligibleLineCount === 0) return fail("discount_no_eligible_items");
+  if (row.minSubtotalToman !== null && basis.qualifyingToman < row.minSubtotalToman) return fail("discount_below_minimum", row.minSubtotalToman);
   if (await quotes.userHoldsDiscount(db, row.id, userId)) return fail("discount_already_used");
   if (row.maxRedemptions !== null && row.usedCount >= row.maxRedemptions) return fail("discount_used_up");
-  return { discount: { id: row.id, code: row.code, percentage: row.percentage, amountToman: discountAmount(merchandiseToman, row.percentage) }, error: null };
+  return {
+    discount: {
+      id: row.id,
+      code: row.code,
+      percentage: row.percentage,
+      amountToman: discountAmount(basis.qualifyingToman, row.percentage),
+      qualifyingSubtotalToman: basis.qualifyingToman,
+      appliedLineCount: basis.eligibleLineCount,
+      lineCount: basis.lineCount,
+    },
+    error: null,
+  };
 }
 
 /** The cleaned name when it is valid, else the text as typed (the quote then carries the field error). */
@@ -86,7 +108,7 @@ export interface Evaluation {
   settingsRevision: number;
   pricedLines: QuoteLine[];
   address: addresses.AddressRow | null;
-  discount: { id: string; code: string; percentage: number; amountToman: number } | null;
+  discount: { id: string; code: string; percentage: number; amountToman: number; qualifyingSubtotalToman: number } | null;
   purchaser: { givenName: string; familyName: string; phone: string | null; telephone: string | null };
   /** The names and phone the order is delivered to: the Recipient card's, else the purchaser's names and the address's phone. */
   recipient: { givenName: string; familyName: string; phone: string } | null;
@@ -113,7 +135,7 @@ export async function evaluateCheckout({ db, userId, now: issuedAt, lock = false
 
   // Current prices; an unpurchasable line rejects the quote (the page sends the shopper to the cart).
   const ids = [...new Set(input.lines.map((line) => line.perfumeId))];
-  const [states, prices] = await Promise.all([cartCheck.perfumeStates(db, ids), cartCheck.sizePrices(db, ids)]);
+  const [states, prices, winners] = await Promise.all([cartCheck.perfumeStates(db, ids), cartCheck.sizePrices(db, ids), winnersForPerfumes(db, ids, issuedAt)]);
   const stateOf = new Map(states.map((state) => [state.id, state]));
   const priceOf = new Map(prices.map((price) => [`${price.perfumeId}:${price.sizeMl}`, price]));
   const unavailable: Record<string, unknown>[] = [];
@@ -127,13 +149,17 @@ export async function evaluateCheckout({ db, userId, now: issuedAt, lock = false
       unavailable.push({ perfumeId: line.perfumeId, sizeMl: line.sizeMl, status });
       continue;
     }
-    const unitPriceToman = Number(price!.priceToman);
+    // The winner is decided here, at the quote's instant; an order decides it again inside its own transaction.
+    const priced = promotedPrice(Number(price!.priceToman), winners.get(line.perfumeId) ?? null);
+    const unitPriceToman = priced.unitToman;
     const changed = unitPriceToman !== line.lastSeenPriceToman;
     pricedLines.push({
       perfumeId: line.perfumeId,
       sizeMl: line.sizeMl,
       quantity: line.quantity,
       unitPriceToman,
+      listUnitPriceToman: priced.listToman,
+      promotion: priced.promotion ? { id: priced.promotion.id, percentage: priced.promotion.percentage, titleFa: priced.promotion.titleFa, titleEn: priced.promotion.titleEn } : null,
       lineSubtotalToman: unitPriceToman * line.quantity,
       priceChanged: changed,
       previousPriceToman: changed ? line.lastSeenPriceToman : null,
@@ -141,6 +167,9 @@ export async function evaluateCheckout({ db, userId, now: issuedAt, lock = false
   }
   if (unavailable.length > 0) throw cartLineUnavailable(unavailable);
   const merchandiseToman = pricedLines.reduce((sum, line) => sum + line.lineSubtotalToman, 0);
+  const listSubtotalToman = pricedLines.reduce((sum, line) => sum + line.listUnitPriceToman * line.quantity, 0);
+  const eligible = pricedLines.filter((line) => line.promotion === null);
+  const basis: DiscountBasis = { qualifyingToman: eligible.reduce((sum, line) => sum + line.lineSubtotalToman, 0), eligibleLineCount: eligible.length, lineCount: pricedLines.length };
 
   // Gift wrap exists only while its fee is set.
   if (input.giftWrap && settings.giftWrapFeeToman === null) throw giftWrapUnavailable();
@@ -173,7 +202,7 @@ export async function evaluateCheckout({ db, userId, now: issuedAt, lock = false
 
   // Wallet first, then the code: the order every placement locks them in.
   const counters = lock ? await ledger.lockWallet(db, userId) : await wallet.findCounters(db, userId);
-  const discount = await evaluateDiscount(db, userId, input.discountCode, merchandiseToman, issuedAt, lock);
+  const discount = await evaluateDiscount(db, userId, input.discountCode, basis, issuedAt, lock);
   const availableToman = (counters?.postedBalanceToman ?? 0) - (counters?.heldTotalToman ?? 0);
   const discountToman = discount.discount?.amountToman ?? 0;
   const priced = priceOrder({
@@ -189,7 +218,18 @@ export async function evaluateCheckout({ db, userId, now: issuedAt, lock = false
   const quote: CheckoutQuote = {
     lines: pricedLines,
     merchandiseToman,
-    discount: discount.discount ? { code: discount.discount.code, percentage: discount.discount.percentage, amountToman: discount.discount.amountToman } : null,
+    listSubtotalToman,
+    promotionSavingsToman: listSubtotalToman - merchandiseToman,
+    discount: discount.discount
+      ? {
+          code: discount.discount.code,
+          percentage: discount.discount.percentage,
+          amountToman: discount.discount.amountToman,
+          qualifyingSubtotalToman: discount.discount.qualifyingSubtotalToman,
+          appliedLineCount: discount.discount.appliedLineCount,
+          lineCount: discount.discount.lineCount,
+        }
+      : null,
     discountError: discount.error,
     delivery: { feeToman: deliveryFeeToman, thresholdToman, chargeToman: priced.deliveryChargeToman, free: priced.freeDelivery },
     giftWrap: { feeToman: settings.giftWrapFeeToman, selected: input.giftWrap },
@@ -203,7 +243,7 @@ export async function evaluateCheckout({ db, userId, now: issuedAt, lock = false
   const purchaserNames = { givenName: cleanName(input.givenName), familyName: cleanName(input.familyName) };
   const hasErrors = Object.keys(fieldErrors).length > 0;
   const effectiveRecipient = hasErrors || !address ? recipient : (recipient ?? { ...purchaserNames, phone: address.recipientPhone });
-  const discountInfo = discount.discount ? { id: discount.discount.id, code: discount.discount.code, percentage: discount.discount.percentage, amountToman: discount.discount.amountToman } : null;
+  const discountInfo = discount.discount ? { id: discount.discount.id, code: discount.discount.code, percentage: discount.discount.percentage, amountToman: discount.discount.amountToman, qualifyingSubtotalToman: discount.discount.qualifyingSubtotalToman } : null;
   const base = { quote, settingsRevision: settings.revision, pricedLines, address, discount: discountInfo, locale: input.locale };
   if (hasErrors) {
     return { ...base, fingerprint: null, purchaser: { ...purchaserNames, phone: null, telephone }, recipient: effectiveRecipient };
@@ -214,10 +254,10 @@ export async function evaluateCheckout({ db, userId, now: issuedAt, lock = false
   const fingerprint = fingerprintOf({
     userId,
     purchaser: { ...purchaserNames, phone: phone ?? null, telephone },
-    lines: [...pricedLines].sort((a, b) => (`${a.perfumeId}:${a.sizeMl}` < `${b.perfumeId}:${b.sizeMl}` ? -1 : 1)).map((line) => [line.perfumeId, line.sizeMl, line.quantity, line.unitPriceToman]),
+    lines: [...pricedLines].sort((a, b) => (`${a.perfumeId}:${a.sizeMl}` < `${b.perfumeId}:${b.sizeMl}` ? -1 : 1)).map((line) => [line.perfumeId, line.sizeMl, line.quantity, line.unitPriceToman, line.listUnitPriceToman, line.promotion?.id ?? null, line.promotion?.percentage ?? null]),
     address: { id: address!.id, province: address!.province, city: address!.city, postalCode: address!.postalCode, addressText: address!.addressText, phone: address!.recipientPhone },
     recipient: effectiveRecipient,
-    discount: discount.discount ? { id: discount.discount.id, percentage: discount.discount.percentage, amountToman: discount.discount.amountToman } : null,
+    discount: discount.discount ? { id: discount.discount.id, percentage: discount.discount.percentage, amountToman: discount.discount.amountToman, qualifyingSubtotalToman: discount.discount.qualifyingSubtotalToman } : null,
     giftWrap: input.giftWrap ? settings.giftWrapFeeToman : null,
     delivery: { chargeToman: priced.deliveryChargeToman },
     settingsRevision: settings.revision,

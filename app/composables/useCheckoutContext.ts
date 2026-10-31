@@ -16,6 +16,7 @@ const DISCOUNT_MESSAGE: Record<string, string> = {
   discount_invalid: "invalid",
   discount_not_started: "notStarted",
   discount_ended: "ended",
+  discount_no_eligible_items: "noEligibleItems",
   discount_below_minimum: "belowMinimum",
   discount_used_up: "usedUp",
   discount_already_used: "alreadyUsed",
@@ -142,6 +143,8 @@ export function createCheckoutContext() {
   const shakeKey = ref(0);
   const flashKey = ref(0);
   const announcement = ref("");
+  /** While any line is on promotion the page says so: those lines are excluded from discount codes. */
+  const anyPromoted = computed(() => (quote.value?.lines ?? []).some((line) => line.promotion !== null));
   const appliedDiscount = computed(() => (form.discountCode && !quoteApi.stale.value ? (quote.value?.discount ?? null) : null));
   const codeError = computed(() => {
     const error = form.discountCode && !quoteApi.stale.value ? quote.value?.discountError : null;
@@ -288,6 +291,7 @@ export function createCheckoutContext() {
     attempted,
     codeInput,
     applying,
+    anyPromoted,
     appliedDiscount,
     codeError,
     onCodeInput,
