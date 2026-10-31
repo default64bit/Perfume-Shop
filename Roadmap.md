@@ -5,10 +5,6 @@ Analytics - Dedicated page for custom reports.
 
 **2 work days**
 
-```
-Redesign the product page single.
-```
-
 ---
 
 ## For Feuture
