@@ -116,7 +116,7 @@ async function onDrop(event: DragEvent) {
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
-      <Button v-if="!uploading" type="button" :disabled="!hasFiles || !!problem" data-testid="import-start" @click="emit('start')">{{ t("admin.importCatalog.upload.start") }}</Button>
+      <Button v-if="!uploading && hasFiles" type="button" :disabled="!!problem" data-testid="import-start" @click="emit('start')">{{ t("admin.importCatalog.upload.start") }}</Button>
       <Button v-if="uploading || hasFiles" type="button" variant="outline" data-testid="import-cancel" @click="emit('cancel')">{{ t("admin.importCatalog.upload.cancel") }}</Button>
     </div>
   </div>
