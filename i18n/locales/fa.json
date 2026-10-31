@@ -156,7 +156,9 @@
     "perfume": {
       "page": {
         "back": "فروشگاه",
-        "backLabel": "بازگشت به فروشگاه"
+        "backLabel": "بازگشت به فروشگاه",
+        "breadcrumb": "مسیر صفحه",
+        "quantity": "تعداد"
       },
       "attributes": {
         "separator": " · "
@@ -174,7 +176,8 @@
       "gallery": {
         "label": "تصاویر {name}",
         "slide": "تصویر {n} از {total}",
-        "goTo": "تصویر {n} از {total}"
+        "goTo": "تصویر {n} از {total}",
+        "thumbs": "تصاویر کوچک {name}"
       },
       "favorite": "علاقه‌مندی {name}",
       "unavailable": "ناموجود",

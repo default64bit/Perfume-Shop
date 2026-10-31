@@ -213,3 +213,7 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Admin catalog import (Products empty-state slice)
 
 - `admin.products.empty.import` («یا کاتالوگ را از یک فایل وارد کنید» is quoted in the spec; English likewise). Every other string of the feature is listed in the sections above: `admin.importCatalog` (title excepted), the audit label `admin.auditLog.actions.catalogImport`, and the template's bilingual `_example` text.
+
+## Dedicated perfume page redesign
+
+- `shop.perfume.page.breadcrumb`, `shop.perfume.page.quantity`, `shop.perfume.gallery.thumbs`

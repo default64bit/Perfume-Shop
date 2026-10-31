@@ -156,7 +156,9 @@
     "perfume": {
       "page": {
         "back": "Shop",
-        "backLabel": "Back to the shop"
+        "backLabel": "Back to the shop",
+        "breadcrumb": "Breadcrumb",
+        "quantity": "Quantity"
       },
       "attributes": {
         "separator": " · "
@@ -174,7 +176,8 @@
       "gallery": {
         "label": "Photos of {name}",
         "slide": "Photo {n} of {total}",
-        "goTo": "Image {n} of {total}"
+        "goTo": "Image {n} of {total}",
+        "thumbs": "Thumbnails of {name}"
       },
       "favorite": "Favorite {name}",
       "unavailable": "Unavailable",

@@ -4,7 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-Status: complete for v1 scope as decided in the wayfinder map "Shop page, product dialog and add-to-cart" (see `.specs/decision-log.md`). Build plan, constitution check and slice order: `.specs/shop-page/plan.md`. Prototypes (throwaway, not merged): branches `prototype/dialog-routing` and `prototype/add-to-cart-motion`; research notes on branches `research/figma-shop-inventory`, `research/shop-code-readiness` and `research/dialog-over-page-routing`.
+Status: complete for v1 scope as decided in the wayfinder map "Shop page, product dialog and add-to-cart" (see `.specs/decision-log.md`). Build plan, constitution check and slice order: `.specs/shop-page/plan.md`. Prototypes (throwaway, not merged): branches `prototype/dialog-routing`, `prototype/add-to-cart-motion` and `prototype/product-page` (dedicated page, three variants; the prototype files were set aside outside the repository and are not yet on that branch); research notes on branches `research/figma-shop-inventory`, `research/shop-code-readiness` and `research/dialog-over-page-routing`.
 
 ## Purpose
 
@@ -192,10 +192,10 @@ Opening a perfume from a card on the `/shop` grid MUST show the perfume in a dia
 - **Stale cards.** The shop's loaded list can be minutes old. If the clicked perfume's slug has since been renamed, the dialog replaces the address with the current slug in place and stays open. If the perfume is no longer public, the dialog performs a full page load of the URL so the server answers the real 404 (`catalog-browsing`); the dialog never shows a client-only not-found state. Slug resolution therefore lives in the dialog's data layer, not in page-level `validate`, because a failing page `validate` is fatal on the client.
 - **After a refresh.** After a refresh on a dialog URL the dedicated page renders, and Back goes to the shop's fresh first batch; loaded batches are not persisted across page loads (the continuation cursor is transient).
 - **Phone width (below `lg`).** There is no dialog: tapping a card navigates normally to the dedicated page (Figma draws the mobile perfume as a page, `56:1306`), and Back restores the shop from the Vue Query cache and the saved scroll offset.
-- **Dedicated page.** Composed from the popup's Product card and Reviews card on a page with no scrim (Figma has no desktop page frame, gap G7). Its "< Shop" link goes Back when the previous history entry is the shop, otherwise it opens a fresh `/shop` in the active locale.
+- **Dedicated page.** Its own page view (see "Dedicated perfume page"), not the dialog's view, on a page with no scrim (Figma has no desktop page frame, gap G7). The "Shop" crumb of its breadcrumb goes Back when the previous history entry is the shop, otherwise it opens a fresh `/shop` in the active locale.
 - **Language switch.** Switching language with the dialog open replaces the current entry with the other locale's URL and a localized `bg`; the dialog stays open and the shop behind switches language.
 - **Sign-in layer.** The global sign-in dialog opened from inside the product dialog (favorite, write a review) is not a history entry; Esc closes only the topmost layer.
-- **Headings and freshness.** One shared perfume view component takes the heading element as a prop: the dialog uses `DialogTitle` (an `h2`), the dedicated page uses the page's only `h1`. The dedicated page refetches its data on mount so it is never up to the 60-second page-cache age behind the dialog.
+- **Headings and freshness.** The dialog's view uses `DialogTitle` (an `h2`); the dedicated page's view uses the page's only `h1`. The dedicated page refetches its data on mount so it is never up to the 60-second page-cache age behind the dialog.
 - **State.** Dialog state (`backgroundRoute`, `depth`) lives in a Pinia `perfume-dialog` store (never a module-level ref, to avoid SSR leakage), updated only from the router's `afterEach`; the opener is generic (it knows a route and a background path, not "shop") so landing, the mega menu and favorites can adopt it later. The host in the default layout reads `useRouter().currentRoute`, not `useRoute()`, and `app.vue` renders `<NuxtPage :route="backgroundRoute">`. Nuxt's default scroll-to-top MUST be disabled for dialog navigations.
 - **Detail-view event.** Recording Popular detail-view events is outside this effort; the dialog open and the dedicated page load are each a single place where it can be added, counting once per visitor per perfume per day as `catalog-browsing` defines.
 
@@ -241,7 +241,7 @@ Opening a perfume from a card on the `/shop` grid MUST show the perfume in a dia
 
 ### Requirement: Perfume detail content
 
-The product dialog and the dedicated perfume page show the same content, from one shared view component, in this order: brand, name, notes line, description, attribute line, optional detail rows, bottle sizes, Add to cart with the favorite heart, then the Reviews card.
+The product dialog shows this content from its view component, in this order (the dedicated page shows the same data in its own layout; see "Dedicated perfume page"): brand, name, notes line, description, attribute line, optional detail rows, bottle sizes, Add to cart with the favorite heart, then the Reviews card.
 
 - **Notes line.** All of the perfume's notes (not only the two on a card), ordered by the note's published-perfume count descending, then localized name, then id.
 - **Description.** Plain text with its intentional line breaks preserved (`products` spec); never rendered as HTML.
@@ -309,14 +309,44 @@ For a published unavailable perfume the photo stays normal and a red "Unavailabl
 - **WHEN** a client requests the slug of an archived perfume
 - **THEN** the response is 404 `not_found`, identical to an unknown slug
 
-### Requirement: Detail states and the dedicated page layout
+### Requirement: Detail states
 
-While the detail loads, the dialog shows a skeleton (photo block and text lines in the `soft` token); a failed load shows a short message with Retry inside the dialog. A missing perfume is never an inline state: it triggers the full-page 404 (product dialog requirement). While an image loads its area keeps the `soft` background. The desktop dedicated page, which Figma does not draw, stacks the popup's Product card and Reviews card (820 px, centered) under the normal header with a "< Shop" link above them; the mobile page is as drawn (`56:1306`). "More like this" and a share/copy-link control are not part of this effort.
+While the detail loads, the dialog shows a skeleton (photo block and text lines in the `soft` token); a failed load shows a short message with Retry inside the dialog. A missing perfume is never an inline state: it triggers the full-page 404 (product dialog requirement). While an image loads its area keeps the `soft` background. "More like this" and a share/copy-link control are not part of this effort.
 
 #### Scenario: Detail request fails
 
 - **WHEN** the dialog's detail request fails
 - **THEN** the dialog shows a short error with a Retry action and no half-filled content
+
+### Requirement: Dedicated perfume page
+
+The dedicated page (`/perfume/{slug}`, `/en/perfume/{slug}`) is not drawn in Figma; it follows the owner-confirmed prototype "Showcase" (`prototype/product-page`, variant A, 2026-10-31) built from the storefront tokens, under the normal header, in a column up to 1200 px wide. The mobile page stacks the same blocks in one column. The dialog is unchanged and keeps its own view.
+
+- **Breadcrumb.** "Shop" (a link, with the Back behavior of the product dialog requirement), the brand name (text) and the perfume name (current page), separated by chevrons that mirror in RTL. It sits directly above the photos with a small gap.
+- **Photos.** On the left (inline-start) one large framed carousel, `object-cover`, square, that fills its frame, with swipe and arrow keys (mirrored in RTL) and no autoplay and no bullets, and under it a row of small thumbnails (about 64 to 72 px) that is a carousel of its own with free drag. A thumbnail opens its photo, the current thumbnail is marked (`aria-current`), and moving the large carousel scrolls the current thumbnail into view. With one photo there are no thumbnails. The favorite heart sits over the large photo at its inline-end top corner. On desktop the photo column stays in view while the buy column scrolls.
+- **Buy column,** in this order: brand, name (the page's only `h1`), the rating (five stars, the one-decimal average and "(N verified)" linking to the reviews, or "No ratings yet"), the price of the selected size and, when a Promotion applies, a column beside it with the "-N%" tag (rotated 12 degrees) above the struck list price, the description, "Bottle size, in Toman" with one pill per enabled size (the smallest selected on open), the quantity stepper and Add to cart in one row, then the perfume's categories (gender, temperature, occasions, notes) in a wrapping row of icon and text items; an empty group is omitted. An unavailable perfume shows no price, disabled sizes and the disabled "Unavailable" button instead of the stepper and Add to cart.
+- **Size pills.** A pill shows the volume only; the price of the selected size is the headline price, and each radio's accessible name carries both volume and price. (This replaces "each option shows its integer-Toman price" for the dedicated page only.)
+- **Quantity.** A stepper from 1 to 5 (decrease disabled at 1, increase disabled at 5). Add to cart adds that many bottles of the selected size in one press, one by one through the cart rules: it stops at the first rejected bottle (line at 5, full cart) and shows that rejection's toast, and each accepted bottle plays its own add-to-cart motion from the large photo. Afterwards the stepper returns to 1. The cart still has one line per perfume and size with a quantity of 1 to 5.
+- **Favorite motion.** When a signed-in shopper turns the heart on, it pops (a short squash and overshoot) and a ring of eight small dots bursts from it; turning it off gives a short settle. A guest's tap opens the sign-in dialog and plays no motion. With `prefers-reduced-motion: reduce` there is no motion and the heart only changes fill and color.
+- **Details table.** When the perfume has detail rows they render as a zebra-striped label and value table in its own panel with a "Details" heading, below the buy block and above the Reviews card; with no rows nothing renders.
+- **Reviews.** The Reviews card (see "Reading reviews") follows in its own full-width panel.
+
+#### Scenario: Add several bottles
+
+- **GIVEN** the 10 ml size is selected and the stepper reads 4
+- **WHEN** the shopper presses Add to cart
+- **THEN** the cart holds a 10 ml line of quantity 4, four flights play, no toast shows and the stepper reads 1
+
+#### Scenario: Promotion tag
+
+- **GIVEN** a Promotion applies to the selected size
+- **THEN** the price is followed, on the same row, by a column with the "-N%" tag rotated 12 degrees above the struck list price, and neither appears when no Promotion applies
+
+#### Scenario: Photos and thumbnails
+
+- **GIVEN** a perfume has three photos
+- **WHEN** the shopper activates the third thumbnail
+- **THEN** the large carousel shows the third photo, the third thumbnail is current and the others are not
 
 ### Requirement: Reading reviews
 

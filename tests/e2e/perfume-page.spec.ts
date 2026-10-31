@@ -106,18 +106,18 @@ test.describe("the dedicated perfume page", () => {
     expect(body).not.toContain(OLD_SLUG);
   });
 
-  test("the slider has bullets for three photos, mirrors arrow keys in RTL and has no autoplay", async ({ page }) => {
+  test("the photos are a carousel with a thumbnail carousel, mirror arrow keys in RTL and have no autoplay", async ({ page }) => {
     await gotoHydrated(page, `/perfume/${seed.slugs[0]}`, { fresh: true });
-    const bullets = page.locator("[data-slot='gallery-bullet']");
-    await expect(bullets).toHaveCount(3);
-    await expect(bullets.nth(0)).toHaveAttribute("aria-current", "true");
-    await page.locator("[data-slot='carousel']").focus();
+    const thumbs = page.locator("[data-slot='gallery-thumb']");
+    await expect(thumbs).toHaveCount(3);
+    await expect(thumbs.nth(0)).toHaveAttribute("aria-current", "true");
+    await page.locator("[data-slot='perfume-gallery'] [data-slot='carousel']").first().focus();
     await page.keyboard.press("ArrowLeft");
-    await expect(bullets.nth(1)).toHaveAttribute("aria-current", "true");
-    await bullets.nth(2).click();
-    await expect(bullets.nth(2)).toHaveAttribute("aria-current", "true");
+    await expect(thumbs.nth(1)).toHaveAttribute("aria-current", "true");
+    await thumbs.nth(2).click();
+    await expect(thumbs.nth(2)).toHaveAttribute("aria-current", "true");
     await page.waitForTimeout(1500);
-    await expect(bullets.nth(2)).toHaveAttribute("aria-current", "true");
+    await expect(thumbs.nth(2)).toHaveAttribute("aria-current", "true");
   });
 
   test("'< Shop' goes back to the shop it came from, else opens a fresh /shop", async ({ page }) => {
