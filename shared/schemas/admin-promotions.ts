@@ -101,6 +101,8 @@ export interface AdminPromotionRow {
   enabled: boolean;
   target: PromotionTargetSummary;
   status: PromotionStatus;
+  /** True once an order line references it: the row menu then offers no Delete. */
+  usedByOrders: boolean;
   updatedAt: string;
 }
 

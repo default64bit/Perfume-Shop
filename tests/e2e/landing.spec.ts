@@ -13,6 +13,7 @@ dotenv.config({ quiet: true });
 const DATABASE_URL = process.env.LANDING_E2E_DATABASE_URL ?? process.env.DATABASE_URL;
 const PHONE = "+989125550777";
 const PHONE_INPUT = "۰۹۱۲۵۵۵۰۷۷۷";
+const TAG = "e2e-landing-offers";
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#d8c9b8"/></svg>';
 
 test.skip(!DATABASE_URL, "LANDING_E2E_DATABASE_URL or DATABASE_URL is required to seed the landing data");
@@ -140,6 +141,29 @@ for (const { path, dir, lang } of LOCALES) {
       const order = Object.entries(tops).sort((a, b) => a[1] - b[1]).map(([name]) => name);
       expect(order).toEqual(["hero", "search", "popular", "whyUs", "notes", "faq", "footer"]);
       await expect(page.locator("h1")).toHaveCount(1);
+    });
+
+    test("shows Offers between the hero and search when a Promotion is live, and each item opens the shop on it", async ({ page }) => {
+      const [promotion] = await seed.query(
+        `INSERT INTO promotions (title_fa, title_en, percentage, starts_at, ends_at, enabled, show_in_marquee, show_as_banner, target_kind)
+         VALUES ($1, $2, 25, now() - interval '1 hour', now() + interval '1 hour', true, true, true, 'all') RETURNING id`,
+        [`${TAG}-فا`, `${TAG} Offer`],
+      );
+      try {
+        await page.setViewportSize(DESKTOP);
+        await open(page, path);
+        await hydrateEverything(page);
+        const offers = page.locator('[data-slot="landing-offers"]');
+        await expect(offers).toBeVisible();
+        const [hero, offersBox, search] = await Promise.all([page.locator("#landing-hero-title").boundingBox(), offers.boundingBox(), page.locator('form[role="search"]').boundingBox()]);
+        expect(hero!.y).toBeLessThan(offersBox!.y);
+        expect(offersBox!.y).toBeLessThan(search!.y);
+        const link = offers.locator('[data-slot="offers-banner"]').first();
+        await expect(link).toHaveAttribute("href", new RegExp(`promotion=${promotion!.id}`));
+        await expect(offers.locator('[data-slot="offers-ticker-playpause"]')).toBeVisible();
+      } finally {
+        await seed.query("DELETE FROM promotions WHERE id = $1", [promotion!.id]);
+      }
     });
 
     test("serves the hero, Why us, Notes and FAQ in the first HTML, before any script runs", async ({ request }) => {

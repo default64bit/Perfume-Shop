@@ -5,7 +5,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import type { AdminPromotionRow } from "~~/shared/schemas/admin-promotions";
 
 // The Actions dropdown of a Promotion row (admin-promotions spec): Edit; Disable or Enable; Delete.
-// Hiding Delete once an order line uses the Promotion is a later ticket.
+// Once an order line references the Promotion there is no Delete; Disable remains.
 const props = defineProps<{ promotion: AdminPromotionRow }>();
 const emit = defineEmits<{ edit: []; enable: []; disable: []; delete: [] }>();
 const { t, locale } = useI18n();
@@ -23,7 +23,7 @@ const title = computed(() => (locale.value === "en" ? props.promotion.title.en |
       <DropdownMenuItem @select="emit('edit')">{{ t("admin.promotions.actions.edit") }}</DropdownMenuItem>
       <DropdownMenuItem v-if="promotion.enabled" @select="emit('disable')">{{ t("admin.promotions.actions.disable") }}</DropdownMenuItem>
       <DropdownMenuItem v-else @select="emit('enable')">{{ t("admin.promotions.actions.enable") }}</DropdownMenuItem>
-      <DropdownMenuItem variant="destructive" @select="emit('delete')">{{ t("admin.promotions.actions.delete") }}</DropdownMenuItem>
+      <DropdownMenuItem v-if="!promotion.usedByOrders" variant="destructive" @select="emit('delete')">{{ t("admin.promotions.actions.delete") }}</DropdownMenuItem>
     </DropdownMenuContent>
   </DropdownMenu>
 </template>

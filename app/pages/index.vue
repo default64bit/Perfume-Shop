@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The fixed landing page (landing spec): hero, search, Popular, Why us, Notes, FAQ. The feed is
+// The fixed landing page (landing spec): hero, Offers, search, Popular, Why us, Notes, FAQ. The feed is
 // prefetched on the server so every section that comes from it is in the shared-cached HTML.
 // Sections arrive ticket by ticket; the ones not built yet are simply absent, never placeholders.
 const landing = useLandingFeed();
@@ -17,6 +17,11 @@ const popularInitial = computed(() => {
   const section = landing.section("popular");
   return section.status === "ok" ? section.data : null;
 });
+// Offers is omitted entirely (no heading, no space, no retry) when it failed or both lists are empty.
+const offers = computed(() => {
+  const section = landing.section("offers");
+  return section.status === "ok" && (section.data.ticker.length > 0 || section.data.banners.length > 0) ? section.data : null;
+});
 const faqEntries = computed(() => {
   const section = landing.section("faq");
   return section.status === "ok" ? section.data.entries : [];
@@ -31,6 +36,8 @@ const faqEntries = computed(() => {
       :status="hero.status"
       @retry="landing.retry()"
     />
+    <!-- Hydrated with the page (its ticker and autoplay start after hydration). -->
+    <LandingOffers v-if="offers" :ticker="offers.ticker" :banners="offers.banners" />
     <!-- Below the fold: server-rendered, hydrated when scrolled into view. -->
     <!-- A real GET form, so it works before hydration; it hydrates as soon as it is visible. -->
     <LazyLandingSearch hydrate-on-visible />

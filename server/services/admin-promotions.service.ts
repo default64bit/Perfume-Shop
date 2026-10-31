@@ -51,6 +51,7 @@ function toRow(record: repository.PromotionRecord, now: Date): AdminPromotionRow
     enabled: record.enabled,
     target: { kind: record.targetKind, count: record.targetCount, value: record.targetValue },
     status: derivePromotionStatus(record, now),
+    usedByOrders: record.usedByOrders,
     updatedAt: record.updatedAt.toISOString(),
   };
 }
@@ -293,6 +294,7 @@ export async function deletePromotion(deps: PromotionDeps, context: AuditContext
     await auditedTransaction(deps.db, context, async (tx) => {
       const current = await repository.lockPromotion(tx, id);
       if (!current) throw notFound();
+      if (await repository.isUsedByOrders(tx, id)) throw inUse();
       await repository.deletePromotionRow(tx, id);
       return { result: undefined, audit: { action: "promotion.delete", entityType: "promotion", entityId: id, changeSummary: { titleFa: current.titleFa, titleEn: current.titleEn, percentage: current.percentage } } };
     });

@@ -2,7 +2,7 @@ import { and, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import type { PromotionTarget } from "../../shared/schemas/admin-promotions";
 import type { PromotionStatus } from "../../shared/utils/promotion-status";
 import type { Executor } from "../database/types";
-import { brands, mediaObjects, occasions, perfumeImages, perfumeOccasions, perfumeScentNotes, perfumes, promotionTargets, promotions, scentNotes } from "../database/schema";
+import { brands, mediaObjects, occasions, orderItems, perfumeImages, perfumeOccasions, perfumeScentNotes, perfumes, promotionTargets, promotions, scentNotes } from "../database/schema";
 
 export interface PromotionRecord {
   id: string;
@@ -15,6 +15,8 @@ export interface PromotionRecord {
   targetKind: "all" | "perfume" | "brand" | "note" | "occasion" | "gender" | "temperature";
   targetCount: number;
   targetValue: string | null;
+  /** True once an order line remembers this Promotion: it can be disabled but no longer deleted. */
+  usedByOrders: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -51,6 +53,7 @@ const columns = {
   targetKind: promotions.targetKind,
   targetCount: sql<number>`(SELECT count(*)::int FROM ${promotionTargets} WHERE ${promotionTargets.promotionId} = ${outerId})`.mapWith(Number),
   targetValue: sql<string | null>`(SELECT COALESCE(${promotionTargets.gender}::text, ${promotionTargets.temperature}::text) FROM ${promotionTargets} WHERE ${promotionTargets.promotionId} = ${outerId} LIMIT 1)`,
+  usedByOrders: sql<boolean>`EXISTS (SELECT 1 FROM ${orderItems} WHERE ${orderItems.promotionId} = ${outerId})`,
   createdAt: promotions.createdAt,
   updatedAt: promotions.updatedAt,
 };
@@ -239,6 +242,12 @@ export async function setPromotionEnabled(tx: Executor, id: string, enabled: boo
 /** The target rows go first: they reference the Promotion's kind, so the kind can only change once none are left. */
 export async function clearPromotionTargets(tx: Executor, id: string): Promise<void> {
   await tx.delete(promotionTargets).where(eq(promotionTargets.promotionId, id));
+}
+
+/** True when any order line references the Promotion. */
+export async function isUsedByOrders(tx: Executor, id: string): Promise<boolean> {
+  const [row] = await tx.select({ id: orderItems.id }).from(orderItems).where(eq(orderItems.promotionId, id)).limit(1);
+  return row !== undefined;
 }
 
 export async function deletePromotionRow(tx: Executor, id: string): Promise<void> {

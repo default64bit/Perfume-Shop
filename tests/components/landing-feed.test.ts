@@ -17,7 +17,7 @@ registerEndpoint("/api/v1/public/landing", (event) => {
   return next;
 });
 
-const feed = (overrides: Record<string, unknown> = {}) => ({ hero: okSection, popular: okSection, notes: okSection, faq: okSection, ...overrides });
+const feed = (overrides: Record<string, unknown> = {}) => ({ hero: okSection, offers: okSection, popular: okSection, notes: okSection, faq: okSection, ...overrides });
 const settle = async () => {
   await flushPromises();
   await new Promise((resolve) => setTimeout(resolve, 30));

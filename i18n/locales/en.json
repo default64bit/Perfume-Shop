@@ -3495,6 +3495,19 @@
     "fromPrice": "From {price} Toman"
   },
   "landing": {
+    "offers": {
+      "sectionLabel": "Offers",
+      "tickerLabel": "Current offers",
+      "tickerPause": "Pause offers ticker",
+      "tickerPlay": "Play offers ticker",
+      "bannersLabel": "Featured offers",
+      "slideLabel": "{index} of {total}",
+      "prev": "Previous offer",
+      "next": "Next offer",
+      "pause": "Pause offers autoplay",
+      "play": "Start offers autoplay",
+      "percent": "{percent}%"
+    },
     "whyUs": {
       "sectionLabel": "Why this house",
       "eyebrow": "Why this house",

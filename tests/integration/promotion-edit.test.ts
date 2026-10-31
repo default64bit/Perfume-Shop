@@ -172,6 +172,45 @@ dbSuite("editing a promotion", () => {
       expect(await rejection(deletePromotion(deps(), ctx(), created.id))).toMatchObject({ statusCode: 404 });
     });
 
+    it("marks a Promotion an order line references, refuses its delete and still allows disabling it", async () => {
+      const created = await create();
+      const free = await create({ titleEn: "Unused" });
+      const { id: perfumeId } = await fx.perfume({ brandId: houseId });
+      const sizeId = await fx.size(10, true);
+      const mediaId = await fx.media("order-line.webp");
+      const userId = await fx.user();
+      await fx.q("ALTER TABLE orders DISABLE TRIGGER ALL");
+      await fx.q("ALTER TABLE order_items DISABLE TRIGGER ALL");
+      try {
+        const [order] = await fx.q(
+          `INSERT INTO orders (user_id, state, checkout_locale, purchaser_given_name, purchaser_family_name, purchaser_phone_snapshot, delivery_province, delivery_city,
+             delivery_postal_code, delivery_address_text, recipient_phone, merchandise_subtotal_toman, list_subtotal_toman, discount_toman, delivery_base_fee_toman, free_delivery_threshold_toman,
+             qualifying_subtotal_toman, free_delivery_applied, delivery_charge_toman, gift_wrap_selected, gift_wrap_fee_toman, payable_total_toman, paid_at, promotion_savings_toman)
+           VALUES ($1,'paid','fa','A','B','+989120000000','Tehran','Tehran','1234567890','street','+989120000001',70,100,0,50,999999,70,false,50,false,0,120,now(),30) RETURNING id`,
+          [userId],
+        );
+        await fx.q(
+          `INSERT INTO order_items (order_id, perfume_id, bottle_size_id, perfume_slug, perfume_name_fa, perfume_name_en, size_ml, unit_price_toman, list_unit_price_toman, promotion_id, promotion_title_fa, promotion_title_en, promotion_percentage, quantity, line_subtotal_toman, image_media_object_id, image_object_key)
+           VALUES ($1,$2,$3,'slug','ن','N',10,70,100,$4,'بهار','Spring',30,1,70,$5,'order.webp')`,
+          [order!.id, perfumeId, sizeId, created.id, mediaId],
+        );
+        const items = (await listAdminPromotions(deps(), { page: 1 })).items;
+        expect(items.find((row) => row.id === created.id)?.usedByOrders).toBe(true);
+        expect(items.find((row) => row.id === free.id)?.usedByOrders).toBe(false);
+        expect(await rejection(deletePromotion(deps(), ctx(), created.id))).toMatchObject({ statusCode: 409, data: { code: "in_use" } });
+        expect(await fx.q("SELECT 1 FROM promotions WHERE id = $1", [created.id])).toHaveLength(1);
+        expect(await events(created.id)).toHaveLength(1);
+        expect(await disablePromotion(deps(), ctx(), created.id, created.updatedAt)).toMatchObject({ enabled: false, usedByOrders: true });
+        await deletePromotion(deps(), ctx(), free.id);
+        expect((await events(free.id)).map((event) => event.action)).toEqual(["promotion.create", "promotion.delete"]);
+      } finally {
+        await fx.q("DELETE FROM order_items");
+        await fx.q("DELETE FROM orders");
+        await fx.q("ALTER TABLE order_items ENABLE TRIGGER ALL");
+        await fx.q("ALTER TABLE orders ENABLE TRIGGER ALL");
+      }
+    });
+
     it("answers 409 in_use and keeps the Promotion when a database reference exists", async () => {
       const created = await create();
       await fx.q("CREATE TABLE zz_promotion_ref (promotion_id uuid REFERENCES promotions(id))");

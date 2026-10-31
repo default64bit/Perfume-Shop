@@ -9,7 +9,7 @@ function appWith(builders: ReturnType<Parameters<typeof createLandingFeedHandler
   app.use("/api/v1/public/landing", createLandingFeedHandler(() => builders));
   return toWebHandler(app);
 }
-const ok = { hero: async () => ({ slides: [] }), popular: async () => ({ items: [] }), notes: async () => ({ fa: [], en: [] }), faq: async () => ({ entries: [] }) };
+const ok = { hero: async () => ({ slides: [] }), offers: async () => ({ ticker: [], banners: [] }), popular: async () => ({ items: [] }), notes: async () => ({ fa: [], en: [] }), faq: async () => ({ entries: [] }) };
 
 describe("GET /api/v1/public/landing", () => {
   it("answers 200 with a schema-valid feed, no cookie and no user data", async () => {

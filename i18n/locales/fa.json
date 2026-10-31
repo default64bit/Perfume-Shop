@@ -3495,6 +3495,19 @@
     "fromPrice": "از {price} تومان"
   },
   "landing": {
+    "offers": {
+      "sectionLabel": "پیشنهادها",
+      "tickerLabel": "پیشنهادهای فعال",
+      "tickerPause": "توقف نوار پیشنهادها",
+      "tickerPlay": "پخش نوار پیشنهادها",
+      "bannersLabel": "پیشنهادهای ویژه",
+      "slideLabel": "{index} از {total}",
+      "prev": "پیشنهاد قبلی",
+      "next": "پیشنهاد بعدی",
+      "pause": "توقف نمایش خودکار پیشنهادها",
+      "play": "شروع نمایش خودکار پیشنهادها",
+      "percent": "{percent}٪"
+    },
     "whyUs": {
       "sectionLabel": "چرا این خانه",
       "eyebrow": "چرا این خانه",

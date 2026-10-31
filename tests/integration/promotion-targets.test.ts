@@ -12,7 +12,6 @@ import { listFavoriteItems } from "../../server/services/favorites.service";
 import { perfumeCards } from "../../server/services/perfume-cards";
 import { buildSearchSuggestions } from "../../server/services/search-suggestions.service";
 import { occasionService, scentNoteService } from "../../server/services/admin-taxonomy.service";
-import { LANDING_SECTIONS } from "../../shared/schemas/landing";
 import { promotionCreateSchema, promotionPreviewSchema } from "../../shared/schemas/admin-promotions";
 import { buildPerfumeJsonLd } from "../../shared/utils/perfume-jsonld";
 import { encodeCatalogCursor } from "../../server/utils/catalog-cursor";
@@ -110,7 +109,7 @@ dbSuite("promotion targets and the other prices", () => {
       expect(promotionCreateSchema.safeParse({ titleFa: "بهار", titleEn: "Spring", percentage: 10, startsAt: iso(minute(-1)), endsAt: iso(minute(1)), target: { kind: "brand", ids: [houseId], value: "women" } }).success).toBe(false);
     });
 
-    it("rejects one subtitle, records both names, and does not show Offers from a switch alone", async () => {
+    it("rejects one subtitle and records both names", async () => {
       const base = { titleFa: "بهار", titleEn: "Spring", percentage: 10, startsAt: iso(minute(-1)), endsAt: iso(minute(1)), enabled: true };
       expect(promotionCreateSchema.safeParse({ ...base, subtitleFa: "فقط", subtitleEn: "" }).success).toBe(false);
       expect(promotionCreateSchema.safeParse({ ...base, subtitleFa: "ز", subtitleEn: "x".repeat(121) }).success).toBe(false);
@@ -127,7 +126,6 @@ dbSuite("promotion targets and the other prices", () => {
         showInMarquee: true,
         showAsBanner: false,
       });
-      expect(LANDING_SECTIONS).not.toContain("offers");
       await fx.q("UPDATE brands SET name_en = 'Renamed' WHERE id = $1", [houseId]);
       const [again] = await fx.q("SELECT change_summary FROM admin_audit_events WHERE entity_id = $1", [created.id]);
       expect(again.change_summary.targets).toEqual([{ fa: "خانه", en: "House" }]);
