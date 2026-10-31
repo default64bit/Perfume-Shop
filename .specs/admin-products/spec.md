@@ -4,7 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-Covers the admin **Products** destination (`/admin/products`, `/en/admin/products`; nav key and route `products`; English label "Products", Persian «محصولات»): the paginated list with search and filters, the dedicated create/edit page, the state actions (publish, archive, restore, availability), and the `/api/v1/admin/products*` API that backs them. The perfume rules themselves (lifecycle, publication validation, slugs, images, prices, availability) are owned by `.specs/products/spec.md`; this spec only says how the admin surface and API expose them. Brands, scent notes and occasions are `admin-taxonomy`; the image upload pipeline is `admin-media`; the empty-state checklist is `admin-setup-checklist`; the menu and placeholder pages are `admin-shell`.
+Covers the admin **Products** destination (`/admin/products`, `/en/admin/products`; nav key and route `products`; English label "Products", Persian «محصولات»): the paginated list with search and filters, the dedicated create/edit page, the state actions (publish, archive, restore, availability), and the `/api/v1/admin/products*` API that backs them. The perfume rules themselves (lifecycle, publication validation, slugs, images, prices, availability) are owned by `.specs/products/spec.md`; this spec only says how the admin surface and API expose them. Brands, scent notes and occasions are `admin-taxonomy`; the image upload pipeline is `admin-media`; the empty-state checklist is `admin-setup-checklist`; creating many perfumes from a file is `admin-catalog-import`; the menu and placeholder pages are `admin-shell`.
 
 Source decisions: GitHub map issue #71 and its tickets: Products list API and page behavior (#76), Product create/edit page layout (#78, prototype branch `prototype/product-form`), Product create/update/archive API (#79), Prerequisite-guidance pattern (#75), Menu activation (#74).
 
@@ -64,7 +64,7 @@ Columns: primary image thumbnail (neutral placeholder when none), name, brand, s
 
 ### Requirement: Empty state with setup checklist
 
-When there are **zero perfumes and no search or filter is active**, the list region MUST show, in this order: an **illustration**, the text "No products yet", the **setup checklist** defined in `.specs/admin-setup-checklist/spec.md`, and the **New product** button (never disabled by the checklist). The illustration is an inline SVG component on stock admin tokens (no admin Figma frame exists; the owner may supply an asset later). If the checklist status request fails, the page falls back to the illustration, the plain text, New product and a Retry link.
+When there are **zero perfumes and no search or filter is active**, the list region MUST show, in this order: an **illustration**, the text "No products yet", the **setup checklist** defined in `.specs/admin-setup-checklist/spec.md`, and the **New product** button (never disabled by the checklist). The illustration is an inline SVG component on stock admin tokens (no admin Figma frame exists; the owner may supply an asset later). If the checklist status request fails, the page falls back to the illustration, the plain text, New product and a Retry link. The empty state also carries one plain secondary line under the New product button, "Or import a catalog from a file", linking to the Import page. It is shown only to an admin holding `import-catalog`, only in this zero-perfumes state, and is never a checklist item (`.specs/admin-catalog-import/spec.md`).
 
 #### Scenario: Fresh database
 

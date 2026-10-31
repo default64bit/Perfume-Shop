@@ -39,12 +39,28 @@ An admin action that appends brands, notes, occasions and perfumes from an uploa
 _Avoid_: bulk upload, seed, data migration, CSV import (CSV is one possible file shape, not the name)
 
 **Import preview**:
-The read-only report, shown before anything is written, of what a catalog import would create, reuse, skip or reject.
+The read-only report, shown before anything is written, of what a catalog import would create, reuse, skip or leave out, and what each new perfume will look like, including whether it will be published or a draft.
 _Avoid_: dry run, staging, draft import
 
 **Import commit**:
 The confirmed write of the valid subset from an import preview. Each created record is written on its own and gets its own audit event.
 _Avoid_: apply, execute, save import
+
+**Mention**:
+A perfume's reference to a brand, scent note or occasion by its English name alone, in an import file. A mention never describes the record; a brand mentioned only by name is created only when a perfume that mentions it is created.
+_Avoid_: link, reference
+
+**Description**:
+An entry in an import file's list of brands, scent notes or occasions that supplies a record's attributes (a Persian name, an image and its alt texts). Descriptions of one new name are combined; two different values for the same attribute make that name unusable.
+_Avoid_: definition, record
+
+**Skipped**:
+The outcome of an existing perfume in a catalog import: its slug is already taken, so nothing is written and the existing perfume is untouched. An existing brand, scent note or occasion is instead **reused**.
+_Avoid_: duplicate, ignored
+
+**Left out**:
+The outcome of an import entry that cannot be created because of an error in the file or because a record it needs is itself left out. It is reported with the reason and where in the file to look; the rest of the file is unaffected. An incomplete but valid perfume is not left out: it becomes a draft.
+_Avoid_: rejected, failed (a record that was valid but could not be saved is **failed**)
 
 **Bottle**:
 One perfume in one bottle size. A cart line represents one unique perfume-size combination and has an integer quantity from 1 through 5. Adding the same combination increments the existing line up to 5; a different size is a separate line. At quantity 1, the decrement control is a trash/remove action. The single cart is browser-local for seven days after its last save and independent of login state. It is not owned by an account, does not merge or synchronize, and is unchanged across sign-in/sign-out; the authenticated account completing checkout owns the resulting order. People sharing the same browser profile see the same cart.

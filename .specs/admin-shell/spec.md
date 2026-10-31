@@ -361,6 +361,7 @@ The top-bar breadcrumb MUST default to `Group › Item` from the nav config (the
 | Catalog | Scent notes | `manage-scent-notes` |
 | Catalog | Occasions | `manage-occasions` |
 | Catalog | Bottle sizes | `manage-bottle-sizes` |
+| Catalog | Import | `import-catalog` |
 | Sales | Orders | `view-orders` |
 | Sales | Cancellation requests | `review-cancellation-requests` |
 | Sales | Payment reconciliation | `view-payment-reconciliation` |
@@ -463,7 +464,7 @@ Adding a queue later needs one union member, one endpoint field computed under i
 
 *Supersedes the earlier "no premature pages" rule (owner decision, map #71, ticket "Menu activation").* Every destination in the nav config MUST have a page file at its declared path so that the route exists and never answers 404 for an authorized admin. Until the feature is built, the page is a **placeholder**: `AdminPageHeader` with the item's menu icon and translated label as the title, and nothing else (no empty-state card, no counts, no fake data). A placeholder declares `definePageMeta({ permission })` with the nav entry's key, so a direct URL is gated exactly like the menu. A placeholder is disposable: the feature replaces the same file when it is built. Implementation shape (one shared `AdminPlaceholderPage` component plus tiny page files, or any equivalent) is free. The Dashboard text is unchanged.
 
-Icons: Scent notes `IconFlower`, Occasions `IconCalendarEvent`, Bottle sizes `IconRulerMeasure`; every other item keeps its existing icon. Labels stay as declared; the Catalog item is labelled **"Products"** (fa «محصولات»), with key and route `products`, even though the glossary term for the entity is "perfume" (owner decision).
+Icons: Scent notes `IconFlower`, Occasions `IconCalendarEvent`, Bottle sizes `IconRulerMeasure`, Import `IconFileImport`; every other item keeps its existing icon. The Import item (nav key and route `import`, label "Import" / «وارد کردن») is the last item of the Catalog group; see `.specs/admin-catalog-import/spec.md`. Labels stay as declared; the Catalog item is labelled **"Products"** (fa «محصولات»), with key and route `products`, even though the glossary term for the entity is "perfume" (owner decision).
 
 #### Scenario: Direct URL to a placeholder
 

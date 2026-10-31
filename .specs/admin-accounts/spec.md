@@ -110,7 +110,7 @@ The v1 permission catalog MUST be defined in code/migrations and seeded; permiss
 
 - **Users/accounts:** `view-users`, `create-users`, `edit-users`, `disable-users`, `promote-admins`, `demote-admins`. There is no `delete-users` permission or account-deletion API in v1.
 - **Roles:** `view-roles`, `manage-roles` (create/edit/delete roles and assign permissions, subject to super-role rules).
-- **Products:** `view-products`, `create-products`, `edit-products`, `publish-products`, `archive-products`, `manage-product-availability`, `manage-product-prices`, `manage-product-images`.
+- **Products:** `view-products`, `create-products`, `edit-products`, `publish-products`, `archive-products`, `manage-product-availability`, `manage-product-prices`, `manage-product-images`, `import-catalog` (the whole catalog import: preview, commit, template, images and publishing a complete perfume; see `.specs/admin-catalog-import/spec.md`).
 - **Catalog taxonomy:** `manage-bottle-sizes`, `manage-brands`, `manage-scent-notes`, `manage-occasions`.
 - **Orders/fulfillment:** `view-orders`, `manage-order-fulfillment` (advancing fulfillment states, recording a tracking code, and the audited pre-shipment delivery destination/contact correction defined in `.specs/orders/spec.md`), `review-cancellation-requests`.
 - **Payments/wallet:** `issue-refunds`, `view-refund-destinations`, `view-wallets`, `view-wallet-transactions`, `adjust-wallets`, `view-payment-reconciliation`, `resolve-payment-reconciliation`.
