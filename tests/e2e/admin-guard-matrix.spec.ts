@@ -152,6 +152,8 @@ const ENDPOINTS: Endpoint[] = [
   { file: "media.post.ts", method: "POST", url: "/media?purpose=scent-note", allowed: [NOTES] },
   { file: "media.post.ts", method: "POST", url: "/media?purpose=product", allowed: ["manage-product-images"] },
   { file: "media.post.ts", method: "POST", url: "/media?purpose=about", allowed: ["manage-shop-content"] },
+  // The import preview reads a multipart body; the guard is checked before the body is read.
+  { file: "catalog-import/preview.post.ts", method: "POST", url: "/catalog-import/preview", allowed: ["import-catalog"] },
 ];
 
 const walk = (dir: string): string[] => readdirSync(dir).flatMap((entry) => (statSync(join(dir, entry)).isDirectory() ? walk(join(dir, entry)).map((file) => `${entry}/${file}`) : [entry]));

@@ -179,3 +179,8 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Shop heading (filtered)
 
 - every key under `shop.catalog.page.sentence` (the filtered heading sentence)
+
+## Admin catalog import (preview slice)
+
+- every key under `admin.importCatalog` except `title` (`intro`, `kinds.*`, `upload.*`, `checking.*`,
+  `preview.*`, `errors.*`, `reasons.*`); the title, nav label and permission copy are quoted in the spec

@@ -179,3 +179,25 @@ describe("the media upload route (binary body allowlist)", () => {
     expect(upload({ method: "PUT", headers })).toEqual({ statusCode: 415, code: "unsupported_media_type" });
   });
 });
+
+describe("the catalog import preview route (multipart allowlist)", () => {
+  const post = (over: Partial<Parameters<typeof evaluateCsrf>[0]> = {}) =>
+    evaluateCsrf({
+      method: "POST",
+      path: "/api/v1/admin/catalog-import/preview",
+      siteOrigin: "https://shop.example",
+      headers: { "sec-fetch-site": "same-origin", "content-type": "multipart/form-data; boundary=x", "content-length": "1000" },
+      ...over,
+    });
+
+  it("accepts a same-origin multipart body on exactly that route and method", () => {
+    expect(post()).toBeNull();
+    expect(post({ path: "/api/v1/admin/catalog-import/commit" })).toEqual({ statusCode: 415, code: "unsupported_media_type" });
+    expect(post({ method: "PUT" })).toEqual({ statusCode: 415, code: "unsupported_media_type" });
+  });
+
+  it("keeps the origin check: a cross-site form post is 403 csrf_rejected", () => {
+    const headers = { "sec-fetch-site": "cross-site", "content-type": "multipart/form-data; boundary=x", "content-length": "1000" };
+    expect(post({ headers })).toEqual({ statusCode: 403, code: "csrf_rejected" });
+  });
+});

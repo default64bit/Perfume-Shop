@@ -869,7 +869,124 @@
       }
     },
     "importCatalog": {
-      "title": "Import catalog"
+      "title": "Import catalog",
+      "intro": "Add brands, scent notes, occasions and perfumes from one file. Nothing is saved until you confirm.",
+      "kinds": {
+        "brand": "brand",
+        "scent-note": "scent note",
+        "occasion": "occasion"
+      },
+      "upload": {
+        "heading": "Choose your catalog file",
+        "drop": "Drop catalog.json and the image files it names here, or choose a folder. The folder is read as it is on your computer.",
+        "folder": "Choose a folder",
+        "files": "Choose files",
+        "split": "Larger catalog? Split it into several files.",
+        "selected": "Selected files",
+        "sending": "Uploading",
+        "progress": "Upload progress",
+        "sent": "{sent} of {total}",
+        "cancel": "Cancel",
+        "start": "Check the file",
+        "noCatalog": "Choose a file named catalog.json (or a single .json file) with the images it names.",
+        "manyJson": "More than one .json file was selected. Keep only the catalog file.",
+        "unreadable": "The catalog file could not be read as JSON.",
+        "overCap": "This file has {actual} {what}; the limit is {limit}. Split it into smaller files.",
+        "tooBig": "These files add up to {actual}; the limit is {limit}. Split the catalog into smaller files.",
+        "caps": {
+          "perfumes": "perfumes",
+          "taxonomyEntries": "brand, scent note and occasion entries",
+          "imageFiles": "image files",
+          "catalogPartBytes": "bytes in the catalog file"
+        }
+      },
+      "checking": {
+        "title": "Checking your file",
+        "text": "The file is being read, the images decoded and every name compared with the shop. Nothing is saved yet."
+      },
+      "preview": {
+        "heading": "Preview",
+        "saved": "Nothing has been saved yet.",
+        "tiles": {
+          "published": "Will be published",
+          "draft": "Will be a draft",
+          "skipped": "Skipped",
+          "leftOut": "Left out"
+        },
+        "filter": "Filter by outcome",
+        "tabs": {
+          "perfumes": "Perfumes",
+          "brands": "Brands",
+          "scentNotes": "Scent notes",
+          "occasions": "Occasions",
+          "headsUp": "Heads-up"
+        },
+        "status": {
+          "create": "New",
+          "reuse": "Existing",
+          "left_out": "Left out"
+        },
+        "name": "Name",
+        "outcome": "Outcome",
+        "notes": "Notes",
+        "none": "Nothing here.",
+        "notImported": "Not imported",
+        "noWarnings": "No warnings.",
+        "nothingToCreate": "Nothing can be created from this file.",
+        "willCreate": "{count} records will be created",
+        "startOver": "Start over",
+        "reasonPath": "Where in the file",
+        "unnamed": "Unnamed entry"
+      },
+      "errors": {
+        "title": "Nothing was created",
+        "generic": "Something went wrong while checking the file. Nothing was created.",
+        "tryAgain": "Try again",
+        "network": "The connection dropped. Nothing was created.",
+        "import_invalid_file": "The file is not a valid catalog file.",
+        "import_is_template": "This is the unchanged template. Delete the \"_example\" line and replace the sample records with your own.",
+        "import_in_progress": "An import of yours is already running. Wait for it to finish.",
+        "import_perfumes_pending": "Perfumes cannot be imported yet. Remove the perfumes list from the file.",
+        "too_large": "The upload is larger than the limit. Split the catalog into smaller files.",
+        "unsupported_media_type": "The file could not be sent. Try again.",
+        "forbidden": "You do not have permission to import a catalog.",
+        "csrf_rejected": "The request was refused. Reload the page and try again.",
+        "malformed_multipart": "The upload was incomplete. Try again.",
+        "issues": {
+          "invalid_json": "The text is not valid JSON.",
+          "invalid_type": "This must be a list.",
+          "invalid_format": "\"format\" must be \"perfume-shop-catalog\".",
+          "invalid_version": "\"version\" must be 1.",
+          "unknown_key": "This key is not part of the format.",
+          "catalog_part_required": "The catalog file is missing."
+        }
+      },
+      "reasons": {
+        "unknown_key": "Unknown key. Correct or remove it.",
+        "invalid_value": "{field}: {why}",
+        "persian_name_required": "A {kind} needs a Persian name.",
+        "name_conflict": "Two descriptions of this {kind} give different values for {attribute}.",
+        "name_exists": "Already in the shop. It will be reused unchanged.",
+        "existing_not_updated": "Already in the shop. The {attribute} in the file is not applied.",
+        "file_disagrees": "The file disagrees with itself about this existing {kind}.",
+        "image_dropped_missing_alt": "The image is dropped because it needs both alt texts.",
+        "alt_without_image": "Alt text without an image is ignored.",
+        "occasion_image_ignored": "Occasions have no image. It is ignored.",
+        "spellings_folded": "Written more than one way, treated as one: {variants}.",
+        "identical_repeat": "Described more than once with the same values. Counted once.",
+        "schema": {
+          "required": "required",
+          "too_long": "too long",
+          "invalid": "not valid"
+        },
+        "attributes": {
+          "nameFa": "Persian name",
+          "image": "image",
+          "imageFile": "image file",
+          "imageAltEn": "English alt text",
+          "imageAltFa": "Persian alt text"
+        }
+      }
     },
     "bottleSizes": {
       "newButton": "New size",

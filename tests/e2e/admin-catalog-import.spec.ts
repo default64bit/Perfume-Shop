@@ -1,0 +1,140 @@
+import type { Page } from "@playwright/test";
+import { createAdminAccount, type AdminAccount } from "./support/admin-session";
+import { gotoHydrated } from "./support/page";
+import { expect, test } from "./support/test";
+
+// The import preview through the real server (admin-catalog-import spec): the route's guards, then upload to preview
+// in both languages. The preview writes nothing, so no object store is needed.
+test.describe.configure({ mode: "serial" });
+
+let importer: AdminAccount;
+let ordersOnly: AdminAccount;
+test.beforeAll(async () => {
+  importer = await createAdminAccount("+989125550196", { permissions: ["view-products", "import-catalog"] });
+  ordersOnly = await createAdminAccount("+989125550197", { permissions: ["view-orders"] });
+});
+test.afterAll(async () => {
+  await importer?.cleanup();
+  await ordersOnly?.cleanup();
+});
+
+const TAG = `E2E ${Date.now()}`;
+const document = (extra: Record<string, unknown> = {}) => JSON.stringify({ format: "perfume-shop-catalog", version: 1, ...extra });
+
+/** A same-origin browser multipart post, so Sec-Fetch-Site and the cookies are the real ones. */
+async function post(page: Page, parts: { name: string; body: string | number; filename?: string }[], headers: Record<string, string> = {}, raw?: { type: string; body: string }) {
+  return page.evaluate(
+    async ({ parts, headers, raw }) => {
+      let body: BodyInit;
+      if (raw) body = new Blob([raw.body], { type: raw.type });
+      else {
+        const form = new FormData();
+        for (const part of parts) {
+          const content = typeof part.body === "number" ? new Uint8Array(part.body).fill(7) : part.body;
+          if (part.filename) form.append(part.name, new Blob([content as BlobPart]), part.filename);
+          else form.append(part.name, content as string);
+        }
+        body = form;
+      }
+      const response = await fetch("/api/v1/admin/catalog-import/preview", { method: "POST", headers, body });
+      return { status: response.status, cache: response.headers.get("cache-control"), body: await response.json().catch(() => null) };
+    },
+    { parts, headers, raw },
+  );
+}
+/** Chooses a catalog.json; retried because the admin shell may still re-render the page once the session arrives. */
+async function choose(page: Page, content: string) {
+  await expect(async () => {
+    await page.getByTestId("import-files-input").setInputFiles([{ name: "catalog.json", mimeType: "application/json", buffer: Buffer.from(content) }]);
+    await expect(page.getByTestId("import-selected")).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
+}
+const catalogPart = (extra: Record<string, unknown> = {}) => ({ name: "catalog", body: document(extra), filename: "catalog.json" });
+
+test("a guest gets 401 and an admin without import-catalog gets 403", async ({ page }) => {
+  await page.goto("/en");
+  expect((await post(page, [catalogPart()])).status).toBe(401);
+  await ordersOnly.signIn(page);
+  await gotoHydrated(page, "/en");
+  expect((await post(page, [catalogPart()])).status).toBe(403);
+});
+
+test("the guards: cross-site 403, non-multipart 415, over-cap 422 and 413, a bad file 422; nothing is cached", async ({ page, request }) => {
+  await importer.signIn(page);
+  await gotoHydrated(page, "/en");
+  const cross = await request.post("/api/v1/admin/catalog-import/preview", { headers: { origin: "https://evil.example", "content-type": "multipart/form-data; boundary=x" }, data: Buffer.from("x") });
+  expect(cross.status()).toBe(403);
+  expect((await cross.json()).data.code).toBe("csrf_rejected");
+
+  const json = await post(page, [], { "content-type": "application/json" }, { type: "application/json", body: "{}" });
+  expect([json.status, json.body.data.code]).toEqual([415, "unsupported_media_type"]);
+
+  const perfumes = Array.from({ length: 68 }, () => ({}));
+  const over = await post(page, [catalogPart({ perfumes })]);
+  expect([over.status, over.body.data]).toEqual([422, { code: "import_over_cap", cap: "perfumes", limit: 50, actual: 68 }]);
+
+  const big = await post(page, [catalogPart(), { name: "files", body: 97 * 1024 * 1024, filename: "huge.jpg" }]);
+  expect([big.status, big.body.data.code]).toEqual([413, "too_large"]);
+
+  const version = await post(page, [{ name: "catalog", body: JSON.stringify({ format: "perfume-shop-catalog", version: 2 }), filename: "catalog.json" }]);
+  expect([version.status, version.body.data.code]).toEqual([422, "import_invalid_file"]);
+  const template = await post(page, [catalogPart({ _example: "delete me" })]);
+  expect([template.status, template.body.data.code]).toEqual([422, "import_is_template"]);
+
+  const ok = await post(page, [catalogPart({ brands: [{ nameEn: `${TAG} Brand` }] })]);
+  expect(ok.status).toBe(200);
+  expect(ok.cache).toBe("private, no-store");
+  expect(ok.body.brands[0]).toMatchObject({ outcome: "create", nameEn: `${TAG} Brand` });
+  expect(ok.body.fingerprint).toMatch(/^[0-9a-f]{64}$/);
+});
+
+for (const [prefix, dir] of [["/en", "ltr"], ["", "rtl"]] as const) {
+  test(`upload to preview (${prefix || "fa"}): tiles, tabs, badges, warnings and reasons`, async ({ page }) => {
+    await importer.signIn(page);
+    await gotoHydrated(page, `${prefix}/admin/import`);
+    await expect(page.locator("html")).toHaveAttribute("dir", dir);
+    const catalog = document({
+      brands: [{ nameEn: `${TAG} Aurel`, nameFa: "اورل" }, { nameEn: `${TAG} Aurel`, nameFa: "اورل" }, { nameEn: `${TAG} Zar`, nameFa: "الف" }, { nameEn: `${TAG} Zar`, nameFa: "ب" }],
+      scentNotes: [{ nameEn: `${TAG} Oud` }, { nameEn: `${TAG} <b>Rose</b>`, nameFa: "گل" }],
+      occasions: [{ nameEn: `${TAG} Evening`, nameFa: "شب", image: { file: "x.jpg" } }],
+    });
+    await choose(page, catalog);
+    await expect(page.getByTestId("import-selected")).toContainText("catalog.json");
+    await page.getByTestId("import-start").click();
+    await expect(page.getByTestId("import-preview")).toBeVisible({ timeout: 20_000 });
+
+    await expect(page.getByTestId("import-tile-leftOut")).toContainText(dir === "ltr" ? "2" : "۲");
+    await expect(page.getByTestId("import-row-brands[0]")).toContainText(dir === "ltr" ? "New" : "جدید");
+    await expect(page.getByTestId("import-not-imported")).toContainText("brands[2].nameFa");
+    await expect(page.getByTestId("import-not-imported")).toContainText("scentNotes[0].nameFa");
+    await page.getByTestId("import-tab-scentNotes").click();
+    // File text is plain text: markup in a name is shown as typed, never as an element.
+    await expect(page.getByText(`${TAG} <b>Rose</b>`)).toBeVisible();
+    await expect(page.locator("b", { hasText: "Rose" })).toHaveCount(0);
+    await page.getByTestId("import-tab-headsUp").click();
+    await expect(page.getByTestId("import-headsup")).toContainText("occasions[0].image");
+
+    await page.getByTestId("import-start-over").click();
+    await expect(page.getByTestId("import-dropzone")).toBeVisible();
+  });
+}
+
+test("the page refuses an over-cap file before uploading and shows the error stage for a server refusal", async ({ page }) => {
+  await importer.signIn(page);
+  await gotoHydrated(page, "/en/admin/import");
+  let uploads = 0;
+  page.on("request", (req) => req.url().includes("/catalog-import/preview") && (uploads += 1));
+  const big = document({ perfumes: Array.from({ length: 68 }, () => ({})) });
+  await choose(page, big);
+  await expect(page.getByTestId("import-problem")).toContainText("This file has 68 perfumes; the limit is 50. Split it into smaller files.");
+  await expect(page.getByTestId("import-start")).toBeDisabled();
+  expect(uploads).toBe(0);
+
+  await page.getByTestId("import-cancel").click();
+  await choose(page, document({ _example: "x" }));
+  await page.getByTestId("import-start").click();
+  await expect(page.getByTestId("import-error")).toContainText("Nothing was created");
+  await expect(page.getByTestId("import-error")).toContainText("_example");
+  await page.getByTestId("import-try-again").click();
+  await expect(page.getByTestId("import-dropzone")).toBeVisible();
+});

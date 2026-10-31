@@ -26,6 +26,11 @@ export interface DomainErrorData {
   /** `case_subject_live`: when the order or top-up ends. A bulk refusal names the case it stopped at (`caseId`). */
   deadlineAt?: string;
   caseId?: string;
+  /** `import_over_cap`: the cap that was broken, its limit and the actual value. `import_invalid_file`: where the file is wrong. */
+  cap?: string;
+  limit?: number;
+  actual?: number;
+  issues?: { code: string; path: string }[];
 }
 
 export class DomainError extends Error {

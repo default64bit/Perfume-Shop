@@ -63,6 +63,12 @@ export default defineNuxtConfig({
     "/api/v1/admin/media": {
       security: { xssValidator: false, requestSizeLimiter: { maxRequestSizeInBytes: 64 * 1024 * 1024, maxUploadFileRequestInBytes: 64 * 1024 * 1024 } },
     },
+    // The catalog import sends one multipart body of up to 96 MiB (its own streaming cap answers `too_large`). The
+    // XSS validator would drain the stream before the handler reads it and the module's 2 MB default would answer
+    // first. File text is never rendered as markup: the page shows it as plain text.
+    "/api/v1/admin/catalog-import/**": {
+      security: { xssValidator: false, requestSizeLimiter: { maxRequestSizeInBytes: 100 * 1024 * 1024, maxUploadFileRequestInBytes: 100 * 1024 * 1024 } },
+    },
     "/api/v1/auth/otp/**": { security: { rateLimiter: { tokensPerInterval: 20, interval: 60_000 } } },
     // Suggestions are read as the shopper types (one request per debounced pause), so the per-IP
     // limit is generous but bounded.

@@ -18,7 +18,10 @@ export const CSRF_EXEMPT_PATHS: readonly string[] = [];
  * Routes that accept a non-JSON body (the admin image upload sends raw bytes). Exact path and
  * method only; the origin check above still applies to them, so a cross-site form cannot reach one.
  */
-export const CSRF_BINARY_ROUTES: readonly { method: string; path: string }[] = [{ method: "POST", path: "/api/v1/admin/media" }];
+export const CSRF_BINARY_ROUTES: readonly { method: string; path: string }[] = [
+  { method: "POST", path: "/api/v1/admin/media" },
+  { method: "POST", path: "/api/v1/admin/catalog-import/preview" },
+];
 
 export type CsrfRejection =
   | { statusCode: 403; code: "csrf_rejected" }

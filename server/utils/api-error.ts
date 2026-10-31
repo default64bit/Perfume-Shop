@@ -22,6 +22,11 @@ export interface ApiErrorBody {
     caseId?: string;
     deadlineAt?: string;
     current?: Record<string, unknown>;
+    /** `import_over_cap`: the cap, its limit and the actual value; `import_invalid_file`: the closed list of what is wrong and where. */
+    cap?: string;
+    limit?: number;
+    actual?: number;
+    issues?: { code: string; path: string }[];
   };
 }
 
@@ -116,11 +121,22 @@ export function toApiErrorBody(error: unknown): ApiErrorBody {
   const deadlineAt = statusCode < 500 && typeof data.deadlineAt === "string" && !Number.isNaN(Date.parse(data.deadlineAt)) ? data.deadlineAt : undefined;
   // Only a client error explains itself with a document; a server error never does.
   const current = statusCode < 500 && isRecord(data.current) ? data.current : undefined;
+  const cap = statusCode < 500 && typeof data.cap === "string" && /^[A-Za-z]+$/.test(data.cap) ? data.cap : undefined;
+  const limit = statusCode < 500 && typeof data.limit === "number" && Number.isInteger(data.limit) ? data.limit : undefined;
+  const actual = statusCode < 500 && typeof data.actual === "number" && Number.isInteger(data.actual) ? data.actual : undefined;
+  const issues =
+    statusCode < 500 && Array.isArray(data.issues)
+      ? data.issues.flatMap((issue) => (isRecord(issue) && typeof issue.code === "string" && typeof issue.path === "string" ? [{ code: issue.code, path: issue.path }] : []))
+      : undefined;
   return {
     statusCode,
     statusMessage,
     data: {
       code,
+      ...(cap ? { cap } : {}),
+      ...(limit !== undefined ? { limit } : {}),
+      ...(actual !== undefined ? { actual } : {}),
+      ...(issues?.length ? { issues } : {}),
       ...(retryAfter ? { retryAfter } : {}),
       ...(fieldErrors ? { fieldErrors } : {}),
       ...(sections ? { sections } : {}),
