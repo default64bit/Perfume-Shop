@@ -12,7 +12,7 @@ import { containsPattern } from "../repositories/search.repository";
 import { DomainError, forbiddenSection, invalidTransition, publicationInvalid, slugTaken, staleVersion, validationFailed } from "../utils/domain-errors";
 import type { ObjectStorage } from "../utils/object-storage";
 import { publicMediaUrl } from "../utils/media-url";
-import { auditedTransaction, type AuditContext } from "./admin-audit.service";
+import { auditedIn, auditedTransaction, type AuditContext } from "./admin-audit.service";
 import { discardStagingCopy, previewUrlOf, promoteStagedMedia, resolveStagedMedia, type Promotion } from "./admin-media.service";
 import type { AdminActor } from "./authorization";
 
@@ -295,12 +295,16 @@ async function writeChildren(tx: Tx, id: string, input: ProductDocument, changed
   await rebuildPerfumeSearchText(tx, [id]);
 }
 
-export async function createProduct(deps: ProductDeps, actor: AdminActor, context: AuditContext, input: ProductDocument): Promise<AdminProductDocument> {
+/**
+ * Creates a draft perfume inside a transaction the caller owns and writes `product.create` in it; section permissions
+ * are the caller's to check. After the commit the caller deletes the private staging copies of the returned
+ * promotions (`discardPromotions`); after a rollback it discards nothing.
+ */
+export async function createProductIn(tx: Tx, deps: ProductDeps, context: AuditContext, input: ProductDocument): Promise<{ id: string; promotions: Promotion[] }> {
   const changed = changedSections(EMPTY_DOCUMENT, input);
-  assertMaySave(actor, changed, "create");
   let promotions: Promotion[] = [];
   try {
-    const id = await auditedTransaction(deps.db, context, async (tx) => {
+    const id = await auditedIn(tx, context, async () => {
       await assertReferencesExist(tx, input);
       const slug = await resolveSlug(tx, input, undefined);
       const perfumeId = await documents.insertPerfume(tx, fieldsOf(input));
@@ -317,12 +321,23 @@ export async function createProduct(deps: ProductDeps, actor: AdminActor, contex
         },
       };
     });
-    await Promise.all(promotions.map((promotion) => (deps.storage ? discardStagingCopy(deps.storage, promotion) : undefined)));
-    return getProductDocument(deps, actor, id);
+    return { id, promotions };
   } catch (error) {
     if (pgCode(error) === "23505") throw slugTaken();
     throw error;
   }
+}
+
+/** Deletes the private staging copies of images promoted in a transaction that has now committed. */
+export async function discardPromotions(deps: Pick<ProductDeps, "storage">, promotions: Promotion[]): Promise<void> {
+  await Promise.all(promotions.map((promotion) => (deps.storage ? discardStagingCopy(deps.storage, promotion) : undefined)));
+}
+
+export async function createProduct(deps: ProductDeps, actor: AdminActor, context: AuditContext, input: ProductDocument): Promise<AdminProductDocument> {
+  assertMaySave(actor, changedSections(EMPTY_DOCUMENT, input), "create");
+  const { id, promotions } = await deps.db.transaction((tx) => createProductIn(tx, deps, context, input));
+  await discardPromotions(deps, promotions);
+  return getProductDocument(deps, actor, id);
 }
 
 export async function updateProduct(deps: ProductDeps, actor: AdminActor, context: AuditContext, id: string, input: ProductSaveBody): Promise<AdminProductDocument> {
@@ -398,17 +413,16 @@ async function lockedForTransition(tx: Tx, deps: ProductDeps, actor: AdminActor,
 
 type Status = documents.PerfumeRecord["status"];
 
-/** Runs one status change: allowed only from `from`, audited as `action`, the document returned afterwards. */
-async function transition(
-  deps: ProductDeps,
-  actor: AdminActor,
-  context: AuditContext,
-  id: string,
-  input: ProductStateBody,
-  rule: { action: string; from: readonly Status[]; to: Status; before?: (tx: Tx, record: documents.PerfumeRecord) => Promise<Promotion[]> },
-): Promise<AdminProductDocument> {
+type TransitionRule = { action: string; from: readonly Status[]; to: Status; before?: (tx: Tx, record: documents.PerfumeRecord) => Promise<Promotion[]> };
+
+/**
+ * Runs one status change inside a transaction the caller owns: allowed only from `from`, audited as `action` in `tx`.
+ * Returns the promotions made on the way (a publish copies private images to the public bucket); the caller deletes
+ * their staging copies with `discardPromotions` once its transaction commits.
+ */
+async function transitionIn(tx: Tx, deps: ProductDeps, actor: AdminActor, context: AuditContext, id: string, input: ProductStateBody, rule: TransitionRule): Promise<Promotion[]> {
   let promotions: Promotion[] = [];
-  await auditedTransaction(deps.db, context, async (tx) => {
+  await auditedIn(tx, context, async () => {
     const record = await lockedForTransition(tx, deps, actor, id, input.expectedUpdatedAt);
     if (!rule.from.includes(record.status)) throw invalidTransition();
     if (rule.before) promotions = await rule.before(tx, record);
@@ -417,7 +431,13 @@ async function transition(
     await documents.setStatus(tx, id, rule.to, now, rule.to === "published" && !record.publishedAt ? now : undefined);
     return { result: undefined, audit: { action: rule.action, entityType: "perfume", entityId: id, changeSummary: { status: { from: record.status, to: rule.to } } } };
   });
-  await Promise.all(promotions.map((promotion) => (deps.storage ? discardStagingCopy(deps.storage, promotion) : undefined)));
+  return promotions;
+}
+
+/** Runs one status change in its own transaction, then returns the document. */
+async function transition(deps: ProductDeps, actor: AdminActor, context: AuditContext, id: string, input: ProductStateBody, rule: TransitionRule): Promise<AdminProductDocument> {
+  const promotions = await deps.db.transaction((tx) => transitionIn(tx, deps, actor, context, id, input, rule));
+  await discardPromotions(deps, promotions);
   return getProductDocument(deps, actor, id);
 }
 
@@ -441,8 +461,12 @@ async function promoteDraftImages(tx: Tx, deps: ProductDeps, actor: AdminActor, 
   return promotions;
 }
 
-export const publishProduct = (deps: ProductDeps, actor: AdminActor, context: AuditContext, id: string, input: ProductStateBody) =>
-  transition(deps, actor, context, id, input, { action: "product.publish", from: ["draft"], to: "published", before: (tx, record) => promoteDraftImages(tx, deps, actor, record) });
+const publishRule = (deps: ProductDeps, actor: AdminActor): TransitionRule => ({ action: "product.publish", from: ["draft"], to: "published", before: (tx, record) => promoteDraftImages(tx, deps, actor, record) });
+
+/** The publish transition inside a caller-owned transaction (see `transitionIn`): readiness is re-checked in `tx`. */
+export const publishProductIn = (tx: Tx, deps: ProductDeps, actor: AdminActor, context: AuditContext, id: string, input: ProductStateBody) => transitionIn(tx, deps, actor, context, id, input, publishRule(deps, actor));
+
+export const publishProduct = (deps: ProductDeps, actor: AdminActor, context: AuditContext, id: string, input: ProductStateBody) => transition(deps, actor, context, id, input, publishRule(deps, actor));
 
 export const archiveProduct = (deps: ProductDeps, actor: AdminActor, context: AuditContext, id: string, input: ProductStateBody) =>
   transition(deps, actor, context, id, input, { action: "product.archive", from: ["draft", "published"], to: "archived" });

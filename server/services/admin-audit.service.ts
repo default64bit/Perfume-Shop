@@ -29,23 +29,34 @@ export async function auditedTransaction<T>(
   context: AuditContext,
   work: (tx: Tx) => Promise<{ result: T; audit: AuditEntry | AuditEntry[] | null }>,
 ): Promise<T> {
-  return db.transaction(async (tx) => {
-    const { result, audit } = await work(tx);
-    // A mutation that turned out to change nothing has nothing to audit; a batch audits each of its records.
-    for (const entry of audit === null ? [] : Array.isArray(audit) ? audit : [audit]) {
-      await insertAuditEvent(tx, {
-        actorUserId: context.actorUserId,
-        action: entry.action,
-        entityType: entry.entityType,
-        entityId: entry.entityId ?? null,
-        outcome: "success",
-        changeSummary: entry.changeSummary ?? null,
-        reason: entry.reason ?? null,
-        correlationId: context.correlationId ?? null,
-      });
-    }
-    return result;
-  });
+  return db.transaction((tx) => auditedIn(tx, context, work));
+}
+
+/**
+ * The same mutation-plus-audit step inside a transaction the caller already owns (the catalog import runs a
+ * perfume's create, publish and the brand created on the way in one). It writes the audit events in `tx` and does
+ * not commit: a later failure in the caller's transaction rolls the events back with the mutation.
+ */
+export async function auditedIn<T>(
+  tx: Tx,
+  context: AuditContext,
+  work: (tx: Tx) => Promise<{ result: T; audit: AuditEntry | AuditEntry[] | null }>,
+): Promise<T> {
+  const { result, audit } = await work(tx);
+  // A mutation that turned out to change nothing has nothing to audit; a batch audits each of its records.
+  for (const entry of audit === null ? [] : Array.isArray(audit) ? audit : [audit]) {
+    await insertAuditEvent(tx, {
+      actorUserId: context.actorUserId,
+      action: entry.action,
+      entityType: entry.entityType,
+      entityId: entry.entityId ?? null,
+      outcome: "success",
+      changeSummary: entry.changeSummary ?? null,
+      reason: entry.reason ?? null,
+      correlationId: context.correlationId ?? null,
+    });
+  }
+  return result;
 }
 
 /** The same refusal by the same admin is written once per window; the log shows the first attempt of a burst. */

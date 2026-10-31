@@ -1,4 +1,4 @@
-import type { Db } from "../database/types";
+import type { Db, Tx } from "../database/types";
 import type { ObjectStorage } from "../utils/object-storage";
 import { ADMIN_PAGE_SIZE, adminListQuerySchema, pageOffset, type AdminListQuery } from "../../shared/schemas/admin-list";
 import type { AdminOptionsQuery, TaxonomyOption } from "../../shared/schemas/admin-options";
@@ -10,7 +10,7 @@ import { rebuildPerfumeSearchText } from "../repositories/perfume-search.reposit
 import { containsPattern } from "../repositories/search.repository";
 import { DomainError, duplicateName, inUse } from "../utils/domain-errors";
 import { publicMediaUrl } from "../utils/media-url";
-import { auditedTransaction, type AuditContext } from "./admin-audit.service";
+import { auditedIn, auditedTransaction, type AuditContext } from "./admin-audit.service";
 import { discardStagingCopy, type Promotion } from "./admin-media.service";
 import { applyOwnerImage, type OwnerImageInput } from "./owner-image";
 
@@ -58,7 +58,33 @@ export function createTaxonomyService(d: TaxonomyDescriptor) {
   // Record types without an image column ignore image fields in the input.
   const imagePart = (input: TaxonomySaveInput): OwnerImageInput => (d.image ? input : {});
 
+  /**
+   * Creates a record inside a transaction the caller owns and writes `<kind>.create` in it. The caller commits,
+   * then calls `discardStagingCopy` for the returned promotion (the private copy of an attached image goes only
+   * after the commit).
+   */
+  const createIn = async (tx: Tx, deps: Pick<TaxonomyDeps, "storage">, context: AuditContext, input: TaxonomySaveInput): Promise<{ id: string; promotion?: Promotion }> => {
+    try {
+      let promotion: Promotion | undefined;
+      const id = await auditedIn(tx, context, async () => {
+        const applied = await applyOwnerImage(tx, deps.storage, context.actorUserId, { purpose: "scent-note" }, imagePart(input));
+        promotion = applied.promotion;
+        const recordId = await repository.insertRecord(tx, d, { nameFa: input.nameFa, nameEn: input.nameEn, searchText: searchTextOf(input), image: applied.image });
+        return {
+          result: recordId,
+          audit: { action: action("create"), entityType: d.kind, entityId: recordId, changeSummary: { nameEn: input.nameEn, nameFa: input.nameFa, ...(applied.image ? { image: "set" } : {}) } },
+        };
+      });
+      return { id, promotion };
+    } catch (error) {
+      if (pgCode(error) === "23505") throw duplicateName("nameEn");
+      throw error;
+    }
+  };
+
   return {
+    createIn,
+
     async list({ db, mediaBaseUrl }: TaxonomyDeps, query: AdminListQuery): Promise<AdminTaxonomyList> {
       const parsed = adminListQuerySchema.parse(query);
       const normalized = parsed.q ? normalizeSearchText(parsed.q) : "";
@@ -71,23 +97,9 @@ export function createTaxonomyService(d: TaxonomyDescriptor) {
     },
 
     async create(deps: TaxonomyDeps, context: AuditContext, input: TaxonomySaveInput): Promise<AdminTaxonomyRow> {
-      let promotion: Promotion | undefined;
-      try {
-        const id = await auditedTransaction(deps.db, context, async (tx) => {
-          const applied = await applyOwnerImage(tx, deps.storage, context.actorUserId, { purpose: "scent-note" }, imagePart(input));
-          promotion = applied.promotion;
-          const recordId = await repository.insertRecord(tx, d, { nameFa: input.nameFa, nameEn: input.nameEn, searchText: searchTextOf(input), image: applied.image });
-          return {
-            result: recordId,
-            audit: { action: action("create"), entityType: d.kind, entityId: recordId, changeSummary: { nameEn: input.nameEn, nameFa: input.nameFa, ...(applied.image ? { image: "set" } : {}) } },
-          };
-        });
-        if (promotion && deps.storage) await discardStagingCopy(deps.storage, promotion);
-        return toRow((await repository.findRecord(deps.db, d, id))!, deps.mediaBaseUrl);
-      } catch (error) {
-        if (pgCode(error) === "23505") throw duplicateName("nameEn");
-        throw error;
-      }
+      const { id, promotion } = await deps.db.transaction((tx) => createIn(tx, deps, context, input));
+      if (promotion && deps.storage) await discardStagingCopy(deps.storage, promotion);
+      return toRow((await repository.findRecord(deps.db, d, id))!, deps.mediaBaseUrl);
     },
 
     async update(deps: TaxonomyDeps, context: AuditContext, id: string, input: TaxonomySaveInput): Promise<AdminTaxonomyRow> {

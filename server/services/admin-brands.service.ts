@@ -1,4 +1,4 @@
-import type { Db } from "../database/types";
+import type { Db, Tx } from "../database/types";
 import { adminListQuerySchema, ADMIN_PAGE_SIZE, pageOffset, type AdminListQuery } from "../../shared/schemas/admin-list";
 import type { AdminBrandList, AdminBrandRow, BrandInput } from "../../shared/schemas/admin-brands";
 import type { AdminOptionsQuery, BrandOption } from "../../shared/schemas/admin-options";
@@ -9,7 +9,7 @@ import { containsPattern } from "../repositories/search.repository";
 import { DomainError, duplicateName, inUse } from "../utils/domain-errors";
 import { publicMediaUrl } from "../utils/media-url";
 import type { ObjectStorage } from "../utils/object-storage";
-import { auditedTransaction, type AuditContext } from "./admin-audit.service";
+import { auditedIn, auditedTransaction, type AuditContext } from "./admin-audit.service";
 import { discardStagingCopy, type Promotion } from "./admin-media.service";
 import { applyOwnerImage } from "./owner-image";
 
@@ -51,10 +51,15 @@ export async function listAdminBrands({ db, mediaBaseUrl }: BrandDeps, query: Ad
   return { items: rows.map((row) => toRow(row, mediaBaseUrl)), total, page: parsed.page, pageSize: ADMIN_PAGE_SIZE };
 }
 
-export async function createBrand(deps: BrandDeps, context: AuditContext, input: BrandInput): Promise<AdminBrandRow> {
-  let promotion: Promotion | undefined;
+/**
+ * Creates a brand inside a transaction the caller owns and writes `brand.create` in it. The caller commits, then
+ * calls `discardStagingCopy` for the returned promotion (the private copy of an attached image is deleted only after
+ * the commit); if the transaction rolls back, the public copy is left to the usual orphan handling and nothing is discarded.
+ */
+export async function createBrandIn(tx: Tx, deps: Pick<BrandDeps, "storage">, context: AuditContext, input: BrandInput): Promise<{ id: string; promotion?: Promotion }> {
   try {
-    const id = await auditedTransaction(deps.db, context, async (tx) => {
+    let promotion: Promotion | undefined;
+    const id = await auditedIn(tx, context, async () => {
       const applied = await applyOwnerImage(tx, deps.storage, context.actorUserId, { purpose: "brand" }, input);
       promotion = applied.promotion;
       const brandId = await repository.insertBrand(tx, { nameEn: input.nameEn, nameFa: input.nameFa, searchText: searchTextOf(input), image: applied.image });
@@ -63,12 +68,17 @@ export async function createBrand(deps: BrandDeps, context: AuditContext, input:
         audit: { action: "brand.create", entityType: "brand", entityId: brandId, changeSummary: { nameEn: input.nameEn, nameFa: input.nameFa, ...(applied.image ? { image: "set" } : {}) } },
       };
     });
-    if (promotion && deps.storage) await discardStagingCopy(deps.storage, promotion);
-    return toRow((await repository.findBrand(deps.db, id))!, deps.mediaBaseUrl);
+    return { id, promotion };
   } catch (error) {
     if (pgCode(error) === "23505") throw duplicateName("nameEn");
     throw error;
   }
+}
+
+export async function createBrand(deps: BrandDeps, context: AuditContext, input: BrandInput): Promise<AdminBrandRow> {
+  const { id, promotion } = await deps.db.transaction((tx) => createBrandIn(tx, deps, context, input));
+  if (promotion && deps.storage) await discardStagingCopy(deps.storage, promotion);
+  return toRow((await repository.findBrand(deps.db, id))!, deps.mediaBaseUrl);
 }
 
 export async function updateBrand(deps: BrandDeps, context: AuditContext, id: string, input: BrandInput): Promise<AdminBrandRow> {
