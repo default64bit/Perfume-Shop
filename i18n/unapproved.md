@@ -208,4 +208,4 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 
 ## Admin catalog import (commit slice)
 
-- `admin.importCatalog.creating.*`, `admin.importCatalog.results.*`, `admin.importCatalog.kinds.perfume`, `admin.importCatalog.reasons.commit_failed`, `admin.importCatalog.errors.import_file_changed | import_perfumes_pending | commitNetworkTitle | commitNetwork`, and the audit label `admin.auditLog.actions.catalogImport`. English is a draft (the audit label is quoted in the spec); Persian is an agent draft awaiting owner approval.
+- `admin.importCatalog.creating.*`, `admin.importCatalog.results.*`, `admin.importCatalog.kinds.perfume`, `admin.importCatalog.reasons.commit_failed`, `admin.importCatalog.errors.import_file_changed | commitNetworkTitle | commitNetwork`, and the audit label `admin.auditLog.actions.catalogImport`. English is a draft (the audit label is quoted in the spec); Persian is an agent draft awaiting owner approval.

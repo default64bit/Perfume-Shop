@@ -1020,7 +1020,6 @@
           "catalog_part_required": "The catalog file is missing."
         },
         "import_file_changed": "The files changed since the preview. Nothing was created. Check the file again.",
-        "import_perfumes_pending": "Creating perfumes from a file is not available yet. Nothing was created.",
         "commitNetworkTitle": "The result is not known",
         "commitNetwork": "The connection dropped while creating. The server may still finish. Upload the same files again to see what was saved, or look in the Audit log."
       },

@@ -61,6 +61,5 @@ export const IMPORT_REASON_CODES = [
   "unreferenced_file",
   "commit_failed",
   "not_attempted",
-  "import_perfumes_pending",
 ] as const;
 export type ImportReasonCode = (typeof IMPORT_REASON_CODES)[number];

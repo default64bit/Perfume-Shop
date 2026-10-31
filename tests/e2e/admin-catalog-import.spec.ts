@@ -240,3 +240,44 @@ test("a commit with a wrong or missing fingerprint is 409 import_file_changed", 
   const missing = await commit([{ name: "catalog", body: document({}), filename: "catalog.json" }]);
   expect([missing.status, missing.body.data.code]).toEqual([409, "import_file_changed"]);
 });
+
+test("a full catalog: a published and a draft perfume with a new brand and an image go from file to the Products list", async ({ page }) => {
+  const sharp = (await import("sharp")).default;
+  const picture = await sharp({ create: { width: 64, height: 48, channels: 3, background: "#884422" } }).jpeg().toBuffer();
+  const run = `${TAG} Full`;
+  await importer.signIn(page);
+  await gotoHydrated(page, "/en/admin/import");
+  // The template's complete perfume is priced for the sizes enabled right now.
+  const prices = await page.evaluate(async () => ((await (await fetch("/api/v1/admin/catalog-import/template")).json()).perfumes[0].prices ?? {}) as Record<string, number>);
+  const published = Object.keys(prices).length > 0;
+  const catalog = document({
+    scentNotes: [{ nameEn: `${run} Note`, nameFa: "نت" }],
+    occasions: [{ nameEn: `${run} Occasion`, nameFa: "مناسبت" }],
+    perfumes: [
+      { nameEn: `${run} Complete`, nameFa: "کامل", descriptionEn: "d", descriptionFa: "ت", brand: `${run} Brand`, notes: [`${run} Note`], occasions: [`${run} Occasion`], gender: "both", temperature: "warm", detailRows: [{ labelEn: "a", labelFa: "ا", valueEn: "b", valueFa: "ب" }], prices, images: [{ file: "full.jpg", altEn: "Alt", altFa: "متن" }] },
+      { nameEn: `${run} Sketch`, nameFa: "پیش‌نویس" },
+    ],
+  });
+  await expect(async () => {
+    await page.getByTestId("import-files-input").setInputFiles([
+      { name: "catalog.json", mimeType: "application/json", buffer: Buffer.from(catalog) },
+      { name: "full.jpg", mimeType: "image/jpeg", buffer: picture },
+    ]);
+    await expect(page.getByTestId("import-selected")).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
+  await page.getByTestId("import-start").click();
+  await expect(page.getByTestId("import-preview")).toBeVisible({ timeout: 30_000 });
+  // 2 perfumes + the brand mentioned only by name + a note + an occasion.
+  await expect(page.getByTestId("import-create")).toContainText("Create 5 records");
+  await page.getByTestId("import-create").click();
+
+  await expect(page.getByTestId("import-results")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("import-result-created")).toContainText("5");
+  await expect(page.getByTestId("import-created-list")).toContainText(`${run} Complete`);
+  await expect(page.getByTestId("import-created-list")).toContainText(`${run} Brand`);
+  await expect(page.getByTestId("import-created-list")).toContainText(published ? "Published" : "Draft");
+
+  await gotoHydrated(page, `/en/admin/products?q=${encodeURIComponent(run)}`);
+  await expect(page.getByText(`${run} Complete`).first()).toBeVisible();
+  await expect(page.getByText(`${run} Sketch`).first()).toBeVisible();
+});

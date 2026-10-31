@@ -17,17 +17,17 @@ export async function tryLockImport(tx: Tx, userId: string): Promise<boolean> {
  * The records of a table whose English name matches one of `names` by the database's own identity
  * (`lower(btrim(name_en))`, the unique index), with the name each match was found by.
  */
-export async function findByEnglishNames(db: Executor, table: ImportTable, names: string[]): Promise<{ input: string; nameEn: string; nameFa: string | null }[]> {
+export async function findByEnglishNames(db: Executor, table: ImportTable, names: string[]): Promise<{ id: string; input: string; nameEn: string; nameFa: string | null }[]> {
   if (names.length === 0) return [];
   const result = await db.execute(
-    sql`SELECT i.name AS input, t.name_en AS "nameEn", t.name_fa AS "nameFa"
+    sql`SELECT t.id, i.name AS input, t.name_en AS "nameEn", t.name_fa AS "nameFa"
         FROM jsonb_array_elements_text(${JSON.stringify(names)}::jsonb) AS i(name)
         JOIN ${sql.raw(table)} t ON lower(btrim(t.name_en)) = lower(btrim(i.name))`,
   );
-  return result.rows as { input: string; nameEn: string; nameFa: string | null }[];
+  return result.rows as { id: string; input: string; nameEn: string; nameFa: string | null }[];
 }
 
 /** Every bottle size with whether it is enabled at this moment: prices are checked against it. */
-export async function listBottleSizes(db: Executor): Promise<{ sizeMl: number; enabled: boolean }[]> {
-  return db.select({ sizeMl: bottleSizes.sizeMl, enabled: bottleSizes.enabled }).from(bottleSizes).orderBy(asc(bottleSizes.sizeMl));
+export async function listBottleSizes(db: Executor): Promise<{ id: string; sizeMl: number; enabled: boolean }[]> {
+  return db.select({ id: bottleSizes.id, sizeMl: bottleSizes.sizeMl, enabled: bottleSizes.enabled }).from(bottleSizes).orderBy(asc(bottleSizes.sizeMl));
 }

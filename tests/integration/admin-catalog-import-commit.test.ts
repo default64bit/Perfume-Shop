@@ -1,6 +1,6 @@
 // @vitest-environment node
 import sharp from "sharp";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { commitCatalogImport, fingerprintOf } from "../../server/services/admin-catalog-import.service";
 import type { DomainError } from "../../server/utils/domain-errors";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
@@ -99,10 +99,74 @@ dbSuite("catalog import commit", () => {
     expect(results.entries.map((entry) => [entry.nameEn, entry.outcome])).toEqual([["No Logo File", "left_out"], ["Fine", "created"]]);
   });
 
-  it("refuses a file that would create a perfume until the perfume commit exists, before writing anything", async () => {
-    const error = await rejection(commitCatalogImport(deps(), { actorUserId: userId }, upload({ brands: [{ nameEn: "Maison Aurel" }], perfumes: [{ nameEn: "Oud Nuit", nameFa: "عود" }] })));
-    expect(error.data.code).toBe("import_perfumes_pending");
-    expect(await fx.q(`SELECT count(*)::int AS n FROM brands`)).toEqual([{ n: 0 }]);
+  describe("perfumes", () => {
+    const complete = (extra: Record<string, unknown> = {}) => ({
+      nameEn: "Oud Nuit", nameFa: "عود", descriptionEn: "d", descriptionFa: "ت", brand: "Maison Aurel", notes: ["Rose"], occasions: ["Evening"], gender: "both", temperature: "warm",
+      detailRows: [{ labelEn: "a", labelFa: "ا", valueEn: "b", valueFa: "ب" }], prices: { "50": 1000000, "100": 1800000 },
+      images: [{ file: "p/oud.jpg", altEn: "Oud", altFa: "عود" }], ...extra,
+    });
+    const taxonomy = { scentNotes: [{ nameEn: "Rose", nameFa: "گل" }], occasions: [{ nameEn: "Evening", nameFa: "شب" }] };
+    const commitFile = async (perfumes: Record<string, unknown>[], extra: Record<string, unknown> = {}, correlationId = "req-p") =>
+      commitCatalogImport(deps(), { actorUserId: userId, correlationId }, upload({ ...taxonomy, ...extra, perfumes }, [{ name: "p/oud.jpg", data: await jpeg() }]));
+    beforeEach(async () => {
+      await fx.size(50, true);
+      await fx.size(100, true);
+    });
+
+    it("creates a complete perfume published and an incomplete one as a draft, in one transaction each, with both events and the images public or private", async () => {
+      const results = await commitFile([complete(), complete({ nameEn: "Half", prices: { "50": 5 }, images: [] })]);
+      expect(results.counts.perfumes).toMatchObject({ created: 2, published: 1, draft: 1 });
+      expect(results.counts.brands.created).toBe(1);
+      const rows = await events();
+      const perfumeEvents = rows.filter((row) => String(row.action).startsWith("product."));
+      expect(perfumeEvents.map((row) => row.action)).toEqual(["product.create", "product.publish", "product.create"]);
+      for (const row of perfumeEvents) expect(row.change_summary).toMatchObject({ import: true });
+      expect(rows.every((row) => row.correlation_id === "req-p")).toBe(true);
+      const statuses = await fx.q(`SELECT name_en, status, availability FROM perfumes ORDER BY name_en`);
+      expect(statuses).toEqual([{ name_en: "Half", status: "draft", availability: "available" }, { name_en: "Oud Nuit", status: "published", availability: "available" }]);
+      const media = await fx.q(`SELECT bucket, purpose, uploaded_by_user_id FROM media_objects`);
+      expect(media).toEqual([{ bucket: "public", purpose: "product", uploaded_by_user_id: userId }]);
+      expect(storage.keys("private")).toEqual([]);
+    });
+
+    it("keeps a draft's images private until it is published", async () => {
+      await commitFile([complete({ prices: { "50": 5 } })]);
+      expect(await fx.q(`SELECT status FROM perfumes`)).toEqual([{ status: "draft" }]);
+      expect(await fx.q(`SELECT bucket FROM media_objects`)).toEqual([{ bucket: "private" }]);
+    });
+
+    it("creates the perfume as a draft, not failed, when a size is enabled between preview and commit", async () => {
+      const file = upload({ ...taxonomy, perfumes: [complete()] }, [{ name: "p/oud.jpg", data: await jpeg() }]);
+      await fx.size(30, true);
+      const results = await commitCatalogImport(deps(), { actorUserId: userId }, file);
+      expect(results.entries.find((entry) => entry.kind === "perfume")).toMatchObject({ outcome: "created", status: "draft" });
+      expect((await events()).filter((row) => row.action === "product.publish")).toEqual([]);
+    });
+
+    it("creates a mention-only brand inside the first perfume that needs it, and not when that perfume fails", async () => {
+      const failing = await commitCatalogImport(
+        { ...deps(), storage: () => Object.assign(storage, { put: async () => { throw new Error("down"); } }) },
+        { actorUserId: userId },
+        upload({ ...taxonomy, perfumes: [complete()] }, [{ name: "p/oud.jpg", data: await jpeg() }]),
+      );
+      expect(failing.entries.find((entry) => entry.kind === "perfume")?.outcome).toBe("failed");
+      // One transaction: no brand, no perfume, no product event is left.
+      expect(await fx.q(`SELECT count(*)::int AS n FROM brands`)).toEqual([{ n: 0 }]);
+      expect(await fx.q(`SELECT count(*)::int AS n FROM perfumes`)).toEqual([{ n: 0 }]);
+      expect((await events()).filter((row) => String(row.action).startsWith("product.") || row.action === "brand.create")).toEqual([]);
+      storage = new MemoryStorage();
+      const results = await commitFile([complete(), complete({ nameEn: "Second" })]);
+      expect(results.counts.brands.created).toBe(1);
+      expect((await events()).filter((row) => row.action === "brand.create")).toHaveLength(1);
+    });
+
+    it("skips an existing slug and, committing the same files twice, creates nothing the second time", async () => {
+      await commitFile([complete()]);
+      const again = await commitFile([complete()], {}, "req-2");
+      expect(again.counts.perfumes).toMatchObject({ created: 0, skipped: 1 });
+      expect(again.entries.find((entry) => entry.kind === "perfume")?.reason).toMatchObject({ code: "slug_exists" });
+      expect(await fx.q(`SELECT count(*)::int AS n FROM perfumes`)).toEqual([{ n: 1 }]);
+    });
   });
 
   it("reports a record whose transaction fails, carries on, and stops after three in a row as not attempted", async () => {

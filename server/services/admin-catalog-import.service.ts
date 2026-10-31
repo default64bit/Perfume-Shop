@@ -7,11 +7,14 @@ import { discardStagingCopy, stageImage, type Promotion } from "./admin-media.se
 import { occasionService, scentNoteService } from "./admin-taxonomy.service";
 import { writeLog } from "../utils/logger";
 import { IMPORT_CAPS } from "../../shared/constants/catalog-import";
-import type { ImportPerfumeEntry, ImportPreview, ImportReason, ImportResultCounts, ImportResultEntry, ImportResults, ImportTaxonomyKind, ImportTaxonomyRecord } from "../../shared/schemas/admin-catalog-import";
+import type { ImportPerfumeEntry, ImportPerfumeRecord, ImportPreview, ImportReason, ImportResultCounts, ImportResultEntry, ImportResults, ImportTaxonomyKind, ImportTaxonomyRecord } from "../../shared/schemas/admin-catalog-import";
 import { countTaxonomy, identityKey, resolveTaxonomy, type ExistingTaxonomy } from "../../shared/utils/catalog-import/resolve-taxonomy";
 import { buildCatalogTemplate } from "../../shared/utils/catalog-import/template";
 import { applyImageDefects, countPerfumes, isValidImportPath, resolvePerfumes, slugOf } from "../../shared/utils/catalog-import/resolve-perfumes";
-import { slugsInUse } from "../repositories/admin-product-document.repository";
+import { findPerfume, slugsInUse } from "../repositories/admin-product-document.repository";
+import { createProductIn, discardPromotions, publishProductIn } from "./admin-products.service";
+import type { AdminActor } from "./authorization";
+import type { ProductDocument } from "../../shared/schemas/admin-products";
 import { ImportFileError, parseCatalogDocument, type ParsedEntry } from "../../shared/utils/catalog-import/parse";
 import * as repository from "../repositories/admin-catalog-import.repository";
 import { importDecodeGate } from "../utils/decode-gate";
@@ -216,51 +219,191 @@ async function writeTaxonomy(deps: CommitDeps, context: AuditContext, record: Im
   }
 }
 
+/** A mention that resolved at preview but no longer names a record (it was removed, or its own description failed). */
+class UnresolvedReference extends Error {
+  constructor(readonly kind: ImportTaxonomyKind, readonly mention: string) {
+    super("reference_unresolved");
+  }
+}
+
+/** The import runs as the admin who started it; permissions were checked once, on the route. */
+const importActor = (userId: string): AdminActor => ({ userId, isSuper: false, permissions: [], has: () => true });
+
+interface PerfumeWrite {
+  entry: Pick<ImportResultEntry, "outcome" | "id" | "status" | "reason">;
+  /** Records created on the way in (a brand mentioned only by name). */
+  extras: ImportResultEntry[];
+}
+
+/**
+ * Writes one perfume in ONE transaction (spec "Commit", step 2): the brand mentioned only by name if it does not exist
+ * yet, the draft with its notes, occasions, detail rows, prices and images, a re-check of publication readiness against
+ * the catalog as it is now, and the publish when it is ready, each with its audit event. Any failure rolls back all of
+ * it, so there is never a half-made perfume, and nothing but a stray private object is left behind.
+ */
+async function writePerfume(
+  deps: CommitDeps,
+  context: AuditContext,
+  record: ImportPerfumeRecord,
+  entry: ImportPerfumeEntry,
+  files: ReadonlyMap<string, Buffer>,
+  mentionedBrands: ReadonlyMap<string, ImportTaxonomyRecord>,
+  sizeIds: ReadonlyMap<number, string>,
+): Promise<PerfumeWrite> {
+  const staged: string[] = [];
+  const promotions: Promotion[] = [];
+  const needsStorage = Boolean(entry.images?.length) || record.outcome === "published";
+  const storage = needsStorage ? deps.storage() : undefined;
+  const productDeps = { db: deps.db, ...(storage ? { storage } : {}) };
+  try {
+    const written = await deps.db.transaction(async (tx): Promise<PerfumeWrite> => {
+      const extras: ImportResultEntry[] = [];
+      const idsOf = async (kind: ImportTaxonomyKind, names: string[]) => {
+        const found = await repository.findByEnglishNames(tx, TABLE[kind], [...new Set(names)]);
+        return new Map(found.map((row) => [identityKey(row.input), row.id]));
+      };
+      let brandId: string | null = null;
+      if (record.brand) {
+        const key = identityKey(record.brand.name);
+        brandId = (await idsOf("brand", [record.brand.name])).get(key) ?? null;
+        if (!brandId) {
+          const mention = mentionedBrands.get(key);
+          if (!mention?.nameEn) throw new UnresolvedReference("brand", record.brand.name);
+          const created = await createBrandIn(tx, {}, context, { nameEn: mention.nameEn, nameFa: null } as never);
+          brandId = created.id;
+          extras.push({ kind: "brand", path: mention.path, nameEn: mention.nameEn, outcome: "created", id: created.id });
+        }
+      }
+      const resolveAll = async (kind: ImportTaxonomyKind, names: string[]) => {
+        const ids = await idsOf(kind, names);
+        return [...new Set(names.map((name) => ids.get(identityKey(name)) ?? (() => { throw new UnresolvedReference(kind, name); })()))];
+      };
+      const noteIds = await resolveAll("scent-note", entry.notes ?? []);
+      const occasionIds = await resolveAll("occasion", entry.occasions ?? []);
+
+      const images: ProductDocument["images"] = [];
+      let primaryMediaObjectId: string | null = null;
+      for (const [index, image] of (entry.images ?? []).entries()) {
+        const body = files.get(image.file);
+        if (!body) throw new Error("image_file_missing");
+        const media = await stageImage(tx, storage!, { userId: context.actorUserId }, { purpose: "product", body });
+        staged.push(media.objectKey);
+        images.push({ mediaObjectId: media.id, altFa: image.altFa ?? null, altEn: image.altEn ?? null });
+        if (record.images[index]?.primary) primaryMediaObjectId = media.id;
+      }
+      const prices = Object.fromEntries(Object.entries(record.prices).map(([ml, toman]) => [sizeIds.get(Number(ml))!, toman]));
+      const document = {
+        nameFa: entry.nameFa ?? null,
+        nameEn: entry.nameEn ?? null,
+        descriptionFa: entry.descriptionFa ?? null,
+        descriptionEn: entry.descriptionEn ?? null,
+        slug: record.slug,
+        brandId,
+        noteIds,
+        occasionIds,
+        gender: entry.gender ?? null,
+        temperature: entry.temperature ?? null,
+        detailRows: (entry.detailRows ?? []).map((row) => ({ labelFa: row.labelFa ?? "", valueFa: row.valueFa ?? "", labelEn: row.labelEn ?? "", valueEn: row.valueEn ?? "" })),
+        prices,
+        images,
+        primaryMediaObjectId,
+      } as ProductDocument;
+      const created = await createProductIn(tx, productDeps, context, document);
+      promotions.push(...created.promotions);
+      let status: "published" | "draft" = "draft";
+      if (record.outcome === "published") {
+        // Readiness is checked again as the catalog is now; the attempt is a savepoint, so a perfume that became
+        // incomplete in between stays a draft (its create and its images kept) instead of failing.
+        const stored = (await findPerfume(tx, created.id))!;
+        try {
+          promotions.push(...(await tx.transaction((savepoint) => publishProductIn(savepoint, productDeps, importActor(context.actorUserId), context, created.id, { expectedUpdatedAt: stored.updatedAt.toISOString() }))));
+          status = "published";
+        } catch (error) {
+          if (!(error instanceof DomainError && error.data?.code === "publication_invalid")) throw error;
+        }
+      }
+      return { entry: { outcome: "created", id: created.id, status }, extras };
+    });
+    if (storage) await discardPromotions({ storage }, promotions);
+    return written;
+  } catch (error) {
+    if (storage) await Promise.all(staged.map((key) => storage.remove("private", key).catch(() => undefined)));
+    if (error instanceof DomainError && error.data?.code === "slug_taken") {
+      return { entry: { outcome: "skipped", reason: { code: "slug_exists", path: `${record.path}.slug`, params: { slug: record.slug ?? "" } } }, extras: [] };
+    }
+    if (error instanceof UnresolvedReference) {
+      return { entry: { outcome: "left_out", reason: { code: "reference_unresolved", path: record.path, params: { kind: error.kind, name: error.mention } } }, extras: [] };
+    }
+    throw error;
+  }
+}
+
 /**
  * The import commit (spec "Commit"): checks the fingerprint, reads the files again and decides everything against
  * the catalog as it is now (the preview is never used), then writes the described brands, scent notes and occasions
- * in file order, each in its own transaction with its own audit event. A record that fails unexpectedly is reported
- * and the next is tried; after three in a row, or after the deadline, the rest is reported as not attempted. The
- * `catalog.import` event with counts only closes the commit in its own transaction.
+ * in file order, each in its own transaction, and then each perfume in file order in one transaction. A record that
+ * fails unexpectedly is reported and the next is tried; after three in a row, or after the deadline, the rest is
+ * reported as not attempted. The `catalog.import` event with counts only closes the commit in its own transaction.
  */
 export async function commitCatalogImport(deps: CommitDeps, context: AuditContext, upload: ImportUpload): Promise<ImportResults> {
   const requestId = context.correlationId ?? "";
   if (upload.fields.fingerprint !== fingerprintOf(upload)) throw new DomainError(409, "Conflict", "import_file_changed");
-  const startedAt = (deps.now ?? Date.now)();
+  const now = deps.now ?? Date.now;
+  const startedAt = now();
   const { parsed, brandRecords, scentNotes, occasions, resolution } = await resolveCatalog(deps.db, upload);
-  // Perfumes are committed by the next slice; until then a file that would create one is refused before anything is written.
-  if (resolution.perfumes.some((perfume) => perfume.outcome === "published" || perfume.outcome === "draft")) throw new DomainError(422, "Unprocessable Entity", "import_perfumes_pending");
 
   const files = new Map(upload.files.map((file) => [file.name, file.data]));
   const eventContext: AuditContext = { ...context, summaryExtra: { import: true } };
   const entries: ImportResultEntry[] = [];
   let consecutive = 0;
   let stopped: "consecutive_failures" | "deadline" | null = null;
+
+  /** Runs one record's write under the commit's stop rules; an unexpected failure is reported and the next record is tried. */
+  const attempt = async (base: Pick<ImportResultEntry, "kind" | "path" | "nameEn">, work: () => Promise<ImportResultEntry[]>) => {
+    if (!stopped && now() - startedAt >= IMPORT_CAPS.commitDeadlineMs) stopped = "deadline";
+    if (stopped) {
+      entries.push({ ...base, outcome: "not_attempted", reason: { code: "not_attempted", path: base.path, params: { reason: stopped } } });
+      return;
+    }
+    try {
+      entries.push(...(await work()));
+      consecutive = 0;
+    } catch (error) {
+      consecutive += 1;
+      if (consecutive >= CONSECUTIVE_FAILURES) stopped = "consecutive_failures";
+      // Only the kind, the path and the error's own code are logged: never file text.
+      writeLog("error", "catalog import record failed", { kind: base.kind, path: base.path, code: (error as { code?: string }).code ?? (error as Error).name }, requestId);
+      entries.push({ ...base, outcome: "failed", reason: { code: "commit_failed", path: base.path, params: { requestId } } });
+    }
+  };
+
   for (const record of [...brandRecords, ...scentNotes, ...occasions]) {
     const base = { kind: record.kind, path: record.path, nameEn: record.nameEn };
     if (record.outcome === "reuse") entries.push({ ...base, outcome: "reused" });
     else if (record.outcome === "left_out") entries.push({ ...base, outcome: "left_out", ...(record.reasons[0] ? { reason: record.reasons[0] } : {}) });
-    else if (stopped || (deps.now ?? Date.now)() - startedAt >= IMPORT_CAPS.commitDeadlineMs) {
-      stopped ??= "deadline";
-      entries.push({ ...base, outcome: "not_attempted", reason: { code: "not_attempted", path: record.path, params: { reason: stopped } } });
-    } else {
-      try {
+    else {
+      await attempt(base, async () => {
         const written = await writeTaxonomy(deps, eventContext, record, files);
-        consecutive = 0;
-        entries.push(written === "exists" ? { ...base, outcome: "reused" } : { ...base, outcome: "created", id: written.id });
-      } catch (error) {
-        consecutive += 1;
-        if (consecutive >= CONSECUTIVE_FAILURES) stopped = "consecutive_failures";
-        // Only the kind, the path and the error's own code are logged: never file text.
-        writeLog("error", "catalog import record failed", { kind: record.kind, path: record.path, code: (error as { code?: string }).code ?? (error as Error).name }, requestId);
-        entries.push({ ...base, outcome: "failed", reason: { code: "commit_failed", path: record.path, params: { requestId } } });
-      }
+        return [written === "exists" ? { ...base, outcome: "reused" as const } : { ...base, outcome: "created" as const, id: written.id }];
+      });
     }
   }
+
+  const mentionedBrands = new Map(resolution.mentionedBrands.flatMap((brand) => (brand.nameEn ? [[identityKey(brand.nameEn), brand] as const] : [])));
+  const sizeIds = new Map((await repository.listBottleSizes(deps.db)).map((size) => [size.sizeMl, size.id]));
+  const entryOf = new Map(parsed.perfumes.map((perfume) => [perfume.path, perfume.value]));
   for (const perfume of resolution.perfumes) {
     const base = { kind: "perfume" as const, path: perfume.path, nameEn: perfume.nameEn };
-    const reason: ImportReason | undefined = perfume.reasons[0];
-    entries.push({ ...base, outcome: perfume.outcome === "skipped" ? "skipped" : "left_out", ...(reason ? { reason } : {}) });
+    const parsedEntry = entryOf.get(perfume.path);
+    if ((perfume.outcome !== "published" && perfume.outcome !== "draft") || !parsedEntry) {
+      const reason: ImportReason | undefined = perfume.reasons[0];
+      entries.push({ ...base, outcome: perfume.outcome === "skipped" ? "skipped" : "left_out", ...(reason ? { reason } : {}) });
+      continue;
+    }
+    await attempt(base, async () => {
+      const written = await writePerfume(deps, eventContext, perfume, parsedEntry, files, mentionedBrands, sizeIds);
+      return [...written.extras, { ...base, ...written.entry }];
+    });
   }
 
   const results = summarize(requestId, entries);
