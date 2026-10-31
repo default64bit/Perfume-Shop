@@ -375,3 +375,21 @@ _Avoid_: category
 **Event sentence**:
 The one-line reading of an audit event on the Audit log page ("Sara Ahmadi changed the delivery fee from 50,000 to 60,000 Toman"). Only some actions have one; the rest show their label and a change count.
 _Avoid_: description, message
+
+## Dashboard and analytics
+
+**Dashboard module**:
+One card on the admin Dashboard that an admin user can add, remove, resize among its allowed sizes, and reorder. An admin user is offered only the modules whose data they may see.
+_Avoid_: widget, tile, panel
+
+**Dashboard layout**:
+One admin user's own choice of Dashboard modules, their order and their sizes. It follows the account across devices; a new admin user starts from the default layout and may reset to it. On a phone the same order is shown in one column.
+_Avoid_: dashboard config, workspace
+
+**Metric**:
+One number about the shop with exactly one definition (for example net revenue), shown the same way wherever it appears: a Dashboard module, a report, or the admin page its data belongs to.
+_Avoid_: KPI, stat, measure
+
+**Report**:
+A view of the shop over a chosen time range, made of metrics and their breakdowns, on the admin Reports page.
+_Avoid_: analytics page, insight
