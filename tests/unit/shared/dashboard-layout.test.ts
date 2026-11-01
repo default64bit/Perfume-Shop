@@ -39,6 +39,25 @@ describe("the module registry", () => {
   });
 });
 
+describe("the twelve modules", () => {
+  it("registers each once, with its one permission, and keeps New accounts, Wallet and Discounts & promotions out of the default layout", () => {
+    expect(DASHBOARD_MODULES).toHaveLength(12);
+    expect(new Set(DASHBOARD_MODULES.map((module) => module.key)).size).toBe(12);
+    const permissionOf = (key: string) => dashboardModule(key)!.permission;
+    expect(permissionOf("top-perfumes")).toBe("view-orders");
+    expect(permissionOf("customers")).toBe("view-orders");
+    expect(permissionOf("new-accounts")).toBe("view-users");
+    expect(permissionOf("cancellations")).toBe("review-cancellation-requests");
+    expect(permissionOf("wallet")).toBe("view-wallet-transactions");
+    expect(permissionOf("discounts-promotions")).toBe("manage-discounts");
+    expect(permissionOf("reviews")).toBe("moderate-reviews");
+    expect(DASHBOARD_MODULES.filter((module) => !module.inDefaultLayout).map((module) => module.key)).toEqual(["new-accounts", "wallet", "discounts-promotions"]);
+    expect(dashboardModule("top-perfumes")).toMatchObject({ widths: ["half", "full"], defaultWidth: "half", defaultRange: "last-30-days" });
+    expect(dashboardModule("reviews")).toMatchObject({ widths: ["third", "half", "full"], defaultWidth: "half" });
+    expect(dashboardModule("new-accounts")).toMatchObject({ defaultWidth: "third" });
+  });
+});
+
 describe("module visibility and the default layout", () => {
   it("shows Needs attention when any one row is allowed, and nothing when none is", () => {
     for (const row of NEEDS_ATTENTION_ROWS) expect(isModuleVisible("needs-attention", has(needsAttentionRowPermission(row)))).toBe(true);
@@ -53,9 +72,16 @@ describe("module visibility and the default layout", () => {
       { key: "order-pipeline", width: "third", fill: false },
       { key: "payment-health", width: "third", fill: false },
       { key: "sales-trend", width: "full", fill: false },
+      { key: "top-perfumes", width: "half", fill: false },
+      { key: "customers", width: "half", fill: false },
+      { key: "cancellations", width: "half", fill: false },
+      { key: "reviews", width: "half", fill: false },
     ]);
-    expect(visibleEntries(defaultLayout(), has("moderate-reviews"))).toEqual([{ key: "needs-attention", width: "full", fill: false }]);
-    expect(visibleEntries(defaultLayout(), has("view-orders")).map((entry) => entry.key)).toEqual(["needs-attention", "sales-summary", "order-pipeline", "payment-health", "sales-trend"]);
+    expect(visibleEntries(defaultLayout(), has("moderate-reviews"))).toEqual([
+      { key: "needs-attention", width: "full", fill: false },
+      { key: "reviews", width: "half", fill: false },
+    ]);
+    expect(visibleEntries(defaultLayout(), has("view-orders")).map((entry) => entry.key)).toEqual(["needs-attention", "sales-summary", "order-pipeline", "payment-health", "sales-trend", "top-perfumes", "customers"]);
     expect(visibleEntries(defaultLayout(), has("manage-brands"))).toEqual([]);
   });
 });

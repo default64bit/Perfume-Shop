@@ -1,5 +1,5 @@
-import { NEEDS_ATTENTION_KEY, ORDER_PIPELINE_KEY, PAYMENT_HEALTH_KEY, SALES_SUMMARY_KEY, SALES_TREND_KEY } from "../../../../../../shared/constants/dashboard-modules";
-import { getNeedsAttention, getOrderPipeline, getPaymentHealth, getSalesSummary, getSalesTrend } from "../../../../../services/admin-dashboard.service";
+import { CANCELLATIONS_KEY, CUSTOMERS_KEY, DISCOUNTS_PROMOTIONS_KEY, NEEDS_ATTENTION_KEY, NEW_ACCOUNTS_KEY, ORDER_PIPELINE_KEY, PAYMENT_HEALTH_KEY, REVIEWS_KEY, SALES_SUMMARY_KEY, SALES_TREND_KEY, TOP_PERFUMES_KEY, WALLET_KEY } from "../../../../../../shared/constants/dashboard-modules";
+import { getCancellations, getCustomers, getDiscountsPromotions, getNeedsAttention, getNewAccounts, getOrderPipeline, getPaymentHealth, getReviewsModule, getSalesSummary, getSalesTrend, getTopPerfumes, getWalletModule } from "../../../../../services/admin-dashboard.service";
 import { DomainError } from "../../../../../utils/domain-errors";
 import { requireAdmin } from "../../../../../utils/require-auth";
 
@@ -14,5 +14,12 @@ export default defineEventHandler(async (event) => {
   if (moduleKey === SALES_TREND_KEY) return getSalesTrend({ db: useDb() }, actor, getQuery(event).range);
   if (moduleKey === ORDER_PIPELINE_KEY) return getOrderPipeline({ db: useDb() }, actor, getQuery(event).range);
   if (moduleKey === PAYMENT_HEALTH_KEY) return getPaymentHealth({ db: useDb() }, actor, getQuery(event).range);
+  if (moduleKey === TOP_PERFUMES_KEY) return getTopPerfumes({ db: useDb() }, actor, getQuery(event).range);
+  if (moduleKey === CUSTOMERS_KEY) return getCustomers({ db: useDb() }, actor, getQuery(event).range);
+  if (moduleKey === NEW_ACCOUNTS_KEY) return getNewAccounts({ db: useDb() }, actor, getQuery(event).range);
+  if (moduleKey === CANCELLATIONS_KEY) return getCancellations({ db: useDb() }, actor, getQuery(event).range);
+  if (moduleKey === WALLET_KEY) return getWalletModule({ db: useDb() }, actor, getQuery(event).range);
+  if (moduleKey === DISCOUNTS_PROMOTIONS_KEY) return getDiscountsPromotions({ db: useDb() }, actor, getQuery(event).range);
+  if (moduleKey === REVIEWS_KEY) return getReviewsModule({ db: useDb() }, actor, getQuery(event).range);
   throw new DomainError(404, "Not Found", "not_found");
 });

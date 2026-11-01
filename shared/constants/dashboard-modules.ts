@@ -29,6 +29,13 @@ export const SALES_SUMMARY_KEY = "sales-summary";
 export const SALES_TREND_KEY = "sales-trend";
 export const ORDER_PIPELINE_KEY = "order-pipeline";
 export const PAYMENT_HEALTH_KEY = "payment-health";
+export const TOP_PERFUMES_KEY = "top-perfumes";
+export const CUSTOMERS_KEY = "customers";
+export const NEW_ACCOUNTS_KEY = "new-accounts";
+export const CANCELLATIONS_KEY = "cancellations";
+export const WALLET_KEY = "wallet";
+export const DISCOUNTS_PROMOTIONS_KEY = "discounts-promotions";
+export const REVIEWS_KEY = "reviews";
 
 export const DASHBOARD_MODULES = [
   { key: NEEDS_ATTENTION_KEY, permission: null, widths: ["third", "half", "full"], defaultWidth: "full", ranges: [], defaultRange: null, inDefaultLayout: true },
@@ -36,11 +43,18 @@ export const DASHBOARD_MODULES = [
   { key: ORDER_PIPELINE_KEY, permission: "view-orders", widths: ["third", "half"], defaultWidth: "third", ranges: MODULE_RANGE_KEYS, defaultRange: "last-30-days", inDefaultLayout: true },
   { key: PAYMENT_HEALTH_KEY, permission: "view-orders", widths: ["third", "half"], defaultWidth: "third", ranges: MODULE_RANGE_KEYS, defaultRange: "last-7-days", inDefaultLayout: true },
   { key: SALES_TREND_KEY, permission: "view-orders", widths: ["half", "full"], defaultWidth: "full", ranges: ["last-7-days", "last-30-days", "this-month", "last-month"], defaultRange: "last-30-days", inDefaultLayout: true },
+  { key: TOP_PERFUMES_KEY, permission: "view-orders", widths: ["half", "full"], defaultWidth: "half", ranges: MODULE_RANGE_KEYS, defaultRange: "last-30-days", inDefaultLayout: true },
+  { key: CUSTOMERS_KEY, permission: "view-orders", widths: ["third", "half"], defaultWidth: "half", ranges: MODULE_RANGE_KEYS, defaultRange: "last-30-days", inDefaultLayout: true },
+  { key: NEW_ACCOUNTS_KEY, permission: "view-users", widths: ["third", "half"], defaultWidth: "third", ranges: MODULE_RANGE_KEYS, defaultRange: "last-30-days", inDefaultLayout: false },
+  { key: CANCELLATIONS_KEY, permission: "review-cancellation-requests", widths: ["third", "half"], defaultWidth: "half", ranges: MODULE_RANGE_KEYS, defaultRange: "last-30-days", inDefaultLayout: true },
+  { key: WALLET_KEY, permission: "view-wallet-transactions", widths: ["third", "half"], defaultWidth: "third", ranges: MODULE_RANGE_KEYS, defaultRange: "last-30-days", inDefaultLayout: false },
+  { key: DISCOUNTS_PROMOTIONS_KEY, permission: "manage-discounts", widths: ["half", "full"], defaultWidth: "half", ranges: MODULE_RANGE_KEYS, defaultRange: "last-30-days", inDefaultLayout: false },
+  { key: REVIEWS_KEY, permission: "moderate-reviews", widths: ["third", "half", "full"], defaultWidth: "half", ranges: MODULE_RANGE_KEYS, defaultRange: "last-30-days", inDefaultLayout: true },
 ] as const satisfies readonly DashboardModuleDefinition[];
 
 export type DashboardModuleKey = (typeof DASHBOARD_MODULES)[number]["key"];
 export const DASHBOARD_MODULE_KEYS = DASHBOARD_MODULES.map((module) => module.key) as DashboardModuleKey[];
-/** Fewer than twelve until every module slice has landed; the cap is the registry's size, never above twelve. */
+/** All twelve v1 modules exist; a layout holds each at most once. */
 export const DASHBOARD_MODULE_LIMIT = 12;
 
 const BY_KEY: ReadonlyMap<string, DashboardModuleDefinition> = new Map(DASHBOARD_MODULES.map((module) => [module.key, module]));

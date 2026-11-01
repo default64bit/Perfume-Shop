@@ -9,7 +9,8 @@ import { changeOf } from "~~/shared/utils/business-calendar";
 // up and down are told by sign and arrow, never by colour alone. A figure with no value (no order was paid) shows "—".
 // The "hours" kind (the Order pipeline's median, one decimal) shows no change when it has no value and "New" when
 // only the previous period had none.
-const props = defineProps<{ label: string; value: number | null; previous: number | null; kind: "money" | "count" | "hours" }>();
+// `lowerIsBetter` flips the colours of an up and a down change (cancellation requests, discount given do not praise a rise).
+const props = defineProps<{ label: string; value: number | null; previous: number | null; kind: "money" | "count" | "hours"; lowerIsBetter?: boolean }>();
 const { t, num, money, decimal, digits } = useAdminOrderFormat();
 const shown = useCountUp(computed(() => (props.kind === "hours" ? 0 : (props.value ?? 0))));
 const minus = (text: string) => text.replace(/^-/, "−");
@@ -51,7 +52,7 @@ const direction = computed(() => (percent.value > 0 ? "up" : percent.value < 0 ?
         data-slot="sales-summary-change"
         :data-change="change.kind === 'percent' ? direction : change.kind"
         class="inline-flex items-center gap-0.5 text-xs font-medium tabular-nums"
-        :class="direction === 'up' ? 'text-emerald-600 dark:text-emerald-400' : direction === 'down' ? 'text-destructive' : 'text-muted-foreground'"
+        :class="direction === 'flat' ? 'text-muted-foreground' : (direction === 'up') !== !!lowerIsBetter ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'"
       >
         <IconArrowUpRight v-if="change.kind === 'percent' && direction === 'up'" class="size-3.5" aria-hidden="true" />
         <IconArrowDownRight v-else-if="change.kind === 'percent' && direction === 'down'" class="size-3.5" aria-hidden="true" />

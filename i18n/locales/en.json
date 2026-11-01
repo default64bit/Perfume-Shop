@@ -651,7 +651,14 @@
         "salesSummary": "Sales summary",
         "orderPipeline": "Order pipeline",
         "paymentHealth": "Payment health",
-        "salesTrend": "Sales trend"
+        "salesTrend": "Sales trend",
+        "topPerfumes": "Top perfumes",
+        "customers": "Customers",
+        "newAccounts": "New accounts",
+        "cancellations": "Cancellations",
+        "wallet": "Wallet",
+        "discountsPromotions": "Discounts & promotions",
+        "reviews": "Reviews"
       },
       "range": {
         "menuLabel": "{module}: range, {range}",
@@ -707,7 +714,11 @@
       "needsAttention": {
         "caughtUp": "All caught up",
         "oldest": "oldest {age}",
-        "age": { "minutes": "{n} min", "hours": "{n} h", "days": "{n} d" },
+        "age": {
+          "minutes": "{n} min",
+          "hours": "{n} h",
+          "days": "{n} d"
+        },
         "bankDetails": "{count} waiting for bank details",
         "rows": {
           "paymentsNeedingReview": "Payments needing review",
@@ -717,6 +728,53 @@
           "reviewsAwaitingModeration": "Reviews awaiting moderation",
           "contactMessages": "Contact messages"
         }
+      },
+      "topPerfumes": {
+        "empty": "No perfumes sold in this range",
+        "archived": "Archived",
+        "bottles": "{n} bottle | {n} bottles"
+      },
+      "customers": {
+        "newCustomers": "New customers",
+        "returningRate": "Returning customers",
+        "noBuyers": "No buyers yet"
+      },
+      "newAccounts": {
+        "newAccounts": "New accounts",
+        "total": "Total accounts",
+        "sparkline": "New accounts per day over the last {days} days: {total} in all",
+        "openUsers": "Open users"
+      },
+      "cancellations": {
+        "requests": "Cancellation requests",
+        "topReason": "Top reason",
+        "noRequests": "No requests in this range",
+        "afterPayment": "Cancelled after payment",
+        "noPaidOrders": "No paid orders yet",
+        "openRequests": "Open requests"
+      },
+      "wallet": {
+        "owed": "Money owed to shoppers",
+        "held": "{amount} of it on hold",
+        "topUps": "Top-ups",
+        "spent": "Spent on orders",
+        "openWallets": "Open wallets"
+      },
+      "discounts": {
+        "given": "Discount given",
+        "promotionSavings": "Promotion savings",
+        "topCodes": "Top codes by redemptions",
+        "noCodes": "No codes used in this range",
+        "redemptions": "{n} redemption | {n} redemptions",
+        "openDiscounts": "Open discounts"
+      },
+      "reviews": {
+        "average": "Average ranking",
+        "count": "from {n} review | from {n} reviews",
+        "noReviews": "No reviews yet",
+        "low": "Latest low rankings (1–2)",
+        "noLow": "No low rankings",
+        "openReviews": "Open reviews"
       }
     },
     "shell": {

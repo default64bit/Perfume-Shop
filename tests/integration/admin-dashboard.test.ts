@@ -129,12 +129,14 @@ dbSuite("admin dashboard", () => {
           { key: "order-pipeline", width: "third", fill: false },
           { key: "payment-health", width: "third", fill: false },
           { key: "sales-trend", width: "full", fill: false },
+          { key: "top-perfumes", width: "half", fill: false },
+          { key: "customers", width: "half", fill: false },
         ],
         isDefault: true,
-        ranges: { "sales-summary": "today", "order-pipeline": "last-30-days", "payment-health": "last-7-days", "sales-trend": "last-30-days" },
+        ranges: { "sales-summary": "today", "order-pipeline": "last-30-days", "payment-health": "last-7-days", "sales-trend": "last-30-days", "top-perfumes": "last-30-days", customers: "last-30-days" },
         chartStyle: "soft",
         arrangementUpdatedAt: null,
-        pickerModules: ["needs-attention", "sales-summary", "order-pipeline", "payment-health", "sales-trend"],
+        pickerModules: ["needs-attention", "sales-summary", "order-pipeline", "payment-health", "sales-trend", "top-perfumes", "customers"],
       });
       const none = await getDashboard({ db: fx.db }, actor("manage-brands"));
       expect(none.modules).toEqual([]);
@@ -146,7 +148,14 @@ dbSuite("admin dashboard", () => {
       await fx.q("INSERT INTO users (id, phone_e164) VALUES ($1, '+989120004444')", [who.userId]);
       await fx.q("INSERT INTO admin_dashboard_preferences (admin_user_id, chart_style) VALUES ($1, 'glow')", [who.userId]);
       const result = await getDashboard({ db: fx.db }, who);
-      expect(result).toMatchObject({ isDefault: true, chartStyle: "glow", modules: [{ key: "needs-attention", width: "full", fill: false }] });
+      expect(result).toMatchObject({
+        isDefault: true,
+        chartStyle: "glow",
+        modules: [
+          { key: "needs-attention", width: "full", fill: false },
+          { key: "reviews", width: "half", fill: false },
+        ],
+      });
     });
 
     it("repairs a stored arrangement on read without failing, and never touches another admin's row", async () => {
@@ -169,7 +178,7 @@ dbSuite("admin dashboard", () => {
       const who = actor("view-orders");
       await fx.q("INSERT INTO users (id, phone_e164) VALUES ($1, '+989120005555')", [who.userId]);
       await fx.q("INSERT INTO admin_dashboard_preferences (admin_user_id, arrangement) VALUES ($1, $2::jsonb)", [who.userId, JSON.stringify({ version: 9, modules: "nope" })]);
-      expect((await getDashboard({ db: fx.db }, who)).modules.map((entry) => entry.key)).toEqual(["needs-attention", "sales-summary", "order-pipeline", "payment-health", "sales-trend"]);
+      expect((await getDashboard({ db: fx.db }, who)).modules.map((entry) => entry.key)).toEqual(["needs-attention", "sales-summary", "order-pipeline", "payment-health", "sales-trend", "top-perfumes", "customers"]);
     });
   });
 });

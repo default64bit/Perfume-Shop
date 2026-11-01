@@ -2,11 +2,18 @@
 import type { Component } from "vue";
 import type { DashboardWidth } from "~~/shared/constants/dashboard-modules";
 import type { DashboardLayoutEntry } from "~~/shared/utils/dashboard-layout";
+import CancellationsModule from "./CancellationsModule.vue";
+import CustomersModule from "./CustomersModule.vue";
+import DiscountsPromotionsModule from "./DiscountsPromotionsModule.vue";
 import NeedsAttentionModule from "./NeedsAttentionModule.vue";
 import OrderPipelineModule from "./OrderPipelineModule.vue";
+import NewAccountsModule from "./NewAccountsModule.vue";
 import PaymentHealthModule from "./PaymentHealthModule.vue";
+import ReviewsModule from "./ReviewsModule.vue";
 import SalesSummaryModule from "./SalesSummaryModule.vue";
 import SalesTrendModule from "./SalesTrendModule.vue";
+import TopPerfumesModule from "./TopPerfumesModule.vue";
+import WalletModule from "./WalletModule.vue";
 
 // The module grid (admin-dashboard spec "Grid"): 6 columns at `lg` and up (a third is 2, a half 3, a full row
 // 6), 2 on tablets (a third and a half take 1, a full row 2) and 1 on phones, in the same order. Column spans
@@ -20,6 +27,13 @@ const COMPONENTS: Record<string, Component> = {
   "order-pipeline": OrderPipelineModule,
   "payment-health": PaymentHealthModule,
   "sales-trend": SalesTrendModule,
+  "top-perfumes": TopPerfumesModule,
+  customers: CustomersModule,
+  "new-accounts": NewAccountsModule,
+  cancellations: CancellationsModule,
+  wallet: WalletModule,
+  "discounts-promotions": DiscountsPromotionsModule,
+  reviews: ReviewsModule,
 };
 // Literal classes so Tailwind finds them.
 const SPAN: Record<DashboardWidth, string> = {

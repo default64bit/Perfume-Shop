@@ -32,7 +32,7 @@ const countOf = async (page: import("@playwright/test").Page, key: string) => Nu
 const asciiDigits = (text: string) => Number(text.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\D/g, "") || 0);
 
 test.beforeAll(async () => {
-  all = await createAdminAccount("+989125550272", { permissions: ["view-orders", "view-payment-reconciliation", "review-cancellation-requests", "moderate-reviews", "manage-shop-content"] });
+  all = await createAdminAccount("+989125550272", { permissions: ["view-orders", "view-payment-reconciliation", "review-cancellation-requests", "moderate-reviews", "manage-shop-content", "view-users", "view-wallet-transactions", "manage-discounts"] });
   reviewsOnly = await createAdminAccount("+989125550273", { permissions: ["moderate-reviews"] });
   brandsOnly = await createAdminAccount("+989125550274", { permissions: ["manage-brands"] });
   ordersOnly = await createAdminAccount("+989125550275", { permissions: ["view-orders"] });
@@ -53,8 +53,8 @@ test("first visit: Needs attention is full width, with a row for every queue the
   await all.signIn(page);
   await gotoHydrated(page, "/en/admin");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dashboard");
-  await expect(page.locator('[data-slot="dashboard-module"]')).toHaveCount(5);
-  await expect(page.locator('[data-slot="dashboard-module"] h2')).toHaveText(["Needs attention", "Sales summary", "Order pipeline", "Payment health", "Sales trend"]);
+  await expect(page.locator('[data-slot="dashboard-module"]')).toHaveCount(9);
+  await expect(page.locator('[data-slot="dashboard-module"] h2')).toHaveText(["Needs attention", "Sales summary", "Order pipeline", "Payment health", "Sales trend", "Top perfumes", "Customers", "Cancellations", "Reviews"]);
   await expect(page.locator('[data-slot="needs-attention-row"]')).toHaveCount(6);
   expect(await page.locator('[data-slot="needs-attention-row"]').evaluateAll((rows) => rows.map((el) => (el as HTMLElement).dataset.row))).toEqual([
     "payments-needing-review",
@@ -70,10 +70,10 @@ test("first visit: Needs attention is full width, with a row for every queue the
   await expect(page.locator('[data-slot="dashboard-grid"] > li').nth(1)).toHaveAttribute("data-width", "third");
 });
 
-test("an admin with only moderate-reviews sees Needs attention with the Reviews row and nothing else", async ({ page }) => {
+test("an admin with only moderate-reviews sees Needs attention with the Reviews row, then the Reviews module, and nothing else", async ({ page }) => {
   await reviewsOnly.signIn(page);
   await gotoHydrated(page, "/en/admin");
-  await expect(page.locator('[data-slot="dashboard-module"]')).toHaveCount(1);
+  await expect(page.locator('[data-slot="dashboard-module"] h2')).toHaveText(["Needs attention", "Reviews"]);
   await expect(page.locator('[data-slot="needs-attention-row"]')).toHaveCount(1);
   await expect(row(page, "reviews-awaiting-moderation")).toBeVisible();
 });
@@ -288,4 +288,25 @@ test("Order pipeline and Payment health: the states, the oldest paid order, the 
   const status = (url: string) => page.evaluate(async (target) => (await fetch(target)).status, url);
   expect(await status("/api/v1/admin/analytics/modules/order-pipeline")).toBe(403);
   expect(await status("/api/v1/admin/analytics/modules/payment-health")).toBe(403);
+});
+
+test("Top perfumes, Customers, Cancellations and Reviews load in the default layout, and every new module answers by its own permission", async ({ page, request }) => {
+  await all.signIn(page);
+  await gotoHydrated(page, "/en/admin");
+  for (const key of ["top-perfumes", "customers", "cancellations", "reviews"]) {
+    const module = page.locator(`[data-dashboard-module="${key}"]`);
+    await expect(module).toHaveAttribute("data-status", "ready");
+    await expect(module.locator('[data-slot="dashboard-range-current"]')).toHaveText("Last 30 days");
+  }
+  await expect(page.locator('[data-dashboard-module="top-perfumes"], [data-dashboard-module="customers"]').first()).toBeVisible();
+  for (const key of ["new-accounts", "wallet", "discounts-promotions"]) await expect(page.locator(`[data-dashboard-module="${key}"]`)).toHaveCount(0); // picker only
+
+  const status = (url: string) => page.evaluate(async (target) => (await fetch(target)).status, url);
+  const KEYS = ["top-perfumes", "customers", "new-accounts", "cancellations", "wallet", "discounts-promotions", "reviews"];
+  for (const key of KEYS) {
+    expect((await request.get(`/api/v1/admin/analytics/modules/${key}`)).status()).toBe(401);
+    expect(await status(`/api/v1/admin/analytics/modules/${key}`)).toBe(200);
+  }
+  await ordersOnly.signIn(page);
+  for (const key of KEYS) expect(await status(`/api/v1/admin/analytics/modules/${key}`)).toBe(["top-perfumes", "customers"].includes(key) ? 200 : 403);
 });

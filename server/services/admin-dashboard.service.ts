@@ -2,8 +2,8 @@ import { sql } from "drizzle-orm";
 import type { Db } from "../database/types";
 import { ORDER_STATES } from "../../shared/constants/database-enums";
 import { MODULE_RANGE_KEYS, type ModuleRangeKey } from "../../shared/constants/analytics";
-import { DASHBOARD_MODULES, NEEDS_ATTENTION_ROWS, ORDER_PIPELINE_KEY, PAYMENT_HEALTH_KEY, SALES_SUMMARY_KEY, SALES_TREND_KEY, dashboardModule, needsAttentionRowPermission, type DashboardModuleDefinition } from "../../shared/constants/dashboard-modules";
-import { CHART_STYLES, salesSummarySchema, type ChartStyle, type DashboardPreferences, orderPipelineSchema, paymentHealthSchema, salesTrendSchema, type NeedsAttentionModule, type NeedsAttentionRow, type OrderPipeline, type PaymentHealth, type SalesSummary, type SalesTrend } from "../../shared/schemas/admin-dashboard";
+import { CANCELLATIONS_KEY, CUSTOMERS_KEY, DASHBOARD_MODULES, DISCOUNTS_PROMOTIONS_KEY, NEEDS_ATTENTION_ROWS, NEW_ACCOUNTS_KEY, ORDER_PIPELINE_KEY, PAYMENT_HEALTH_KEY, REVIEWS_KEY, SALES_SUMMARY_KEY, SALES_TREND_KEY, TOP_PERFUMES_KEY, WALLET_KEY, dashboardModule, needsAttentionRowPermission, type DashboardModuleDefinition } from "../../shared/constants/dashboard-modules";
+import { CHART_STYLES, cancellationsSchema, customersSchema, discountsPromotionsSchema, newAccountsSchema, reviewsModuleSchema, topPerfumesSchema, walletModuleSchema, salesSummarySchema, type ChartStyle, type DashboardPreferences, orderPipelineSchema, paymentHealthSchema, salesTrendSchema, type NeedsAttentionModule, type NeedsAttentionRow, type OrderPipeline, type PaymentHealth, type SalesSummary, type SalesTrend, type Cancellations, type Customers, type DiscountsPromotions, type NewAccounts, type ReviewsModule, type TopPerfumes, type WalletModule } from "../../shared/schemas/admin-dashboard";
 import { defaultLayout, isModuleVisible, repairLayout, visibleEntries } from "../../shared/utils/dashboard-layout";
 import { countNeedsActionParts, countRefundsAwaitingBankDetails, oldestPaidAwaitingSince, oldestRefundAwaitingSince } from "../repositories/admin-orders.repository";
 import { findPreferences, upsertRange } from "../repositories/admin-dashboard.repository";
@@ -11,14 +11,18 @@ import { countPendingReviews, oldestPendingReviewSince } from "../repositories/a
 import { countPending as countPendingRequests, oldestPendingSince as oldestPendingRequestSince } from "../repositories/cancellation-requests.repository";
 import { countNewUnpurged, oldestNewUnpurgedSince } from "../repositories/contact-messages.repository";
 import { countNeedsReview, oldestNeedsReviewSince } from "../repositories/reconciliation-cases.repository";
-import { dayNumber, resolveRange, tehranDay } from "../../shared/utils/business-calendar";
+import { dayIso, dayNumber, resolveRange, startOfDay, tehranDay } from "../../shared/utils/business-calendar";
 import { countOrdersByState, medianHoursToShip } from "../repositories/admin-fulfilment.repository";
 import { gatewaySuccessOfOrders, paymentCompletion, type Ratio } from "../repositories/admin-payment-health.repository";
 import { salesByDay } from "../repositories/admin-sales-trend.repository";
 import { automaticBucketSize, bucketsOf } from "../../shared/utils/chart-buckets";
 import { salesTotals } from "../repositories/admin-sales.repository";
+import { topPerfumes } from "../repositories/admin-top-perfumes.repository";
+import { accountsCreatedByDay, countAccounts, countAccountsCreated, customerFigures } from "../repositories/admin-customer-analytics.repository";
+import { countCancellationRequests, discountTotals, latestLowReviews, reviewAverage, topCancellationReason, topDiscountCodes, walletFlows, walletOwed } from "../repositories/admin-shop-analytics.repository";
 import { analyticsCache, analyticsTtl, type AnalyticsCache } from "../utils/analytics-cache";
 import { DomainError } from "../utils/domain-errors";
+import type { PermissionKey } from "../../shared/constants/permissions";
 import type { AdminActor } from "./authorization";
 
 const isRange = (value: unknown): value is ModuleRangeKey => typeof value === "string" && (MODULE_RANGE_KEYS as readonly string[]).includes(value);
@@ -256,6 +260,125 @@ export async function getPaymentHealth(
       ...common,
       completionRate: { current: rateOf(completion), previous: rateOf(previousCompletion) },
       gatewaySuccessRate: { current: rateOf(gateway), previous: rateOf(previousGateway) },
+    });
+  });
+}
+
+const forbidUnless = (actor: AdminActor, key: PermissionKey) => {
+  if (!actor.has(key)) throw new DomainError(403, "Forbidden", "forbidden");
+};
+type ModuleDeps = { db: Db; cache?: AnalyticsCache; now?: () => Date };
+
+/** Top perfumes: the 5 with the most bottles sold (paid minus reversed in the range), with their net Toman. */
+export async function getTopPerfumes({ db, cache = analyticsCache, now = () => new Date() }: ModuleDeps, actor: AdminActor, rangeParam: unknown): Promise<TopPerfumes> {
+  forbidUnless(actor, "view-orders");
+  const { resolved, common, cacheKey } = resolveModuleRange(TOP_PERFUMES_KEY, rangeParam, now());
+  return cache.remember(cacheKey, analyticsTtl(resolved.includesToday), async () => {
+    const rows = await withAnalyticsTimeout(db, (tx) => topPerfumes(tx, resolved.window, 5));
+    return topPerfumesSchema.parse({
+      ...common,
+      perfumes: rows.map((row) => ({ perfumeId: row.perfumeId, name: { fa: row.nameFa, en: row.nameEn }, archived: row.archived, bottles: row.bottles, netSalesToman: row.netSalesToman })),
+    });
+  });
+}
+
+/** Customers: new customers (first-ever paid order in the range) and the returning-customer rate, each with the previous period. */
+export async function getCustomers({ db, cache = analyticsCache, now = () => new Date() }: ModuleDeps, actor: AdminActor, rangeParam: unknown): Promise<Customers> {
+  forbidUnless(actor, "view-orders");
+  const { resolved, common, cacheKey } = resolveModuleRange(CUSTOMERS_KEY, rangeParam, now());
+  return cache.remember(cacheKey, analyticsTtl(resolved.includesToday), async () => {
+    const [current, previous] = await withAnalyticsTimeout(db, (tx) => Promise.all([customerFigures(tx, resolved.window), customerFigures(tx, resolved.previous)]));
+    const returning = (figures: typeof current) => rateOf({ numerator: figures.returningBuyers, denominator: figures.buyers });
+    return customersSchema.parse({
+      ...common,
+      newCustomers: { current: current.newCustomers, previous: previous.newCustomers },
+      returningRate: { current: returning(current), previous: returning(previous) },
+    });
+  });
+}
+
+/**
+ * New accounts: accounts created in the range with the previous period's count and a daily sparkline, and the total
+ * now (read live, never cached). The sparkline covers at least 7 days ending with the range's last day, so a one-day
+ * range still draws a line.
+ */
+export async function getNewAccounts({ db, cache = analyticsCache, now = () => new Date() }: ModuleDeps, actor: AdminActor, rangeParam: unknown): Promise<NewAccounts> {
+  forbidUnless(actor, "view-users");
+  const { resolved, common, cacheKey } = resolveModuleRange(NEW_ACCOUNTS_KEY, rangeParam, now());
+  const [period, total] = await Promise.all([
+    cache.remember(cacheKey, analyticsTtl(resolved.includesToday), async () => {
+      const last = dayNumber(resolved.lastDay);
+      const first = Math.min(dayNumber(resolved.firstDay), last - 6);
+      const [current, previous, byDay] = await withAnalyticsTimeout(db, (tx) =>
+        Promise.all([countAccountsCreated(tx, resolved.window), countAccountsCreated(tx, resolved.previous), accountsCreatedByDay(tx, { from: startOfDay(first), to: resolved.window.to })]),
+      );
+      const counts = new Map(byDay.map((entry) => [entry.day, entry.count]));
+      const sparkline = Array.from({ length: last - first + 1 }, (_, i) => ({ day: dayIso(first + i), count: counts.get(dayIso(first + i)) ?? 0 }));
+      return { newAccounts: { current, previous }, sparkline };
+    }),
+    withAnalyticsTimeout(db, (tx) => countAccounts(tx)),
+  ]);
+  return newAccountsSchema.parse({ ...common, ...period, totalAccounts: total });
+}
+
+/** Cancellations: requests created in the range, the top reason, and the cancelled-after-payment rate (reversed ÷ paid orders). */
+export async function getCancellations({ db, cache = analyticsCache, now = () => new Date() }: ModuleDeps, actor: AdminActor, rangeParam: unknown): Promise<Cancellations> {
+  forbidUnless(actor, "review-cancellation-requests");
+  const { resolved, common, cacheKey } = resolveModuleRange(CANCELLATIONS_KEY, rangeParam, now());
+  return cache.remember(cacheKey, analyticsTtl(resolved.includesToday), async () => {
+    const [requests, previousRequests, topReason, sales, previousSales] = await withAnalyticsTimeout(db, (tx) =>
+      Promise.all([countCancellationRequests(tx, resolved.window), countCancellationRequests(tx, resolved.previous), topCancellationReason(tx, resolved.window), salesTotals(tx, resolved.window), salesTotals(tx, resolved.previous)]),
+    );
+    const rate = (totals: typeof sales) => rateOf({ numerator: totals.reversedOrders, denominator: totals.paidOrders });
+    return cancellationsSchema.parse({
+      ...common,
+      requests: { current: requests, previous: previousRequests },
+      topReason,
+      cancelledAfterPaymentRate: { current: rate(sales), previous: rate(previousSales) },
+    });
+  });
+}
+
+/** Wallet: money owed and its held part are "now" (live, no change); top-ups and wallet spent follow the range. The flows are never added together. */
+export async function getWalletModule({ db, cache = analyticsCache, now = () => new Date() }: ModuleDeps, actor: AdminActor, rangeParam: unknown): Promise<WalletModule> {
+  forbidUnless(actor, "view-wallet-transactions");
+  const { resolved, common, cacheKey } = resolveModuleRange(WALLET_KEY, rangeParam, now());
+  const [flows, owed] = await Promise.all([
+    cache.remember(cacheKey, analyticsTtl(resolved.includesToday), async () => {
+      const [current, previous] = await withAnalyticsTimeout(db, (tx) => Promise.all([walletFlows(tx, resolved.window), walletFlows(tx, resolved.previous)]));
+      return { topUps: { current: current.topUpsToman, previous: previous.topUpsToman }, spent: { current: current.spentToman, previous: previous.spentToman } };
+    }),
+    withAnalyticsTimeout(db, (tx) => walletOwed(tx)),
+  ]);
+  return walletModuleSchema.parse({ ...common, ...flows, owedToman: owed.owedToman, heldToman: owed.heldToman });
+}
+
+/** Discounts & promotions: discount given and promotion savings of orders paid in the range, and the 3 codes with the most paid redemptions. */
+export async function getDiscountsPromotions({ db, cache = analyticsCache, now = () => new Date() }: ModuleDeps, actor: AdminActor, rangeParam: unknown): Promise<DiscountsPromotions> {
+  forbidUnless(actor, "manage-discounts");
+  const { resolved, common, cacheKey } = resolveModuleRange(DISCOUNTS_PROMOTIONS_KEY, rangeParam, now());
+  return cache.remember(cacheKey, analyticsTtl(resolved.includesToday), async () => {
+    const [current, previous, topCodes] = await withAnalyticsTimeout(db, (tx) => Promise.all([discountTotals(tx, resolved.window), discountTotals(tx, resolved.previous), topDiscountCodes(tx, resolved.window, 3)]));
+    return discountsPromotionsSchema.parse({
+      ...common,
+      discountGiven: { current: current.discountGivenToman, previous: previous.discountGivenToman },
+      promotionSavings: { current: current.promotionSavingsToman, previous: previous.promotionSavingsToman },
+      topCodes,
+    });
+  });
+}
+
+/** Reviews: the average ranking of reviews verified in the range with its count, and the latest 5 low rankings (1–2) among them. */
+export async function getReviewsModule({ db, cache = analyticsCache, now = () => new Date() }: ModuleDeps, actor: AdminActor, rangeParam: unknown): Promise<ReviewsModule> {
+  forbidUnless(actor, "moderate-reviews");
+  const { resolved, common, cacheKey } = resolveModuleRange(REVIEWS_KEY, rangeParam, now());
+  return cache.remember(cacheKey, analyticsTtl(resolved.includesToday), async () => {
+    const [average, low] = await withAnalyticsTimeout(db, (tx) => Promise.all([reviewAverage(tx, resolved.window), latestLowReviews(tx, resolved.window, 5)]));
+    return reviewsModuleSchema.parse({
+      ...common,
+      average: average.average === null ? null : oneDecimal(average.average),
+      count: average.count,
+      lowRankings: low.map((review) => ({ id: review.id, ranking: review.ranking, perfumeId: review.perfumeId, perfumeName: { fa: review.perfumeNameFa, en: review.perfumeNameEn }, verifiedAt: review.verifiedAt.toISOString() })),
     });
   });
 }

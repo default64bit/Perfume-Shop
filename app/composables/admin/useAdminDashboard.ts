@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { toast } from "vue-sonner";
 import type { ModuleRangeKey } from "~~/shared/constants/analytics";
-import type { DashboardPreferences, NeedsAttentionModule, OrderPipeline, PaymentHealth, SalesSummary, SalesTrend } from "~~/shared/schemas/admin-dashboard";
+import type { Cancellations, Customers, DashboardPreferences, DiscountsPromotions, NeedsAttentionModule, NewAccounts, OrderPipeline, PaymentHealth, ReviewsModule, SalesSummary, SalesTrend, TopPerfumes, WalletModule } from "~~/shared/schemas/admin-dashboard";
 import { ADMIN_NAV_COUNTS_KEY } from "./useAdminNavCounts";
 
 /** The Dashboard's preferences: one query for the layout, ranges and Chart style (admin-dashboard spec "Client data"). */
@@ -106,6 +106,27 @@ export function usePaymentHealth(range: Ref<ModuleRangeKey>) {
     retry: false,
   });
 }
+
+/** A period module that is fine to serve for 60 s: it follows its range, refetches on focus and is never polled. */
+function periodModule<T>(moduleKey: string, range: Ref<ModuleRangeKey>, staleTime = 60_000) {
+  return useQuery({
+    queryKey: computed(() => ["admin", "analytics", moduleKey, range.value] as const),
+    queryFn: () => request(`/api/v1/admin/analytics/modules/${moduleKey}`, { query: { range: range.value }, headers: { accept: "application/json" } }) as Promise<T>,
+    enabled: import.meta.client,
+    staleTime,
+    refetchOnWindowFocus: true,
+    refetchInterval: false,
+    retry: false,
+  });
+}
+
+export const useTopPerfumes = (range: Ref<ModuleRangeKey>) => periodModule<TopPerfumes>("top-perfumes", range);
+export const useCustomers = (range: Ref<ModuleRangeKey>) => periodModule<Customers>("customers", range);
+export const useNewAccounts = (range: Ref<ModuleRangeKey>) => periodModule<NewAccounts>("new-accounts", range, 0); // its total is live
+export const useCancellations = (range: Ref<ModuleRangeKey>) => periodModule<Cancellations>("cancellations", range);
+export const useWalletModule = (range: Ref<ModuleRangeKey>) => periodModule<WalletModule>("wallet", range, 0); // owed and held are live
+export const useDiscountsPromotions = (range: Ref<ModuleRangeKey>) => periodModule<DiscountsPromotions>("discounts-promotions", range);
+export const useReviewsModule = (range: Ref<ModuleRangeKey>) => periodModule<ReviewsModule>("reviews", range);
 
 /**
  * Saves a module's range at once. The choice applies optimistically to the cached preferences; when the save

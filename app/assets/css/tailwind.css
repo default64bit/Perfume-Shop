@@ -511,6 +511,13 @@ html[data-surface="storefront"] [data-slot="accordion-content"][data-state="clos
   --dashboard-hue-order-pipeline: 215;
   --dashboard-hue-payment-health: 268;
   --dashboard-hue-sales-trend: 190;
+  --dashboard-hue-top-perfumes: 330;
+  --dashboard-hue-customers: 45;
+  --dashboard-hue-new-accounts: 100;
+  --dashboard-hue-cancellations: 8;
+  --dashboard-hue-wallet: 170;
+  --dashboard-hue-discounts-promotions: 290;
+  --dashboard-hue-reviews: 60;
 }
 [data-dashboard-module="needs-attention"] {
   --dashboard-hue: var(--dashboard-hue-needs-attention);
@@ -526,6 +533,27 @@ html[data-surface="storefront"] [data-slot="accordion-content"][data-state="clos
 }
 [data-dashboard-module="sales-trend"] {
   --dashboard-hue: var(--dashboard-hue-sales-trend);
+}
+[data-dashboard-module="top-perfumes"] {
+  --dashboard-hue: var(--dashboard-hue-top-perfumes);
+}
+[data-dashboard-module="customers"] {
+  --dashboard-hue: var(--dashboard-hue-customers);
+}
+[data-dashboard-module="new-accounts"] {
+  --dashboard-hue: var(--dashboard-hue-new-accounts);
+}
+[data-dashboard-module="cancellations"] {
+  --dashboard-hue: var(--dashboard-hue-cancellations);
+}
+[data-dashboard-module="wallet"] {
+  --dashboard-hue: var(--dashboard-hue-wallet);
+}
+[data-dashboard-module="discounts-promotions"] {
+  --dashboard-hue: var(--dashboard-hue-discounts-promotions);
+}
+[data-dashboard-module="reviews"] {
+  --dashboard-hue: var(--dashboard-hue-reviews);
 }
 
 /*

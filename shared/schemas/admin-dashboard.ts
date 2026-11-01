@@ -2,6 +2,7 @@ import { z } from "zod";
 import { MODULE_RANGE_KEYS } from "../constants/analytics";
 import { BUCKET_SIZES } from "../utils/chart-buckets";
 import { ORDER_STATES } from "../constants/database-enums";
+import { CANCELLATION_REASONS } from "./cancellation-requests";
 import { DASHBOARD_WIDTHS, NEEDS_ATTENTION_ROW_KEYS } from "../constants/dashboard-modules";
 
 export const CHART_STYLES = ["soft", "glow", "pro"] as const;
@@ -105,6 +106,66 @@ export const paymentHealthSchema = z.object({
   gatewaySuccessRate: rateSchema,
 });
 export type PaymentHealth = z.output<typeof paymentHealthSchema>;
+
+const periodSchema = z.object({ range: z.enum(MODULE_RANGE_KEYS), window: windowSchema, previous: windowSchema, includesToday: z.boolean() });
+const nameSchema = z.object({ fa: z.string().nullable(), en: z.string().nullable() });
+
+/**
+ * `GET /api/v1/admin/analytics/modules/top-perfumes?range=`: the 5 perfumes with the most bottles sold (paid minus
+ * reversed in the range), with their net Toman, under their current names.
+ */
+export const topPerfumesSchema = periodSchema.extend({
+  perfumes: z.array(z.object({ perfumeId: z.string(), name: nameSchema, archived: z.boolean(), bottles: z.number().int().min(1), netSalesToman: z.number().int() })),
+});
+export type TopPerfumes = z.output<typeof topPerfumesSchema>;
+
+/** `GET .../customers?range=`: new customers (first-ever paid order in the range) and the returning-customer rate (null with no buyers). */
+export const customersSchema = periodSchema.extend({
+  newCustomers: comparedSchema,
+  returningRate: rateSchema,
+});
+export type Customers = z.output<typeof customersSchema>;
+
+/** `GET .../new-accounts?range=`: accounts created in the range with the previous period's count, a daily sparkline, and every account now. */
+export const newAccountsSchema = periodSchema.extend({
+  newAccounts: comparedSchema,
+  totalAccounts: z.number().int().min(0),
+  sparkline: z.array(z.object({ day: z.string(), count: z.number().int().min(0) })),
+});
+export type NewAccounts = z.output<typeof newAccountsSchema>;
+
+/** `GET .../cancellations?range=`: requests created in the range, the reason chosen most often, and reversed ÷ paid orders (null with no paid order; may pass 100%). */
+export const cancellationsSchema = periodSchema.extend({
+  requests: comparedSchema,
+  topReason: z.object({ reason: z.enum(CANCELLATION_REASONS), count: z.number().int().min(1) }).nullable(),
+  cancelledAfterPaymentRate: z.object({ current: z.number().min(0).nullable(), previous: z.number().min(0).nullable() }),
+});
+export type Cancellations = z.output<typeof cancellationsSchema>;
+
+/** `GET .../wallet?range=`: money owed with its held part (now, no change), and top-ups and wallet spent in the range. Never added together. */
+export const walletModuleSchema = periodSchema.extend({
+  owedToman: z.number().int().min(0),
+  heldToman: z.number().int().min(0),
+  topUps: comparedSchema,
+  spent: comparedSchema,
+});
+export type WalletModule = z.output<typeof walletModuleSchema>;
+
+/** `GET .../discounts-promotions?range=`: discount given and promotion savings of paid orders, and the 3 codes with the most paid redemptions. */
+export const discountsPromotionsSchema = periodSchema.extend({
+  discountGiven: comparedSchema,
+  promotionSavings: comparedSchema,
+  topCodes: z.array(z.object({ code: z.string(), redemptions: z.number().int().min(1) })),
+});
+export type DiscountsPromotions = z.output<typeof discountsPromotionsSchema>;
+
+/** `GET .../reviews?range=`: the average ranking (one decimal, null with no review) with its count, and the latest 5 low rankings, for reviews verified in the range. */
+export const reviewsModuleSchema = periodSchema.extend({
+  average: z.number().min(1).max(5).nullable(),
+  count: z.number().int().min(0),
+  lowRankings: z.array(z.object({ id: z.string(), ranking: z.number().int().min(1).max(2), perfumeId: z.string(), perfumeName: nameSchema, verifiedAt: z.string() })),
+});
+export type ReviewsModule = z.output<typeof reviewsModuleSchema>;
 
 /** `PUT /api/v1/admin/account/dashboard/ranges/:moduleKey`. The range is checked against the module's offered ranges (422). */
 export const moduleRangeBodySchema = z.object({ range: z.string() });

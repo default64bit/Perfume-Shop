@@ -651,7 +651,14 @@
         "salesSummary": "خلاصه فروش",
         "orderPipeline": "خط لوله سفارش‌ها",
         "paymentHealth": "سلامت پرداخت",
-        "salesTrend": "روند فروش"
+        "salesTrend": "روند فروش",
+        "topPerfumes": "پرفروش‌ترین عطرها",
+        "customers": "مشتریان",
+        "newAccounts": "حساب‌های جدید",
+        "cancellations": "لغوها",
+        "wallet": "کیف پول",
+        "discountsPromotions": "تخفیف‌ها و پیشنهادها",
+        "reviews": "نظرها"
       },
       "range": {
         "menuLabel": "{module}: بازه، {range}",
@@ -707,7 +714,11 @@
       "needsAttention": {
         "caughtUp": "همه‌چیز رسیدگی شده است",
         "oldest": "قدیمی‌ترین {age}",
-        "age": { "minutes": "{n} دقیقه", "hours": "{n} ساعت", "days": "{n} روز" },
+        "age": {
+          "minutes": "{n} دقیقه",
+          "hours": "{n} ساعت",
+          "days": "{n} روز"
+        },
         "bankDetails": "{count} در انتظار اطلاعات بانکی",
         "rows": {
           "paymentsNeedingReview": "پرداخت‌های نیازمند بررسی",
@@ -717,6 +728,53 @@
           "reviewsAwaitingModeration": "نظرهای در انتظار بررسی",
           "contactMessages": "پیام‌های تماس"
         }
+      },
+      "topPerfumes": {
+        "empty": "عطری در این بازه فروخته نشده",
+        "archived": "بایگانی‌شده",
+        "bottles": "{n} بطری | {n} بطری"
+      },
+      "customers": {
+        "newCustomers": "مشتریان جدید",
+        "returningRate": "مشتریان بازگشتی",
+        "noBuyers": "هنوز خریداری نبوده"
+      },
+      "newAccounts": {
+        "newAccounts": "حساب‌های جدید",
+        "total": "کل حساب‌ها",
+        "sparkline": "حساب‌های جدید در هر روز طی {days} روز گذشته: روی هم {total}",
+        "openUsers": "باز کردن کاربران"
+      },
+      "cancellations": {
+        "requests": "درخواست‌های لغو",
+        "topReason": "پرتکرارترین دلیل",
+        "noRequests": "درخواستی در این بازه نبوده",
+        "afterPayment": "لغو پس از پرداخت",
+        "noPaidOrders": "هنوز سفارش پرداخت‌شده‌ای نیست",
+        "openRequests": "باز کردن درخواست‌ها"
+      },
+      "wallet": {
+        "owed": "بدهی به خریداران",
+        "held": "{amount} از آن در انتظار است",
+        "topUps": "شارژها",
+        "spent": "خرج‌شده برای سفارش‌ها",
+        "openWallets": "باز کردن کیف پول‌ها"
+      },
+      "discounts": {
+        "given": "تخفیف داده‌شده",
+        "promotionSavings": "صرفه‌جویی پیشنهادها",
+        "topCodes": "پراستفاده‌ترین کدها",
+        "noCodes": "کدی در این بازه استفاده نشده",
+        "redemptions": "{n} بار استفاده | {n} بار استفاده",
+        "openDiscounts": "باز کردن تخفیف‌ها"
+      },
+      "reviews": {
+        "average": "میانگین امتیاز",
+        "count": "از {n} نظر | از {n} نظر",
+        "noReviews": "هنوز نظری نیست",
+        "low": "آخرین امتیازهای پایین (۱ و ۲)",
+        "noLow": "امتیاز پایینی نیست",
+        "openReviews": "باز کردن نظرها"
       }
     },
     "shell": {

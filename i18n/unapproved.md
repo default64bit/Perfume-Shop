@@ -237,3 +237,7 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Admin Dashboard (Sales trend slice)
 
 - `admin.dashboard.modules.salesTrend`, `admin.dashboard.salesTrend.*`: every string except the quoted ones ("Sales trend", "View as table", "so far", "No sales in this range yet", and the spoken summary pattern of the analytics spec). Persian is an agent draft awaiting owner approval, including the module title «روند فروش», «تا اینجا», the table toggle labels and the spoken summary.
+
+## Admin Dashboard (Top perfumes, Customers, New accounts, Cancellations, Wallet, Discounts & promotions, Reviews slice)
+
+- `admin.dashboard.modules.{topPerfumes,customers,newAccounts,cancellations,wallet,discountsPromotions,reviews}`, `admin.dashboard.{topPerfumes,customers,newAccounts,cancellations,wallet,discounts,reviews}.*`: every string except the quoted ones ("Top perfumes", "Customers", "New accounts", "Cancellations", "Wallet", "Discounts & promotions", "Reviews", "No perfumes sold in this range", "No low rankings"). Persian is an agent draft awaiting owner approval, including the module titles, the figure labels, the empty lines, the spoken sparkline summary and the pluralised bottle, redemption and review counts. The cancellation reasons reuse `profile.orders.dialog.cancellationForm.reasons.*`. The module hues and icons (trophy, users, user-plus, circle-x, wallet, ticket, star) are drafts too.
