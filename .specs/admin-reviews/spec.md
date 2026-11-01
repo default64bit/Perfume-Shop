@@ -182,6 +182,12 @@ The Reviews nav item registers `countKey: "pendingReviews"` with the admin-shell
 - **No results:** "No reviews match" with a Clear filters button.
 - **Error:** an inline alert with Retry in the page region; a 401 uses the shell's session-ended dialog.
 
+### Requirement: Analytics strip
+
+**Reviews** (`moderate-reviews`): Pending with the oldest one's age (now; applies the pending queue on click), Average ranking with its count (all time) and Low rankings 1–2 (last 30 days).
+
+It follows the strip pattern of `.specs/admin-analytics/spec.md` ("Analytics strips on admin pages"): up to four figures under the page header in the admin's Chart style, a fixed labelled window that ignores the table's search and filters, "Open report" when the admin can open the matching report, folding into "Insights" on phones, hidden on the page's empty state, the same loading, error and no-data states as a Dashboard module, and one `GET /api/v1/admin/analytics/strips/{key}`. Every figure reuses its single definition there; a figure needing another data key is left out without it. *(Added 2026-11-01, wayfinder map GitHub #344, ticket #357.)*
+
 ## API contract
 
 All handlers live under `/api/v1/admin/reviews`, call `requirePermission(event, "moderate-reviews")` first, send `cache-control: private, no-store`, are covered by the global Origin/CSRF guard for mutations, and validate queries and bodies with Zod (`400 validation_failed` with `fieldErrors`). Data access is in repositories, rules in services; handlers only validate, authorize and translate.

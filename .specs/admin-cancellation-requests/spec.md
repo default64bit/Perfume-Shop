@@ -57,6 +57,12 @@ Actions send the request `id`. Under the order row lock the server requires the 
 
 Audit `cancellation_request.approve` and `cancellation_request.reject` (with the rejection reason). SMS `order.cancellation_approved` and `order.cancellation_rejected`. Admin attention `cancellation.requested` on filing, resolved by the decision. Nav badge `countKey: pendingCancellationRequests` under `review-cancellation-requests`, equal to the Pending count.
 
+### Requirement: Analytics strip
+
+**Cancellation requests** (`review-cancellation-requests`): Pending with the oldest one's age (now; applies the pending view on click), Requests, Top reason and Cancelled-after-payment rate (last 30 days).
+
+It follows the strip pattern of `.specs/admin-analytics/spec.md` ("Analytics strips on admin pages"): up to four figures under the page header in the admin's Chart style, a fixed labelled window that ignores the table's search and filters, "Open report" when the admin can open the matching report, folding into "Insights" on phones, hidden on the page's empty state, the same loading, error and no-data states as a Dashboard module, and one `GET /api/v1/admin/analytics/strips/{key}`. Every figure reuses its single definition there; a figure needing another data key is left out without it. *(Added 2026-11-01, wayfinder map GitHub #344, ticket #357.)*
+
 ## API contract
 
 | Endpoint | Permission | Purpose |

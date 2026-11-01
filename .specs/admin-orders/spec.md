@@ -75,15 +75,21 @@ Start processing and Mark shipped are disabled while a cancellation request is p
 
 ### Requirement: Pre-shipment delivery correction
 
-**Correct delivery details** (`manage-order-fulfillment`, `paid`/`processing` only) opens a dialog prefilled with the active destination: recipient given and family name, recipient phone, province, city, postal code and address, with a required internal **reason** of 3–500 characters, never shown to the shopper. Saving writes one `order_delivery_corrections` row and an audit event and sends no SMS; the shopper sees "Updated by the shop on {date}". It never changes lines, prices or totals.
+**Correct delivery details** (`manage-order-fulfillment`, `paid`/`processing` only) opens a dialog prefilled with the active destination: recipient given and family name, recipient phone, province (the searchable 31-province select on shadcn primitives; stored as its key), city, postal code and address, with a required internal **reason** of 3–500 characters, never shown to the shopper. Saving writes one `order_delivery_corrections` row and an audit event and sends no SMS; the shopper sees "Updated by the shop on {date}". It never changes lines, prices or totals.
 
 ### Requirement: Packing slip
 
-**Print packing slip** opens `/admin/orders/{id}/print` (`view-orders`; browser print, no PDF) in the admin theme with a print stylesheet: order number, recipient names and phone, active address and postal code, items with size and quantity, a large gift-wrap mark when chosen, and **no prices**.
+**Print packing slip** opens `/admin/orders/{id}/print` (`view-orders`; browser print, no PDF) in the admin theme with a print stylesheet: order number, recipient names and phone, active address (the province always printed in Persian, since the parcel travels inside Iran) and postal code, items with size and quantity, a large gift-wrap mark when chosen, and **no prices**.
 
 ### Requirement: Concurrency and audit
 
 Every action sends `expectedState`; the server takes the order row lock and answers `409 invalid_transition` with the current state on a mismatch. Audit: `order.start_processing`, `order.ship` (with the tracking code), `order.deliver`, `order.update_tracking`, `order.correct_delivery` (reason; no full address in the summary).
+
+### Requirement: Analytics strip
+
+**Orders** (`view-orders`): Net sales today (vs yesterday at the same time), Paid orders today, Awaiting processing (now; on click applies All tab, state Paid) and Median hours paid → shipped (last 30 days).
+
+It follows the strip pattern of `.specs/admin-analytics/spec.md` ("Analytics strips on admin pages"): up to four figures under the page header in the admin's Chart style, a fixed labelled window that ignores the table's search and filters, "Open report" when the admin can open the matching report, folding into "Insights" on phones, hidden on the page's empty state, the same loading, error and no-data states as a Dashboard module, and one `GET /api/v1/admin/analytics/strips/{key}`. Every figure reuses its single definition there; a figure needing another data key is left out without it. *(Added 2026-11-01, wayfinder map GitHub #344, ticket #357.)*
 
 ## API contract
 

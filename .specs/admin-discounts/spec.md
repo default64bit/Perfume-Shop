@@ -103,6 +103,12 @@ The list and the dialog show counts only: Paid, Pending and Remaining (or "No li
 
 Edits and state actions send `expectedUpdatedAt`; a mismatch answers `409 stale_version` with the current code. Each mutation locks the code row (`SELECT ... FOR UPDATE`), so a limit change cannot race a reservation. Each mutation writes one audit event in the same transaction: `discount.create`, `discount.update` (old and new values of every changed field), `discount.enable`, `discount.disable`, `discount.delete`.
 
+### Requirement: Analytics strip
+
+**Discounts list** (`manage-discounts`): Discount given, Share of orders with a code and Promotion savings (last 30 days). **Discount code page** (strip key `discount`): Paid redemptions, Sales with this code and Discount given (since the code was created).
+
+It follows the strip pattern of `.specs/admin-analytics/spec.md` ("Analytics strips on admin pages"): up to four figures under the page header in the admin's Chart style, a fixed labelled window that ignores the table's search and filters, "Open report" when the admin can open the matching report, folding into "Insights" on phones, hidden on the page's empty state, the same loading, error and no-data states as a Dashboard module, and one `GET /api/v1/admin/analytics/strips/{key}`. Every figure reuses its single definition there; a figure needing another data key is left out without it. *(Added 2026-11-01, wayfinder map GitHub #344, ticket #357.)*
+
 ## API contract
 
 All handlers live under `/api/v1/admin/discounts`, call `requirePermission(event, "manage-discounts")`, send `cache-control: private, no-store`, validate with Zod (`400 validation_failed`), and mutations pass the global Origin/CSRF guard.

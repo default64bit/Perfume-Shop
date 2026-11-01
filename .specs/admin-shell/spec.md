@@ -329,25 +329,11 @@ The top-bar breadcrumb MUST default to `Group › Item` from the nav config (the
 - **WHEN** an unexpected server error occurs while rendering an admin page
 - **THEN** the storefront `error.vue` is shown with status 500, with no admin-specific detail
 
-### Requirement: Placeholder Dashboard
+### Requirement: Dashboard
 
-`/admin` and `/en/admin` MUST render a Dashboard visible to every admin (no permission): an `AdminPageHeader` titled "Dashboard", a greeting card ("Welcome, {givenName}", or "Welcome" when the given name is null), and one empty-state card: "Your workspace sections will appear in the side menu as they become available." It MUST NOT show metrics, counts or any fabricated data.
+`/admin` and `/en/admin` MUST render the Dashboard specified in `.specs/admin-dashboard/spec.md`: modules, the Needs attention counts, Customize and the Chart style picker. It is visible to every admin and needs no permission. *(Amended 2026-11-01, wayfinder map GitHub #344.)*
 
-#### Scenario: Admin with a given name
-
-- **GIVEN** the admin's given name is "Sara"
-- **WHEN** they open the Dashboard
-- **THEN** the greeting names "Sara" and the empty-state card is present
-
-#### Scenario: Admin without a given name
-
-- **WHEN** an admin with a null given name opens the Dashboard
-- **THEN** the greeting reads "Welcome" with no trailing comma or placeholder text
-
-#### Scenario: No fake data
-
-- **WHEN** the Dashboard renders
-- **THEN** it contains no numbers, charts or sample rows
+This replaces the earlier placeholder: the greeting card and its empty-state card go when the Dashboard slice ships. The rule that the Dashboard shows no fabricated data still holds: the picker's sample cards are labelled "Sample" and never show shop data.
 
 ### Requirement: Navigation is a typed config filtered by permission and availability
 
@@ -356,6 +342,7 @@ The top-bar breadcrumb MUST default to `Group › Item` from the nav config (the
 | Group | Item | `permission` |
 |---|---|---|
 | Dashboard | Dashboard | none (any admin) |
+| Dashboard | Reports | `view-analytics` (`.specs/admin-analytics/spec.md`) |
 | Catalog | Products | `view-products` |
 | Catalog | Brands | `manage-brands` |
 | Catalog | Scent notes | `manage-scent-notes` |
@@ -374,20 +361,20 @@ The top-bar breadcrumb MUST default to `Group › Item` from the nav config (the
 | System | Shop settings | `view-shop-settings` |
 | System | Audit log | `view-audit-log` |
 
-(17 entries: the Dashboard plus 16 permission-gated ones. Group order: Dashboard, Catalog, Sales, Merchandising, People, System.)
+(18 entries: the Dashboard plus 17 permission-gated ones; Reports added 2026-11-01. Group order: Dashboard, Catalog, Sales, Merchandising, People, System.)
 
 The side menu MUST render only declared items that pass both filters:
 
 1. **Permission** (UX only; the server stays authoritative per ADR-0010): the session read's `permissions` contains the item's key, or the key is null.
 2. **Availability**: `routeName` resolves to a real page in the router. "Available" is derived from the router, never a hand-flipped flag.
 
-Groups with no visible item MUST NOT render (no empty headings). Every declared destination ships with a page: a **placeholder page** (see the next requirement) until its feature replaces the file, so a `super` admin sees all 17 items and an admin with fewer permissions sees fewer. The router-derived availability filter stays as the mechanism, so a destination added to the config before its page exists is still hidden. A feature registers by creating its page at the declared route name (or by replacing the placeholder file); a genuinely new destination needs one config entry plus a seeded permission key. A test MUST assert that every declared `routeName` follows the page route naming convention (so a typo is caught) and that every non-null `permission` is a member of the `PermissionKey` union. The active item is highlighted with `aria-current="page"`.
+Groups with no visible item MUST NOT render (no empty headings). Every declared destination ships with a page: a **placeholder page** (see the next requirement) until its feature replaces the file, so a `super` admin sees all 18 items and an admin with fewer permissions sees fewer. The router-derived availability filter stays as the mechanism, so a destination added to the config before its page exists is still hidden. A feature registers by creating its page at the declared route name (or by replacing the placeholder file); a genuinely new destination needs one config entry plus a seeded permission key. A test MUST assert that every declared `routeName` follows the page route naming convention (so a typo is caught) and that every non-null `permission` is a member of the `PermissionKey` union. The active item is highlighted with `aria-current="page"`.
 
 #### Scenario: Shell with placeholders
 
 - **GIVEN** every declared destination has a placeholder or real page and the admin holds the `super` role
 - **WHEN** they open the panel
-- **THEN** the menu shows all 17 items under the groups Dashboard, Catalog, Sales, Merchandising, People and System, each with its icon
+- **THEN** the menu shows all 18 items under the groups Dashboard, Catalog, Sales, Merchandising, People and System, each with its icon
 
 #### Scenario: Declared destination without a page
 
@@ -441,7 +428,7 @@ Registered counts:
 
 `inboxUnread` (any admin) is returned by the same endpoint but drives the top-bar bell, not a nav item.
 
-Adding a queue later needs one union member, one endpoint field computed under its permission, and its item's `countKey`. The Dashboard does not show counts (see "Placeholder Dashboard"); queue highlights on the Dashboard are deferred to a future Dashboard effort (`.specs/decision-log.md`).
+Adding a queue later needs one union member, one endpoint field computed under its permission, and its item's `countKey`. The Dashboard's Needs attention module counts the same queues with the same repository functions, so its rows always match the badges (`.specs/admin-dashboard/spec.md`).
 
 #### Scenario: Badge capped and localized
 

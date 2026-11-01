@@ -28,7 +28,7 @@ Let support and finance admins find a shopper's wallet quickly, see exactly what
 - **Who appears:** every user with a `wallet_accounts` row, admins and disabled accounts included. **Exception:** an exact phone search also finds a user with no wallet row, listed with zeros and "No wallet activity", so an admin can open them and post a first credit.
 - **Columns:** Name ("No name" when empty, plus a "Disabled" badge); Phone (local `0912 000 0000` form, `dir="ltr"`, Persian digits in `fa`); **Balance**, **On hold**, **Spendable** (integer Toman in the active locale's digits); **Pending** (a badge such as "2 pending" when the user's pending-payments count is above zero); **Last activity** (`wallet_accounts.updated_at`, date and time in the active calendar, `Asia/Tehran`; "—" for a user with no wallet row). A row click, or the Name link, opens the wallet detail.
 - **Order:** `wallet_accounts.updated_at` descending, then `id` descending.
-- **Totals strip:** **Total balance** and **Total on hold**, summed over all wallets, independent of the search and filter. It stacks on phones.
+- **Totals strip:** **Total balance** and **Total on hold**, summed over all wallets, independent of the search and filter. It is part of the page's analytics strip (see "Analytics strip"), which also adds Top-ups and Wallet spent on orders for admins holding `view-wallet-transactions`, and folds into "Insights" on phones.
 - **Phones:** any `view-wallets` admin sees full phone numbers.
 - **Small screens:** the table scrolls horizontally with Name first.
 
@@ -159,6 +159,12 @@ Server rules, in **one transaction**:
 
 - **WHEN** an admin without `adjust-wallets` sends an adjustment
 - **THEN** the response is 403 and no wallet value changes
+
+### Requirement: Analytics strip
+
+**Wallets** (`view-wallets`): the existing totals strip folds into this pattern: Total balance and Total on hold (now), plus Top-ups and Wallet spent on orders (last 30 days; both need `view-wallet-transactions`).
+
+It follows the strip pattern of `.specs/admin-analytics/spec.md` ("Analytics strips on admin pages"): up to four figures under the page header in the admin's Chart style, a fixed labelled window that ignores the table's search and filters, "Open report" when the admin can open the matching report, folding into "Insights" on phones, hidden on the page's empty state, the same loading, error and no-data states as a Dashboard module, and one `GET /api/v1/admin/analytics/strips/{key}`. Every figure reuses its single definition there; a figure needing another data key is left out without it. *(Added 2026-11-01, wayfinder map GitHub #344, ticket #357.)*
 
 ## API contract
 

@@ -2,7 +2,7 @@
 
 This file is the source of truth for confirmed product decisions, intentionally deferred external selections, and implementation-readiness prerequisites. A recommendation is not approved until the product owner confirms it. Coding agents MUST NOT silently invent behavior for a genuinely unresolved business rule. Resolved questions are recorded under Confirmed decisions; intentionally deferred provider/environment choices and engineering validation work are listed separately and are not open product-policy questions.
 
-Last updated: 2026-10-27
+Last updated: 2026-11-01
 
 ## Confirmed decisions
 
@@ -770,7 +770,7 @@ Specs: `.specs/admin-reviews/spec.md`, `.specs/admin-wallets/spec.md`; amended `
 
 - **Destination:** written specs and a build plan for the admin Reviews moderation page and the admin Wallets pages; the build is a separate step.
 - **Not in this effort:** shopper review submission (already built in the shop-page effort); late top-up credits and other reconciliation outcomes (the Payment reconciliation page); wallet refunds (the Orders/Refunds effort); moderation alerts in the admin inbox and Telegram; links from the Users page.
-- **Dashboard highlights deferred (confirmed 2026-10-24):** the earlier decision that "the admin dashboard and in-system notification inbox must highlight paid orders awaiting processing, pending cancellation requests, payment-reconciliation cases, refunds awaiting completion, and reviews awaiting moderation" **stays a v1 requirement**. It moves to a future Dashboard effort that covers every queue at once; until then the Dashboard stays the placeholder of the admin-shell spec (no counts), and only the Reviews nav badge shows a count.
+- **Dashboard highlights deferred (confirmed 2026-10-24):** the earlier decision that "the admin dashboard and in-system notification inbox must highlight paid orders awaiting processing, pending cancellation requests, payment-reconciliation cases, refunds awaiting completion, and reviews awaiting moderation" **stays a v1 requirement**. It moves to a future Dashboard effort that covers every queue at once; until then the Dashboard stays the placeholder of the admin-shell spec (no counts), and only the Reviews nav badge shows a count. **Discharged 2026-11-01** by the Needs attention module (`.specs/admin-dashboard/spec.md`; see "Admin Dashboard and shop analytics").
 
 ### Admin Reviews: moderation queue and actions (confirmed by the owner 2026-10-24)
 
@@ -1112,3 +1112,108 @@ Spec: `.specs/shop-page/spec.md` ("Dedicated perfume page", replacing "Detail st
 - **New behavior, confirmed by this choice.** A quantity stepper (1 to 5) that adds that many bottles per press, through the unchanged cart rules. It does not change the cart model (one line per perfume and size, quantity 1 to 5).
 - **Deviations from earlier spec text, recorded.** The dedicated page has no gallery bullets (thumbnails replace them) and its size pills show the volume only, with the selected size's price as the headline; the dialog keeps bullets and priced chips. The page and the dialog no longer share one view component (the page's is `PerfumePageView`).
 - **Unconfirmed details (drafted, owner may change):** the Persian strings `shop.perfume.page.breadcrumb`, `shop.perfume.page.quantity` and `shop.perfume.gallery.thumbs` (listed in `i18n/unapproved.md`); the quantity resetting to 1 after an add; gallery frame square; no motion for a guest's heart tap; brand shown as plain text (not a filter link) in the breadcrumb.
+
+### Admin Dashboard and shop analytics (wayfinder map GitHub #344; confirmed by the owner 2026-10-31 to 2026-11-01; specs accepted 2026-11-01)
+
+Specs: `.specs/admin-dashboard/spec.md` and `.specs/admin-analytics/spec.md` (new), with the build plan in `.specs/admin-dashboard/plan.md`.
+
+Amended specs:
+- `admin-shell`, `admin-roles`;
+- `profile`, `orders`, `checkout`, `admin-orders` (provinces);
+- the nine pages that gain a strip;
+- `docs/architecture/data-model.md`.
+
+Glossary (`CONTEXT.md`): Dashboard module, Dashboard layout, Metric, Report, Net sales, Reversal, Business calendar, Needs attention, Chart style, and the Address province.
+
+ADRs: 0030 (live analytics), 0031 (charts), 0032 (drag and drop).
+
+Tickets: GitHub #345 to #360.
+
+- **Scope.** Analytics use only data the shop already stores.
+  - No visitor tracking.
+  - No third-party analytics.
+  - No time-series or OLAP database, new service or job queue.
+  - No CSV export or scheduled reports.
+  - No stock measures, ever.
+
+  Perfume views, view-to-purchase and top searches wait for view recording (which isn't built), its 35-day purge and a counts-only rollup. New visitor tracking and margin are not in v1; order attribution is the first post-v1 candidate.
+- **Sales model.** **Net sales** = the full payable total of orders paid in the range minus **Reversals** (paid orders reaching `cancelled`, dated by that state change). A closed day never changes, and completing a refund changes nothing.
+  - Paid orders and Average order value are gross.
+  - Reversed orders are a separate count.
+  - Brand breakdowns use each perfume's current brand.
+  - About 45 metrics in nine areas, each with one definition (`admin-analytics`).
+- **Time rules.** One **Business calendar** in both languages: Tehran days, Saturday weeks, Jalali months and Nowruz years. `fa` shows Jalali labels; `en` shows the Gregorian dates of the same periods.
+  - Rolling presets include today, and comparisons run back to the same clock time.
+  - Custom ranges are at most 2 years.
+  - Buckets are automatic, and partial buckets are hatched.
+  - Ranges live in the URL.
+  - No year-over-year comparison in v1.
+- **Computation (ADR-0030).**
+  - Everything is computed live, with two new indexes; no rollups in v1.
+  - An in-process cache keeps ranges including today for 60 s and closed ranges for 1 h. Permission is checked before the cache, and Now metrics are never cached.
+  - A 5 s statement timeout fails only that unit.
+  - Budget: ≤ 300 ms p95 on seeded data.
+  - The client refetches on focus, with no polling.
+- **Charts (ADR-0031).**
+  - Chart.js 4.6.1 + vue-chartjs 5.3.4, with no CSP change (Unovis rejected).
+  - A category axis with server buckets; the `fa` time axis is mirrored.
+  - Our own tooltips, View as table, focusable charts with summaries and arrow keys, tap-and-drag touch.
+  - A ≤ 75 KB lazy chunk, and a ≤ 100 ms draw.
+  - The chart type follows the data shape: no pies, dual axes, radar, stacked areas or log scales.
+- **Chart styles.** Soft (the default), Glow and Pro, from the owner's reference images.
+  - Picked per admin next to Customize.
+  - Saved server-side and applied to every admin chart.
+  - Reset to default does not change it.
+  - Each style is complete in light and dark and in both directions.
+- **Dashboard modules.** Twelve modules, each gated by one key and appearing at most once.
+  - Each module has its own range from six presets, saved at once (Sales trend without Today or Yesterday).
+  - Buckets are automatic.
+  - The default layout has nine modules led by Needs attention and is filtered by permission; when nothing is left, the Dashboard shows a "no modules for your role" message.
+- **Needs attention.** Six rows, always first and never removable:
+  1. payments needing review;
+  2. refunds awaiting completion;
+  3. paid orders awaiting processing;
+  4. cancellation requests;
+  5. reviews;
+  6. contact messages.
+
+  Each row is gated by its page's view key and counted with the nav-badge function. Zero rows are muted, "All caught up" shows when all are zero, and non-zero rows show the oldest item's age. It is live and invalidated together with the nav counts. **This discharges "Dashboard highlights deferred (2026-10-24)".**
+- **Customize (prototype variant D).** Arranging happens in a draft with Save and Cancel.
+  - An edit toolbar above each title holds the grip, Move menu, size and Fill.
+  - A round ✕ overhangs each module.
+  - Choose modules is a dialog of sample cards with checkboxes.
+  - Fill closes row gaps.
+  - Each module has a fixed colour; motion plays once, with no loops.
+  - Drag and drop uses Pragmatic drag and drop with a Move menu (ADR-0032).
+- **Layout storage.**
+  - One `admin_dashboard_preferences` row per admin. A null arrangement means the computed default.
+  - Ranges and the Chart style are stored apart from the arrangement; last write wins.
+  - Hidden modules are kept, and new modules are never added automatically.
+  - Saves are strict and reads are lenient.
+  - `expectedUpdatedAt` → `409 stale_layout`.
+  - Endpoints are under `/api/v1/admin/account/dashboard`.
+  - Not audited.
+- **Reports.** One page with eight Reports (no Reviews report):
+  - a side list at ≥ 1024 px and sideways-scrolling tabs below it;
+  - one report at a time;
+  - a shared toolbar (range, bucket, compare on by default) kept in the URL across reports;
+  - each report shows figures, then the chart, then breakdowns with filtered drill-downs.
+
+  The new key `view-analytics` opens the page, and each report also needs its source key. `view-analytics` is given to no default role except the super role.
+- **Page strips.** Up to four figures on eleven admin pages, with a fixed labelled window that ignores filters, in the admin's Chart style. On phones they fold into "Insights".
+  - Only the page permission is needed, plus a data key per figure where it applies.
+  - A figure that matches a page filter applies it.
+  - Loading, error and no-data states are the same as modules (confirmed 2026-11-01).
+- **Province is a fixed list (confirmed 2026-11-01).**
+  - Addresses, order snapshots and delivery corrections store one of 31 province keys from `shared/constants/provinces.ts`, and the city stays free text.
+  - Names follow the viewer's language, except on the packing slip, which is in Persian.
+  - Free-text values are migrated by name match, or the migration stops.
+- **Unconfirmed details (drafted or inferred; the owner may change them):**
+  - every string not quoted in the specs (listed in `i18n/unapproved.md`);
+  - the analytics endpoint paths and strip keys;
+  - the Reports menu placement (Dashboard group, after Dashboard) and its icon;
+  - `view-analytics` in the permission editor's Orders group, with the labels "View reports" / «مشاهدهٔ گزارش‌ها»;
+  - the default widths of the three picker-only modules;
+  - the confirmation when leaving Customize with an unsaved draft;
+  - the order of breakdowns inside each report.
+- **Open hand-off.** The FAQ spec says only "drag-and-drop". ADR-0032 requires a Move menu next to every drag handle, so the FAQ spec needs the owner's sign-off to add it.

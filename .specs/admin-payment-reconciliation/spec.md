@@ -66,6 +66,12 @@ For an **order** case, **Ask for return details** (`resolve-payment-reconciliati
 
 Resolve locks the case row (and the wallet row for a credit); `409 case_already_resolved` names who resolved it and when. The wallet credit is one `late_topup_credit` ledger entry with idempotency key `reconciliation:<caseId>`. An admin cannot resolve or ask for details on a case about their own payment (`403 own_case`). Audit `reconciliation.resolve` (case, resolution, expected and confirmed amounts, evidence reference, mismatch reason; never a destination), `reconciliation.request_return_details`, and `refund_destination.reveal` from this page. Each newly opened needs-review case raises the `reconciliation.needs_review` attention item; nav badge `countKey: openReconciliationCases` under `view-payment-reconciliation`, the needs-review count only.
 
+### Requirement: Analytics strip
+
+**Payment reconciliation** (`view-payment-reconciliation`): Needs review with the oldest case's age (now; applies the Open tab on click) and Manual returns, count and Toman (last 30 days).
+
+It follows the strip pattern of `.specs/admin-analytics/spec.md` ("Analytics strips on admin pages"): up to four figures under the page header in the admin's Chart style, a fixed labelled window that ignores the table's search and filters, "Open report" when the admin can open the matching report, folding into "Insights" on phones, hidden on the page's empty state, the same loading, error and no-data states as a Dashboard module, and one `GET /api/v1/admin/analytics/strips/{key}`. Every figure reuses its single definition there; a figure needing another data key is left out without it. *(Added 2026-11-01, wayfinder map GitHub #344, ticket #357.)*
+
 ## API contract
 
 | Endpoint | Permission | Purpose |
