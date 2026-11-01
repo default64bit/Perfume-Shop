@@ -128,12 +128,13 @@ dbSuite("admin dashboard", () => {
           { key: "sales-summary", width: "third", fill: false },
           { key: "order-pipeline", width: "third", fill: false },
           { key: "payment-health", width: "third", fill: false },
+          { key: "sales-trend", width: "full", fill: false },
         ],
         isDefault: true,
-        ranges: { "sales-summary": "today", "order-pipeline": "last-30-days", "payment-health": "last-7-days" },
+        ranges: { "sales-summary": "today", "order-pipeline": "last-30-days", "payment-health": "last-7-days", "sales-trend": "last-30-days" },
         chartStyle: "soft",
         arrangementUpdatedAt: null,
-        pickerModules: ["needs-attention", "sales-summary", "order-pipeline", "payment-health"],
+        pickerModules: ["needs-attention", "sales-summary", "order-pipeline", "payment-health", "sales-trend"],
       });
       const none = await getDashboard({ db: fx.db }, actor("manage-brands"));
       expect(none.modules).toEqual([]);
@@ -168,7 +169,7 @@ dbSuite("admin dashboard", () => {
       const who = actor("view-orders");
       await fx.q("INSERT INTO users (id, phone_e164) VALUES ($1, '+989120005555')", [who.userId]);
       await fx.q("INSERT INTO admin_dashboard_preferences (admin_user_id, arrangement) VALUES ($1, $2::jsonb)", [who.userId, JSON.stringify({ version: 9, modules: "nope" })]);
-      expect((await getDashboard({ db: fx.db }, who)).modules.map((entry) => entry.key)).toEqual(["needs-attention", "sales-summary", "order-pipeline", "payment-health"]);
+      expect((await getDashboard({ db: fx.db }, who)).modules.map((entry) => entry.key)).toEqual(["needs-attention", "sales-summary", "order-pipeline", "payment-health", "sales-trend"]);
     });
   });
 });

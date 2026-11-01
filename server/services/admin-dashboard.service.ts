@@ -2,8 +2,8 @@ import { sql } from "drizzle-orm";
 import type { Db } from "../database/types";
 import { ORDER_STATES } from "../../shared/constants/database-enums";
 import { MODULE_RANGE_KEYS, type ModuleRangeKey } from "../../shared/constants/analytics";
-import { DASHBOARD_MODULES, NEEDS_ATTENTION_ROWS, ORDER_PIPELINE_KEY, PAYMENT_HEALTH_KEY, SALES_SUMMARY_KEY, dashboardModule, needsAttentionRowPermission, type DashboardModuleDefinition } from "../../shared/constants/dashboard-modules";
-import { CHART_STYLES, salesSummarySchema, type ChartStyle, type DashboardPreferences, orderPipelineSchema, paymentHealthSchema, type NeedsAttentionModule, type NeedsAttentionRow, type OrderPipeline, type PaymentHealth, type SalesSummary } from "../../shared/schemas/admin-dashboard";
+import { DASHBOARD_MODULES, NEEDS_ATTENTION_ROWS, ORDER_PIPELINE_KEY, PAYMENT_HEALTH_KEY, SALES_SUMMARY_KEY, SALES_TREND_KEY, dashboardModule, needsAttentionRowPermission, type DashboardModuleDefinition } from "../../shared/constants/dashboard-modules";
+import { CHART_STYLES, salesSummarySchema, type ChartStyle, type DashboardPreferences, orderPipelineSchema, paymentHealthSchema, salesTrendSchema, type NeedsAttentionModule, type NeedsAttentionRow, type OrderPipeline, type PaymentHealth, type SalesSummary, type SalesTrend } from "../../shared/schemas/admin-dashboard";
 import { defaultLayout, isModuleVisible, repairLayout, visibleEntries } from "../../shared/utils/dashboard-layout";
 import { countNeedsActionParts, countRefundsAwaitingBankDetails, oldestPaidAwaitingSince, oldestRefundAwaitingSince } from "../repositories/admin-orders.repository";
 import { findPreferences, upsertRange } from "../repositories/admin-dashboard.repository";
@@ -11,9 +11,11 @@ import { countPendingReviews, oldestPendingReviewSince } from "../repositories/a
 import { countPending as countPendingRequests, oldestPendingSince as oldestPendingRequestSince } from "../repositories/cancellation-requests.repository";
 import { countNewUnpurged, oldestNewUnpurgedSince } from "../repositories/contact-messages.repository";
 import { countNeedsReview, oldestNeedsReviewSince } from "../repositories/reconciliation-cases.repository";
-import { resolveRange } from "../../shared/utils/business-calendar";
+import { dayNumber, resolveRange, tehranDay } from "../../shared/utils/business-calendar";
 import { countOrdersByState, medianHoursToShip } from "../repositories/admin-fulfilment.repository";
 import { gatewaySuccessOfOrders, paymentCompletion, type Ratio } from "../repositories/admin-payment-health.repository";
+import { salesByDay } from "../repositories/admin-sales-trend.repository";
+import { automaticBucketSize, bucketsOf } from "../../shared/utils/chart-buckets";
 import { salesTotals } from "../repositories/admin-sales.repository";
 import { analyticsCache, analyticsTtl, type AnalyticsCache } from "../utils/analytics-cache";
 import { DomainError } from "../utils/domain-errors";
@@ -155,6 +157,37 @@ export async function getSalesSummary(
       paidOrders: { current: current.paidOrders, previous: previous.paidOrders },
       averageOrderValue: { current: average(current.paidAmountToman, current.paidOrders), previous: average(previous.paidAmountToman, previous.paidOrders) },
     });
+  });
+}
+
+/**
+ * Sales trend: Net sales per bucket for the range, in the automatic bucket size, with the bucket's paid orders.
+ * Each Tehran day is netted on its own (paid that day minus reversals dated that day), so the buckets add up to
+ * the Sales summary's Net sales for the same range.
+ */
+export async function getSalesTrend(
+  { db, cache = analyticsCache, now = () => new Date() }: { db: Db; cache?: AnalyticsCache; now?: () => Date },
+  actor: AdminActor,
+  rangeParam: unknown,
+): Promise<SalesTrend> {
+  if (!actor.has("view-orders")) throw new DomainError(403, "Forbidden", "forbidden");
+  const { resolved, common, cacheKey } = resolveModuleRange(SALES_TREND_KEY, rangeParam, now());
+  const clock = now();
+  return cache.remember(cacheKey, analyticsTtl(resolved.includesToday), async () => {
+    const days = await withAnalyticsTimeout(db, (tx) => salesByDay(tx, resolved.window));
+    const size = automaticBucketSize(dayNumber(resolved.lastDay) - dayNumber(resolved.firstDay) + 1);
+    const today = new Date(tehranDay(clock) * 86_400_000).toISOString().slice(0, 10);
+    const buckets = bucketsOf(resolved.firstDay, resolved.lastDay, size, today).map((bucket) => {
+      let netSales = 0;
+      let paidOrders = 0;
+      for (const day of days) {
+        if (day.day < bucket.from || day.day > bucket.to) continue;
+        netSales += day.paidAmountToman - day.reversalsToman;
+        paidOrders += day.paidOrders;
+      }
+      return { ...bucket, netSales, paidOrders };
+    });
+    return salesTrendSchema.parse({ range: common.range, includesToday: common.includesToday, bucketSize: size, buckets, totalNetSales: buckets.reduce((sum, bucket) => sum + bucket.netSales, 0) });
   });
 }
 

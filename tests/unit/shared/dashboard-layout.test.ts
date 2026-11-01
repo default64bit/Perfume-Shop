@@ -52,9 +52,10 @@ describe("module visibility and the default layout", () => {
       { key: "sales-summary", width: "third", fill: false },
       { key: "order-pipeline", width: "third", fill: false },
       { key: "payment-health", width: "third", fill: false },
+      { key: "sales-trend", width: "full", fill: false },
     ]);
     expect(visibleEntries(defaultLayout(), has("moderate-reviews"))).toEqual([{ key: "needs-attention", width: "full", fill: false }]);
-    expect(visibleEntries(defaultLayout(), has("view-orders")).map((entry) => entry.key)).toEqual(["needs-attention", "sales-summary", "order-pipeline", "payment-health"]);
+    expect(visibleEntries(defaultLayout(), has("view-orders")).map((entry) => entry.key)).toEqual(["needs-attention", "sales-summary", "order-pipeline", "payment-health", "sales-trend"]);
     expect(visibleEntries(defaultLayout(), has("manage-brands"))).toEqual([]);
   });
 });

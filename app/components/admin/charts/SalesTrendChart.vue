@@ -1,0 +1,218 @@
+<script setup lang="ts">
+import { BarController, BarElement, CategoryScale, Chart as ChartJS, LinearScale, type ChartOptions } from "chart.js";
+import { Bar } from "vue-chartjs";
+import { useAdminOrderFormat } from "~/composables/admin/useAdminOrderFormat";
+import { useChartTheme } from "~/composables/admin/useChartTheme";
+import type { SalesTrend } from "~~/shared/schemas/admin-dashboard";
+import { bucketLabel, bucketPeriod, compactTick } from "~~/shared/utils/chart-format";
+
+// The Sales trend bar chart, in the Soft style (admin-analytics spec "Chart library and base chart rules",
+// ADR-0031). This file is the lazy chunk: it registers only the parts a bar chart uses and is loaded by the module
+// once the chart scrolls into view after hydration. Our own HTML tooltip replaces the library's: a tap pins it, a
+// horizontal drag scrubs it, Left/Right step it in visual direction and Escape hides it. The unfinished bucket is
+// hatched; the canvas draws left to right (`direction: ltr`) and `fa` mirrors the axis (newest at the left, the
+// y-axis on the right).
+ChartJS.register(BarController, BarElement, CategoryScale, LinearScale);
+
+const props = defineProps<{ trend: SalesTrend; summary: string; allZero: boolean }>();
+const { t, money, num, locale } = useAdminOrderFormat();
+const lang = computed<"fa" | "en">(() => (locale.value === "en" ? "en" : "fa"));
+const mirrored = computed(() => lang.value === "fa");
+const tokens = useChartTheme();
+
+const reducedMotion = ref(false);
+const narrow = ref(false);
+const playMotion = ref(true);
+onMounted(() => {
+  reducedMotion.value = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const query = window.matchMedia("(max-width: 639px)");
+  narrow.value = query.matches;
+  query.addEventListener("change", (event) => (narrow.value = event.matches));
+  // Motion plays once, on first draw (a range change mounts a fresh chart); a refetch updates in place.
+  window.setTimeout(() => (playMotion.value = false), 900);
+});
+
+// --- the tooltip ----------------------------------------------------------------------------
+const active = ref<number | null>(null);
+const pinned = ref(false);
+const chartRef = ref<{ chart?: ChartJS } | null>(null);
+const frame = ref<HTMLElement | null>(null);
+const announcement = ref("");
+const tip = reactive({ left: 0, top: 0 });
+
+const minus = (text: string) => text.replace(/^-/, "−");
+const tooltipRows = computed(() => {
+  const bucket = active.value === null ? null : props.trend.buckets[active.value];
+  if (!bucket) return null;
+  return {
+    period: bucketPeriod(bucket, lang.value),
+    partial: bucket.partial,
+    net: minus(money(bucket.netSales)),
+    orders: num(bucket.paidOrders),
+  };
+});
+const spoken = computed(() => (tooltipRows.value ? `${tooltipRows.value.period}${tooltipRows.value.partial ? `, ${t("admin.dashboard.salesTrend.soFar")}` : ""}: ${t("admin.dashboard.salesTrend.netSales")} ${tooltipRows.value.net}, ${t("admin.dashboard.salesTrend.paidOrders")} ${tooltipRows.value.orders}` : ""));
+
+function place(index: number | null) {
+  active.value = index;
+  if (index === null) {
+    announcement.value = "";
+    return;
+  }
+  const chart = chartRef.value?.chart;
+  const element = chart?.getDatasetMeta(0).data[index];
+  if (element && frame.value) {
+    const width = frame.value.clientWidth;
+    tip.left = Math.min(Math.max(element.x, 90), Math.max(90, width - 90));
+    const value = props.trend.buckets[index]!.netSales;
+    tip.top = Math.max(0, value < 0 ? chart!.scales.y!.getPixelForValue(0) : element.y - 8);
+  }
+  nextTick(() => (announcement.value = spoken.value));
+}
+const indexAt = (event: PointerEvent): number | null => {
+  const chart = chartRef.value?.chart;
+  if (!chart) return null;
+  const hit = chart.getElementsAtEventForMode(event, "index", { intersect: false }, false)[0];
+  return hit ? hit.index : null;
+};
+const onPointerDown = (event: PointerEvent) => {
+  const index = indexAt(event);
+  if (index === null) return;
+  pinned.value = true;
+  place(index);
+};
+const onPointerMove = (event: PointerEvent) => {
+  const touchDrag = event.pointerType !== "mouse" && event.buttons > 0;
+  if (!touchDrag && (event.pointerType !== "mouse" || pinned.value)) return;
+  const index = indexAt(event);
+  if (index !== null) place(index);
+};
+const onPointerLeave = (event: PointerEvent) => {
+  if (event.pointerType === "mouse" && !pinned.value) place(null);
+};
+const hide = () => {
+  pinned.value = false;
+  place(null);
+};
+const onKeyDown = (event: KeyboardEvent) => {
+  if (event.key === "Escape") return hide();
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  event.preventDefault();
+  const last = props.trend.buckets.length - 1;
+  // Data runs oldest to newest; in `fa` the newest bucket is at the left, so visual Left is one step newer.
+  const step = (event.key === "ArrowRight" ? 1 : -1) * (mirrored.value ? -1 : 1);
+  pinned.value = true;
+  place(active.value === null ? (step > 0 ? 0 : last) : Math.min(last, Math.max(0, active.value + step)));
+};
+// A tap elsewhere ends a pinned tooltip.
+const onOutside = (event: PointerEvent) => {
+  if (pinned.value && frame.value && !frame.value.contains(event.target as Node)) hide();
+};
+onMounted(() => document.addEventListener("pointerdown", onOutside));
+onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutside));
+watch(() => props.trend, () => place(active.value === null ? null : Math.min(active.value, props.trend.buckets.length - 1)));
+
+// --- the data and options -----------------------------------------------------------------------
+/** A diagonal-stripe pattern in the bar's colour for the unfinished bucket. */
+function hatch(color: string, ground: string): CanvasPattern | string {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 8;
+  const context = canvas.getContext("2d");
+  if (!context) return color;
+  context.fillStyle = ground;
+  context.fillRect(0, 0, 8, 8);
+  context.strokeStyle = color;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(-2, 10);
+  context.lineTo(10, -2);
+  context.moveTo(-2, 2);
+  context.lineTo(2, -2);
+  context.moveTo(6, 10);
+  context.lineTo(10, 6);
+  context.stroke();
+  return context.createPattern(canvas, "repeat") ?? color;
+}
+
+const data = computed(() => {
+  const palette = tokens.value;
+  const colorOf = (value: number, partial: boolean) => {
+    const color = value < 0 ? palette.barNegative : palette.bar;
+    return partial ? hatch(color, palette.hatch) : color;
+  };
+  return {
+    labels: props.trend.buckets.map((bucket) => bucketLabel(bucket, props.trend.bucketSize, lang.value)),
+    datasets: [
+      {
+        label: t("admin.dashboard.salesTrend.netSales"),
+        data: props.trend.buckets.map((bucket) => bucket.netSales),
+        backgroundColor: props.trend.buckets.map((bucket) => colorOf(bucket.netSales, bucket.partial)),
+        borderColor: props.trend.buckets.map((_, index) => (index === active.value ? palette.focus : "transparent")),
+        borderWidth: 2,
+        borderRadius: 6,
+        borderSkipped: false as const,
+        maxBarThickness: 32,
+        minBarLength: 3,
+      },
+    ],
+  };
+});
+
+const options = computed<ChartOptions<"bar">>(() => ({
+  responsive: true,
+  maintainAspectRatio: false,
+  animation: playMotion.value && !reducedMotion.value ? { duration: 700 } : false,
+  events: [],
+  plugins: { legend: { display: false }, tooltip: { enabled: false } },
+  scales: {
+    x: {
+      reverse: mirrored.value,
+      grid: { display: false },
+      border: { display: false },
+      ticks: { color: tokens.value.text, maxRotation: 0, minRotation: 0, autoSkip: true, maxTicksLimit: narrow.value ? 6 : 10 },
+    },
+    y: {
+      position: mirrored.value ? "right" : "left",
+      beginAtZero: true,
+      suggestedMax: props.allZero ? 1 : undefined,
+      border: { display: false },
+      grid: { color: tokens.value.grid },
+      ticks: { color: tokens.value.text, maxTicksLimit: 5, callback: (value) => compactTick(Number(value), lang.value) },
+    },
+  },
+}));
+</script>
+
+<template>
+  <div class="flex flex-col gap-2">
+    <div
+      ref="frame"
+      data-slot="sales-trend-chart"
+      tabindex="0"
+      role="img"
+      :aria-label="summary"
+      class="focus-visible:ring-ring/50 relative h-56 w-full touch-pan-y rounded-md outline-none select-none focus-visible:ring-[3px] sm:h-64 [direction:ltr]"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerleave="onPointerLeave"
+      @keydown="onKeyDown"
+      @blur="pinned || place(null)"
+    >
+      <Bar ref="chartRef" :data="data" :options="options" aria-hidden="true" />
+      <div
+        v-if="tooltipRows"
+        data-slot="sales-trend-tooltip"
+        :data-partial="tooltipRows.partial"
+        :dir="mirrored ? 'rtl' : 'ltr'"
+        class="bg-popover text-popover-foreground pointer-events-none absolute z-10 w-max max-w-44 -translate-x-1/2 -translate-y-full rounded-md border px-3 py-2 text-xs shadow-md"
+        :style="{ left: `${tip.left}px`, top: `${tip.top}px` }"
+      >
+        <p class="m-0 font-medium">{{ tooltipRows.period }}</p>
+        <p v-if="tooltipRows.partial" data-slot="sales-trend-so-far" class="text-muted-foreground m-0">{{ t("admin.dashboard.salesTrend.soFar") }}</p>
+        <p class="m-0 tabular-nums">{{ t("admin.dashboard.salesTrend.netSales") }}: {{ tooltipRows.net }}</p>
+        <p class="m-0 tabular-nums">{{ t("admin.dashboard.salesTrend.paidOrders") }}: {{ tooltipRows.orders }}</p>
+      </div>
+    </div>
+    <p class="sr-only" role="status" aria-live="polite" data-slot="sales-trend-announcement">{{ announcement }}</p>
+  </div>
+</template>

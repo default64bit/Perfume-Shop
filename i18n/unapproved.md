@@ -233,3 +233,7 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Admin Dashboard (Order pipeline and Payment health slice)
 
 - `admin.dashboard.modules.orderPipeline | paymentHealth`, `admin.dashboard.orderPipeline.*`, `admin.dashboard.paymentHealth.*`: every string except the quoted ones ("Order pipeline", "Payment health", "No payments yet"). Persian is an agent draft awaiting owner approval, including the module titles «خط لوله سفارش‌ها» and «سلامت پرداخت», the figure labels, the hours and percentage-point units and the spoken change phrases. The state names reuse `admin.orders.states.*`.
+
+## Admin Dashboard (Sales trend slice)
+
+- `admin.dashboard.modules.salesTrend`, `admin.dashboard.salesTrend.*`: every string except the quoted ones ("Sales trend", "View as table", "so far", "No sales in this range yet", and the spoken summary pattern of the analytics spec). Persian is an agent draft awaiting owner approval, including the module title «روند فروش», «تا اینجا», the table toggle labels and the spoken summary.

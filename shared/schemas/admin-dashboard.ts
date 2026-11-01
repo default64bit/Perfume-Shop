@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MODULE_RANGE_KEYS } from "../constants/analytics";
+import { BUCKET_SIZES } from "../utils/chart-buckets";
 import { ORDER_STATES } from "../constants/database-enums";
 import { DASHBOARD_WIDTHS, NEEDS_ATTENTION_ROW_KEYS } from "../constants/dashboard-modules";
 
@@ -57,6 +58,20 @@ export const salesSummarySchema = z.object({
   averageOrderValue: z.object({ current: z.number().int().nullable(), previous: z.number().int().nullable() }),
 });
 export type SalesSummary = z.output<typeof salesSummarySchema>;
+
+/**
+ * `GET /api/v1/admin/analytics/modules/sales-trend?range=`: Net sales per bucket (automatic size) with the paid
+ * orders of the bucket for its tooltip. Buckets carry their Tehran-day bounds and the `partial` flag; net sales
+ * can be negative on a day with more reversals than sales.
+ */
+export const salesTrendSchema = z.object({
+  range: z.enum(MODULE_RANGE_KEYS),
+  includesToday: z.boolean(),
+  bucketSize: z.enum(BUCKET_SIZES),
+  buckets: z.array(z.object({ from: z.string(), to: z.string(), partial: z.boolean(), netSales: z.number().int(), paidOrders: z.number().int().min(0) })),
+  totalNetSales: z.number().int(),
+});
+export type SalesTrend = z.output<typeof salesTrendSchema>;
 
 /**
  * `GET /api/v1/admin/analytics/modules/order-pipeline?range=`: the orders in each state and the oldest paid order

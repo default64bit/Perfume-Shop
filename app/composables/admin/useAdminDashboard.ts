@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { toast } from "vue-sonner";
 import type { ModuleRangeKey } from "~~/shared/constants/analytics";
-import type { DashboardPreferences, NeedsAttentionModule, OrderPipeline, PaymentHealth, SalesSummary } from "~~/shared/schemas/admin-dashboard";
+import type { DashboardPreferences, NeedsAttentionModule, OrderPipeline, PaymentHealth, SalesSummary, SalesTrend } from "~~/shared/schemas/admin-dashboard";
 import { ADMIN_NAV_COUNTS_KEY } from "./useAdminNavCounts";
 
 /** The Dashboard's preferences: one query for the layout, ranges and Chart style (admin-dashboard spec "Client data"). */
@@ -60,6 +60,21 @@ export function useSalesSummary(range: Ref<ModuleRangeKey>) {
 }
 
 /** Under the nav-counts key, so every mutation that moves an order refreshes the pipeline's live figures with the badges. */
+export const salesTrendKey = (range: string) => ["admin", "analytics", "sales-trend", range] as const;
+
+/** Net sales per bucket; a background refetch (focus) updates the chart in place. */
+export function useSalesTrend(range: Ref<ModuleRangeKey>) {
+  return useQuery({
+    queryKey: computed(() => salesTrendKey(range.value)),
+    queryFn: () => request("/api/v1/admin/analytics/modules/sales-trend", { query: { range: range.value }, headers: { accept: "application/json" } }) as Promise<SalesTrend>,
+    enabled: import.meta.client,
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: false,
+    retry: false,
+  });
+}
+
 export const orderPipelineKey = (range: string) => [...ADMIN_NAV_COUNTS_KEY, "order-pipeline", range] as const;
 
 /**

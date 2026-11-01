@@ -6,6 +6,7 @@ import NeedsAttentionModule from "./NeedsAttentionModule.vue";
 import OrderPipelineModule from "./OrderPipelineModule.vue";
 import PaymentHealthModule from "./PaymentHealthModule.vue";
 import SalesSummaryModule from "./SalesSummaryModule.vue";
+import SalesTrendModule from "./SalesTrendModule.vue";
 
 // The module grid (admin-dashboard spec "Grid"): 6 columns at `lg` and up (a third is 2, a half 3, a full row
 // 6), 2 on tablets (a third and a half take 1, a full row 2) and 1 on phones, in the same order. Column spans
@@ -18,6 +19,7 @@ const COMPONENTS: Record<string, Component> = {
   "sales-summary": SalesSummaryModule,
   "order-pipeline": OrderPipelineModule,
   "payment-health": PaymentHealthModule,
+  "sales-trend": SalesTrendModule,
 };
 // Literal classes so Tailwind finds them.
 const SPAN: Record<DashboardWidth, string> = {

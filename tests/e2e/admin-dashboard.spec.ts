@@ -53,8 +53,8 @@ test("first visit: Needs attention is full width, with a row for every queue the
   await all.signIn(page);
   await gotoHydrated(page, "/en/admin");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dashboard");
-  await expect(page.locator('[data-slot="dashboard-module"]')).toHaveCount(4);
-  await expect(page.locator('[data-slot="dashboard-module"] h2')).toHaveText(["Needs attention", "Sales summary", "Order pipeline", "Payment health"]);
+  await expect(page.locator('[data-slot="dashboard-module"]')).toHaveCount(5);
+  await expect(page.locator('[data-slot="dashboard-module"] h2')).toHaveText(["Needs attention", "Sales summary", "Order pipeline", "Payment health", "Sales trend"]);
   await expect(page.locator('[data-slot="needs-attention-row"]')).toHaveCount(6);
   expect(await page.locator('[data-slot="needs-attention-row"]').evaluateAll((rows) => rows.map((el) => (el as HTMLElement).dataset.row))).toEqual([
     "payments-needing-review",

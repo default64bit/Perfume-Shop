@@ -33,7 +33,7 @@
     "backHome": "Back to home"
   },
   "shop": {
-    "name": "Perfume Shop",
+    "name": "Peyda",
     "price": {
       "amount": "{price} Toman"
     },
@@ -650,7 +650,8 @@
         "needsAttention": "Needs attention",
         "salesSummary": "Sales summary",
         "orderPipeline": "Order pipeline",
-        "paymentHealth": "Payment health"
+        "paymentHealth": "Payment health",
+        "salesTrend": "Sales trend"
       },
       "range": {
         "menuLabel": "{module}: range, {range}",
@@ -691,6 +692,17 @@
         "changeDown": "Down {n} percentage points from the previous period",
         "changeFlat": "No change from the previous period",
         "changeNone": "No comparison: a rate is missing in one of the periods"
+      },
+      "salesTrend": {
+        "netSales": "Net sales",
+        "paidOrders": "Paid orders",
+        "period": "Period",
+        "soFar": "so far",
+        "viewAsTable": "View as table",
+        "viewAsChart": "View as chart",
+        "empty": "No sales in this range yet",
+        "summary": "Net sales, {range}: total {total}, highest {highest}",
+        "summaryEmpty": "Net sales, {range}: no sales in this range yet"
       },
       "needsAttention": {
         "caughtUp": "All caught up",

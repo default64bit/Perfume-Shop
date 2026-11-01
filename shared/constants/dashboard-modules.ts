@@ -26,6 +26,7 @@ export interface DashboardModuleDefinition {
 
 export const NEEDS_ATTENTION_KEY = "needs-attention";
 export const SALES_SUMMARY_KEY = "sales-summary";
+export const SALES_TREND_KEY = "sales-trend";
 export const ORDER_PIPELINE_KEY = "order-pipeline";
 export const PAYMENT_HEALTH_KEY = "payment-health";
 
@@ -34,6 +35,7 @@ export const DASHBOARD_MODULES = [
   { key: SALES_SUMMARY_KEY, permission: "view-orders", widths: ["third", "half"], defaultWidth: "third", ranges: MODULE_RANGE_KEYS, defaultRange: "today", inDefaultLayout: true },
   { key: ORDER_PIPELINE_KEY, permission: "view-orders", widths: ["third", "half"], defaultWidth: "third", ranges: MODULE_RANGE_KEYS, defaultRange: "last-30-days", inDefaultLayout: true },
   { key: PAYMENT_HEALTH_KEY, permission: "view-orders", widths: ["third", "half"], defaultWidth: "third", ranges: MODULE_RANGE_KEYS, defaultRange: "last-7-days", inDefaultLayout: true },
+  { key: SALES_TREND_KEY, permission: "view-orders", widths: ["half", "full"], defaultWidth: "full", ranges: ["last-7-days", "last-30-days", "this-month", "last-month"], defaultRange: "last-30-days", inDefaultLayout: true },
 ] as const satisfies readonly DashboardModuleDefinition[];
 
 export type DashboardModuleKey = (typeof DASHBOARD_MODULES)[number]["key"];

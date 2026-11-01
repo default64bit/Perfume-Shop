@@ -33,7 +33,7 @@
     "backHome": "بازگشت به صفحه اصلی"
   },
   "shop": {
-    "name": "عطر شاپ",
+    "name": "پیدا",
     "price": {
       "amount": "{price} تومان"
     },
@@ -650,7 +650,8 @@
         "needsAttention": "نیازمند توجه",
         "salesSummary": "خلاصه فروش",
         "orderPipeline": "خط لوله سفارش‌ها",
-        "paymentHealth": "سلامت پرداخت"
+        "paymentHealth": "سلامت پرداخت",
+        "salesTrend": "روند فروش"
       },
       "range": {
         "menuLabel": "{module}: بازه، {range}",
@@ -691,6 +692,17 @@
         "changeDown": "{n} واحد درصد کاهش نسبت به دوره قبل",
         "changeFlat": "بدون تغییر نسبت به دوره قبل",
         "changeNone": "مقایسه ممکن نیست: نرخ یکی از دو دوره موجود نیست"
+      },
+      "salesTrend": {
+        "netSales": "فروش خالص",
+        "paidOrders": "سفارش‌های پرداخت‌شده",
+        "period": "بازه",
+        "soFar": "تا اینجا",
+        "viewAsTable": "نمایش به‌صورت جدول",
+        "viewAsChart": "نمایش به‌صورت نمودار",
+        "empty": "هنوز فروشی در این بازه ثبت نشده",
+        "summary": "فروش خالص، {range}: مجموع {total}، بیشترین {highest}",
+        "summaryEmpty": "فروش خالص، {range}: هنوز فروشی در این بازه ثبت نشده"
       },
       "needsAttention": {
         "caughtUp": "همه‌چیز رسیدگی شده است",
