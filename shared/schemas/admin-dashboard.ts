@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MODULE_RANGE_KEYS } from "../constants/analytics";
+import { ORDER_STATES } from "../constants/database-enums";
 import { DASHBOARD_WIDTHS, NEEDS_ATTENTION_ROW_KEYS } from "../constants/dashboard-modules";
 
 export const CHART_STYLES = ["soft", "glow", "pro"] as const;
@@ -56,6 +57,39 @@ export const salesSummarySchema = z.object({
   averageOrderValue: z.object({ current: z.number().int().nullable(), previous: z.number().int().nullable() }),
 });
 export type SalesSummary = z.output<typeof salesSummarySchema>;
+
+/**
+ * `GET /api/v1/admin/analytics/modules/order-pipeline?range=`: the orders in each state and the oldest paid order
+ * waiting (both now, live, with no change) and the median hours from paid to shipped for orders shipped in the range
+ * (null when none shipped) with the previous period's value.
+ */
+export const orderPipelineSchema = z.object({
+  range: z.enum(MODULE_RANGE_KEYS),
+  window: windowSchema,
+  previous: windowSchema,
+  includesToday: z.boolean(),
+  statuses: z.array(z.object({ state: z.enum(ORDER_STATES), count: z.number().int().min(0) })),
+  oldestPaidAt: z.string().nullable(),
+  medianHoursToShip: z.object({ current: z.number().min(0).nullable(), previous: z.number().min(0).nullable() }),
+});
+export type OrderPipeline = z.output<typeof orderPipelineSchema>;
+
+const rateSchema = z.object({ current: z.number().min(0).max(100).nullable(), previous: z.number().min(0).max(100).nullable() });
+
+/**
+ * `GET /api/v1/admin/analytics/modules/payment-health?range=`: payment completion (orders created in the range) and
+ * bank-gateway success of orders. A rate is a percentage with one decimal, or null when nothing could be measured
+ * (never 0%).
+ */
+export const paymentHealthSchema = z.object({
+  range: z.enum(MODULE_RANGE_KEYS),
+  window: windowSchema,
+  previous: windowSchema,
+  includesToday: z.boolean(),
+  completionRate: rateSchema,
+  gatewaySuccessRate: rateSchema,
+});
+export type PaymentHealth = z.output<typeof paymentHealthSchema>;
 
 /** `PUT /api/v1/admin/account/dashboard/ranges/:moduleKey`. The range is checked against the module's offered ranges (422). */
 export const moduleRangeBodySchema = z.object({ range: z.string() });

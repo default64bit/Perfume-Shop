@@ -67,6 +67,7 @@ export async function listAdminOrders({ db }: AdminOrdersDeps, query: AdminOrder
     ...(query.from ? { from: dayStart(query.from) } : {}),
     ...(query.to ? { toExclusive: dayStart(nextDay(query.to)) } : {}),
     ...(query.flag ? { flag: query.flag } : {}),
+    ...(query.tab === "all" && query.sort === "oldest" ? { oldestFirst: true } : {}),
   };
   const [{ rows, total }, needsActionCount] = await Promise.all([repository.listOrders(db, filter, { offset: pageOffset(query.page), limit: ADMIN_PAGE_SIZE }), repository.countNeedsAction(db)]);
   return { items: rows.map(toItem), total, page: query.page, pageSize: ADMIN_PAGE_SIZE, needsActionCount };

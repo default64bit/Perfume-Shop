@@ -13,6 +13,11 @@ export function useAdminOrderFormat() {
     locale,
     digits,
     num: (value: number | string) => toLocaleDigits(String(value), digits.value),
+    /** At most one decimal, in locale digits and decimal separator. */
+    decimal: (value: number) => {
+      const text = toLocaleDigits(new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 }).format(value), digits.value);
+      return digits.value === "fa" ? text.replace(".", "٫") : text;
+    },
     money: (amount: number) => t("admin.orders.amount", { amount: formatToman(amount, digits.value) }),
     date: (iso: string) => formatDate(iso, digits.value),
     dateTime: (iso: string) => formatDateTime(iso, digits.value),

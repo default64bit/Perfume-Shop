@@ -648,7 +648,9 @@
       },
       "modules": {
         "needsAttention": "Needs attention",
-        "salesSummary": "Sales summary"
+        "salesSummary": "Sales summary",
+        "orderPipeline": "Order pipeline",
+        "paymentHealth": "Payment health"
       },
       "range": {
         "menuLabel": "{module}: range, {range}",
@@ -671,6 +673,24 @@
         "changeNew": "New: nothing in the previous period",
         "changeNone": "No change: nothing in either period",
         "openOrders": "Open orders"
+      },
+      "orderPipeline": {
+        "statuses": "Orders by state",
+        "oldest": "Oldest unprocessed paid order",
+        "noneWaiting": "No paid orders waiting",
+        "median": "Median time from paid to shipped",
+        "hours": "{n} h"
+      },
+      "paymentHealth": {
+        "completion": "Payment completion",
+        "gatewaySuccess": "Bank gateway success",
+        "rate": "{n}%",
+        "points": "{n} pts",
+        "noPayments": "No payments yet",
+        "changeUp": "Up {n} percentage points from the previous period",
+        "changeDown": "Down {n} percentage points from the previous period",
+        "changeFlat": "No change from the previous period",
+        "changeNone": "No comparison: a rate is missing in one of the periods"
       },
       "needsAttention": {
         "caughtUp": "All caught up",

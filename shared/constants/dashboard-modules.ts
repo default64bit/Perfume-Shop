@@ -26,10 +26,14 @@ export interface DashboardModuleDefinition {
 
 export const NEEDS_ATTENTION_KEY = "needs-attention";
 export const SALES_SUMMARY_KEY = "sales-summary";
+export const ORDER_PIPELINE_KEY = "order-pipeline";
+export const PAYMENT_HEALTH_KEY = "payment-health";
 
 export const DASHBOARD_MODULES = [
   { key: NEEDS_ATTENTION_KEY, permission: null, widths: ["third", "half", "full"], defaultWidth: "full", ranges: [], defaultRange: null, inDefaultLayout: true },
   { key: SALES_SUMMARY_KEY, permission: "view-orders", widths: ["third", "half"], defaultWidth: "third", ranges: MODULE_RANGE_KEYS, defaultRange: "today", inDefaultLayout: true },
+  { key: ORDER_PIPELINE_KEY, permission: "view-orders", widths: ["third", "half"], defaultWidth: "third", ranges: MODULE_RANGE_KEYS, defaultRange: "last-30-days", inDefaultLayout: true },
+  { key: PAYMENT_HEALTH_KEY, permission: "view-orders", widths: ["third", "half"], defaultWidth: "third", ranges: MODULE_RANGE_KEYS, defaultRange: "last-7-days", inDefaultLayout: true },
 ] as const satisfies readonly DashboardModuleDefinition[];
 
 export type DashboardModuleKey = (typeof DASHBOARD_MODULES)[number]["key"];

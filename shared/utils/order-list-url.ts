@@ -1,4 +1,4 @@
-import { ORDER_FILTER_FLAGS, ORDER_LIST_TABS, type OrderFilterFlag, type OrderListTab } from "../schemas/admin-orders";
+import { ORDER_FILTER_FLAGS, ORDER_LIST_SORTS, ORDER_LIST_TABS, type OrderFilterFlag, type OrderListSort, type OrderListTab } from "../schemas/admin-orders";
 import { ORDER_STATES, type OrderState } from "../constants/database-enums";
 import { normalizeDigits } from "./phone";
 
@@ -12,6 +12,8 @@ export interface OrderListState {
   from?: string;
   to?: string;
   flag?: OrderFilterFlag;
+  /** `oldest` puts the All tab oldest first; only the All tab has it. */
+  sort?: OrderListSort;
   page: number;
 }
 
@@ -41,6 +43,8 @@ export function parseOrderListUrl(query: Record<string, unknown>): OrderListStat
   if (to) state.to = to;
   const flag = ORDER_FILTER_FLAGS.find((candidate) => candidate === first(query.flag));
   if (flag) state.flag = flag;
+  const sort = ORDER_LIST_SORTS.find((candidate) => candidate === first(query.sort));
+  if (tab === "all" && sort) state.sort = sort;
   return state;
 }
 
@@ -53,6 +57,7 @@ export function buildOrderListUrlQuery(state: OrderListState): Record<string, st
   if (state.from) query.from = state.from;
   if (state.to) query.to = state.to;
   if (state.flag) query.flag = state.flag;
+  if (state.tab === "all" && state.sort) query.sort = state.sort;
   if (state.page > 1) query.page = String(state.page);
   return query;
 }

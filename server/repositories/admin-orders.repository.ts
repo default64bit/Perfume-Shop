@@ -22,6 +22,8 @@ export interface OrderFilter {
   /** Orders created before this instant. */
   toExclusive?: Date;
   flag?: OrderFilterFlag;
+  /** The All tab oldest first. */
+  oldestFirst?: boolean;
 }
 
 /** A paid order awaiting processing. */
@@ -92,10 +94,10 @@ export interface AdminOrderRecord {
   giftWrap: boolean;
 }
 
-/** One page of the list and the number of matching orders; needs-action is oldest first, All newest first. */
+/** One page of the list and the number of matching orders; needs-action is oldest first, All newest first unless asked oldest first. */
 export async function listOrders(db: Executor, filter: OrderFilter, page: { offset: number; limit: number }): Promise<{ rows: AdminOrderRecord[]; total: number }> {
   const where = and(...conditions(filter));
-  const order = filter.tab === "needs-action" ? [asc(orders.createdAt), asc(orders.id)] : [desc(orders.createdAt), desc(orders.id)];
+  const order = filter.tab === "needs-action" || filter.oldestFirst ? [asc(orders.createdAt), asc(orders.id)] : [desc(orders.createdAt), desc(orders.id)];
   const [rows, [totalRow]] = await Promise.all([
     db
       .select({

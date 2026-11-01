@@ -648,7 +648,9 @@
       },
       "modules": {
         "needsAttention": "نیازمند توجه",
-        "salesSummary": "خلاصه فروش"
+        "salesSummary": "خلاصه فروش",
+        "orderPipeline": "خط لوله سفارش‌ها",
+        "paymentHealth": "سلامت پرداخت"
       },
       "range": {
         "menuLabel": "{module}: بازه، {range}",
@@ -671,6 +673,24 @@
         "changeNew": "جدید: دوره قبل چیزی نداشت",
         "changeNone": "بدون تغییر: هیچ‌کدام از دو دوره چیزی ندارند",
         "openOrders": "باز کردن سفارش‌ها"
+      },
+      "orderPipeline": {
+        "statuses": "سفارش‌ها به تفکیک وضعیت",
+        "oldest": "قدیمی‌ترین سفارش پرداخت‌شده و پردازش‌نشده",
+        "noneWaiting": "سفارش پرداخت‌شده‌ای در انتظار نیست",
+        "median": "میانه زمان پرداخت تا ارسال",
+        "hours": "{n} ساعت"
+      },
+      "paymentHealth": {
+        "completion": "تکمیل پرداخت",
+        "gatewaySuccess": "موفقیت درگاه بانکی",
+        "rate": "{n}٪",
+        "points": "{n} واحد درصد",
+        "noPayments": "هنوز پرداختی ثبت نشده",
+        "changeUp": "{n} واحد درصد افزایش نسبت به دوره قبل",
+        "changeDown": "{n} واحد درصد کاهش نسبت به دوره قبل",
+        "changeFlat": "بدون تغییر نسبت به دوره قبل",
+        "changeNone": "مقایسه ممکن نیست: نرخ یکی از دو دوره موجود نیست"
       },
       "needsAttention": {
         "caughtUp": "همه‌چیز رسیدگی شده است",

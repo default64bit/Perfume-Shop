@@ -1,8 +1,9 @@
 import { sql } from "drizzle-orm";
 import type { Db } from "../database/types";
+import { ORDER_STATES } from "../../shared/constants/database-enums";
 import { MODULE_RANGE_KEYS, type ModuleRangeKey } from "../../shared/constants/analytics";
-import { DASHBOARD_MODULES, NEEDS_ATTENTION_ROWS, SALES_SUMMARY_KEY, dashboardModule, needsAttentionRowPermission, type DashboardModuleDefinition } from "../../shared/constants/dashboard-modules";
-import { CHART_STYLES, salesSummarySchema, type ChartStyle, type DashboardPreferences, type NeedsAttentionModule, type NeedsAttentionRow, type SalesSummary } from "../../shared/schemas/admin-dashboard";
+import { DASHBOARD_MODULES, NEEDS_ATTENTION_ROWS, ORDER_PIPELINE_KEY, PAYMENT_HEALTH_KEY, SALES_SUMMARY_KEY, dashboardModule, needsAttentionRowPermission, type DashboardModuleDefinition } from "../../shared/constants/dashboard-modules";
+import { CHART_STYLES, salesSummarySchema, type ChartStyle, type DashboardPreferences, orderPipelineSchema, paymentHealthSchema, type NeedsAttentionModule, type NeedsAttentionRow, type OrderPipeline, type PaymentHealth, type SalesSummary } from "../../shared/schemas/admin-dashboard";
 import { defaultLayout, isModuleVisible, repairLayout, visibleEntries } from "../../shared/utils/dashboard-layout";
 import { countNeedsActionParts, countRefundsAwaitingBankDetails, oldestPaidAwaitingSince, oldestRefundAwaitingSince } from "../repositories/admin-orders.repository";
 import { findPreferences, upsertRange } from "../repositories/admin-dashboard.repository";
@@ -11,6 +12,8 @@ import { countPending as countPendingRequests, oldestPendingSince as oldestPendi
 import { countNewUnpurged, oldestNewUnpurgedSince } from "../repositories/contact-messages.repository";
 import { countNeedsReview, oldestNeedsReviewSince } from "../repositories/reconciliation-cases.repository";
 import { resolveRange } from "../../shared/utils/business-calendar";
+import { countOrdersByState, medianHoursToShip } from "../repositories/admin-fulfilment.repository";
+import { gatewaySuccessOfOrders, paymentCompletion, type Ratio } from "../repositories/admin-payment-health.repository";
 import { salesTotals } from "../repositories/admin-sales.repository";
 import { analyticsCache, analyticsTtl, type AnalyticsCache } from "../utils/analytics-cache";
 import { DomainError } from "../utils/domain-errors";
@@ -151,6 +154,75 @@ export async function getSalesSummary(
       netSales: { current: current.paidAmountToman - current.reversalsToman, previous: previous.paidAmountToman - previous.reversalsToman },
       paidOrders: { current: current.paidOrders, previous: previous.paidOrders },
       averageOrderValue: { current: average(current.paidAmountToman, current.paidOrders), previous: average(previous.paidAmountToman, previous.paidOrders) },
+    });
+  });
+}
+
+const oneDecimal = (value: number) => Math.round(value * 10) / 10;
+/** A percentage with one decimal, or null when there was nothing to measure (never 0%). */
+const rateOf = ({ numerator, denominator }: Ratio): number | null => (denominator > 0 ? oneDecimal((numerator / denominator) * 100) : null);
+
+/** The range a period module reads: the admin's choice when the module offers it, else its default, with the window it resolves to. */
+function resolveModuleRange(moduleKey: string, rangeParam: unknown, now: Date) {
+  const definition = dashboardModule(moduleKey)!;
+  const key = isRange(rangeParam) && definition.ranges.includes(rangeParam) ? rangeParam : definition.defaultRange!;
+  const resolved = resolveRange(key, now);
+  const common = {
+    range: key,
+    window: { from: resolved.window.from.toISOString(), to: resolved.window.to.toISOString() },
+    previous: { from: resolved.previous.from.toISOString(), to: resolved.previous.to.toISOString() },
+    includesToday: resolved.includesToday,
+  };
+  return { key, resolved, common, cacheKey: [moduleKey, key, resolved.window.from.toISOString(), "auto"].join(RANGE_SEPARATOR) };
+}
+
+/**
+ * Order pipeline: the orders in each state and the oldest paid order waiting are "now" (read live on every request,
+ * never cached, no change); the median hours from paid to shipped follows the range and is cached like any period
+ * figure, with the previous period's value. Permission is checked first.
+ */
+export async function getOrderPipeline(
+  { db, cache = analyticsCache, now = () => new Date() }: { db: Db; cache?: AnalyticsCache; now?: () => Date },
+  actor: AdminActor,
+  rangeParam: unknown,
+): Promise<OrderPipeline> {
+  if (!actor.has("view-orders")) throw new DomainError(403, "Forbidden", "forbidden");
+  const { resolved, common, cacheKey } = resolveModuleRange(ORDER_PIPELINE_KEY, rangeParam, now());
+  const [median, counts, oldestPaid] = await Promise.all([
+    cache.remember(cacheKey, analyticsTtl(resolved.includesToday), async () => {
+      const [current, previous] = await withAnalyticsTimeout(db, (tx) => Promise.all([medianHoursToShip(tx, resolved.window), medianHoursToShip(tx, resolved.previous)]));
+      return { current: current === null ? null : oneDecimal(current), previous: previous === null ? null : oneDecimal(previous) };
+    }),
+    withAnalyticsTimeout(db, (tx) => countOrdersByState(tx)),
+    oldestPaidAwaitingSince(db),
+  ]);
+  return orderPipelineSchema.parse({
+    ...common,
+    statuses: ORDER_STATES.map((state) => ({ state, count: counts[state] })),
+    oldestPaidAt: iso(oldestPaid),
+    medianHoursToShip: median,
+  });
+}
+
+/**
+ * Payment health: payment completion (orders created in the range) and the bank-gateway success of orders
+ * (attempts redirected in the range), each with the previous period's rate. A rate with no denominator is null.
+ */
+export async function getPaymentHealth(
+  { db, cache = analyticsCache, now = () => new Date() }: { db: Db; cache?: AnalyticsCache; now?: () => Date },
+  actor: AdminActor,
+  rangeParam: unknown,
+): Promise<PaymentHealth> {
+  if (!actor.has("view-orders")) throw new DomainError(403, "Forbidden", "forbidden");
+  const { resolved, common, cacheKey } = resolveModuleRange(PAYMENT_HEALTH_KEY, rangeParam, now());
+  return cache.remember(cacheKey, analyticsTtl(resolved.includesToday), async () => {
+    const [completion, previousCompletion, gateway, previousGateway] = await withAnalyticsTimeout(db, (tx) =>
+      Promise.all([paymentCompletion(tx, resolved.window), paymentCompletion(tx, resolved.previous), gatewaySuccessOfOrders(tx, resolved.window), gatewaySuccessOfOrders(tx, resolved.previous)]),
+    );
+    return paymentHealthSchema.parse({
+      ...common,
+      completionRate: { current: rateOf(completion), previous: rateOf(previousCompletion) },
+      gatewaySuccessRate: { current: rateOf(gateway), previous: rateOf(previousGateway) },
     });
   });
 }

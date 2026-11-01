@@ -53,8 +53,8 @@ test("first visit: Needs attention is full width, with a row for every queue the
   await all.signIn(page);
   await gotoHydrated(page, "/en/admin");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dashboard");
-  await expect(page.locator('[data-slot="dashboard-module"]')).toHaveCount(2);
-  await expect(page.locator('[data-slot="dashboard-module"] h2')).toHaveText(["Needs attention", "Sales summary"]);
+  await expect(page.locator('[data-slot="dashboard-module"]')).toHaveCount(4);
+  await expect(page.locator('[data-slot="dashboard-module"] h2')).toHaveText(["Needs attention", "Sales summary", "Order pipeline", "Payment health"]);
   await expect(page.locator('[data-slot="needs-attention-row"]')).toHaveCount(6);
   expect(await page.locator('[data-slot="needs-attention-row"]').evaluateAll((rows) => rows.map((el) => (el as HTMLElement).dataset.row))).toEqual([
     "payments-needing-review",
@@ -257,3 +257,35 @@ for (const locale of ["fa", "en"] as const) {
     }
   }
 }
+
+test("Order pipeline and Payment health: the states, the oldest paid order, the rates, and an oldest-first link into Orders", async ({ page, request }) => {
+  const f = orders();
+  const buyer = await f.user();
+  created.users.push(buyer);
+  const waiting = await f.order({ userId: buyer, state: "paid", paidAt: new Date(Date.now() - 3 * 86_400_000) });
+  created.orders.push(waiting.id);
+
+  await ordersOnly.signIn(page);
+  await gotoHydrated(page, "/en/admin");
+  const pipeline = page.locator('[data-dashboard-module="order-pipeline"]');
+  await expect(pipeline.locator("h2")).toHaveText("Order pipeline");
+  await expect(pipeline.locator('[data-slot="dashboard-range-current"]')).toHaveText("Last 30 days");
+  await expect(pipeline.locator('[data-slot="order-pipeline-status"]')).toHaveCount(8);
+  await expect(pipeline.locator('[data-slot="order-pipeline-oldest-link"]')).toContainText(/\d+ d/);
+  await pipeline.locator('[data-slot="order-pipeline-oldest-link"]').click();
+  await expect(page).toHaveURL(/\/en\/admin\/orders\?.*state=paid/);
+  await expect(page).toHaveURL(/sort=oldest/);
+
+  await gotoHydrated(page, "/en/admin");
+  const health = page.locator('[data-dashboard-module="payment-health"]');
+  await expect(health.locator("h2")).toHaveText("Payment health");
+  await expect(health.locator('[data-slot="dashboard-range-current"]')).toHaveText("Last 7 days");
+  await expect(health.locator('[data-slot="payment-rate"]')).toHaveCount(2);
+
+  expect((await request.get("/api/v1/admin/analytics/modules/order-pipeline")).status()).toBe(401);
+  expect((await request.get("/api/v1/admin/analytics/modules/payment-health")).status()).toBe(401);
+  await reviewsOnly.signIn(page);
+  const status = (url: string) => page.evaluate(async (target) => (await fetch(target)).status, url);
+  expect(await status("/api/v1/admin/analytics/modules/order-pipeline")).toBe(403);
+  expect(await status("/api/v1/admin/analytics/modules/payment-health")).toBe(403);
+});

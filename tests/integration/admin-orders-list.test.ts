@@ -63,6 +63,15 @@ dbSuite("admin orders list", () => {
       expect(await ids({ tab: "all", state: "refunded" })).toEqual([]);
     });
 
+    it("All can be listed oldest first (the Dashboard's oldest paid order link), with the State select still narrowing it", async () => {
+      const f = orders();
+      const old = await f.order({ state: "paid", createdAt: minutes(-30) });
+      const mid = await f.order({ state: "shipped", createdAt: minutes(-20) });
+      const recent = await f.order({ state: "paid", createdAt: minutes(-10) });
+      expect(await ids({ tab: "all", sort: "oldest" })).toEqual([old.id, mid.id, recent.id]);
+      expect(await ids({ tab: "all", state: "paid", sort: "oldest" })).toEqual([old.id, recent.id]);
+    });
+
     it("the State select means nothing on the Needs action tab", async () => {
       const f = orders();
       const paid = await f.order({ state: "paid" });

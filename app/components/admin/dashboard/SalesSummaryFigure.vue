@@ -7,12 +7,21 @@ import { changeOf } from "~~/shared/utils/business-calendar";
 // One Sales summary figure: the label, the value (counting up once; money or a plain count) and its change from
 // the previous period. The change is a % with an arrow, "New" when the previous value is 0, "—" when both are 0;
 // up and down are told by sign and arrow, never by colour alone. A figure with no value (no order was paid) shows "—".
-const props = defineProps<{ label: string; value: number | null; previous: number | null; kind: "money" | "count" }>();
-const { t, num, money, digits } = useAdminOrderFormat();
-const shown = useCountUp(computed(() => props.value ?? 0));
+// The "hours" kind (the Order pipeline's median, one decimal) shows no change when it has no value and "New" when
+// only the previous period had none.
+const props = defineProps<{ label: string; value: number | null; previous: number | null; kind: "money" | "count" | "hours" }>();
+const { t, num, money, decimal, digits } = useAdminOrderFormat();
+const shown = useCountUp(computed(() => (props.kind === "hours" ? 0 : (props.value ?? 0))));
 const minus = (text: string) => text.replace(/^-/, "−");
-const text = computed(() => (props.value === null ? "—" : props.kind === "money" ? minus(money(shown.value)) : num(shown.value)));
-const change = computed(() => changeOf(props.value ?? 0, props.previous ?? 0));
+const text = computed(() => {
+  if (props.value === null) return "—";
+  if (props.kind === "hours") return t("admin.dashboard.orderPipeline.hours", { n: decimal(props.value) });
+  return props.kind === "money" ? minus(money(shown.value)) : num(shown.value);
+});
+const change = computed(() => {
+  if (props.kind === "hours") return props.value === null ? ({ kind: "none" } as const) : changeOf(props.value, props.previous ?? 0);
+  return changeOf(props.value ?? 0, props.previous ?? 0);
+});
 const percent = computed(() => (change.value.kind === "percent" ? change.value.percent : 0));
 // At most one decimal; `fa` uses its own decimal separator.
 const formatPercent = (value: number) => {

@@ -1,0 +1,1 @@
+CREATE INDEX "payment_attempts_redirected_at_idx" ON "payment_attempts" USING btree ("redirected_at");

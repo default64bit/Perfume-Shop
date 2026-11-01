@@ -176,6 +176,13 @@
       "when": 1793525474472,
       "tag": "0024_order-state-history-to-state-index",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1793527575658,
+      "tag": "0025_payment-attempts-redirected-at-index",
+      "breakpoints": true
     }
   ]
 }

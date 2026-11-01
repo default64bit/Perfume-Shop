@@ -3,6 +3,8 @@ import type { Component } from "vue";
 import type { DashboardWidth } from "~~/shared/constants/dashboard-modules";
 import type { DashboardLayoutEntry } from "~~/shared/utils/dashboard-layout";
 import NeedsAttentionModule from "./NeedsAttentionModule.vue";
+import OrderPipelineModule from "./OrderPipelineModule.vue";
+import PaymentHealthModule from "./PaymentHealthModule.vue";
 import SalesSummaryModule from "./SalesSummaryModule.vue";
 
 // The module grid (admin-dashboard spec "Grid"): 6 columns at `lg` and up (a third is 2, a half 3, a full row
@@ -14,6 +16,8 @@ const { t } = useI18n();
 const COMPONENTS: Record<string, Component> = {
   "needs-attention": NeedsAttentionModule,
   "sales-summary": SalesSummaryModule,
+  "order-pipeline": OrderPipelineModule,
+  "payment-health": PaymentHealthModule,
 };
 // Literal classes so Tailwind finds them.
 const SPAN: Record<DashboardWidth, string> = {

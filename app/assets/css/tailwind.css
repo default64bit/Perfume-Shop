@@ -508,10 +508,18 @@ html[data-surface="storefront"] [data-slot="accordion-content"][data-state="clos
 :root {
   --dashboard-hue-needs-attention: 24;
   --dashboard-hue-sales-summary: 152;
+  --dashboard-hue-order-pipeline: 215;
+  --dashboard-hue-payment-health: 268;
 }
 [data-dashboard-module="needs-attention"] {
   --dashboard-hue: var(--dashboard-hue-needs-attention);
 }
 [data-dashboard-module="sales-summary"] {
   --dashboard-hue: var(--dashboard-hue-sales-summary);
+}
+[data-dashboard-module="order-pipeline"] {
+  --dashboard-hue: var(--dashboard-hue-order-pipeline);
+}
+[data-dashboard-module="payment-health"] {
+  --dashboard-hue: var(--dashboard-hue-payment-health);
 }

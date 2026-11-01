@@ -28,6 +28,14 @@ describe("the Orders page URL state", () => {
     expect(orderListApiQuery({ tab: "needs-action", page: 1 })).toEqual({ tab: "needs-action" });
   });
 
+  it("keeps the oldest-first sort to the All tab and drops an unknown one", () => {
+    expect(parseOrderListUrl({ tab: "all", state: "paid", sort: "oldest" })).toMatchObject({ tab: "all", state: "paid", sort: "oldest" });
+    expect(parseOrderListUrl({ tab: "needs-action", sort: "oldest" }).sort).toBeUndefined();
+    expect(parseOrderListUrl({ tab: "all", sort: "newest" }).sort).toBeUndefined();
+    expect(buildOrderListUrlQuery({ tab: "all", state: "paid", sort: "oldest", page: 1 })).toEqual({ tab: "all", state: "paid", sort: "oldest" });
+    expect(buildOrderListUrlQuery({ tab: "needs-action", sort: "oldest", page: 1 })).toEqual({});
+  });
+
   it("knows when a filter is active", () => {
     expect(hasOrderFilters({ tab: "all", page: 1 })).toBe(false);
     expect(hasOrderFilters({ tab: "all", page: 1, flag: "gift-wrap" })).toBe(true);

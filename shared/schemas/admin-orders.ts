@@ -7,6 +7,9 @@ import { adminListQuerySchema } from "./admin-list";
 export const ORDER_LIST_TABS = ["needs-action", "all"] as const;
 export type OrderListTab = (typeof ORDER_LIST_TABS)[number];
 
+export const ORDER_LIST_SORTS = ["oldest"] as const;
+export type OrderListSort = (typeof ORDER_LIST_SORTS)[number];
+
 /** The Flag filter's choices; "refund-pending" covers a row's `refund-pending` and `refund-details-needed`. */
 export const ORDER_FILTER_FLAGS = ["cancellation-requested", "payment-under-review", "refund-pending", "delivery-corrected", "gift-wrap"] as const;
 export type OrderFilterFlag = (typeof ORDER_FILTER_FLAGS)[number];
@@ -30,6 +33,8 @@ export const adminOrderListQuerySchema = adminListQuerySchema.extend({
   from: dayText.optional(),
   to: dayText.optional(),
   flag: z.enum(ORDER_FILTER_FLAGS).optional(),
+  /** `oldest` lists the All tab oldest first (the Dashboard links to it); omitted, All is newest first. */
+  sort: z.enum(ORDER_LIST_SORTS).optional(),
 });
 export type AdminOrderListQuery = z.output<typeof adminOrderListQuerySchema>;
 

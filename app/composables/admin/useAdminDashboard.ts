@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { toast } from "vue-sonner";
 import type { ModuleRangeKey } from "~~/shared/constants/analytics";
-import type { DashboardPreferences, NeedsAttentionModule, SalesSummary } from "~~/shared/schemas/admin-dashboard";
+import type { DashboardPreferences, NeedsAttentionModule, OrderPipeline, PaymentHealth, SalesSummary } from "~~/shared/schemas/admin-dashboard";
 import { ADMIN_NAV_COUNTS_KEY } from "./useAdminNavCounts";
 
 /** The Dashboard's preferences: one query for the layout, ranges and Chart style (admin-dashboard spec "Client data"). */
@@ -51,6 +51,39 @@ export function useSalesSummary(range: Ref<ModuleRangeKey>) {
   return useQuery({
     queryKey: computed(() => salesSummaryKey(range.value)),
     queryFn: () => request("/api/v1/admin/analytics/modules/sales-summary", { query: { range: range.value }, headers: { accept: "application/json" } }) as Promise<SalesSummary>,
+    enabled: import.meta.client,
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: false,
+    retry: false,
+  });
+}
+
+/** Under the nav-counts key, so every mutation that moves an order refreshes the pipeline's live figures with the badges. */
+export const orderPipelineKey = (range: string) => [...ADMIN_NAV_COUNTS_KEY, "order-pipeline", range] as const;
+
+/**
+ * The Order pipeline: its "now" figures (orders in each state, the oldest paid order) are live on the server,
+ * so a refetch is always allowed; the median follows the range.
+ */
+export function useOrderPipeline(range: Ref<ModuleRangeKey>) {
+  return useQuery({
+    queryKey: computed(() => orderPipelineKey(range.value)),
+    queryFn: () => request("/api/v1/admin/analytics/modules/order-pipeline", { query: { range: range.value }, headers: { accept: "application/json" } }) as Promise<OrderPipeline>,
+    enabled: import.meta.client,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: false,
+    retry: false,
+  });
+}
+
+export const paymentHealthKey = (range: string) => ["admin", "analytics", "payment-health", range] as const;
+
+export function usePaymentHealth(range: Ref<ModuleRangeKey>) {
+  return useQuery({
+    queryKey: computed(() => paymentHealthKey(range.value)),
+    queryFn: () => request("/api/v1/admin/analytics/modules/payment-health", { query: { range: range.value }, headers: { accept: "application/json" } }) as Promise<PaymentHealth>,
     enabled: import.meta.client,
     staleTime: 60_000,
     refetchOnWindowFocus: true,
