@@ -383,7 +383,7 @@ One card on the admin Dashboard that an admin user can add, remove, resize among
 _Avoid_: widget, tile, panel
 
 **Dashboard layout**:
-One admin user's own choice of Dashboard modules, their order and their sizes. It follows the account across devices; a new admin user starts from the default layout and may reset to it. On a phone the same order is shown in one column.
+One admin user's own choice of Dashboard modules, their order, their sizes, whether each fills the space left in its row, and the date range each module shows. Each module appears in it at most once. It follows the account across devices; a new admin user starts from the default layout and may reset to it. On a phone the same order is shown in one column.
 _Avoid_: dashboard config, workspace
 
 **Metric**:
@@ -393,3 +393,15 @@ _Avoid_: KPI, stat, measure
 **Report**:
 A view of the shop over a chosen time range, made of metrics and their breakdowns, on the admin Reports page.
 _Avoid_: analytics page, insight
+
+**Net sales**:
+What customers paid in a period (perfumes after Promotions and discount codes, plus delivery and gift wrap, from the wallet or the bank) minus that period's reversals. A closed day's net sales never change.
+_Avoid_: revenue, income, turnover, total sales
+
+**Reversal**:
+A paid order being cancelled, counted on the Tehran day it was cancelled and subtracted from that day's net sales. Completing the order's refund later does not change net sales again.
+_Avoid_: refund (a refund is the money returned, recorded separately), return, chargeback
+
+**Business calendar**:
+The calendar every metric is grouped by, in both languages: Tehran days (00:00–24:00 Asia/Tehran), Saturday-to-Friday weeks, Jalali months, and years starting at Nowruz. Persian shows each period in Jalali; English shows the same period as its Gregorian date range, so both languages report identical numbers.
+_Avoid_: fiscal calendar, locale calendar
