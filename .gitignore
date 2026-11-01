@@ -13,3 +13,6 @@ test-results/
 .DS_Store
 
 .deploy/
+
+# pnpm content-addressable store created by installs inside the dev container
+.pnpm-store/

@@ -386,6 +386,14 @@ _Avoid_: widget, tile, panel
 One admin user's own choice of Dashboard modules, their order, their sizes, whether each fills the space left in its row, and the date range each module shows. Each module appears in it at most once. It follows the account across devices; a new admin user starts from the default layout and may reset to it. On a phone the same order is shown in one column.
 _Avoid_: dashboard config, workspace
 
+**Needs attention**:
+The Dashboard module, always first and never removable, that counts the work queues waiting on the shop now: payments needing review, refunds awaiting completion, paid orders awaiting processing, cancellation requests, reviews awaiting moderation and contact messages. An admin user sees only the queues whose pages they may open; each count matches that page's menu badge. It differs from **Needs action**, which is the Orders page's own queue.
+_Avoid_: alerts, to-do, inbox
+
+**Chart style**:
+One admin user's choice of how every admin chart is drawn: **Soft**, **Glow** or **Pro**. It is picked next to Customize on the Dashboard and applies to the Dashboard, the Reports page and the analytics on other admin pages, on every device. It changes only how charts look, never the numbers or what they mean, and it is separate from the light/dark theme.
+_Avoid_: theme, skin, chart theme
+
 **Metric**:
 One number about the shop with exactly one definition (for example net revenue), shown the same way wherever it appears: a Dashboard module, a report, or the admin page its data belongs to.
 _Avoid_: KPI, stat, measure
