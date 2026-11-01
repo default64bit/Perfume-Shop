@@ -4,7 +4,11 @@ import { useChartStyle } from "~/composables/admin/useChartStyle";
 import { moduleTitleKey } from "~/composables/admin/useDashboardCustomize";
 import { NEEDS_ATTENTION_KEY, dashboardModule, type DashboardWidth } from "~~/shared/constants/dashboard-modules";
 import { layoutSpans, type DashboardLayoutEntry, type MoveDirection } from "~~/shared/utils/dashboard-layout";
+import { IconGripVertical } from "@tabler/icons-vue";
+import type { Placement } from "~~/shared/utils/sortable";
+import { useSortableMonitor } from "~/composables/admin/useSortableItem";
 import DashboardEditToolbar from "./DashboardEditToolbar.vue";
+import DashboardSortableItem from "./DashboardSortableItem.vue";
 import CancellationsModule from "./CancellationsModule.vue";
 import CustomersModule from "./CustomersModule.vue";
 import DiscountsPromotionsModule from "./DiscountsPromotionsModule.vue";
@@ -24,7 +28,8 @@ import WalletModule from "./WalletModule.vue";
 // server-rendered `style` attributes. Each module slice registers its component here. In Customize mode every module is
 // outlined with its content dimmed (desaturated: lowering opacity would break text contrast) and an edit toolbar above its title; the grid only reports what the admin asks for.
 const props = defineProps<{ modules: readonly DashboardLayoutEntry[]; editing?: boolean }>();
-const emit = defineEmits<{ move: [key: string, direction: MoveDirection]; resize: [key: string, width: DashboardWidth]; fill: [key: string, value: boolean]; remove: [key: string] }>();
+const emit = defineEmits<{ move: [key: string, direction: MoveDirection]; resize: [key: string, width: DashboardWidth]; fill: [key: string, value: boolean]; remove: [key: string]; reorder: [key: string, targetKey: string, placement: Placement] }>();
+useSortableMonitor((key, targetKey, placement) => emit("reorder", key, targetKey, placement), () => props.editing === true);
 const { t } = useI18n();
 const chartStyle = useChartStyle();
 
@@ -84,9 +89,12 @@ watch(() => props.modules.map((entry) => entry.key).join(), async () => {
     :aria-label="t('admin.dashboard.grid')"
     class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-6"
   >
-    <li
+    <DashboardSortableItem
       v-for="(entry, index) in modules"
       :key="entry.key"
+      :item-key="entry.key"
+      :enabled="editing === true"
+      :locked="entry.key === NEEDS_ATTENTION_KEY"
       :data-module="entry.key"
       :data-width="entry.width"
       :data-fill="entry.fill || undefined"
@@ -105,10 +113,21 @@ watch(() => props.modules.map((entry) => entry.key).join(), async () => {
         @resize="(width) => emit('resize', entry.key, width)"
         @fill="(value) => emit('fill', entry.key, value)"
         @remove="emit('remove', entry.key)"
-      />
+      >
+        <template v-if="entry.key !== NEEDS_ATTENTION_KEY" #grip>
+          <button
+            type="button"
+            data-slot="dashboard-grip"
+            :aria-label="t('admin.dashboard.customize.grip', { module: t(moduleTitleKey(entry.key)) })"
+            class="text-muted-foreground hover:bg-accent focus-visible:ring-ring inline-flex size-8 cursor-grab touch-none items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none active:cursor-grabbing"
+          >
+            <IconGripVertical class="size-4" aria-hidden="true" />
+          </button>
+        </template>
+      </DashboardEditToolbar>
       <div :class="editing ? 'min-h-0 flex-1' : 'h-full'">
         <component :is="COMPONENTS[entry.key]" v-if="COMPONENTS[entry.key]" :index="index" />
       </div>
-    </li>
+    </DashboardSortableItem>
   </ul>
 </template>

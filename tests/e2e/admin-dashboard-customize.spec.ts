@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import dotenv from "dotenv";
 import pg from "pg";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createAdminAccount, type AdminAccount } from "./support/admin-session";
 import { gotoHydrated, settleAnimations } from "./support/page";
 import { removeTestAccount, signInThroughApi } from "./support/profile-session";
@@ -81,6 +81,40 @@ test("Move menu in Persian announces in Persian digits and keeps focus", async (
   await expect(page.locator('[data-slot="dashboard-announcement"]')).toContainText("۸");
   await expect(move).toBeFocused();
 });
+
+// Native drag and drop needs a few pointer moves between press and release for the browser to fire dragenter and dragover on the target.
+async function dragGrip(page: Page, grip: Locator, target: Locator, offsetX: number, offsetY: number) {
+  const from = (await grip.boundingBox())!;
+  const to = (await target.boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2 + 8, from.y + from.height / 2 + 8, { steps: 4 });
+  await page.mouse.move(to.x + offsetX, to.y + offsetY, { steps: 12 });
+  await page.mouse.move(to.x + offsetX + 2, to.y + offsetY + 1, { steps: 3 });
+  await page.mouse.up();
+}
+
+for (const { locale, path, expected } of [
+  // The left half of Order pipeline: before it in LTR, after it in RTL (reading order follows the direction).
+  { locale: "en", path: "/en/admin", expected: ["needs-attention", "sales-summary", "reviews", "order-pipeline", "payment-health", "sales-trend", "top-perfumes", "customers"] },
+  { locale: "fa", path: "/admin", expected: ["needs-attention", "sales-summary", "order-pipeline", "reviews", "payment-health", "sales-trend", "top-perfumes", "customers"] },
+]) {
+  test(`dragging by the grip in a mixed-width grid · ${locale}: the left half of a module places it before (en) or after (fa), is announced, and Needs attention stays first`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 2600 }); // the whole grid is on screen, so the pointer can reach every module
+    await designer.signIn(page);
+    await gotoHydrated(page, path);
+    await customize(page);
+    await expect(item(page, "needs-attention").locator('[data-slot="dashboard-grip"]')).toHaveCount(0);
+    const grip = item(page, "reviews").locator('[data-slot="dashboard-grip"]');
+    await expect(grip).toHaveAccessibleName(locale === "en" ? "Drag Reviews to a new place" : /کشیدن/);
+    await dragGrip(page, grip, item(page, "order-pipeline"), 12, 40);
+    await expect.poll(() => order(page)).toEqual(expected);
+    await expect(page.locator('body > div[role="status"]')).toContainText(locale === "en" ? /Reviews moved to position \d of 8/ : /۸/);
+    // Dropping a module on the right of Needs attention's neighbour cannot push anything before Needs attention.
+    await dragGrip(page, item(page, "customers").locator('[data-slot="dashboard-grip"]'), item(page, "needs-attention"), 12, 20);
+    expect((await order(page))[0]).toBe("needs-attention");
+  });
+}
 
 test("resize and Fill: a module offers its own sizes, and Fill gives a row's gap to its Fill module on desktop and tablet, not on phones", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

@@ -1,5 +1,5 @@
 import {
-  IconPerfume, IconBuildingStore, IconCalendarEvent, IconDiscount2, IconFileImport, IconFileText, IconFlower, IconHistory, IconLayoutDashboard,
+  IconPerfume, IconBuildingStore, IconChartBar, IconCalendarEvent, IconDiscount2, IconFileImport, IconFileText, IconFlower, IconHistory, IconLayoutDashboard,
   IconMessageStar, IconPackage, IconReceiptRefund, IconRulerMeasure, IconScale, IconSettings, IconShieldLock, IconUsers, IconWallet,
 } from "@tabler/icons-vue";
 import type { Component } from "vue";
@@ -7,6 +7,7 @@ import type { Component } from "vue";
 /** The tint hue (HSL degrees) of each section's empty-state card and page-title icon tile. */
 export const ADMIN_NAV_HUES: Record<string, number> = {
   dashboard: 200,
+  reports: 215,
   products: 238,
   brands: 25,
   "scent-notes": 150,
@@ -35,6 +36,7 @@ export const ADMIN_TINT_CLASS = "bg-[hsl(var(--admin-hue)_16%_42%/33%)]";
 /** Tabler icon per nav item key (kept out of `shared/` so the config stays framework-free). */
 export const ADMIN_NAV_ICONS: Record<string, Component> = {
   dashboard: IconLayoutDashboard,
+  reports: IconChartBar,
   products: IconPerfume,
   brands: IconBuildingStore,
   "scent-notes": IconFlower,

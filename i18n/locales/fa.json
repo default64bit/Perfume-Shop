@@ -682,6 +682,7 @@
         "fillLabel": "پر کردن ردیف با {module}",
         "remove": "حذف {module}",
         "locked": "{module} همیشه اول است",
+        "grip": "کشیدن {module} به جایی دیگر",
         "moved": "{module} به جایگاه {position} از {total} منتقل شد",
         "removed": "{module} حذف شد",
         "added": "{module} به انتها اضافه شد",
@@ -832,6 +833,115 @@
         "openReviews": "باز کردن نظرها"
       }
     },
+    "reports": {
+      "list": "گزارش‌ها",
+      "pageTitle": "گزارش‌ها",
+      "noneAllowed": "نقش شما به هیچ گزارشی دسترسی ندارد.",
+      "names": {
+        "sales": "فروش"
+      },
+      "toolbar": {
+        "label": "گزینه‌های گزارش",
+        "range": "بازه",
+        "custom": "دلخواه",
+        "from": "از",
+        "to": "تا",
+        "pickDay": "انتخاب روز",
+        "clear": "پاک کردن",
+        "resolved": "{from} – {to}",
+        "bucket": "دسته‌بندی",
+        "bucketAuto": "خودکار",
+        "compare": "مقایسه با دورهٔ قبل",
+        "updated": "به‌روزشده در {time}",
+        "refresh": "تازه‌سازی",
+        "refreshing": "در حال تازه‌سازی"
+      },
+      "range": {
+        "today": "امروز",
+        "yesterday": "دیروز",
+        "last7Days": "۷ روز گذشته",
+        "last30Days": "۳۰ روز گذشته",
+        "last90Days": "۹۰ روز گذشته",
+        "thisWeek": "این هفته",
+        "thisMonth": "این ماه",
+        "lastMonth": "ماه گذشته",
+        "thisYear": "امسال"
+      },
+      "rangeError": {
+        "order": "«از» باید پیش از «تا» یا برابر با آن باشد.",
+        "future": "حداکثر ۲ سال، و حداکثر تا امروز.",
+        "tooLong": "حداکثر ۲ سال، و حداکثر تا امروز."
+      },
+      "bucket": {
+        "day": "روزانه",
+        "week": "هفتگی",
+        "month": "ماهانه"
+      },
+      "states": {
+        "loading": "در حال بارگذاری گزارش",
+        "error": "بارگذاری این گزارش ممکن نشد",
+        "retry": "تلاش دوباره"
+      },
+      "openReport": "باز کردن گزارش",
+      "sales": {
+        "figures": "شاخص‌های اصلی",
+        "netSales": "فروش خالص",
+        "paidOrders": "سفارش‌های پرداخت‌شده",
+        "averageOrderValue": "میانگین ارزش سفارش",
+        "reversedOrders": "سفارش‌های برگشتی",
+        "chartTitle": "فروش خالص",
+        "chartCurrent": "این دوره",
+        "chartPrevious": "دورهٔ قبل",
+        "viewAsTable": "نمایش جدول",
+        "viewAsChart": "نمایش نمودار",
+        "noData": "هنوز دادهای در این بازه نیست",
+        "soFar": "تا اینجا",
+        "period": "دوره",
+        "summary": "فروش خالص به تفکیک {size}، از {from} تا {to}: جمع {total}",
+        "summaryEmpty": "فروش خالص، از {from} تا {to}: هنوز دادهای در این بازه نیست",
+        "bucketSize": {
+          "day": "روز",
+          "week": "هفته",
+          "month": "ماه"
+        },
+        "nothing": "هنوز چیزی در این بازه نیست",
+        "flow": {
+          "title": "از پرداخت تا فروش خالص",
+          "step": "مرحله",
+          "paid": "پرداخت‌شده",
+          "reversals": "برگشتی‌ها",
+          "net": "فروش خالص",
+          "merchandise": "کالا",
+          "delivery": "ارسال",
+          "giftWrap": "بسته‌بندی هدیه",
+          "total": "جمع",
+          "reversalsLink": "{amount} · دیدن سفارش‌های لغوشده"
+        },
+        "bySize": {
+          "title": "فروش بر اساس اندازهٔ شیشه",
+          "size": "اندازه",
+          "netSales": "فروش خالص",
+          "bottles": "شیشه",
+          "sizeMl": "{ml} میلی‌لیتر"
+        },
+        "byBrand": {
+          "title": "فروش بر اساس برند",
+          "brand": "برند",
+          "netSales": "فروش خالص",
+          "bottles": "شیشه",
+          "footnote": "برند فعلی هر عطر."
+        },
+        "byProvince": {
+          "title": "فروش بر اساس استان",
+          "province": "استان",
+          "netSales": "فروش خالص",
+          "paidOrders": "سفارش‌های پرداخت‌شده",
+          "noSales": "{n} استان بدون فروش در این بازه",
+          "noSalesOne": "۱ استان بدون فروش در این بازه",
+          "hide": "بستن فهرست"
+        }
+      }
+    },
     "shell": {
       "userFallback": "مدیر",
       "userMenu": "منوی حساب",
@@ -863,6 +973,7 @@
       },
       "items": {
         "dashboard": "داشبورد",
+        "reports": "گزارش‌ها",
         "products": "محصولات",
         "brands": "برندها",
         "scentNotes": "نت‌های رایحه",
@@ -2063,6 +2174,10 @@
         "reviewCancellationRequests": {
           "label": "بررسی درخواست‌های لغو",
           "hint": "پذیرش یا رد درخواست لغو خریدار."
+        },
+        "viewAnalytics": {
+          "label": "مشاهدهٔ گزارش‌ها",
+          "hint": "باز کردن صفحهٔ گزارش‌ها. هر گزارش به مجوز داده‌های خودش هم نیاز دارد."
         },
         "issueRefunds": {
           "label": "بازپرداخت",

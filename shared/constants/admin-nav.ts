@@ -56,6 +56,7 @@ const item = (
  */
 export const ADMIN_NAV: readonly AdminNavItem[] = [
   item("dashboard", "dashboard", 0, null, ""),
+  item("reports", "dashboard", 1, "view-analytics"),
   item("products", "catalog", 0, "view-products"),
   item("brands", "catalog", 1, "manage-brands"),
   item("scent-notes", "catalog", 2, "manage-scent-notes"),

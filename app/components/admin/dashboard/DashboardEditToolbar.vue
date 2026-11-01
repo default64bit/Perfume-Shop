@@ -7,7 +7,7 @@ import type { DashboardWidth } from "~~/shared/constants/dashboard-modules";
 import type { MoveDirection } from "~~/shared/utils/dashboard-layout";
 
 // A module's edit toolbar in Customize mode (admin-dashboard spec "Customize mode"), above its title and in this order:
-// the grip slot (the drag grip joins with drag and drop; Needs attention shows a lock instead), the Move menu, the size
+// the grip slot (the drag grip button, set by the grid; Needs attention shows a lock instead), the Move menu, the size
 // among the module's allowed widths and the Fill toggle. A round remove button overhangs the module's top end corner
 // (left in `fa`, right in `en`). Needs attention can only be resized and filled: it has no Move menu and no remove.
 const props = defineProps<{ moduleTitle: string; width: DashboardWidth; widths: readonly DashboardWidth[]; fill: boolean; locked: boolean; position: number; total: number }>();

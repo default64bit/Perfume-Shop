@@ -60,22 +60,22 @@ const sw = (page: Page, name: string) => page.getByRole("switch", { name, exact:
 const switches = (page: Page) => page.locator('[data-slot="permission-editor"]').getByRole("switch");
 const group = (page: Page, id: string) => page.locator(`[data-group="${id}"]`);
 
-test("the list: the super role first with its badge and 38 of 38, counts, search, and New role only for a manager", async ({ page }) => {
+test("the list: the super role first with its badge and 39 of 39, counts, search, and New role only for a manager", async ({ page }) => {
   await manager.signIn(page);
   await gotoHydrated(page, "/en/admin/roles");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Roles");
   await expect(rows(page).first()).toContainText("Super admin");
   await expect(rows(page).first().locator('[data-slot="badge"]')).toHaveText("Super admin");
-  await expect(rows(page).first()).toContainText("38 of 38");
+  await expect(rows(page).first()).toContainText("39 of 39");
   await expect(page.getByRole("columnheader")).toHaveText(["Name", "Permissions", "Members", "Last updated"]);
   await expect(page.locator('[data-slot="new-role"]')).toBeVisible();
 
   await page.getByRole("searchbox", { name: "Search roles" }).fill(TAG.toUpperCase());
   await expect(page).toHaveURL(/q=/);
   await expect(rows(page)).toHaveCount(3);
-  await expect(row(page, `Held ${TAG}`)).toContainText("1 of 38");
+  await expect(row(page, `Held ${TAG}`)).toContainText("1 of 39");
   await expect(row(page, `Held ${TAG}`).getByRole("cell").nth(2)).toHaveText("1");
-  await expect(row(page, `Support ${TAG}`)).toContainText("2 of 38");
+  await expect(row(page, `Support ${TAG}`)).toContainText("2 of 39");
   await expect((await rows(page).allTextContents()).map((text) => text.split(" ")[0])).toEqual(["Held", "Spare", "Support"]); // alphabetical
   await page.getByRole("button", { name: "Clear filters" }).first().click();
   await expect(page).toHaveURL(/\/en\/admin\/roles$/);

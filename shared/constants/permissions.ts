@@ -31,6 +31,7 @@ export const PERMISSION_KEYS = [
   "view-orders",
   "manage-order-fulfillment",
   "review-cancellation-requests",
+  "view-analytics",
   // Payments/wallet
   "issue-refunds",
   "view-refund-destinations",

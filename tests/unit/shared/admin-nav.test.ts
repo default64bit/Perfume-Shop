@@ -11,8 +11,8 @@ const locale = (name: string) => JSON.parse(readFileSync(join(root, "i18n/locale
 const lookup = (tree: Record<string, unknown>, key: string) => key.split(".").reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], tree);
 
 describe("admin nav config", () => {
-  it("declares the Dashboard plus the 17 gated destinations", () => {
-    expect(ADMIN_NAV).toHaveLength(18);
+  it("declares the Dashboard plus the 18 gated destinations", () => {
+    expect(ADMIN_NAV).toHaveLength(19);
     expect(ADMIN_NAV.filter((item) => item.permission === null).map((item) => item.key)).toEqual(["dashboard"]);
   });
 

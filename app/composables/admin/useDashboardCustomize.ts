@@ -4,6 +4,8 @@ import { NEEDS_ATTENTION_KEY, dashboardModule } from "~~/shared/constants/dashbo
 import type { DashboardPreferences } from "~~/shared/schemas/admin-dashboard";
 import { parseApiError } from "~~/shared/utils/api-error-client";
 import { defaultLayout, moveEntry, sameLayout, visibleEntries, type DashboardLayoutEntry, type MoveDirection } from "~~/shared/utils/dashboard-layout";
+import { announce } from "@atlaskit/pragmatic-drag-and-drop-live-region";
+import { placeNextTo, type Placement } from "~~/shared/utils/sortable";
 import { ADMIN_DASHBOARD_KEY, useAdminDashboardPreferences } from "./useAdminDashboard";
 import { useAdminCan } from "./useAdminCan";
 import { useAdminOrderFormat } from "./useAdminOrderFormat";
@@ -71,6 +73,19 @@ export function useDashboardCustomize() {
     if (!moved) return false;
     edit(moved.entries);
     announcement.value = t("admin.dashboard.customize.moved", { module: titleOf(moduleKey), position: num(moved.position), total: num(moved.entries.length) });
+    return true;
+  }
+  /**
+   * A drag-and-drop move: the module lands before or after another (Needs attention keeps the first place). The new
+   * position is announced through the drag-and-drop live region, so the Move menu's status line is not repeated.
+   */
+  function moveTo(moduleKey: string, targetKey: string, placement: Placement): boolean {
+    if (!draft.value || moduleKey === NEEDS_ATTENTION_KEY) return false;
+    const floor = draft.value[0]?.key === NEEDS_ATTENTION_KEY ? 1 : 0;
+    const moved = placeNextTo(draft.value, moduleKey, targetKey, placement, floor);
+    if (!moved) return false;
+    edit(moved.items);
+    announce(t("admin.dashboard.customize.moved", { module: titleOf(moduleKey), position: num(moved.position), total: num(moved.items.length) }));
     return true;
   }
   function resize(moduleKey: string, width: DashboardWidth) {
@@ -141,6 +156,7 @@ export function useDashboardCustomize() {
     start,
     cancel: leave,
     move,
+    moveTo,
     resize,
     setFill,
     add,

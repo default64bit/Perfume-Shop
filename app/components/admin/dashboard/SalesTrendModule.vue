@@ -3,6 +3,7 @@ import { IconChartBar, IconTable } from "@tabler/icons-vue";
 import { useIntersectionObserver } from "@vueuse/core";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useAdminCan } from "~/composables/admin/useAdminCan";
 import { useAdminDashboardPreferences, useSalesTrend, useSaveModuleRange } from "~/composables/admin/useAdminDashboard";
 import { useAdminOrderFormat } from "~/composables/admin/useAdminOrderFormat";
 import { dashboardModule, SALES_TREND_KEY } from "~~/shared/constants/dashboard-modules";
@@ -23,6 +24,9 @@ const definition = dashboardModule(SALES_TREND_KEY)!;
 const preferences = useAdminDashboardPreferences();
 const range = computed<ModuleRangeKey>(() => preferences.data.value?.ranges[SALES_TREND_KEY] ?? definition.defaultRange!);
 const query = useSalesTrend(range);
+const can = useAdminCan();
+// "Open report" to the Sales report with this module's range, when the admin may open it; otherwise the source page.
+const reportLink = computed(() => (can("view-analytics") && can("view-orders") ? { path: localePath("/admin/reports"), query: { report: "sales", ...(range.value === "last-30-days" ? {} : { range: range.value }) } } : null));
 const save = useSaveModuleRange();
 const title = computed(() => t("admin.dashboard.modules.salesTrend"));
 const status = computed<"loading" | "error" | "ready">(() => (query.isError.value ? "error" : query.data.value ? "ready" : "loading"));
@@ -101,7 +105,8 @@ const summary = computed(() => {
       </template>
     </div>
     <template #footer-link>
-      <NuxtLink :to="localePath('/admin/orders')" data-slot="sales-trend-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.dashboard.salesSummary.openOrders") }}</NuxtLink>
+      <NuxtLink v-if="reportLink" :to="reportLink" data-slot="sales-trend-report-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.reports.openReport") }}</NuxtLink>
+      <NuxtLink v-else :to="localePath('/admin/orders')" data-slot="sales-trend-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.dashboard.salesSummary.openOrders") }}</NuxtLink>
     </template>
   </DashboardModuleCard>
 </template>

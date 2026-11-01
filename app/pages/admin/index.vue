@@ -31,6 +31,12 @@ async function move(key: string, direction: Parameters<typeof customize.move>[1]
   document.querySelector<HTMLElement>(`[data-slot="dashboard-grid"] > [data-module="${key}"] [data-slot="dashboard-move-trigger"]`)?.focus();
 }
 
+async function reorder(key: string, targetKey: string, placement: Parameters<typeof customize.moveTo>[2]) {
+  if (!customize.moveTo(key, targetKey, placement)) return;
+  await nextTick();
+  document.querySelector<HTMLElement>(`[data-slot="dashboard-grid"] > [data-module="${key}"] [data-slot="dashboard-grip"]`)?.focus();
+}
+
 // Leaving with an unsaved draft asks first: in the app (a route change) and in the browser (a reload or closing the tab).
 // Escape or a click outside closes the dialog without a choice: that is Keep editing. A button's own click is handled first.
 const leaving = ref(false);
@@ -85,6 +91,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", warn));
         :modules="shown"
         :editing="customize.customizing.value"
         @move="move"
+        @reorder="reorder"
         @resize="customize.resize"
         @fill="customize.setFill"
         @remove="customize.remove"

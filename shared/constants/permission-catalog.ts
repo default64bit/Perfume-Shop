@@ -17,7 +17,7 @@ export const PERMISSION_GROUPS: readonly { id: PermissionGroupId; keys: readonly
     keys: ["view-products", "create-products", "edit-products", "publish-products", "archive-products", "manage-product-availability", "manage-product-prices", "manage-product-images", "import-catalog"],
   },
   { id: "taxonomy", keys: ["manage-bottle-sizes", "manage-brands", "manage-scent-notes", "manage-occasions"] },
-  { id: "orders", keys: ["view-orders", "manage-order-fulfillment", "review-cancellation-requests"] },
+  { id: "orders", keys: ["view-orders", "manage-order-fulfillment", "review-cancellation-requests", "view-analytics"] },
   {
     id: "money",
     keys: ["issue-refunds", "view-refund-destinations", "view-wallets", "view-wallet-transactions", "adjust-wallets", "view-payment-reconciliation", "resolve-payment-reconciliation"],
@@ -61,6 +61,7 @@ export const PERMISSION_PREREQUISITES: Readonly<Record<PermissionKey, readonly P
   "view-orders": [],
   "manage-order-fulfillment": ["view-orders"],
   "review-cancellation-requests": ["view-orders"],
+  "view-analytics": [],
   "issue-refunds": ["view-orders"],
   "view-refund-destinations": ["view-orders"],
   "view-wallets": [],

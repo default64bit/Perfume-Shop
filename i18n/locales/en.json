@@ -682,6 +682,7 @@
         "fillLabel": "Fill the row with {module}",
         "remove": "Remove {module}",
         "locked": "{module} is always first",
+        "grip": "Drag {module} to a new place",
         "moved": "{module} moved to position {position} of {total}",
         "removed": "{module} removed",
         "added": "{module} added at the end",
@@ -832,6 +833,115 @@
         "openReviews": "Open reviews"
       }
     },
+    "reports": {
+      "list": "Reports",
+      "pageTitle": "Reports",
+      "noneAllowed": "Your role can't open any report.",
+      "names": {
+        "sales": "Sales"
+      },
+      "toolbar": {
+        "label": "Report options",
+        "range": "Range",
+        "custom": "Custom",
+        "from": "From",
+        "to": "To",
+        "pickDay": "Pick a day",
+        "clear": "Clear",
+        "resolved": "{from} – {to}",
+        "bucket": "Group by",
+        "bucketAuto": "Automatic",
+        "compare": "Compare with previous period",
+        "updated": "Updated {time}",
+        "refresh": "Refresh",
+        "refreshing": "Refreshing"
+      },
+      "range": {
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "last7Days": "Last 7 days",
+        "last30Days": "Last 30 days",
+        "last90Days": "Last 90 days",
+        "thisWeek": "This week",
+        "thisMonth": "This month",
+        "lastMonth": "Last month",
+        "thisYear": "This year"
+      },
+      "rangeError": {
+        "order": "From must be on or before To.",
+        "future": "Up to 2 years, ending today at the latest.",
+        "tooLong": "Up to 2 years, ending today at the latest."
+      },
+      "bucket": {
+        "day": "Daily",
+        "week": "Weekly",
+        "month": "Monthly"
+      },
+      "states": {
+        "loading": "Loading the report",
+        "error": "Couldn't load this report",
+        "retry": "Retry"
+      },
+      "openReport": "Open report",
+      "sales": {
+        "figures": "Headline figures",
+        "netSales": "Net sales",
+        "paidOrders": "Paid orders",
+        "averageOrderValue": "Average order value",
+        "reversedOrders": "Reversed orders",
+        "chartTitle": "Net sales",
+        "chartCurrent": "This period",
+        "chartPrevious": "Previous period",
+        "viewAsTable": "View as table",
+        "viewAsChart": "View as chart",
+        "noData": "No data in this range yet",
+        "soFar": "so far",
+        "period": "Period",
+        "summary": "Net sales per {size}, {from} to {to}: total {total}",
+        "summaryEmpty": "Net sales, {from} to {to}: no data in this range yet",
+        "bucketSize": {
+          "day": "day",
+          "week": "week",
+          "month": "month"
+        },
+        "nothing": "Nothing in this range yet",
+        "flow": {
+          "title": "From paid to net sales",
+          "step": "Step",
+          "paid": "Paid",
+          "reversals": "Reversals",
+          "net": "Net sales",
+          "merchandise": "Merchandise",
+          "delivery": "Delivery",
+          "giftWrap": "Gift wrap",
+          "total": "Total",
+          "reversalsLink": "{amount} · see cancelled orders"
+        },
+        "bySize": {
+          "title": "Sales by bottle size",
+          "size": "Size",
+          "netSales": "Net sales",
+          "bottles": "Bottles",
+          "sizeMl": "{ml} ml"
+        },
+        "byBrand": {
+          "title": "Sales by brand",
+          "brand": "Brand",
+          "netSales": "Net sales",
+          "bottles": "Bottles",
+          "footnote": "Each perfume's current brand."
+        },
+        "byProvince": {
+          "title": "Sales by province",
+          "province": "Province",
+          "netSales": "Net sales",
+          "paidOrders": "Paid orders",
+          "noSales": "{n} provinces with no sales in this range",
+          "noSalesOne": "1 province with no sales in this range",
+          "hide": "Hide the list"
+        }
+      }
+    },
     "shell": {
       "userFallback": "Admin",
       "userMenu": "Account menu",
@@ -863,6 +973,7 @@
       },
       "items": {
         "dashboard": "Dashboard",
+        "reports": "Reports",
         "products": "Products",
         "brands": "Brands",
         "scentNotes": "Scent notes",
@@ -2063,6 +2174,10 @@
         "reviewCancellationRequests": {
           "label": "Review cancellation requests",
           "hint": "Approve or reject a shopper's cancellation request."
+        },
+        "viewAnalytics": {
+          "label": "View reports",
+          "hint": "Open the Reports page. Each report also needs the permission of its data."
         },
         "issueRefunds": {
           "label": "Issue refunds",
