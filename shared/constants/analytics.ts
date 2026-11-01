@@ -36,16 +36,39 @@ export const isReportKey = (value: unknown): value is ReportKey => typeof value 
 export const allowedReports = (has: (key: PermissionKey) => boolean): ReportKey[] =>
   has(REPORT_ANALYTICS_PERMISSION) ? REPORT_KEYS.filter((key) => has(REPORT_PERMISSIONS[key])) : [];
 
-/**
- * The page strips built so far (`.specs/admin-analytics/spec.md` "Analytics strips on admin pages"); the other pages' strips join this list
- * with their slices. A strip needs only its page's permission, plus a data key for a figure that draws on other data.
- */
-export const STRIP_KEYS = ["users", "orders"] as const;
+/** Every page strip (`.specs/admin-analytics/spec.md` "Analytics strips on admin pages"). A strip needs only its page's permission, plus a data key for a figure that draws on other data. */
+export const STRIP_KEYS = ["users", "orders", "products", "product", "cancellation-requests", "payment-reconciliation", "wallets", "discounts", "discount", "promotion", "reviews"] as const;
 export type StripKey = (typeof STRIP_KEYS)[number];
 
-export const STRIP_PERMISSIONS: Record<StripKey, PermissionKey> = { users: "view-users", orders: "view-orders" };
+export const STRIP_PERMISSIONS: Record<StripKey, PermissionKey> = {
+  users: "view-users",
+  orders: "view-orders",
+  products: "view-products",
+  product: "view-products",
+  "cancellation-requests": "review-cancellation-requests",
+  "payment-reconciliation": "view-payment-reconciliation",
+  wallets: "view-wallets",
+  discounts: "manage-discounts",
+  discount: "manage-discounts",
+  promotion: "manage-discounts",
+  reviews: "moderate-reviews",
+};
 
-/** The report a strip's "Open report" opens. */
-export const STRIP_REPORTS: Record<StripKey, ReportKey> = { users: "customers", orders: "orders" };
+/** The strips that are about one record and take its `id`. */
+export const STRIP_ID_KEYS = ["product", "discount", "promotion"] as const satisfies readonly StripKey[];
+
+/** The report a strip's "Open report" opens; the Reviews strip has no matching report. */
+export const STRIP_REPORTS: Partial<Record<StripKey, ReportKey>> = {
+  users: "customers",
+  orders: "orders",
+  products: "products",
+  product: "products",
+  "cancellation-requests": "cancellations",
+  "payment-reconciliation": "payments",
+  wallets: "wallet",
+  discounts: "discounts",
+  discount: "discounts",
+  promotion: "discounts",
+};
 
 export const isStripKey = (value: unknown): value is StripKey => typeof value === "string" && (STRIP_KEYS as readonly string[]).includes(value);

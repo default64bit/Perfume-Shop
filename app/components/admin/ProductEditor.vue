@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
+import AdminAnalyticsStrip from "~/components/admin/AdminAnalyticsStrip.vue";
 import ProductBasicsFields from "~/components/admin/ProductBasicsFields.vue";
 import ProductClassification from "~/components/admin/ProductClassification.vue";
 import ProductDetailRows from "~/components/admin/ProductDetailRows.vue";
@@ -285,6 +286,7 @@ const statusVariant = { draft: "secondary", published: "default", archived: "out
           </div>
         </template>
       </AdminPageHeader>
+      <AdminAnalyticsStrip v-if="editing && loaded" :id="id" strip-key="product" />
 
       <p v-if="!canSave" class="bg-muted text-muted-foreground rounded-lg border px-4 py-3 text-sm" role="status" data-slot="read-only">{{ t("admin.products.form.readOnly") }}</p>
       <div v-if="stale" role="alert" class="border-destructive/40 bg-destructive/5 grid gap-1 rounded-lg border px-4 py-3 text-sm" data-slot="stale-version">

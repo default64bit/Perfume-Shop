@@ -11,6 +11,7 @@ import DataTablePagination from "@/components/ui/data-table/DataTablePagination.
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import AdminAnalyticsStrip from "~/components/admin/AdminAnalyticsStrip.vue";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import AdminOrderStateBadge from "~/components/admin/AdminOrderStateBadge.vue";
 import AdminReconciliationBulkDialog from "~/components/admin/AdminReconciliationBulkDialog.vue";
@@ -54,6 +55,10 @@ const state = computed(() => parseReconciliationListUrl(route.query));
 const hasFilters = computed(() => Boolean(state.value.q || state.value.type || state.value.subject !== "all"));
 const replaceState = (next: ReconciliationListState) => router.replace({ query: buildReconciliationListUrlQuery(next) });
 const setState = (next: Partial<ReconciliationListState>) => replaceState({ ...state.value, page: 1, ...next });
+// "Needs review" applies the Open tab, whatever filters were set before.
+const selectFigure = (key: string) => {
+  if (key === "needsReview") void replaceState({ ...parseReconciliationListUrl({}), tab: "open" });
+};
 const clearFilters = () => {
   const { type: _type, q: _q, ...rest } = state.value;
   void replaceState({ ...rest, subject: "all", page: 1 });
@@ -220,6 +225,7 @@ const subjectLabel = (value: ReconciliationSubjectFilter) => t(`admin.reconcilia
 <template>
   <div class="flex flex-col gap-4">
     <AdminPageHeader :title="t('admin.nav.items.paymentReconciliation')" :icon="ADMIN_NAV_ICONS['payment-reconciliation']" />
+    <AdminAnalyticsStrip strip-key="payment-reconciliation" :selectable="['needsReview']" @select="selectFigure" />
 
     <Tabs :model-value="state.tab" class="gap-4" @update:model-value="(value) => setState({ tab: String(value) as ReconciliationTab })">
       <div class="overflow-x-auto">

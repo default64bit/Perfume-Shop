@@ -154,15 +154,24 @@ export type AnyReport = SalesReport | ProductsReport | CustomersReport | OrdersR
  * (`today`, `now` or `last-30-days`); a `now` figure has no `previous` (no change). A figure whose data key the admin lacks
  * is not in the list. Money is integer Toman, `hours` has one decimal and `value` is null when there is nothing to measure.
  */
-export const STRIP_FIGURE_WINDOWS = ["today", "now", "last-30-days"] as const;
+export const STRIP_FIGURE_WINDOWS = ["today", "now", "last-30-days", "last-90-days", "all-time", "since-created", "since-started"] as const;
+/**
+ * `count`, `money` and `hours` are numbers; `percent` is a rate with one decimal (null with no denominator); `ranking` is an average
+ * out of 5 with its `count`; `reason` carries a cancellation reason code in `text`. `oldestAt` is the age of the longest-waiting item of a
+ * queue figure. A `now` or `since-*` figure has no `previous` (no change).
+ */
 export const stripFigureSchema = z.object({
   key: z.string(),
-  kind: z.enum(["money", "count", "hours"]),
+  kind: z.enum(["money", "count", "hours", "percent", "ranking", "reason"]),
   window: z.enum(STRIP_FIGURE_WINDOWS),
   value: z.number().nullable(),
   previous: z.number().nullable(),
   /** Daily counts (oldest first) for a figure drawn with a sparkline. */
   sparkline: z.array(z.number().int().min(0)).optional(),
+  /** Reviews counted in an average ranking. */
+  count: z.number().int().min(0).optional(),
+  oldestAt: z.string().nullable().optional(),
+  text: z.string().nullable().optional(),
 });
 export type StripFigure = z.output<typeof stripFigureSchema>;
 

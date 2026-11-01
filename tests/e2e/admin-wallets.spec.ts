@@ -73,8 +73,9 @@ test("totals, columns and newest-activity-first order", async ({ page }) => {
   // The totals are shop-wide: independent of the search, and equal to the stored sums.
   const sums = (await pool.query("SELECT sum(posted_balance_toman)::text AS posted, sum(held_total_toman)::text AS held FROM wallet_accounts")).rows[0];
   const grouped = (value: string) => Number(value).toLocaleString("en-US");
-  await expect(page.locator('[data-slot="total-balance"]')).toHaveText(`${grouped(sums.posted)} Toman`);
-  await expect(page.locator('[data-slot="total-held"]')).toHaveText(`${grouped(sums.held)} Toman`);
+  const figure = (key: string) => page.locator(`[data-slot="strip-figure"][data-figure="${key}"] [data-slot="strip-now-value"]`);
+  await expect(figure("totalBalance")).toHaveText(`${grouped(sums.posted)} Toman`);
+  await expect(figure("totalOnHold")).toHaveText(`${grouped(sums.held)} Toman`);
 
   // Four wallet owners match the tag (the walletless user is not listed by a name search).
   await expect(rows(page)).toHaveCount(3);
@@ -198,9 +199,9 @@ for (const locale of ["fa", "en"] as const) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "page overflow").toBeLessThanOrEqual(0);
         if (locale === "fa") await expect(rows(page).first()).toContainText("۲ در انتظار");
         if (size === "390") {
-          // The totals stack, and Name is the first column.
-          const [first, second] = await page.locator('[data-slot="wallet-totals"] > *').evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().top));
-          expect(second!).toBeGreaterThan(first!);
+          // The strip with the totals folds into "Insights" on a phone, and Name is the first column.
+          await expect(page.locator('[data-slot="analytics-strip-toggle"]')).toBeVisible();
+          await expect(page.locator('[data-slot="analytics-strip-body"]')).toBeHidden();
           await expect(page.getByRole("columnheader").first()).toHaveText(locale === "fa" ? "نام" : "Name");
         }
         const results = await new AxeBuilder({ page }).disableRules(["color-contrast"]).analyze();

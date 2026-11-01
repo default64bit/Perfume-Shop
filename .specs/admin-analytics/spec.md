@@ -546,6 +546,8 @@ An **analytics strip** is a row of **up to 4 figures** under a page's header, ab
 
 No other page has a strip.
 
+**Record strips and reports:** the Product, Discount code and Promotion strips are about one record and take its `id` (404 when it is missing or unknown). The Discount code and Promotion pages are their Edit dialogs, so their strips sit at the top of those dialogs. Reviews has no matching report, so its strip has no "Open report". A figure with a "since" or "all time" window, a "now" figure, a rate, an average ranking and a reason show no change.
+
 **Clickable figures:** a figure that matches a filter on its own page applies that filter when clicked. For example:
 - Awaiting processing opens Orders in state Paid;
 - Disabled opens Users filtered to disabled;

@@ -32,6 +32,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import AdminEmptyState from "~/components/admin/AdminEmptyState.vue";
 import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
+import AdminAnalyticsStrip from "~/components/admin/AdminAnalyticsStrip.vue";
 import DiscountFormDialog from "~/components/admin/DiscountFormDialog.vue";
 import DiscountRowActions from "~/components/admin/DiscountRowActions.vue";
 import AdminPromotionsPanel from "~/components/admin/AdminPromotionsPanel.vue";
@@ -366,6 +367,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminDiscountRow>[]>(
         >
       </template>
     </AdminPageHeader>
+    <AdminAnalyticsStrip v-if="(tab === 'codes' && !isEmpty) || (tab === 'promotions' && !promoIsEmpty)" strip-key="discounts" />
 
     <div class="overflow-x-auto">
       <TabsList>

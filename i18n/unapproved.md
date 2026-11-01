@@ -261,3 +261,7 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Analytics strips on the Orders and Users pages
 
 - `admin.strips.*`: the spec quotes only "Insights", "Today", "Now", "Last 30 days", "Open report", "Updated HH:MM", "Refresh" and "Couldn't load" (the last four reuse `admin.reports.openReport` and `admin.dashboard.module.*`). Every other English string and all Persian strings are agent drafts awaiting owner approval, including «بینش‌ها», «امروز», «اکنون», «۳۰ روز گذشته», the four Orders figure labels (the spec names "Median hours paid → shipped"), the four Users figure labels, the show/hide Insights button names and the clickable figures' spoken name.
+
+## Analytics strips on the other nine pages
+
+- `admin.strips.{products,product,reviews,cancellationRequests,paymentReconciliation,wallets,discounts,discount,promotion}.*` and `admin.strips.windows.{last-90-days,all-time,since-created,since-started}`: the spec quotes figure names in English only (and «Total balance», «Total on hold» for Wallets). Every other English string and all Persian strings are agent drafts awaiting owner approval, including «ناموجود», «علاقه‌مندی‌ها», «دلیل پرتکرار», «لغو پس از پرداخت», the two manual-return labels and the four new window labels. The oldest-age line and the review count under a figure reuse `admin.dashboard.needsAttention.*` and `admin.dashboard.reviews.count`.

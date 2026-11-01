@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AdminOrderStateBadge from "~/components/admin/AdminOrderStateBadge.vue";
 import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
+import AdminAnalyticsStrip from "~/components/admin/AdminAnalyticsStrip.vue";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import { useAdminCancellationList } from "~/composables/admin/useAdminCancellationRequests";
 import { ADMIN_PAGE_SIZE } from "~~/shared/schemas/admin-list";
@@ -38,6 +39,10 @@ const state = computed(() => parseCancellationListUrl(route.query));
 const hasSearch = computed(() => Boolean(state.value.q));
 const replaceState = (next: CancellationListState) => router.replace({ query: buildCancellationListUrlQuery(next) });
 const setState = (next: Partial<CancellationListState>) => replaceState({ ...state.value, page: 1, ...next });
+// "Pending" applies the pending view, whatever search was set before.
+const selectFigure = (key: string) => {
+  if (key === "pending") replaceState({ ...parseCancellationListUrl({}), tab: "pending" });
+};
 
 const searchText = ref(state.value.q ?? "");
 watch(() => state.value.q, (value) => (searchText.value = value ?? ""));
@@ -110,6 +115,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminCancellationListItem>
 <template>
   <div class="flex flex-col gap-4">
     <AdminPageHeader :title="t('admin.nav.items.cancellationRequests')" :icon="ADMIN_NAV_ICONS['cancellation-requests']" />
+    <AdminAnalyticsStrip strip-key="cancellation-requests" :selectable="['pending']" @select="selectFigure" />
 
     <Tabs :model-value="state.tab" class="gap-4" @update:model-value="(value) => setState({ tab: String(value) as CancellationQueueTab })">
       <div class="overflow-x-auto">

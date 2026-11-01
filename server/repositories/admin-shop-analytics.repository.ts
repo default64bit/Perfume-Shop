@@ -70,11 +70,11 @@ export async function topDiscountCodes(db: Executor, window: Window, limit: numb
 }
 
 /** Average ranking (one decimal is applied by the service) and count of the verified reviews verified in the window. */
-export async function reviewAverage(db: Executor, window: Window): Promise<{ average: number | null; count: number }> {
+export async function reviewAverage(db: Executor, window: Window, perfumeId?: string): Promise<{ average: number | null; count: number }> {
   const { from, to } = bounds(window);
   const result = await db.execute<{ average: string | null; n: string }>(sql`
     SELECT avg(ranking) AS average, count(*) AS n FROM reviews
-    WHERE status = 'verified' AND verified_at >= ${from}::timestamptz AND verified_at < ${to}::timestamptz
+    WHERE status = 'verified' AND verified_at >= ${from}::timestamptz AND verified_at < ${to}::timestamptz${perfumeId ? sql` AND perfume_id = ${perfumeId}::uuid` : sql``}
   `);
   const row = result.rows[0]!;
   return { average: row.average === null ? null : Number(row.average), count: Number(row.n) };
@@ -100,4 +100,11 @@ export async function latestLowReviews(db: Executor, window: Window, limit: numb
     LIMIT ${limit}
   `);
   return result.rows.map((row) => ({ id: row.id, ranking: Number(row.ranking), perfumeId: row.perfume_id, perfumeNameFa: row.name_fa, perfumeNameEn: row.name_en, verifiedAt: new Date(row.verified_at) }));
+}
+
+/** Verified reviews ranked 1 or 2 that were verified in the window. */
+export async function countLowReviews(db: Executor, window: Window): Promise<number> {
+  const { from, to } = bounds(window);
+  const result = await db.execute<{ n: string }>(sql`SELECT count(*) AS n FROM reviews WHERE status = 'verified' AND ranking <= 2 AND verified_at >= ${from}::timestamptz AND verified_at < ${to}::timestamptz`);
+  return Number(result.rows[0]!.n);
 }

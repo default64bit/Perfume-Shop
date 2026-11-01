@@ -9,6 +9,7 @@ import { DataTable, DataTableEmpty, type DataTableFeatures } from "@/components/
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import AdminAnalyticsStrip from "~/components/admin/AdminAnalyticsStrip.vue";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import AdminRankingStars from "~/components/admin/AdminRankingStars.vue";
 import AdminReviewReasonDialog from "~/components/admin/AdminReviewReasonDialog.vue";
@@ -46,6 +47,10 @@ const replaceState = (next: ReviewListState) => router.replace({ query: buildRev
 /** A change of tab, search or filter starts from page 1 and closes the Sheet. */
 const setState = (next: Partial<ReviewListState>) => replaceState({ ...state.value, page: 1, review: undefined, ...next });
 const clearFilters = () => replaceState({ status: state.value.status, page: 1 });
+// "Pending" applies the pending queue, whatever search or filter was set before.
+const selectFigure = (key: string) => {
+  if (key === "pending") replaceState({ ...parseReviewListUrl({}), status: "pending" });
+};
 
 const searchText = ref(state.value.q ?? "");
 watch(() => state.value.q, (value) => (searchText.value = value ?? ""));
@@ -217,6 +222,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminReviewItem>[]>(() => 
 <template>
   <div class="flex flex-col gap-4">
     <AdminPageHeader :title="t('admin.nav.items.reviews')" :icon="ADMIN_NAV_ICONS.reviews" />
+    <AdminAnalyticsStrip strip-key="reviews" :selectable="['pending']" @select="selectFigure" />
 
     <Tabs :model-value="state.status" class="gap-4" @update:model-value="(value) => setState({ status: String(value) as ReviewListState['status'] })">
       <div class="overflow-x-auto">

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { toast } from "vue-sonner";
 import { Button } from "@/components/ui/button";
+import AdminAnalyticsStrip from "~/components/admin/AdminAnalyticsStrip.vue";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon } from "@/components/ui/input-group";
@@ -149,6 +150,8 @@ async function submit() {
           <dd class="font-medium tabular-nums">{{ discount.usage.remaining === null ? t("admin.discounts.usage.noLimit") : number(String(discount.usage.remaining)) }}</dd>
         </div>
       </dl>
+      <!-- The code's page figures since it was created (admin-discounts spec "Analytics strip"). -->
+      <AdminAnalyticsStrip v-if="discount" :id="discount.id" strip-key="discount" />
 
       <form class="grid gap-4" novalidate @submit.prevent="submit">
         <div class="grid gap-1.5">

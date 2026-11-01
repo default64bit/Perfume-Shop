@@ -1128,7 +1128,11 @@
       "windows": {
         "today": "Today",
         "now": "Now",
-        "last-30-days": "Last 30 days"
+        "last-30-days": "Last 30 days",
+        "last-90-days": "Last 90 days",
+        "all-time": "All time",
+        "since-created": "Since the code was created",
+        "since-started": "Since it started"
       },
       "orders": {
         "netSales": "Net sales",
@@ -1141,6 +1145,55 @@
         "totalAccounts": "Total accounts",
         "disabledAccounts": "Disabled",
         "admins": "Admins"
+      },
+      "products": {
+        "published": "Published",
+        "draft": "Draft",
+        "unavailable": "Unavailable",
+        "noSales": "Perfumes with no sales"
+      },
+      "product": {
+        "bottlesSold": "Bottles sold",
+        "netSales": "Net sales",
+        "favorites": "Favorites",
+        "averageRanking": "Average ranking"
+      },
+      "reviews": {
+        "pending": "Pending",
+        "averageRanking": "Average ranking",
+        "lowRankings": "Low rankings (1–2)"
+      },
+      "cancellationRequests": {
+        "pending": "Pending",
+        "requests": "Requests",
+        "topReason": "Top reason",
+        "cancelledAfterPayment": "Cancelled after payment"
+      },
+      "paymentReconciliation": {
+        "needsReview": "Needs review",
+        "manualReturnsCount": "Manual returns",
+        "manualReturnsToman": "Manual returns, Toman"
+      },
+      "wallets": {
+        "totalBalance": "Total balance",
+        "totalOnHold": "Total on hold",
+        "topUps": "Top-ups",
+        "spent": "Wallet spent on orders"
+      },
+      "discounts": {
+        "discountGiven": "Discount given",
+        "ordersWithCode": "Orders with a code",
+        "promotionSavings": "Promotion savings"
+      },
+      "discount": {
+        "redemptions": "Paid redemptions",
+        "sales": "Sales with this code",
+        "discountGiven": "Discount given"
+      },
+      "promotion": {
+        "bottles": "Bottles sold under it",
+        "revenue": "Line revenue",
+        "savings": "Savings given"
       },
       "apply": "Show {figure} on the list"
     },

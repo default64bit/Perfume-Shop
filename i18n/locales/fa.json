@@ -1128,7 +1128,11 @@
       "windows": {
         "today": "امروز",
         "now": "اکنون",
-        "last-30-days": "۳۰ روز گذشته"
+        "last-30-days": "۳۰ روز گذشته",
+        "last-90-days": "۹۰ روز گذشته",
+        "all-time": "از ابتدا",
+        "since-created": "از زمان ساخت کد",
+        "since-started": "از زمان شروع"
       },
       "orders": {
         "netSales": "فروش خالص",
@@ -1141,6 +1145,55 @@
         "totalAccounts": "کل حساب‌ها",
         "disabledAccounts": "غیرفعال",
         "admins": "مدیران"
+      },
+      "products": {
+        "published": "منتشرشده",
+        "draft": "پیش‌نویس",
+        "unavailable": "ناموجود",
+        "noSales": "عطرهای بدون فروش"
+      },
+      "product": {
+        "bottlesSold": "بطری‌های فروخته‌شده",
+        "netSales": "فروش خالص",
+        "favorites": "علاقه‌مندی‌ها",
+        "averageRanking": "میانگین امتیاز"
+      },
+      "reviews": {
+        "pending": "در انتظار",
+        "averageRanking": "میانگین امتیاز",
+        "lowRankings": "امتیازهای پایین (۱ تا ۲)"
+      },
+      "cancellationRequests": {
+        "pending": "در انتظار",
+        "requests": "درخواست‌ها",
+        "topReason": "دلیل پرتکرار",
+        "cancelledAfterPayment": "لغو پس از پرداخت"
+      },
+      "paymentReconciliation": {
+        "needsReview": "نیازمند بررسی",
+        "manualReturnsCount": "بازگشت‌های دستی",
+        "manualReturnsToman": "بازگشت‌های دستی، تومان"
+      },
+      "wallets": {
+        "totalBalance": "کل موجودی",
+        "totalOnHold": "کل مبلغ در انتظار",
+        "topUps": "شارژها",
+        "spent": "خرج‌شده از کیف پول برای سفارش‌ها"
+      },
+      "discounts": {
+        "discountGiven": "تخفیف داده‌شده",
+        "ordersWithCode": "سفارش‌های دارای کد",
+        "promotionSavings": "صرفه‌جویی پیشنهادها"
+      },
+      "discount": {
+        "redemptions": "استفادهٔ پرداخت‌شده",
+        "sales": "فروش با این کد",
+        "discountGiven": "تخفیف داده‌شده"
+      },
+      "promotion": {
+        "bottles": "بطری‌های فروخته‌شده با آن",
+        "revenue": "درآمد ردیف‌ها",
+        "savings": "صرفه‌جویی داده‌شده"
       },
       "apply": "نمایش {figure} در فهرست"
     },

@@ -8,10 +8,10 @@ type Window = { from: Date; to: Date };
 const DAY = sql.raw(`'Asia/Tehran'`);
 
 /** Net bottle lines of a window: +quantity on the paid day, -quantity on the day a paid order was first cancelled. */
-const netLines = (window: Window) => sql`(
+const netLines = (window: Window, perfumeId?: string) => sql`(
   SELECT i.perfume_id, i.quantity AS q, (o.paid_at AT TIME ZONE ${DAY})::date::text AS day
   FROM orders o JOIN order_items i ON i.order_id = o.id
-  WHERE o.paid_at >= ${window.from.toISOString()}::timestamptz AND o.paid_at < ${window.to.toISOString()}::timestamptz
+  WHERE o.paid_at >= ${window.from.toISOString()}::timestamptz AND o.paid_at < ${window.to.toISOString()}::timestamptz${perfumeId ? sql` AND i.perfume_id = ${perfumeId}::uuid` : sql``}
   UNION ALL
   SELECT i.perfume_id, -i.quantity, (c.cancelled_at AT TIME ZONE ${DAY})::date::text
   FROM (
@@ -20,21 +20,21 @@ const netLines = (window: Window) => sql`(
     GROUP BY h.order_id
   ) c
   JOIN orders o ON o.id = c.order_id AND o.paid_at IS NOT NULL
-  JOIN order_items i ON i.order_id = o.id
+  JOIN order_items i ON i.order_id = o.id${perfumeId ? sql` AND i.perfume_id = ${perfumeId}::uuid` : sql``}
 ) lines`;
 
 /** Bottles sold and perfumes sold (distinct perfumes with more than 0 bottles left). */
-export async function bottleTotals(db: Executor, window: Window): Promise<{ bottles: number; perfumes: number }> {
+export async function bottleTotals(db: Executor, window: Window, perfumeId?: string): Promise<{ bottles: number; perfumes: number }> {
   const result = await db.execute<{ bottles: string; perfumes: string }>(sql`
     SELECT coalesce(sum(b), 0)::bigint AS bottles, (count(*) FILTER (WHERE b > 0))::bigint AS perfumes
-    FROM (SELECT perfume_id, sum(q) AS b FROM ${netLines(window)} GROUP BY perfume_id) m
+    FROM (SELECT perfume_id, sum(q) AS b FROM ${netLines(window, perfumeId)} GROUP BY perfume_id) m
   `);
   return { bottles: Number(result.rows[0]!.bottles), perfumes: Number(result.rows[0]!.perfumes) };
 }
 
 /** Bottles sold per Tehran day; days with none are absent. */
-export async function bottlesByDay(db: Executor, window: Window): Promise<{ day: string; bottles: number }[]> {
-  const result = await db.execute<{ day: string; bottles: string }>(sql`SELECT day, sum(q)::bigint AS bottles FROM ${netLines(window)} GROUP BY day ORDER BY day`);
+export async function bottlesByDay(db: Executor, window: Window, perfumeId?: string): Promise<{ day: string; bottles: number }[]> {
+  const result = await db.execute<{ day: string; bottles: string }>(sql`SELECT day, sum(q)::bigint AS bottles FROM ${netLines(window, perfumeId)} GROUP BY day ORDER BY day`);
   return result.rows.map((row) => ({ day: row.day, bottles: Number(row.bottles) }));
 }
 

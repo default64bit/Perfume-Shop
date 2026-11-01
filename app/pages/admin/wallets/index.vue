@@ -4,11 +4,11 @@ import { h, resolveComponent } from "vue";
 import type { ColumnDef } from "@tanstack/vue-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { DataTable, DataTableEmpty, type DataTableFeatures } from "@/components/ui/data-table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
+import AdminAnalyticsStrip from "~/components/admin/AdminAnalyticsStrip.vue";
 import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
 import { useAdminWalletsList } from "~/composables/admin/useAdminWallets";
 import { ADMIN_PAGE_SIZE } from "~~/shared/schemas/admin-list";
@@ -46,6 +46,8 @@ watch(searchText, (value) => {
 });
 
 const list = useAdminWalletsList(state);
+// The strip is hidden on the page's empty state (no wallet yet and nothing searched).
+const noWalletsYet = computed(() => !list.isPending.value && !list.isError.value && !hasFilters.value && (list.data.value?.total ?? 1) === 0);
 const total = computed(() => list.data.value?.total ?? 0);
 // A page past the end moves to the last page (the server answers 200 with no rows).
 watch(
@@ -104,23 +106,8 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminWalletRow>[]>(() => [
   <div class="flex flex-col gap-4">
     <AdminPageHeader :title="t('admin.nav.items.wallets')" :icon="ADMIN_NAV_ICONS.wallets" />
 
-    <!-- Shop-wide totals: independent of the search and filter; they stack on phones. -->
-    <div class="grid gap-3 sm:grid-cols-2" data-slot="wallet-totals">
-      <Card>
-        <CardContent class="grid gap-1">
-          <p class="text-muted-foreground text-sm">{{ t("admin.wallets.totals.balance") }}</p>
-          <Skeleton v-if="!list.data.value" class="h-8 w-40" />
-          <p v-else class="text-2xl font-semibold tabular-nums" data-slot="total-balance">{{ money(list.data.value.totals.postedToman) }}</p>
-        </CardContent>
-      </Card>
-      <Card>
-        <CardContent class="grid gap-1">
-          <p class="text-muted-foreground text-sm">{{ t("admin.wallets.totals.held") }}</p>
-          <Skeleton v-if="!list.data.value" class="h-8 w-40" />
-          <p v-else class="text-2xl font-semibold tabular-nums" data-slot="total-held">{{ money(list.data.value.totals.heldToman) }}</p>
-        </CardContent>
-      </Card>
-    </div>
+    <!-- Total balance and Total on hold are the first figures of the page's strip: shop-wide, independent of the search and filter. -->
+    <AdminAnalyticsStrip v-if="!noWalletsYet" strip-key="wallets" />
 
     <div class="flex w-full flex-wrap items-center gap-2" role="search">
       <AdminSearchInput v-model="searchText" class="max-w-xs min-w-48 flex-1" :aria-label="t('admin.wallets.searchLabel')" :placeholder="t('admin.wallets.searchPlaceholder')" />

@@ -6,5 +6,5 @@ import { requireAdmin } from "../../../../../utils/require-auth";
 export default defineEventHandler(async (event) => {
   const actor = await requireAdmin(event);
   setResponseHeader(event, "Cache-Control", "private, no-store");
-  return getStrip({ db: useDb() }, actor, getRouterParam(event, "stripKey"));
+  return getStrip({ db: useDb() }, actor, getRouterParam(event, "stripKey"), getQuery(event));
 });

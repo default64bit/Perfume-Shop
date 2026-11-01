@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
+import AdminAnalyticsStrip from "~/components/admin/AdminAnalyticsStrip.vue";
 import AdminEmptyState from "~/components/admin/AdminEmptyState.vue";
 import AdminSetupChecklist from "~/components/admin/AdminSetupChecklist.vue";
 import ProductBrandFilter from "~/components/admin/ProductBrandFilter.vue";
@@ -191,21 +192,20 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminProductRow>[]>(() => 
       <template v-if="canCreate && !isEmpty" #actions>
         <Button as-child><NuxtLink :to="localePath('/admin/products/new')"><IconPlus aria-hidden="true" />{{ t("admin.products.newButton") }}</NuxtLink></Button>
       </template>
-      <template v-if="!isEmpty" #toolbar>
-        <div class="flex w-full flex-wrap items-center gap-2" role="search">
-          <AdminSearchInput v-model="searchText" class="max-w-xs min-w-48 flex-1" :aria-label="t('admin.products.searchLabel')" :placeholder="t('admin.products.searchPlaceholder')" />
-          <Select v-for="filter in filterSelects" :key="filter.key" :model-value="state[filter.key] ?? ALL" @update:model-value="(value) => setState({ [filter.key]: value === ALL ? undefined : String(value) })">
-            <SelectTrigger class="w-36" :aria-label="t(`admin.products.filters.${filter.key}`)"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem :value="ALL">{{ t("admin.products.filters.all") }}: {{ t(`admin.products.filters.${filter.key}`) }}</SelectItem>
-              <SelectItem v-for="value in filter.values" :key="value" :value="value">{{ t(`admin.products.${filter.ns}.${value}`) }}</SelectItem>
-            </SelectContent>
-          </Select>
-          <ProductBrandFilter :model-value="state.brand" @update:model-value="(value) => setState({ brand: value })" />
-          <Button v-if="hasFilters" type="button" variant="ghost" @click="router.replace({ query: {} })">{{ t("admin.products.clearFilters") }}</Button>
-        </div>
-      </template>
     </AdminPageHeader>
+    <AdminAnalyticsStrip v-if="!isEmpty" strip-key="products" />
+    <div v-if="!isEmpty" class="flex w-full flex-wrap items-center gap-2" role="search">
+      <AdminSearchInput v-model="searchText" class="max-w-xs min-w-48 flex-1" :aria-label="t('admin.products.searchLabel')" :placeholder="t('admin.products.searchPlaceholder')" />
+      <Select v-for="filter in filterSelects" :key="filter.key" :model-value="state[filter.key] ?? ALL" @update:model-value="(value) => setState({ [filter.key]: value === ALL ? undefined : String(value) })">
+        <SelectTrigger class="w-36" :aria-label="t(`admin.products.filters.${filter.key}`)"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem :value="ALL">{{ t("admin.products.filters.all") }}: {{ t(`admin.products.filters.${filter.key}`) }}</SelectItem>
+          <SelectItem v-for="value in filter.values" :key="value" :value="value">{{ t(`admin.products.${filter.ns}.${value}`) }}</SelectItem>
+        </SelectContent>
+      </Select>
+      <ProductBrandFilter :model-value="state.brand" @update:model-value="(value) => setState({ brand: value })" />
+      <Button v-if="hasFilters" type="button" variant="ghost" @click="router.replace({ query: {} })">{{ t("admin.products.clearFilters") }}</Button>
+    </div>
 
     <div v-if="list.isError.value && !list.data.value" role="alert" class="flex flex-col items-start gap-3 rounded-lg border p-4">
       <p class="text-sm font-medium">{{ t("admin.products.loadError") }}</p>

@@ -53,6 +53,8 @@ for (const action of ["archive", "restore"] as const) {
   });
 }
 registerEndpoint("/api/v1/admin/prerequisites", () => ({ record: "products", items: [{ key: "brand", met: false }, { key: "scent-note", met: false }, { key: "occasion", met: false }, { key: "bottle-size", met: true }] }));
+// The page's analytics strip has its own tests (admin-strips-pages); here it just answers, so the list's alerts are the only ones.
+registerEndpoint("/api/v1/admin/analytics/strips/products", () => ({ strip: "products", figures: [{ key: "published", kind: "count", window: "now", value: 1, previous: null }] }));
 registerEndpoint("/api/v1/admin/options/brands", () => ({ items: [{ id: BRAND, nameEn: "Tom Ford", nameFa: "تام فورد" }] }));
 
 const settle = async () => {

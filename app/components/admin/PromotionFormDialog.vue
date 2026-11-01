@@ -46,6 +46,7 @@ import {
   parseApiError,
   parseFieldErrors,
 } from "~~/shared/utils/api-error-client";
+import AdminAnalyticsStrip from "~/components/admin/AdminAnalyticsStrip.vue";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
 
 // Creates one Promotion, or edits the one it is given. An edit sends the update timestamp it opened with;
@@ -443,6 +444,8 @@ async function submit() {
             : t("admin.promotions.dialog.createDescription")
         }}</DialogDescription>
       </DialogHeader>
+      <!-- The promotion's page figures since it started (admin-promotions spec "Analytics strip"). -->
+      <AdminAnalyticsStrip v-if="promotion" :id="promotion.id" strip-key="promotion" />
       <form class="grid gap-4" novalidate @submit.prevent="submit">
         <Card class="gap-3 py-4" data-slot="promotion-status">
           <CardContent class="px-4">

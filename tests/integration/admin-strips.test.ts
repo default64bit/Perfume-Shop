@@ -38,7 +38,7 @@ dbSuite("analytics strips", () => {
     await expect(get("orders", actor("view-users"), cache)).rejects.toMatchObject({ statusCode: 403 });
     await get("users", actor("view-users"), cache);
     await expect(get("users", actor("view-analytics", "view-orders"), cache)).rejects.toMatchObject({ statusCode: 403 });
-    await expect(get("reviews", actor("view-analytics"))).rejects.toMatchObject({ statusCode: 404 });
+    await expect(get("reviews", actor("view-analytics"))).rejects.toMatchObject({ statusCode: 403 });
     await expect(get("nope", actor("view-orders"))).rejects.toMatchObject({ statusCode: 404 });
   });
 

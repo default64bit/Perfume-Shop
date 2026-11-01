@@ -16,12 +16,14 @@ import AdminStripFigure from "./AdminStripFigure.vue";
 // (a skeleton, "Couldn't load" with Retry for the strip only, then the figures), "Updated HH:MM" with Refresh and "Open report"
 // when the admin may open the matching report. On a phone it folds into an "Insights" row that is closed by default; whether it
 // is open is remembered in this browser only, as a convenience. `selectable` names the figures that apply a filter of the page.
-const props = defineProps<{ stripKey: StripKey; selectable?: readonly string[] }>();
+const props = defineProps<{ stripKey: StripKey; /** The record a Product, Discount code or Promotion strip is about. */ id?: string; selectable?: readonly string[] }>();
 const emit = defineEmits<{ select: [figureKey: string] }>();
 const { t, locale } = useI18n();
 const lang = computed(() => (locale.value === "en" ? "en" : "fa"));
-const query = useAdminStrip(props.stripKey);
-const reportLink = useOpenReportLink(STRIP_REPORTS[props.stripKey], "last-30-days");
+const query = useAdminStrip(props.stripKey, () => props.id);
+const report = STRIP_REPORTS[props.stripKey];
+const noLink = computed(() => null);
+const reportLink = report ? useOpenReportLink(report, "last-30-days") : noLink;
 const status = computed<"loading" | "error" | "ready">(() => (query.data.value ? "ready" : query.isError.value ? "error" : "loading"));
 const updated = computed(() => (query.dataUpdatedAt.value ? toLocaleDigits(formatTime(new Date(query.dataUpdatedAt.value), lang.value), lang.value) : null));
 // Spins on a refetch of figures already shown; the first load (which also starts during hydration) shows the skeleton instead.
