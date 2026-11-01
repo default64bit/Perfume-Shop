@@ -1,4 +1,4 @@
-import type { ModuleRangeKey } from "./analytics";
+import { MODULE_RANGE_KEYS, type ModuleRangeKey } from "./analytics";
 import { ADMIN_NAV_COUNT_PERMISSIONS, type AdminNavCountKey } from "./admin-nav";
 import type { PermissionKey } from "./permissions";
 
@@ -25,9 +25,11 @@ export interface DashboardModuleDefinition {
 }
 
 export const NEEDS_ATTENTION_KEY = "needs-attention";
+export const SALES_SUMMARY_KEY = "sales-summary";
 
 export const DASHBOARD_MODULES = [
   { key: NEEDS_ATTENTION_KEY, permission: null, widths: ["third", "half", "full"], defaultWidth: "full", ranges: [], defaultRange: null, inDefaultLayout: true },
+  { key: SALES_SUMMARY_KEY, permission: "view-orders", widths: ["third", "half"], defaultWidth: "third", ranges: MODULE_RANGE_KEYS, defaultRange: "today", inDefaultLayout: true },
 ] as const satisfies readonly DashboardModuleDefinition[];
 
 export type DashboardModuleKey = (typeof DASHBOARD_MODULES)[number]["key"];

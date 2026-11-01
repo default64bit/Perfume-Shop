@@ -47,8 +47,12 @@ describe("module visibility and the default layout", () => {
   });
 
   it("gives every admin the default list with the hidden modules skipped", () => {
-    expect(defaultLayout()).toEqual([{ key: "needs-attention", width: "full", fill: false }]);
+    expect(defaultLayout()).toEqual([
+      { key: "needs-attention", width: "full", fill: false },
+      { key: "sales-summary", width: "third", fill: false },
+    ]);
     expect(visibleEntries(defaultLayout(), has("moderate-reviews"))).toEqual([{ key: "needs-attention", width: "full", fill: false }]);
+    expect(visibleEntries(defaultLayout(), has("view-orders")).map((entry) => entry.key)).toEqual(["needs-attention", "sales-summary"]);
     expect(visibleEntries(defaultLayout(), has("manage-brands"))).toEqual([]);
   });
 });

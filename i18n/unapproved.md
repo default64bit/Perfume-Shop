@@ -225,3 +225,7 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Admin Dashboard (Needs attention slice)
 
 - `admin.dashboard.*`: every string except the quoted ones ("Needs attention", "All caught up", "oldest 2 d" / "oldest 19 h", "Your role has no Dashboard modules. Your pages are in the menu.", "Updated HH:MM", "Refresh", "Couldn't load", "Retry"). Persian is an agent draft awaiting owner approval, including the module title «نیازمند توجه», the six row names, the age units and the no-modules message.
+
+## Admin Dashboard (Sales summary slice)
+
+- `admin.dashboard.modules.salesSummary`, `admin.dashboard.range.*`, `admin.dashboard.salesSummary.*`: every string except the quoted ones ("Sales summary", "Net sales", "Paid orders", "Average order value", "New", the six range names). Persian is an agent draft awaiting owner approval, including the module title «خلاصه فروش», the range menu label, the spoken change phrases and the save-failed toast.

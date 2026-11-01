@@ -169,6 +169,13 @@
       "when": 1793522646150,
       "tag": "0023_admin-dashboard-preferences",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1793525474472,
+      "tag": "0024_order-state-history-to-state-index",
+      "breakpoints": true
     }
   ]
 }

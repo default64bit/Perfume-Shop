@@ -1,5 +1,7 @@
-import { useQuery } from "@tanstack/vue-query";
-import type { DashboardPreferences, NeedsAttentionModule } from "~~/shared/schemas/admin-dashboard";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { toast } from "vue-sonner";
+import type { ModuleRangeKey } from "~~/shared/constants/analytics";
+import type { DashboardPreferences, NeedsAttentionModule, SalesSummary } from "~~/shared/schemas/admin-dashboard";
 import { ADMIN_NAV_COUNTS_KEY } from "./useAdminNavCounts";
 
 /** The Dashboard's preferences: one query for the layout, ranges and Chart style (admin-dashboard spec "Client data"). */
@@ -39,5 +41,43 @@ export function useNeedsAttention() {
     refetchOnReconnect: false,
     refetchInterval: false,
     retry: false,
+  });
+}
+
+/** One period module's data: it follows its range, is fresh for 60 s (the server caches for as long) and refetches on focus. */
+export const salesSummaryKey = (range: string) => ["admin", "analytics", "sales-summary", range] as const;
+
+export function useSalesSummary(range: Ref<ModuleRangeKey>) {
+  return useQuery({
+    queryKey: computed(() => salesSummaryKey(range.value)),
+    queryFn: () => request("/api/v1/admin/analytics/modules/sales-summary", { query: { range: range.value }, headers: { accept: "application/json" } }) as Promise<SalesSummary>,
+    enabled: import.meta.client,
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: false,
+    retry: false,
+  });
+}
+
+/**
+ * Saves a module's range at once. The choice applies optimistically to the cached preferences; when the save
+ * fails the previous preferences come back and an error toast shows (admin-dashboard spec "Range menu").
+ */
+export function useSaveModuleRange() {
+  const queryClient = useQueryClient();
+  const { t } = useI18n();
+  return useMutation({
+    mutationFn: ({ moduleKey, range }: { moduleKey: string; range: ModuleRangeKey }) =>
+      request(`/api/v1/admin/account/dashboard/ranges/${moduleKey}`, { method: "PUT", body: { range } }) as Promise<{ range: ModuleRangeKey }>,
+    onMutate: async ({ moduleKey, range }) => {
+      await queryClient.cancelQueries({ queryKey: ADMIN_DASHBOARD_KEY });
+      const previous = queryClient.getQueryData<DashboardPreferences>(ADMIN_DASHBOARD_KEY);
+      if (previous) queryClient.setQueryData<DashboardPreferences>(ADMIN_DASHBOARD_KEY, { ...previous, ranges: { ...previous.ranges, [moduleKey]: range } });
+      return { previous };
+    },
+    onError: (_error, _input, context) => {
+      if (context?.previous) queryClient.setQueryData(ADMIN_DASHBOARD_KEY, context.previous);
+      toast.error(t("admin.dashboard.range.saveFailed"));
+    },
   });
 }

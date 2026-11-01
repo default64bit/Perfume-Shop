@@ -123,12 +123,15 @@ dbSuite("admin dashboard", () => {
     it("computes the default from the registry for an admin with no row, filtered by permission", async () => {
       const everything = await getDashboard({ db: fx.db }, actor("view-orders"));
       expect(everything).toEqual({
-        modules: [{ key: "needs-attention", width: "full", fill: false }],
+        modules: [
+          { key: "needs-attention", width: "full", fill: false },
+          { key: "sales-summary", width: "third", fill: false },
+        ],
         isDefault: true,
-        ranges: {},
+        ranges: { "sales-summary": "today" },
         chartStyle: "soft",
         arrangementUpdatedAt: null,
-        pickerModules: ["needs-attention"],
+        pickerModules: ["needs-attention", "sales-summary"],
       });
       const none = await getDashboard({ db: fx.db }, actor("manage-brands"));
       expect(none.modules).toEqual([]);
@@ -163,7 +166,7 @@ dbSuite("admin dashboard", () => {
       const who = actor("view-orders");
       await fx.q("INSERT INTO users (id, phone_e164) VALUES ($1, '+989120005555')", [who.userId]);
       await fx.q("INSERT INTO admin_dashboard_preferences (admin_user_id, arrangement) VALUES ($1, $2::jsonb)", [who.userId, JSON.stringify({ version: 9, modules: "nope" })]);
-      expect((await getDashboard({ db: fx.db }, who)).modules).toEqual([{ key: "needs-attention", width: "full", fill: false }]);
+      expect((await getDashboard({ db: fx.db }, who)).modules.map((entry) => entry.key)).toEqual(["needs-attention", "sales-summary"]);
     });
   });
 });

@@ -1,5 +1,5 @@
-import { NEEDS_ATTENTION_KEY } from "../../../../../../shared/constants/dashboard-modules";
-import { getNeedsAttention } from "../../../../../services/admin-dashboard.service";
+import { NEEDS_ATTENTION_KEY, SALES_SUMMARY_KEY } from "../../../../../../shared/constants/dashboard-modules";
+import { getNeedsAttention, getSalesSummary } from "../../../../../services/admin-dashboard.service";
 import { DomainError } from "../../../../../utils/domain-errors";
 import { requireAdmin } from "../../../../../utils/require-auth";
 
@@ -10,5 +10,6 @@ export default defineEventHandler(async (event) => {
   const actor = await requireAdmin(event);
   const moduleKey = getRouterParam(event, "moduleKey");
   if (moduleKey === NEEDS_ATTENTION_KEY) return getNeedsAttention({ db: useDb() }, actor);
+  if (moduleKey === SALES_SUMMARY_KEY) return getSalesSummary({ db: useDb() }, actor, getQuery(event).range);
   throw new DomainError(404, "Not Found", "not_found");
 });

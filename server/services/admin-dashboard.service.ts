@@ -1,14 +1,18 @@
+import { sql } from "drizzle-orm";
 import type { Db } from "../database/types";
 import { MODULE_RANGE_KEYS, type ModuleRangeKey } from "../../shared/constants/analytics";
-import { DASHBOARD_MODULES, NEEDS_ATTENTION_ROWS, needsAttentionRowPermission, type DashboardModuleDefinition } from "../../shared/constants/dashboard-modules";
-import { CHART_STYLES, type ChartStyle, type DashboardPreferences, type NeedsAttentionModule, type NeedsAttentionRow } from "../../shared/schemas/admin-dashboard";
+import { DASHBOARD_MODULES, NEEDS_ATTENTION_ROWS, SALES_SUMMARY_KEY, dashboardModule, needsAttentionRowPermission, type DashboardModuleDefinition } from "../../shared/constants/dashboard-modules";
+import { CHART_STYLES, salesSummarySchema, type ChartStyle, type DashboardPreferences, type NeedsAttentionModule, type NeedsAttentionRow, type SalesSummary } from "../../shared/schemas/admin-dashboard";
 import { defaultLayout, isModuleVisible, repairLayout, visibleEntries } from "../../shared/utils/dashboard-layout";
 import { countNeedsActionParts, countRefundsAwaitingBankDetails, oldestPaidAwaitingSince, oldestRefundAwaitingSince } from "../repositories/admin-orders.repository";
-import { findPreferences } from "../repositories/admin-dashboard.repository";
+import { findPreferences, upsertRange } from "../repositories/admin-dashboard.repository";
 import { countPendingReviews, oldestPendingReviewSince } from "../repositories/admin-reviews.repository";
 import { countPending as countPendingRequests, oldestPendingSince as oldestPendingRequestSince } from "../repositories/cancellation-requests.repository";
 import { countNewUnpurged, oldestNewUnpurgedSince } from "../repositories/contact-messages.repository";
 import { countNeedsReview, oldestNeedsReviewSince } from "../repositories/reconciliation-cases.repository";
+import { resolveRange } from "../../shared/utils/business-calendar";
+import { salesTotals } from "../repositories/admin-sales.repository";
+import { analyticsCache, analyticsTtl, type AnalyticsCache } from "../utils/analytics-cache";
 import { DomainError } from "../utils/domain-errors";
 import type { AdminActor } from "./authorization";
 
@@ -95,4 +99,72 @@ export async function getNeedsAttention({ db }: { db: Db }, actor: AdminActor): 
     }
   }
   return { rows };
+}
+
+/** Postgres cancels a statement over `statement_timeout` with SQLSTATE 57014; drivers may wrap it as a `cause`. */
+const isStatementTimeout = (error: unknown): boolean => {
+  for (let e = error as { code?: string; cause?: unknown } | undefined, depth = 0; e && depth < 4; e = e.cause as typeof e, depth++) if (e.code === "57014") return true;
+  return false;
+};
+
+/**
+ * Runs an analytics read under `SET LOCAL statement_timeout = '5s'` (admin-analytics spec). A timeout fails only
+ * the unit asking: `503 analytics_timeout`, which the module shows as "Couldn't load" with Retry.
+ */
+export async function withAnalyticsTimeout<T>(db: Db, run: (tx: Parameters<Parameters<Db["transaction"]>[0]>[0]) => Promise<T>): Promise<T> {
+  try {
+    return await db.transaction(async (tx) => {
+      await tx.execute(sql`SET LOCAL statement_timeout = '5s'`);
+      return run(tx);
+    });
+  } catch (error) {
+    if (isStatementTimeout(error)) throw new DomainError(503, "Service Unavailable", "analytics_timeout");
+    throw error;
+  }
+}
+
+const RANGE_SEPARATOR = "|";
+
+/**
+ * Sales summary: Net sales (paid amount minus reversals, each on its own Tehran day), Paid orders and Average
+ * order value (both gross), with the previous period's values. Permission is checked before the cache is read;
+ * the cache key carries the resolved window, so a closed range never serves a different day's figures.
+ */
+export async function getSalesSummary(
+  { db, cache = analyticsCache, now = () => new Date() }: { db: Db; cache?: AnalyticsCache; now?: () => Date },
+  actor: AdminActor,
+  rangeParam: unknown,
+): Promise<SalesSummary> {
+  if (!actor.has("view-orders")) throw new DomainError(403, "Forbidden", "forbidden");
+  const definition = dashboardModule(SALES_SUMMARY_KEY)!;
+  const key = isRange(rangeParam) && definition.ranges.includes(rangeParam) ? rangeParam : definition.defaultRange!;
+  const resolved = resolveRange(key, now());
+  const cacheKey = [SALES_SUMMARY_KEY, key, resolved.window.from.toISOString(), "auto"].join(RANGE_SEPARATOR);
+  return cache.remember(cacheKey, analyticsTtl(resolved.includesToday), async () => {
+    const [current, previous] = await withAnalyticsTimeout(db, (tx) => Promise.all([salesTotals(tx, resolved.window), salesTotals(tx, resolved.previous)]));
+    const average = (paid: number, orders: number) => (orders > 0 ? Math.round(paid / orders) : null);
+    return salesSummarySchema.parse({
+      range: key,
+      window: { from: resolved.window.from.toISOString(), to: resolved.window.to.toISOString() },
+      previous: { from: resolved.previous.from.toISOString(), to: resolved.previous.to.toISOString() },
+      includesToday: resolved.includesToday,
+      netSales: { current: current.paidAmountToman - current.reversalsToman, previous: previous.paidAmountToman - previous.reversalsToman },
+      paidOrders: { current: current.paidOrders, previous: previous.paidOrders },
+      averageOrderValue: { current: average(current.paidAmountToman, current.paidOrders), previous: average(previous.paidAmountToman, previous.paidOrders) },
+    });
+  });
+}
+
+/**
+ * Saves one module's range at once (`PUT /api/v1/admin/account/dashboard/ranges/:moduleKey`). `404` for a module
+ * key that does not exist, `403` for one the admin may not see, `422 invalid_range` for a range the module does
+ * not offer (Needs attention offers none). Only the caller's own row changes, and never its arrangement version.
+ */
+export async function saveModuleRange({ db }: { db: Db }, actor: AdminActor, moduleKey: string, range: string): Promise<{ range: ModuleRangeKey }> {
+  const definition = dashboardModule(moduleKey);
+  if (!definition) throw new DomainError(404, "Not Found", "not_found");
+  if (!isModuleVisible(definition.key, actor.has)) throw new DomainError(403, "Forbidden", "forbidden");
+  if (!isRange(range) || !(definition.ranges as readonly string[]).includes(range)) throw new DomainError(422, "Unprocessable Entity", "invalid_range");
+  await upsertRange(db, actor.userId, definition.key, range);
+  return { range };
 }

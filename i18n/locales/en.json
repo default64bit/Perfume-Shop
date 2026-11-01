@@ -647,7 +647,30 @@
         "retry": "Retry"
       },
       "modules": {
-        "needsAttention": "Needs attention"
+        "needsAttention": "Needs attention",
+        "salesSummary": "Sales summary"
+      },
+      "range": {
+        "menuLabel": "{module}: range, {range}",
+        "saveFailed": "Couldn't save the range. Please try again.",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "last7Days": "Last 7 days",
+        "last30Days": "Last 30 days",
+        "thisMonth": "This month",
+        "lastMonth": "Last month"
+      },
+      "salesSummary": {
+        "netSales": "Net sales",
+        "paidOrders": "Paid orders",
+        "averageOrderValue": "Average order value",
+        "new": "New",
+        "changeUp": "Up {percent}% from the previous period",
+        "changeDown": "Down {percent}% from the previous period",
+        "changeFlat": "No change from the previous period",
+        "changeNew": "New: nothing in the previous period",
+        "changeNone": "No change: nothing in either period",
+        "openOrders": "Open orders"
       },
       "needsAttention": {
         "caughtUp": "All caught up",

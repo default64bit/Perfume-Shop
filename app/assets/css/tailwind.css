@@ -507,7 +507,11 @@ html[data-surface="storefront"] [data-slot="accordion-content"][data-state="clos
  */
 :root {
   --dashboard-hue-needs-attention: 24;
+  --dashboard-hue-sales-summary: 152;
 }
 [data-dashboard-module="needs-attention"] {
   --dashboard-hue: var(--dashboard-hue-needs-attention);
+}
+[data-dashboard-module="sales-summary"] {
+  --dashboard-hue: var(--dashboard-hue-sales-summary);
 }

@@ -23,6 +23,10 @@ let pool: pg.Pool;
 const created = { orders: [] as string[], users: [] as string[] };
 const q = async (sql: string, params: unknown[] = []) => (await pool.query(sql, params)).rows as Record<string, unknown>[];
 
+// One factory for the file: each factory numbers its own phones, so two would collide.
+let orderFactory: ReturnType<typeof createOrderFactory> | undefined;
+const orders = () => (orderFactory ??= createOrderFactory(q as never));
+
 const row = (page: import("@playwright/test").Page, key: string) => page.locator(`[data-slot="needs-attention-row"][data-row="${key}"]`);
 const countOf = async (page: import("@playwright/test").Page, key: string) => Number((await row(page, key).locator('[data-slot="needs-attention-count"]').getAttribute("aria-label"))!.replace(/\D/g, "") || 0);
 const asciiDigits = (text: string) => Number(text.replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d))).replace(/\D/g, "") || 0);
@@ -45,12 +49,12 @@ test.afterAll(async () => {
   await pool?.end();
 });
 
-test("first visit: Needs attention is the only module, full width, with a row for every queue the role may open", async ({ page }) => {
+test("first visit: Needs attention is full width, with a row for every queue the role may open, then Sales summary at a third", async ({ page }) => {
   await all.signIn(page);
   await gotoHydrated(page, "/en/admin");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Dashboard");
-  await expect(page.locator('[data-slot="dashboard-module"]')).toHaveCount(1);
-  await expect(page.locator('[data-slot="dashboard-module"] h2')).toHaveText("Needs attention");
+  await expect(page.locator('[data-slot="dashboard-module"]')).toHaveCount(2);
+  await expect(page.locator('[data-slot="dashboard-module"] h2')).toHaveText(["Needs attention", "Sales summary"]);
   await expect(page.locator('[data-slot="needs-attention-row"]')).toHaveCount(6);
   expect(await page.locator('[data-slot="needs-attention-row"]').evaluateAll((rows) => rows.map((el) => (el as HTMLElement).dataset.row))).toEqual([
     "payments-needing-review",
@@ -60,9 +64,10 @@ test("first visit: Needs attention is the only module, full width, with a row fo
     "reviews-awaiting-moderation",
     "contact-messages",
   ]);
-  await expect(page.locator('[data-slot="dashboard-module-updated"]')).toHaveText(/^Updated \d{1,2}:\d{2}/);
-  await expect(page.locator('[data-slot="dashboard-module-refresh"]')).toBeVisible();
-  await expect(page.locator('[data-slot="dashboard-grid"] > li')).toHaveAttribute("data-width", "full");
+  await expect(page.locator('[data-slot="dashboard-module-updated"]').first()).toHaveText(/^Updated \d{1,2}:\d{2}/);
+  await expect(page.locator('[data-slot="dashboard-module-refresh"]').first()).toBeVisible();
+  await expect(page.locator('[data-slot="dashboard-grid"] > li').first()).toHaveAttribute("data-width", "full");
+  await expect(page.locator('[data-slot="dashboard-grid"] > li').nth(1)).toHaveAttribute("data-width", "third");
 });
 
 test("an admin with only moderate-reviews sees Needs attention with the Reviews row and nothing else", async ({ page }) => {
@@ -84,7 +89,7 @@ test("an admin whose role has no Dashboard module sees the message and no grid",
 });
 
 test("the Orders rows add up to the Orders menu badge, and a change shows after the window regains focus", async ({ page }) => {
-  const f = createOrderFactory(q as never);
+  const f = orders();
   const buyer = await f.user();
   created.users.push(buyer);
   const paid = await f.order({ userId: buyer, state: "paid" });
@@ -119,6 +124,63 @@ test("the Orders rows add up to the Orders menu badge, and a change shows after 
     document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
   });
   await expect.poll(async () => countOf(page, "paid-orders-awaiting-processing")).toBe(paidCount - 1);
+});
+
+test("Sales summary: today's paid order shows in Net sales, Paid orders and Average order value, and the range menu saves at once", async ({ page }) => {
+  const f = orders();
+  const buyer = await f.user();
+  created.users.push(buyer);
+  const sale = await f.order({ userId: buyer, state: "paid", paidAt: new Date(), deliveryChargeToman: 0, lines: [{ unitPriceToman: 1_234_000 }] });
+  created.orders.push(sale.id);
+
+  await ordersOnly.signIn(page);
+  await gotoHydrated(page, "/en/admin");
+  const card = page.locator('[data-dashboard-module="sales-summary"]');
+  await expect(card.locator("h2")).toHaveText("Sales summary");
+  await expect(card.locator('[data-slot="dashboard-range-current"]')).toHaveText("Today");
+  await expect(card.locator('[data-slot="sales-summary-figure"]')).toHaveCount(3);
+  // Choosing another range saves at once and refetches. (Today may be served from the server's 60 s cache, which
+  // the module's first load above can have filled before this order existed, so the figures are read on Last 7 days.)
+  const saved = page.waitForResponse((res) => res.url().endsWith("/api/v1/admin/account/dashboard/ranges/sales-summary") && res.request().method() === "PUT");
+  await card.locator('[data-slot="dashboard-range-trigger"]').click();
+  await page.getByRole("menuitemradio", { name: "Last 7 days" }).click();
+  expect((await saved).status()).toBe(200);
+  await expect(card.locator('[data-slot="dashboard-range-current"]')).toHaveText("Last 7 days");
+  await page.waitForTimeout(900); // the count-up plays once
+  const digits = async (index: number) => Number((await card.locator('[data-slot="sales-summary-value"]').nth(index).textContent())!.replace(/\D/g, "") || 0);
+  expect(await digits(0)).toBeGreaterThanOrEqual(1_234_000);
+  expect(await digits(1)).toBeGreaterThanOrEqual(1);
+  expect(await digits(2)).toBeGreaterThan(0);
+
+  // The choice survives a reload.
+  await gotoHydrated(page, "/en/admin");
+  await expect(page.locator('[data-dashboard-module="sales-summary"] [data-slot="dashboard-range-current"]')).toHaveText("Last 7 days");
+  expect(await page.evaluate(async () => (await fetch("/api/v1/admin/account/dashboard")).json())).toMatchObject({ ranges: { "sales-summary": "last-7-days" } });
+});
+
+test("the Sales summary API: a guest is 401, an admin without view-orders 403, a bad range or module is refused, and every answer is no-store", async ({ page, request }) => {
+  expect((await request.get("/api/v1/admin/analytics/modules/sales-summary")).status()).toBe(401);
+
+  await reviewsOnly.signIn(page);
+  const call = (url: string, method = "GET", body?: unknown) =>
+    page.evaluate(
+      async ([target, verb, payload]) => {
+        const res = await fetch(target as string, { method: verb as string, headers: { "content-type": "application/json" }, body: payload ? JSON.stringify(payload) : undefined });
+        return { status: res.status, cache: res.headers.get("cache-control") };
+      },
+      [url, method, body] as const,
+    );
+  expect((await call("/api/v1/admin/analytics/modules/sales-summary")).status).toBe(403);
+  expect((await call("/api/v1/admin/account/dashboard/ranges/sales-summary", "PUT", { range: "today" })).status).toBe(403);
+
+  await ordersOnly.signIn(page);
+  const ok = await call("/api/v1/admin/analytics/modules/sales-summary?range=last-30-days");
+  expect(ok.status).toBe(200);
+  expect(ok.cache).toContain("no-store");
+  expect((await call("/api/v1/admin/analytics/modules/sales-summary?range=garbage")).status).toBe(200); // falls back to the default range
+  expect((await call("/api/v1/admin/account/dashboard/ranges/nope", "PUT", { range: "today" })).status).toBe(404);
+  expect((await call("/api/v1/admin/account/dashboard/ranges/sales-summary", "PUT", { range: "this-year" })).status).toBe(422);
+  expect((await call("/api/v1/admin/account/dashboard/ranges/needs-attention", "PUT", { range: "today" })).status).toBe(422);
 });
 
 test("the grid has six columns at lg, two on tablets and one on phones, with no inline styles", async ({ page }) => {

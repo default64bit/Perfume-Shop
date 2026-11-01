@@ -219,6 +219,8 @@ export const orderStateHistory = pgTable(
   },
   (t) => [
     index("order_state_history_order_idx").on(t.orderId, t.createdAt),
+    // Analytics dates a reversal by the history row that moved the order to `cancelled`.
+    index("order_state_history_to_state_idx").on(t.toState, t.createdAt),
     check(
       "order_state_history_actor_consistent",
       sql`${t.actorType} = 'system' OR ${t.actorUserId} IS NOT NULL`,

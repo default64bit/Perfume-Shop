@@ -647,7 +647,30 @@
         "retry": "تلاش دوباره"
       },
       "modules": {
-        "needsAttention": "نیازمند توجه"
+        "needsAttention": "نیازمند توجه",
+        "salesSummary": "خلاصه فروش"
+      },
+      "range": {
+        "menuLabel": "{module}: بازه، {range}",
+        "saveFailed": "بازه ذخیره نشد. دوباره تلاش کنید.",
+        "today": "امروز",
+        "yesterday": "دیروز",
+        "last7Days": "۷ روز گذشته",
+        "last30Days": "۳۰ روز گذشته",
+        "thisMonth": "این ماه",
+        "lastMonth": "ماه گذشته"
+      },
+      "salesSummary": {
+        "netSales": "فروش خالص",
+        "paidOrders": "سفارش‌های پرداخت‌شده",
+        "averageOrderValue": "میانگین ارزش سفارش",
+        "new": "جدید",
+        "changeUp": "{percent}٪ افزایش نسبت به دوره قبل",
+        "changeDown": "{percent}٪ کاهش نسبت به دوره قبل",
+        "changeFlat": "بدون تغییر نسبت به دوره قبل",
+        "changeNew": "جدید: دوره قبل چیزی نداشت",
+        "changeNone": "بدون تغییر: هیچ‌کدام از دو دوره چیزی ندارند",
+        "openOrders": "باز کردن سفارش‌ها"
       },
       "needsAttention": {
         "caughtUp": "همه‌چیز رسیدگی شده است",

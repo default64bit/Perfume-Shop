@@ -1,0 +1,1 @@
+CREATE INDEX "order_state_history_to_state_idx" ON "order_state_history" USING btree ("to_state","created_at");
