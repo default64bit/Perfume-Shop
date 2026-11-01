@@ -11,7 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { createdAt, timestamptz, updatedAt, uuidPk } from "./_helpers";
+import { createdAt, provinceKeyCondition, timestamptz, updatedAt, uuidPk } from "./_helpers";
 import { catalogEventKindEnum, reviewStatusEnum } from "./enums";
 import { perfumes } from "./catalog";
 import { users } from "./identity";
@@ -139,6 +139,7 @@ export const addresses = pgTable(
     uniqueIndex("addresses_one_default_per_user_unique")
       .on(t.userId)
       .where(sql`${t.isDefault}`),
+    check("addresses_province_key", provinceKeyCondition(t.province)),
     check("addresses_postal_code_format", sql`${t.postalCode} ~ '^[0-9]{10}$'`),
     // The recipient phone is an Iranian mobile in its canonical form; landlines are not accepted in v1.
     check("addresses_recipient_phone_format", sql`${t.recipientPhone} ~ '^\\+989[0-9]{9}$'`),

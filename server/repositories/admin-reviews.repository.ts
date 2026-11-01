@@ -124,6 +124,15 @@ export async function countPendingReviews(db: Executor): Promise<number> {
   return row?.total ?? 0;
 }
 
+/** When the longest-waiting pending review was written. Null when none waits. */
+export async function oldestPendingReviewSince(db: Executor): Promise<Date | null> {
+  const [row] = await db
+    .select({ at: sql<Date | null>`min(${reviews.createdAt})`.mapWith((value) => (value === null ? null : new Date(value as string))) })
+    .from(reviews)
+    .where(eq(reviews.status, "pending"));
+  return row?.at ?? null;
+}
+
 export interface LockedReview {
   id: string;
   status: AdminReviewStatus;

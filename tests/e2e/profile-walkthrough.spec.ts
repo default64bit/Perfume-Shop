@@ -99,7 +99,9 @@ for (const locale of ["en", "fa"] as const) {
         await page.locator('[data-slot="address-add"]').first().click();
         const dialog = page.locator('[data-slot="responsive-dialog"]');
         await expect(dialog).toBeVisible();
-        for (const [name, value] of Object.entries({ province: city, city, postalCode: "1234567890", addressText: `${city} street, No. 1`, recipientPhone: "0912 111 2233" })) {
+        await dialog.locator('[data-slot="province-select"] input[role="combobox"]').fill(city === "Tehran" ? "Tehran" : "Fars");
+        await page.locator(`[data-slot="province-select-option"][data-key="${city === "Tehran" ? "tehran" : "fars"}"]`).click();
+        for (const [name, value] of Object.entries({ city, postalCode: "1234567890", addressText: `${city} street, No. 1`, recipientPhone: "0912 111 2233" })) {
           await dialog.locator(`[name="${name}"]`).fill(value);
         }
         await dialog.locator('button[data-slot="address-save"]').click();

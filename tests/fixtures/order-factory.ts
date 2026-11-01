@@ -95,7 +95,7 @@ export function createOrderFactory(q: Query) {
          delivery_postal_code, delivery_address_text, recipient_phone, recipient_given_name, recipient_family_name, merchandise_subtotal_toman, list_subtotal_toman, discount_toman,
          delivery_base_fee_toman, free_delivery_threshold_toman, qualifying_subtotal_toman, free_delivery_applied, delivery_charge_toman, gift_wrap_selected,
          gift_wrap_fee_toman, payable_total_toman, paid_at, created_at)
-       VALUES ($1,$2,'fa','A','B','+989120000000','Tehran','Tehran','1234567890','street','+989120000001',$3,$4,$5,$5,0,$6,999999999,$5,false,$6,false,0,$7,$8,$9)
+       VALUES ($1,$2,'fa','A','B','+989120000000','tehran','Tehran','1234567890','street','+989120000001',$3,$4,$5,$5,0,$6,999999999,$5,false,$6,false,0,$7,$8,$9)
        RETURNING id, order_number`,
       [
         userId,

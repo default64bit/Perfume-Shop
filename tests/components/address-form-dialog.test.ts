@@ -5,10 +5,11 @@ import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import { createError, readBody } from "h3";
 import AddressFormDialog from "~/components/shop/AddressFormDialog.vue";
 import type { AddressResponse } from "~~/shared/schemas/address";
+import { provinceName } from "~~/shared/utils/provinces";
 import { useSignInDialogStore } from "~/stores/sign-in-dialog";
 import { axeViolations } from "./support/axe";
 
-const SAVED: AddressResponse = { id: "0190a000-0000-7000-8000-0000000000a1", label: "Home", province: "تهران", city: "ونک", postalCode: "1234567890", addressText: "خیابان ولیعصر\nپلاک ۱۲", recipientPhone: "+989121112233", isDefault: true, createdAt: "2026-10-01T10:00:00.000Z" };
+const SAVED: AddressResponse = { id: "0190a000-0000-7000-8000-0000000000a1", label: "Home", province: "tehran", city: "ونک", postalCode: "1234567890", addressText: "خیابان ولیعصر\nپلاک ۱۲", recipientPhone: "+989121112233", isDefault: true, createdAt: "2026-10-01T10:00:00.000Z" };
 let onCreate: (body: Record<string, unknown>) => unknown;
 let onUpdate: (body: Record<string, unknown>) => unknown;
 const creates: Record<string, unknown>[] = [];
@@ -74,6 +75,23 @@ async function type(name: string, value: string) {
   el.dispatchEvent(new Event("input", { bubbles: true }));
   await settle();
 }
+const provinceInput = () => q<HTMLInputElement>('[data-slot="province-select"] input[role="combobox"]')!;
+const options = () => [...document.querySelectorAll<HTMLElement>('[data-slot="province-select-option"]')];
+async function searchProvince(text: string) {
+  const el = provinceInput();
+  el.focus();
+  el.value = text;
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  await settle();
+}
+async function pickProvince(key: string) {
+  await searchProvince(provinceName(key, "en"));
+  const option = options().find((el) => el.dataset.key === key)!;
+  option.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  option.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  option.click();
+  await settle();
+}
 async function blur(name: string) {
   field(name).dispatchEvent(new Event("blur"));
   await settle();
@@ -85,7 +103,7 @@ async function submit() {
 const errors = () => [...(content()?.querySelectorAll('[data-slot="text-field-error"]') ?? [])].map((el) => el.textContent);
 const i18n = () => useNuxtApp().$i18n;
 async function fillValid() {
-  await type("province", "Tehran");
+  await pickProvince("tehran");
   await type("city", "Tehran");
   await type("postalCode", "1234567890");
   await type("addressText", "Valiasr St, No. 12");
@@ -127,6 +145,49 @@ describe.each(["en", "fa"] as const)("AddressFormDialog creating (%s)", (locale)
     expect(document.activeElement).toBe(field("label"));
   });
 
+  it("shows the province as a searchable select with the \"Choose a province\" placeholder, empty at first", async () => {
+    await openDialog(locale);
+    expect(provinceInput().getAttribute("placeholder")).toBe(i18n().t("profile.addresses.form.provincePlaceholder"));
+    expect(provinceInput().getAttribute("placeholder")).toBe(locale === "fa" ? "انتخاب استان" : "Choose a province");
+    expect(provinceInput().value).toBe("");
+  });
+
+  it("finds all three Khorasans by typing «خراسان», in either locale", async () => {
+    await openDialog(locale);
+    await searchProvince("خراسان");
+    expect(options().map((el) => el.dataset.key).sort()).toEqual(["north-khorasan", "razavi-khorasan", "south-khorasan"]);
+  });
+
+  it("lists every province sorted in the viewer's language, and says so when nothing matches", async () => {
+    await openDialog(locale);
+    await searchProvince(" ");
+    const shown = options().map((el) => el.textContent!.trim());
+    expect(shown).toHaveLength(31);
+    const collator = new Intl.Collator(locale);
+    expect(shown).toEqual([...shown].sort(collator.compare));
+    await searchProvince("zzzz");
+    expect(options()).toHaveLength(0);
+    expect(document.querySelector('[data-slot="province-select-empty"]')!.textContent).toBe(i18n().t("profile.addresses.form.provinceEmpty"));
+  });
+
+  it("moves with the arrow keys and picks with Enter", async () => {
+    await openDialog(locale);
+    await searchProvince("khor");
+    const input = provinceInput();
+    for (const key of ["ArrowDown", "ArrowDown", "Enter"]) {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      await settle();
+    }
+    expect(input.value).not.toBe("");
+    await type("city", "Mashhad");
+    await type("postalCode", "1234567890");
+    await type("addressText", "Street 1");
+    await type("recipientPhone", "0912 111 2233");
+    await submit();
+    expect(creates).toHaveLength(1);
+    expect(["north-khorasan", "razavi-khorasan", "south-khorasan"]).toContain(creates[0]!.province);
+  });
+
   it("is a centered dialog at lg and up", async () => {
     await openDialog(locale, { desktop: true });
     expect(content()!.getAttribute("data-mode")).toBe("dialog");
@@ -157,35 +218,34 @@ describe.each(["en", "fa"] as const)("AddressFormDialog creating (%s)", (locale)
 
   it("on Save with errors names every field, sends nothing and moves focus to the first invalid one", async () => {
     await openDialog(locale);
-    await type("province", "Tehran");
+    await pickProvince("tehran");
     await submit();
     expect(creates).toHaveLength(0);
     expect(errors()).toHaveLength(4); // city, postal code, address, phone
     expect(document.activeElement).toBe(field("city"));
   });
 
-  it("holds the API's limits: required fields, 60, 300 and 30 characters", async () => {
+  it("holds the API's limits: required fields, 300 and 30 characters", async () => {
     await openDialog(locale);
     await type("label", "l".repeat(31));
-    await type("province", "p".repeat(61));
     await type("addressText", "t".repeat(301));
     await submit();
     const text = errors().join("|");
     expect(text).toContain(i18n().t("profile.addresses.errors.tooLong"));
-    expect(errors().filter((message) => message === i18n().t("profile.addresses.errors.tooLong"))).toHaveLength(3);
+    expect(errors().filter((message) => message === i18n().t("profile.addresses.errors.tooLong"))).toHaveLength(2);
     expect(errors()).toContain(i18n().t("profile.addresses.errors.required"));
     expect(creates).toHaveLength(0);
   });
 
   it("creates with the cleaned values (Persian digits normalized, no label as null), reports the saved address and closes", async () => {
     await openDialog(locale);
-    await type("province", " تهران ");
+    await pickProvince("tehran");
     await type("city", "ونک");
     await type("postalCode", "۱۲۳۴۵ ۶۷۸۹۰");
     await type("addressText", "خیابان ولیعصر");
     await type("recipientPhone", "۰۹۱۲ ۱۱۱ ۲۲۳۳");
     await submit();
-    expect(creates).toEqual([{ label: null, province: "تهران", city: "ونک", postalCode: "1234567890", addressText: "خیابان ولیعصر", recipientPhone: "+989121112233" }]);
+    expect(creates).toEqual([{ label: null, province: "tehran", city: "ونک", postalCode: "1234567890", addressText: "خیابان ولیعصر", recipientPhone: "+989121112233" }]);
     expect(savedEvents).toHaveLength(1);
     expect(savedEvents[0]!.id).toBe(SAVED.id);
     expect(isOpen.value).toBe(false);
@@ -284,7 +344,7 @@ describe.each(["en", "fa"] as const)("AddressFormDialog editing (%s)", (locale) 
     await openDialog(locale, { address: SAVED });
     expect(q("h2")!.textContent).toBe(i18n().t("profile.addresses.form.titleEdit"));
     expect(field("label").value).toBe("Home");
-    expect(field("province").value).toBe("تهران");
+    expect(provinceInput().value).toBe(locale === "fa" ? "تهران" : "Tehran");
     expect(field("city").value).toBe("ونک");
     expect(field("postalCode").value).toBe(locale === "fa" ? "۱۲۳۴۵۶۷۸۹۰" : "1234567890");
     expect(field("addressText").value).toBe("خیابان ولیعصر\nپلاک ۱۲");
@@ -296,7 +356,7 @@ describe.each(["en", "fa"] as const)("AddressFormDialog editing (%s)", (locale) 
     await type("label", "");
     await type("city", "کرج");
     await submit();
-    expect(updates).toEqual([{ label: null, province: "تهران", city: "کرج", postalCode: "1234567890", addressText: "خیابان ولیعصر\nپلاک ۱۲", recipientPhone: "+989121112233" }]);
+    expect(updates).toEqual([{ label: null, province: "tehran", city: "کرج", postalCode: "1234567890", addressText: "خیابان ولیعصر\nپلاک ۱۲", recipientPhone: "+989121112233" }]);
     expect(creates).toHaveLength(0);
     expect(savedEvents).toHaveLength(1);
     expect(isOpen.value).toBe(false);

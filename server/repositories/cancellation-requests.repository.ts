@@ -137,3 +137,12 @@ export async function countPending(db: Executor): Promise<number> {
   const [row] = await db.select({ n: count() }).from(orderCancellationRequests).where(eq(orderCancellationRequests.status, "pending"));
   return row?.n ?? 0;
 }
+
+/** When the longest-waiting pending request was filed. Null when none waits. */
+export async function oldestPendingSince(db: Executor): Promise<Date | null> {
+  const [row] = await db
+    .select({ at: sql<Date | null>`min(${orderCancellationRequests.createdAt})`.mapWith((value) => (value === null ? null : new Date(value as string))) })
+    .from(orderCancellationRequests)
+    .where(eq(orderCancellationRequests.status, "pending"));
+  return row?.at ?? null;
+}

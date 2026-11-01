@@ -155,6 +155,20 @@
       "when": 1793430678570,
       "tag": "0021_order-promotion-snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1793521885849,
+      "tag": "0022_province-keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1793522646150,
+      "tag": "0023_admin-dashboard-preferences",
+      "breakpoints": true
     }
   ]
 }

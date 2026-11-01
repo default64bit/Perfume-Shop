@@ -217,3 +217,11 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Dedicated perfume page redesign
 
 - `shop.perfume.page.breadcrumb`, `shop.perfume.page.quantity`, `shop.perfume.gallery.thumbs`
+
+## Address province select
+
+- `profile.addresses.form.provincePlaceholder` («انتخاب استان», "Choose a province" are quoted in the spec), `profile.addresses.form.provinceEmpty` and `admin.orders.detail.dialogs.correction.provincePlaceholder | provinceEmpty` (no-match line: «استانی پیدا نشد» / "No province matches"). Persian is an agent draft awaiting owner approval. The Persian and English province names themselves are drafts of the standard official names.
+
+## Admin Dashboard (Needs attention slice)
+
+- `admin.dashboard.*`: every string except the quoted ones ("Needs attention", "All caught up", "oldest 2 d" / "oldest 19 h", "Your role has no Dashboard modules. Your pages are in the menu.", "Updated HH:MM", "Refresh", "Couldn't load", "Retry"). Persian is an agent draft awaiting owner approval, including the module title «نیازمند توجه», the six row names, the age units and the no-modules message.

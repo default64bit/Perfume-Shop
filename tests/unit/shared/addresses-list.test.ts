@@ -6,7 +6,7 @@ import { applyCreated, applyDefault, applyRemoved, applyUpdated, sortAddresses }
 const address = (id: string, createdAt: string, isDefault = false, overrides: Partial<AddressResponse> = {}): AddressResponse => ({
   id,
   label: null,
-  province: "Tehran",
+  province: "tehran",
   city: "Tehran",
   postalCode: "1234567890",
   addressText: "Street",

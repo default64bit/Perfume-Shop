@@ -17,7 +17,7 @@ const ID = (n: number) => `0190a000-0000-7000-8000-0000000000a${n}`;
 const make = (n: number, overrides: Partial<AddressResponse> = {}): AddressResponse => ({
   id: ID(n),
   label: null,
-  province: "Tehran",
+  province: "tehran",
   city: "Tehran",
   postalCode: "1234567890",
   addressText: `Street ${n}`,
@@ -106,11 +106,24 @@ async function openAddresses(locale: "fa" | "en" = "en", desktop = true) {
 type Wrapper = Awaited<ReturnType<typeof openAddresses>>;
 const rows = (wrapper: Wrapper) => wrapper.findAll('[data-slot="address-row"]');
 const dialog = () => document.querySelector<HTMLElement>('[data-slot="responsive-dialog"]');
+// The province select: type to filter, then pick the option.
+async function pickTehran() {
+  const input = dialog()!.querySelector<HTMLInputElement>('[data-slot="province-select"] input[role="combobox"]')!;
+  input.focus();
+  input.value = "Tehran";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await settle();
+  const option = document.querySelector<HTMLElement>('[data-slot="province-select-option"][data-key="tehran"]')!;
+  option.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  option.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  option.click();
+  await settle();
+}
 const i18n = () => useNuxtApp().$i18n;
 
 beforeEach(() => {
   useNuxtApp().$queryClient.clear();
-  store = [make(1, { label: "Home", isDefault: true, province: "Tehran", city: "Vanak", postalCode: "1111111111", addressText: "Valiasr St\nNo. 12" }), make(2, { city: "Karaj", province: "Alborz", postalCode: "2222222222" })];
+  store = [make(1, { label: "Home", isDefault: true, province: "tehran", city: "Vanak", postalCode: "1111111111", addressText: "Valiasr St\nNo. 12" }), make(2, { city: "Karaj", province: "alborz", postalCode: "2222222222" })];
   listFails = false;
   defaultFails = false;
   deleteFails = false;
@@ -148,7 +161,7 @@ describe.each(["en", "fa"] as const)("Addresses page (%s)", (locale) => {
     expect(first!.find('[data-slot="address-text"]').classes()).toContain("line-clamp-2");
     expect(first!.find('[data-slot="address-text"]').text()).toContain("Valiasr St");
     const postal = locale === "fa" ? "۱۱۱۱۱۱۱۱۱۱" : "1111111111";
-    expect(first!.find('[data-slot="address-place"]').text()).toBe(`Vanak · Tehran · ${postal}`);
+    expect(first!.find('[data-slot="address-place"]').text()).toBe(`Vanak · ${locale === "fa" ? "تهران" : "Tehran"} · ${postal}`);
     expect(first!.find('[data-slot="address-phone"]').text()).toBe(locale === "fa" ? "۰۹۱۲ ۱۱۱ ۲۲۳۳" : "0912 111 2233");
     expect(first!.find('[data-slot="address-phone"]').attributes("dir")).toBe("ltr");
   });
@@ -258,7 +271,8 @@ describe.each(["en", "fa"] as const)("Addresses page (%s)", (locale) => {
     await wrapper.find('[data-slot="address-add"]').trigger("click");
     await settle();
     expect(dialog()!.querySelector("h2")!.textContent).toBe(i18n().t("profile.addresses.form.titleNew"));
-    for (const [name, value] of [["province", "Tehran"], ["city", "Shemiran"], ["postalCode", "3333333333"], ["addressText", "Street 9"], ["recipientPhone", "09121112233"]] as const) {
+    await pickTehran();
+    for (const [name, value] of [["city", "Shemiran"], ["postalCode", "3333333333"], ["addressText", "Street 9"], ["recipientPhone", "09121112233"]] as const) {
       const el = dialog()!.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
       el.value = value;
       el.dispatchEvent(new Event("input", { bubbles: true }));
@@ -285,7 +299,8 @@ describe("Addresses page states", () => {
     expect(wrapper.find('[role="radiogroup"]').exists()).toBe(false);
     await wrapper.find('[data-slot="address-add"]').trigger("click");
     await settle();
-    for (const [name, value] of [["province", "Tehran"], ["city", "Vanak"], ["postalCode", "3333333333"], ["addressText", "Street 9"], ["recipientPhone", "09121112233"]] as const) {
+    await pickTehran();
+    for (const [name, value] of [["city", "Vanak"], ["postalCode", "3333333333"], ["addressText", "Street 9"], ["recipientPhone", "09121112233"]] as const) {
       const el = dialog()!.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
       el.value = value;
       el.dispatchEvent(new Event("input", { bubbles: true }));

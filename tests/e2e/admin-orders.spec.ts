@@ -62,7 +62,7 @@ test.beforeAll(async () => {
   const requested = await make("requested", "Eta", { userId: buyer, state: "processing", createdAt: at(30) });
   await f.cancellationRequest({ orderId: requested.id, status: "pending" });
   const corrected = await make("corrected", "Theta", { userId: buyer, state: "paid", createdAt: at(20) });
-  await q("INSERT INTO order_delivery_corrections (order_id, corrected_by, reason, delivery_province, delivery_city, delivery_postal_code, delivery_address_text, recipient_phone) VALUES ($1,$2,'typo','P','C','1234567890','a','+989120000009')", [corrected.id, buyer]);
+  await q("INSERT INTO order_delivery_corrections (order_id, corrected_by, reason, delivery_province, delivery_city, delivery_postal_code, delivery_address_text, recipient_phone) VALUES ($1,$2,'typo','tehran','C','1234567890','a','+989120000009')", [corrected.id, buyer]);
   // Enough paid orders for a second page of the tag's list.
   for (let n = 0; n < 22; n += 1) await make(`filler${n}`, `Filler${String(n).padStart(2, "0")}`, { userId: buyer, state: "expired", createdAt: at(1000 + n) });
 });

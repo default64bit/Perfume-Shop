@@ -9,8 +9,8 @@ import { DomainError } from "../../../server/utils/domain-errors";
 const U = "0190a000-0000-7000-8000-000000000001";
 const A = "0190a000-0000-7000-8000-0000000000a1";
 const session = (): ResolvedSession => ({ sessionId: "s", userId: U, isAdmin: false, isSuper: false, permissions: [], givenName: null, familyName: null });
-const stored = { id: A, label: null, province: "Tehran", city: "Tehran", postalCode: "1234567890", addressText: "Street 1", recipientPhone: "+989121112233", isDefault: true, createdAt: "2026-10-23T12:00:00.000Z" };
-const body = { province: "Tehran", city: "Tehran", postalCode: "۱۲۳۴۵۶۷۸۹۰", addressText: "Street 1", recipientPhone: "0912 111 2233" };
+const stored = { id: A, label: null, province: "tehran", city: "Tehran", postalCode: "1234567890", addressText: "Street 1", recipientPhone: "+989121112233", isDefault: true, createdAt: "2026-10-23T12:00:00.000Z" };
+const body = { province: "tehran", city: "Tehran", postalCode: "۱۲۳۴۵۶۷۸۹۰", addressText: "Street 1", recipientPhone: "0912 111 2233" };
 
 function setup(resolved: ResolvedSession | null = session()) {
   const addresses = {
@@ -71,13 +71,15 @@ describe("address endpoints", () => {
     const res = await call("POST", "/api/v1/me/addresses", { ...body, userId: undefined });
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual(stored);
-    expect(addresses.create).toHaveBeenCalledWith(U, { label: null, province: "Tehran", city: "Tehran", postalCode: "1234567890", addressText: "Street 1", recipientPhone: "+989121112233" });
+    expect(addresses.create).toHaveBeenCalledWith(U, { label: null, province: "tehran", city: "Tehran", postalCode: "1234567890", addressText: "Street 1", recipientPhone: "+989121112233" });
   });
 
   it.each([
     [{ ...body, recipientPhone: "02112345678" }, "recipientPhone", "invalid_phone"],
     [{ ...body, postalCode: "123" }, "postalCode", "invalid_postal_code"],
     [{ ...body, province: "" }, "province", "required"],
+    [{ ...body, province: "Tehran" }, "province", "invalid"],
+    [{ ...body, province: "تهران" }, "province", "invalid"],
     [{ ...body, city: "c".repeat(61) }, "city", "too_long"],
     [{ ...body, label: "l".repeat(31) }, "label", "too_long"],
     [{ ...body, addressText: "t".repeat(301) }, "addressText", "too_long"],

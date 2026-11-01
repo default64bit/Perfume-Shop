@@ -96,7 +96,7 @@ dbSuite("placing a wallet-only order", () => {
         extra_phone: "+982112345678",
         recipient_given_name: "Sara",
         recipient_family_name: "Rad",
-        delivery_province: "Tehran",
+        delivery_province: "tehran",
         merchandise_subtotal_toman: "800000",
         discount_toman: "0",
         delivery_base_fee_toman: "50000",

@@ -41,7 +41,13 @@ const titles = (page: Page) => rows(page).locator('[data-slot="address-title"]')
 const toastWith = (page: Page, text: string) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 
 async function fillForm(page: Page, values: Partial<Record<"label" | "province" | "city" | "postalCode" | "addressText" | "recipientPhone", string>>) {
-  for (const [name, value] of Object.entries(values)) await dialog(page).locator(`[name="${name}"]`).fill(value);
+  for (const [name, value] of Object.entries(values)) {
+    if (name === "province") {
+      // The searchable select: type to filter, then pick the option.
+      await dialog(page).locator('[data-slot="province-select"] input[role="combobox"]').fill(value);
+      await page.locator(`[data-slot="province-select-option"][data-key="${value.toLowerCase()}"]`).click();
+    } else await dialog(page).locator(`[name="${name}"]`).fill(value);
+  }
 }
 async function addAddress(page: Page, city: string, label = "") {
   await page.locator('[data-slot="address-add"]').first().click();

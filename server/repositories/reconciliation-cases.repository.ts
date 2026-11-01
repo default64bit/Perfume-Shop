@@ -134,6 +134,15 @@ export async function countNeedsReview(db: Executor): Promise<number> {
   return row?.n ?? 0;
 }
 
+/** When the longest-waiting needs-review case was opened. Null when none waits. */
+export async function oldestNeedsReviewSince(db: Executor): Promise<Date | null> {
+  const [row] = await db
+    .select({ at: sql<Date | null>`min(${c.openedAt})`.mapWith((value) => (value === null ? null : new Date(value as string))) })
+    .from(c)
+    .where(and(eq(c.status, "open"), inArray(c.reason, [...NEEDS_REVIEW_REASONS])));
+  return row?.at ?? null;
+}
+
 export async function countLowRisk(db: Executor): Promise<number> {
   const [row] = await db.select({ n: count() }).from(c).where(and(eq(c.status, "open"), inArray(c.reason, [...LOW_RISK_REASONS])));
   return row?.n ?? 0;

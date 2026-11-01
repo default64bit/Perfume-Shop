@@ -3,14 +3,14 @@ import { describe, expect, it } from "vitest";
 import type { AddressResponse } from "~~/shared/schemas/address";
 import { addressErrorsFromServer, emptyAddressForm, formFromAddress, validateAddressForm, type AddressFormValues } from "~~/shared/utils/address-form";
 
-const valid: AddressFormValues = { label: "Home", province: "Tehran", city: "Tehran", postalCode: "1234567890", addressText: "Valiasr St, No. 12", recipientPhone: "0912 111 2233" };
-const saved: AddressResponse = { id: "a", label: null, province: "تهران", city: "ونک", postalCode: "1234567890", addressText: "خیابان ولیعصر", recipientPhone: "+989121112233", isDefault: true, createdAt: "2026-01-01T00:00:00.000Z" };
+const valid: AddressFormValues = { label: "Home", province: "tehran", city: "Tehran", postalCode: "1234567890", addressText: "Valiasr St, No. 12", recipientPhone: "0912 111 2233" };
+const saved: AddressResponse = { id: "a", label: null, province: "tehran", city: "ونک", postalCode: "1234567890", addressText: "خیابان ولیعصر", recipientPhone: "+989121112233", isDefault: true, createdAt: "2026-01-01T00:00:00.000Z" };
 
 describe("validateAddressForm", () => {
   it("returns the cleaned input the API takes", () => {
-    expect(validateAddressForm({ ...valid, province: "  Tehran ", postalCode: "۱۲۳۴۵ ۶۷۸۹۰", recipientPhone: "۰۹۱۲ ۱۱۱ ۲۲۳۳" })).toEqual({
+    expect(validateAddressForm({ ...valid, province: "  tehran ", postalCode: "۱۲۳۴۵ ۶۷۸۹۰", recipientPhone: "۰۹۱۲ ۱۱۱ ۲۲۳۳" })).toEqual({
       ok: true,
-      input: { label: "Home", province: "Tehran", city: "Tehran", postalCode: "1234567890", addressText: "Valiasr St, No. 12", recipientPhone: "+989121112233" },
+      input: { label: "Home", province: "tehran", city: "Tehran", postalCode: "1234567890", addressText: "Valiasr St, No. 12", recipientPhone: "+989121112233" },
     });
   });
 
@@ -35,14 +35,14 @@ describe("validateAddressForm", () => {
 
 describe("formFromAddress", () => {
   it("prefills an edit with the saved values, the phone in local form and digits in the locale's script", () => {
-    expect(formFromAddress(saved, "en")).toEqual({ label: "", province: "تهران", city: "ونک", postalCode: "1234567890", addressText: "خیابان ولیعصر", recipientPhone: "0912 111 2233" });
+    expect(formFromAddress(saved, "en")).toEqual({ label: "", province: "tehran", city: "ونک", postalCode: "1234567890", addressText: "خیابان ولیعصر", recipientPhone: "0912 111 2233" });
     expect(formFromAddress({ ...saved, label: "Home" }, "fa")).toMatchObject({ label: "Home", postalCode: "۱۲۳۴۵۶۷۸۹۰", recipientPhone: "۰۹۱۲ ۱۱۱ ۲۲۳۳" });
   });
 
   it("round-trips: an unedited prefilled form validates to the saved values", () => {
     for (const digits of ["en", "fa"] as const) {
       const result = validateAddressForm(formFromAddress(saved, digits));
-      expect(result.ok && result.input).toEqual({ label: null, province: "تهران", city: "ونک", postalCode: "1234567890", addressText: "خیابان ولیعصر", recipientPhone: "+989121112233" });
+      expect(result.ok && result.input).toEqual({ label: null, province: "tehran", city: "ونک", postalCode: "1234567890", addressText: "خیابان ولیعصر", recipientPhone: "+989121112233" });
     }
   });
 });

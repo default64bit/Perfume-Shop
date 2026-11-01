@@ -9,6 +9,7 @@ import type { OrderDetail, OrderTransaction } from "~~/shared/schemas/profile-or
 import { formatDate, formatDateTime, formatTime } from "~~/shared/utils/format-date";
 import { formatPhoneForDisplay, toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { formatToman } from "~~/shared/utils/mega-menu";
+import { provinceName } from "~~/shared/utils/provinces";
 import { paymentLabelKey } from "~~/shared/utils/profile-orders";
 
 const props = defineProps<{ order: OrderDetail }>();
@@ -23,7 +24,7 @@ const nameOf = (line: OrderDetail["items"][number]) => (lang.value === "en" ? li
 const phone = (value: string) => formatPhoneForDisplay(value, lang.value);
 
 const recipient = computed(() => [props.order.delivery.recipientGivenName, props.order.delivery.recipientFamilyName].filter(Boolean).join(" "));
-const placeLine = computed(() => [props.order.delivery.province, props.order.delivery.city, digits(props.order.delivery.postalCode)].join(lang.value === "en" ? ", " : "، "));
+const placeLine = computed(() => [provinceName(props.order.delivery.province, lang.value), props.order.delivery.city, digits(props.order.delivery.postalCode)].join(lang.value === "en" ? ", " : "، "));
 const purchaserName = computed(() => `${props.order.purchaser.givenName} ${props.order.purchaser.familyName}`.trim());
 
 const heading = "text-shop-ink text-base font-semibold";

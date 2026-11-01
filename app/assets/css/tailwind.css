@@ -500,3 +500,14 @@ html[data-surface="storefront"] [data-slot="accordion-content"][data-state="clos
     animation: none;
   }
 }
+
+/*
+ * Dashboard module colours (admin-dashboard spec "Colour and motion"): one named hue per module, read by the
+ * module card for its tinted icon tile and faint glow. Each module slice adds its line. No inline styles.
+ */
+:root {
+  --dashboard-hue-needs-attention: 24;
+}
+[data-dashboard-module="needs-attention"] {
+  --dashboard-hue: var(--dashboard-hue-needs-attention);
+}

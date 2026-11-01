@@ -1,3 +1,4 @@
+import { isProvinceKey } from "../../shared/utils/provinces";
 import type { Db, Executor } from "../database/types";
 import { personNameSchema } from "../../shared/schemas/account";
 import {
@@ -189,6 +190,8 @@ export async function evaluateCheckout({ db, userId, now: issuedAt, lock = false
   const telephone = telephoneText === "" ? null : normalizeIranianTelephone(telephoneText);
   fail("telephone", telephoneText !== "" && !telephone ? "invalid" : null);
   fail("addressId", address ? null : "required");
+  // Defensive: the database refuses anything but a province key, so a saved address always passes.
+  fail("province", !address || isProvinceKey(address.province) ? null : "invalid");
   let recipient: { givenName: string; familyName: string; phone: string } | null = null;
   if (input.recipient) {
     const phone = normalizeIranianMobile(input.recipient.phone);

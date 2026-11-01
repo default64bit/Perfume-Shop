@@ -7,6 +7,7 @@
 // platform, and the radios of one list share `name`.
 import type { AddressResponse } from "~~/shared/schemas/address";
 import { formatPhoneForDisplay, toLocaleDigits } from "~~/shared/utils/locale-digits";
+import { provinceName } from "~~/shared/utils/provinces";
 
 const props = defineProps<{ address: AddressResponse; name: string }>();
 const emit = defineEmits<{ "set-default": []; edit: []; remove: [] }>();
@@ -18,7 +19,7 @@ const titleId = `address-title-${id}`;
 const bodyId = `address-body-${id}`;
 
 const title = computed(() => props.address.label || props.address.city);
-const place = computed(() => `${props.address.city} · ${props.address.province} · ${toLocaleDigits(props.address.postalCode, digits.value)}`);
+const place = computed(() => `${props.address.city} · ${provinceName(props.address.province, digits.value)} · ${toLocaleDigits(props.address.postalCode, digits.value)}`);
 const phone = computed(() => formatPhoneForDisplay(props.address.recipientPhone, digits.value));
 
 const actionClass =

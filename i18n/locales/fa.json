@@ -634,7 +634,35 @@
   "admin": {
     "dashboard": {
       "title": "داشبورد",
-      "empty": "هنوز چیزی برای نمایش نیست. با افزوده‌شدن امکانات، صفحه‌ها اینجا ظاهر می‌شوند."
+      "empty": "نقش شما ماژولی برای داشبورد ندارد. صفحه‌های شما در منو هستند.",
+      "loadFailed": "داشبورد شما بارگذاری نشد",
+      "retry": "تلاش دوباره",
+      "grid": "ماژول‌های داشبورد",
+      "module": {
+        "updated": "به‌روزرسانی {time}",
+        "refresh": "تازه‌سازی",
+        "refreshing": "در حال تازه‌سازی",
+        "loading": "در حال بارگذاری",
+        "error": "بارگذاری نشد",
+        "retry": "تلاش دوباره"
+      },
+      "modules": {
+        "needsAttention": "نیازمند توجه"
+      },
+      "needsAttention": {
+        "caughtUp": "همه‌چیز رسیدگی شده است",
+        "oldest": "قدیمی‌ترین {age}",
+        "age": { "minutes": "{n} دقیقه", "hours": "{n} ساعت", "days": "{n} روز" },
+        "bankDetails": "{count} در انتظار اطلاعات بانکی",
+        "rows": {
+          "paymentsNeedingReview": "پرداخت‌های نیازمند بررسی",
+          "refundsAwaitingCompletion": "بازپرداخت‌های در انتظار تکمیل",
+          "paidOrdersAwaitingProcessing": "سفارش‌های پرداخت‌شده در انتظار پردازش",
+          "cancellationRequests": "درخواست‌های لغو",
+          "reviewsAwaitingModeration": "نظرهای در انتظار بررسی",
+          "contactMessages": "پیام‌های تماس"
+        }
+      }
     },
     "shell": {
       "userFallback": "مدیر",
@@ -3028,6 +3056,8 @@
             "familyName": "نام خانوادگی گیرنده",
             "phone": "تلفن گیرنده",
             "province": "استان",
+            "provincePlaceholder": "انتخاب استان",
+            "provinceEmpty": "استانی پیدا نشد",
             "city": "شهر",
             "postalCode": "کد پستی",
             "addressText": "نشانی",
@@ -3927,7 +3957,8 @@
         "label": "عنوان (اختیاری)",
         "labelPlaceholder": "خانه، محل کار",
         "province": "استان",
-        "provincePlaceholder": "استان",
+        "provincePlaceholder": "انتخاب استان",
+        "provinceEmpty": "استانی پیدا نشد",
         "city": "شهر",
         "cityPlaceholder": "شهر",
         "postalCode": "کد پستی",

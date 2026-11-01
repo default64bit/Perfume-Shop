@@ -122,7 +122,7 @@ test("every /me endpoint answers a guest 401, never reads a thing, and is not ca
 test("another user's ids answer 404 with no-store and change nothing", async () => {
   const owner = await signedIn(PHONE_A);
   const other = await signedIn(PHONE_B);
-  const address = (await (await owner.post("/api/v1/me/addresses", { data: { label: null, province: "Tehran", city: "Tehran", postalCode: "1000000001", addressText: "Street 1", recipientPhone: "09121112233" } })).json()) as { id: string };
+  const address = (await (await owner.post("/api/v1/me/addresses", { data: { label: null, province: "tehran", city: "Tehran", postalCode: "1000000001", addressText: "Street 1", recipientPhone: "09121112233" } })).json()) as { id: string };
   const topup = (await (await owner.post("/api/v1/me/wallet/topups", { data: { amountToman: 5_000, locale: "en" } })).json()) as { id: string };
   expect(address.id).toBeTruthy();
   expect(topup.id).toBeTruthy();

@@ -87,7 +87,7 @@ export async function seedAddresses(page: Page, count: number, origin = new URL(
   for (let n = 1; n <= count; n += 1) {
     const response = await page.request.post(`${origin}/api/v1/me/addresses`, {
       headers: { origin, "content-type": "application/json" },
-      data: { label: null, province: "Tehran", city: `City ${n}`, postalCode: String(1_000_000_000 + n), addressText: `Street ${n}`, recipientPhone: "09121112233" },
+      data: { label: null, province: "tehran", city: `City ${n}`, postalCode: String(1_000_000_000 + n), addressText: `Street ${n}`, recipientPhone: "09121112233" },
     });
     expect(response.status()).toBe(201);
   }

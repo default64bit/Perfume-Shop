@@ -24,8 +24,12 @@ export interface OrderFilter {
   flag?: OrderFilterFlag;
 }
 
-/** A paid order awaiting processing, or a cancelled order that was paid and is waiting for its refund. */
-const needsAction = or(eq(orders.state, "paid"), and(eq(orders.state, "cancelled"), isNotNull(orders.paidAt)))!;
+/** A paid order awaiting processing. */
+const paidAwaitingProcessing = eq(orders.state, "paid");
+/** A cancelled order that was paid and is waiting for its refund to be completed. */
+const refundAwaitingCompletion = and(eq(orders.state, "cancelled"), isNotNull(orders.paidAt))!;
+/** The Orders queue: the two parts together. */
+const needsAction = or(paidAwaitingProcessing, refundAwaitingCompletion)!;
 
 const hasPendingRequest = () => exists(sql`(SELECT 1 FROM ${orderCancellationRequests} WHERE ${orderCancellationRequests.orderId} = ${orders.id} AND ${orderCancellationRequests.status} = 'pending')`);
 const hasOpenCase = () =>
@@ -127,8 +131,56 @@ export async function listOrders(db: Executor, filter: OrderFilter, page: { offs
   return { rows: rows.map((row) => ({ ...row, orderNumber: Number(row.orderNumber) })), total: totalRow?.n ?? 0 };
 }
 
-/** Every order that needs action, whatever the search or filter: the tab's count and the nav badge. */
+export interface NeedsActionParts {
+  /** Paid orders now cancelled and waiting for their refund to be completed. */
+  refundsAwaitingCompletion: number;
+  /** Orders in state `paid`. */
+  paidAwaitingProcessing: number;
+}
+
+/** The two parts of the Orders queue, whatever the search or filter: the Dashboard's Needs attention rows 2 and 3. */
+export async function countNeedsActionParts(db: Executor): Promise<NeedsActionParts> {
+  const [row] = await db
+    .select({
+      refunds: sql<number>`count(*) FILTER (WHERE ${refundAwaitingCompletion})::int`,
+      paid: sql<number>`count(*) FILTER (WHERE ${paidAwaitingProcessing})::int`,
+    })
+    .from(orders)
+    .where(needsAction);
+  return { refundsAwaitingCompletion: row?.refunds ?? 0, paidAwaitingProcessing: row?.paid ?? 0 };
+}
+
+/** Every order that needs action, whatever the search or filter: the tab's count and the nav badge (the two parts added). */
 export async function countNeedsAction(db: Executor): Promise<number> {
-  const [row] = await db.select({ n: count() }).from(orders).where(needsAction);
+  const parts = await countNeedsActionParts(db);
+  return parts.refundsAwaitingCompletion + parts.paidAwaitingProcessing;
+}
+
+/** Refunds awaiting completion whose bank-transfer refund has no destination yet ("N waiting for bank details"). */
+export async function countRefundsAwaitingBankDetails(db: Executor): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(orders)
+    .where(and(refundAwaitingCompletion, needsRefundDetails()));
   return row?.n ?? 0;
+}
+
+/** When the longest-waiting refund started waiting: the latest time its order was cancelled (its last update when no history row says). Null when none waits. */
+export async function oldestRefundAwaitingSince(db: Executor): Promise<Date | null> {
+  const [row] = await db
+    .select({
+      at: sql<Date | null>`min(coalesce((SELECT max(h.created_at) FROM order_state_history h WHERE h.order_id = ${orders.id} AND h.to_state = 'cancelled'), ${orders.updatedAt}))`.mapWith((value) => (value === null ? null : new Date(value as string))),
+    })
+    .from(orders)
+    .where(refundAwaitingCompletion);
+  return row?.at ?? null;
+}
+
+/** When the longest-waiting paid order was paid. Null when none waits. */
+export async function oldestPaidAwaitingSince(db: Executor): Promise<Date | null> {
+  const [row] = await db
+    .select({ at: sql<Date | null>`min(${orders.paidAt})`.mapWith((value) => (value === null ? null : new Date(value as string))) })
+    .from(orders)
+    .where(paidAwaitingProcessing);
+  return row?.at ?? null;
 }

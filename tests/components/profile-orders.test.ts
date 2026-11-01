@@ -92,7 +92,7 @@ const orderDetail = (overrides: Partial<OrderDetail> = {}): OrderDetail => ({
   payBy: "2026-10-25T08:25:00.000Z",
   items: [line(1), { ...line(2), imageUrl: null }],
   purchaser: { givenName: "Sara", familyName: "Rad", phone: "+989121110000", telephone: null },
-  delivery: { recipientGivenName: "Sara", recipientFamilyName: "Rad", recipientPhone: "+989121110001", province: "Tehran", city: "Tehran", postalCode: "1234567890", addressText: "Valiasr St", correctedAt: null },
+  delivery: { recipientGivenName: "Sara", recipientFamilyName: "Rad", recipientPhone: "+989121110001", province: "tehran", city: "Tehran", postalCode: "1234567890", addressText: "Valiasr St", correctedAt: null },
   giftWrap: false,
   tracking: null,
   summary: { merchandiseToman: 600_000, listToman: 600_000, promotionsToman: 0, discount: null, giftWrapToman: null, deliveryToman: 50_000, deliveryFree: false, totalToman: 650_000 },

@@ -21,7 +21,7 @@ dbSuite("saved addresses", () => {
 
   const input = (n: number, overrides: Partial<AddressInput> = {}): AddressInput => ({
     label: null,
-    province: "Tehran",
+    province: "tehran",
     city: "Tehran",
     postalCode: String(1_000_000_000 + n),
     addressText: `Street ${n}`,
@@ -65,8 +65,8 @@ dbSuite("saved addresses", () => {
 
     it("stores the cleaned values and returns them with an ISO timestamp", async () => {
       const userId = await fx.user();
-      const created = await create(userId, 1, { label: "Home", province: "تهران", city: "ونک", addressText: "خیابان ولیعصر\nپلاک ۱۲" });
-      expect(created).toMatchObject({ label: "Home", province: "تهران", city: "ونک", postalCode: "1000000001", addressText: "خیابان ولیعصر\nپلاک ۱۲", recipientPhone: "+989121112233", isDefault: true });
+      const created = await create(userId, 1, { label: "Home", province: "tehran", city: "ونک", addressText: "خیابان ولیعصر\nپلاک ۱۲" });
+      expect(created).toMatchObject({ label: "Home", province: "tehran", city: "ونک", postalCode: "1000000001", addressText: "خیابان ولیعصر\nپلاک ۱۲", recipientPhone: "+989121112233", isDefault: true });
       expect(new Date(created.createdAt).toISOString()).toBe(created.createdAt);
     });
 
@@ -235,7 +235,7 @@ dbSuite("saved addresses", () => {
       const saved = await f.address({ userId, city: "Tehran", addressText: "Original street", recipientPhone: "+989121112233" });
       const orderId = await f.orderFrom(saved);
       const before = await snapshot(orderId);
-      expect(before).toEqual({ delivery_province: "Tehran", delivery_city: "Tehran", delivery_postal_code: saved.postalCode, delivery_address_text: "Original street", recipient_phone: "+989121112233" });
+      expect(before).toEqual({ delivery_province: "tehran", delivery_city: "Tehran", delivery_postal_code: saved.postalCode, delivery_address_text: "Original street", recipient_phone: "+989121112233" });
 
       await updateAddress({ db: fx.db, userId, id: saved.id, input: { city: "Karaj", addressText: "New street", recipientPhone: "+989129998877", postalCode: "9999999999" } });
       expect(await snapshot(orderId)).toEqual(before);

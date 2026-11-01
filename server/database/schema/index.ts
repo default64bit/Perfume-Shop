@@ -11,3 +11,4 @@ export * from "./discounts";
 export * from "./promotions";
 export * from "./notifications";
 export * from "./audit";
+export * from "./dashboard";

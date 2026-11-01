@@ -84,7 +84,16 @@ const counter = computed(() => t("admin.orders.detail.dialogs.correction.counter
         <div class="grid gap-4 sm:grid-cols-2">
           <div v-for="field in FIELDS" :key="field.key" class="grid gap-1.5">
             <Label :for="`correction-${field.key}`">{{ t(`admin.orders.detail.dialogs.correction.${field.label}`) }}</Label>
-            <Input :id="`correction-${field.key}`" v-model="form[field.key]" :dir="field.dir" :aria-invalid="Boolean(errors[field.key])" :aria-describedby="errors[field.key] ? `correction-${field.key}-error` : undefined" />
+            <AdminProvinceSelect
+              v-if="field.key === 'province'"
+              :id="`correction-${field.key}`"
+              v-model="form.province"
+              :placeholder="t('admin.orders.detail.dialogs.correction.provincePlaceholder')"
+              :empty-label="t('admin.orders.detail.dialogs.correction.provinceEmpty')"
+              :invalid="Boolean(errors.province)"
+              :aria-describedby="errors.province ? 'correction-province-error' : undefined"
+            />
+            <Input v-else :id="`correction-${field.key}`" v-model="form[field.key]" :dir="field.dir" :aria-invalid="Boolean(errors[field.key])" :aria-describedby="errors[field.key] ? `correction-${field.key}-error` : undefined" />
             <p v-if="errors[field.key]" :id="`correction-${field.key}-error`" class="text-destructive text-sm" role="alert">{{ message(field.key) }}</p>
           </div>
         </div>

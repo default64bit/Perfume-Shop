@@ -177,7 +177,7 @@ dbSuite("profile orders", () => {
         state: "processing",
         paymentLabel: "paid",
         purchaser: { givenName: "A", familyName: "B", phone: "+989120000000", telephone: null },
-        delivery: { recipientGivenName: "Sara", recipientFamilyName: "Rad", recipientPhone: "+989120000001", province: "Tehran", city: "Tehran", postalCode: "1234567890", addressText: "street", correctedAt: null },
+        delivery: { recipientGivenName: "Sara", recipientFamilyName: "Rad", recipientPhone: "+989120000001", province: "tehran", city: "Tehran", postalCode: "1234567890", addressText: "street", correctedAt: null },
         giftWrap: false,
         tracking: null,
         summary: { merchandiseToman: 1000, listToman: 1000, promotionsToman: 0, discount: null, giftWrapToman: null, deliveryToman: 50, deliveryFree: false, totalToman: 1050 },
@@ -224,11 +224,11 @@ dbSuite("profile orders", () => {
       const admin = await f.user();
       await fx.q(
         `INSERT INTO order_delivery_corrections (order_id, corrected_by, reason, delivery_province, delivery_city, delivery_postal_code, delivery_address_text, recipient_phone, created_at)
-         VALUES ($1,$2,'typo','Fars','Shiraz','7134567890','new street','+989120000009',$3)`,
+         VALUES ($1,$2,'typo','fars','Shiraz','7134567890','new street','+989120000009',$3)`,
         [order.id, admin, minutes(-5)],
       );
       const { delivery } = await detail(userId, order.id);
-      expect(delivery).toMatchObject({ province: "Fars", city: "Shiraz", postalCode: "7134567890", addressText: "new street", recipientPhone: "+989120000009", correctedAt: minutes(-5).toISOString() });
+      expect(delivery).toMatchObject({ province: "fars", city: "Shiraz", postalCode: "7134567890", addressText: "new street", recipientPhone: "+989120000009", correctedAt: minutes(-5).toISOString() });
     });
 
     it("shows the tracking code once shipped, linked only when the prefix is configured", async () => {

@@ -193,6 +193,15 @@ export async function countNewUnpurged(db: Executor): Promise<number> {
   return row?.total ?? 0;
 }
 
+/** When the longest-waiting new, unpurged message arrived. Null when none waits. */
+export async function oldestNewUnpurgedSince(db: Executor): Promise<Date | null> {
+  const [row] = await db
+    .select({ at: sql<Date | null>`min(${contactMessages.createdAt})`.mapWith((value) => (value === null ? null : new Date(value as string))) })
+    .from(contactMessages)
+    .where(and(eq(contactMessages.status, "new"), isNull(contactMessages.personalPurgedAt)));
+  return row?.at ?? null;
+}
+
 // --- one message: the Sheet and Mark as handled -------------------------------------------------------------------
 
 export interface MessageDetailRow extends Omit<MessageListRow, "excerpt" | "signedIn"> {

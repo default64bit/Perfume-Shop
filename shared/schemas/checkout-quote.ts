@@ -85,6 +85,6 @@ export interface CheckoutQuote {
   /** Null while `fieldErrors` is not empty: nothing can be confirmed yet. */
   token: string | null;
   expiresAt: string | null;
-  /** Keys: `givenName`, `familyName`, `telephone`, `addressId`, `recipient.givenName`, `recipient.familyName`, `recipient.phone`. */
+  /** Keys: `givenName`, `familyName`, `telephone`, `addressId`, `province`, `recipient.givenName`, `recipient.familyName`, `recipient.phone`. */
   fieldErrors: Record<string, string[]>;
 }

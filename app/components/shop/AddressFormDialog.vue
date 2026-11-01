@@ -115,7 +115,13 @@ async function onSubmit() {
     <form :id="FORM_ID" data-slot="address-form" class="flex flex-col gap-4" :aria-busy="saving || undefined" novalidate @submit.prevent="onSubmit">
       <TextField v-bind="bind('label')" name="label" autocomplete="off" :label="t('profile.addresses.form.label')" :placeholder="t('profile.addresses.form.labelPlaceholder')" />
       <div class="grid gap-4 sm:grid-cols-2">
-        <TextField v-bind="bind('province')" name="province" autocomplete="address-level1" :label="t('profile.addresses.form.province')" :placeholder="t('profile.addresses.form.provincePlaceholder')" />
+        <ProvinceSelect
+          v-bind="bind('province')"
+          name="province"
+          :label="t('profile.addresses.form.province')"
+          :placeholder="t('profile.addresses.form.provincePlaceholder')"
+          :empty-label="t('profile.addresses.form.provinceEmpty')"
+        />
         <TextField v-bind="bind('city')" name="city" autocomplete="address-level2" :label="t('profile.addresses.form.city')" :placeholder="t('profile.addresses.form.cityPlaceholder')" />
       </div>
       <TextField

@@ -11,7 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { createdAt, timestamptz, toman, updatedAt, uuidPk } from "./_helpers";
+import { createdAt, provinceKeyCondition, timestamptz, toman, updatedAt, uuidPk } from "./_helpers";
 import {
   actorTypeEnum,
   cancellationRequestStatusEnum,
@@ -123,6 +123,7 @@ export const orders = pgTable(
     index("orders_paid_queue_idx")
       .on(t.createdAt, t.id)
       .where(sql`${t.state} = 'paid'`),
+    check("orders_delivery_province_key", provinceKeyCondition(t.deliveryProvince)),
     check("orders_delivery_postal_code_format", sql`${t.deliveryPostalCode} ~ '^[0-9]{10}$'`),
     check("orders_amounts_nonnegative", sql`${t.merchandiseSubtotalToman} > 0 AND ${t.discountToman} >= 0 AND ${t.deliveryChargeToman} >= 0 AND ${t.giftWrapFeeToman} >= 0`),
     check(
@@ -291,6 +292,7 @@ export const orderDeliveryCorrections = pgTable(
   },
   (t) => [
     index("order_delivery_corrections_order_idx").on(t.orderId, t.createdAt.desc()),
+    check("order_delivery_corrections_province_key", provinceKeyCondition(t.deliveryProvince)),
     check("order_delivery_corrections_postal_code_format", sql`${t.deliveryPostalCode} ~ '^[0-9]{10}$'`),
     check("order_delivery_corrections_reason_not_blank", sql`btrim(${t.reason}) <> ''`),
   ],

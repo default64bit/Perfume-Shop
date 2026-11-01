@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isProvinceKey } from "../utils/provinces";
 import { normalizeDigits } from "../utils/phone";
 import { phoneSchema } from "./auth";
 
@@ -37,6 +38,22 @@ function text(max: number, multiline = false) {
     });
 }
 
+/** One of the 31 province keys of `shared/constants/provinces.ts`; empty is `required`, anything else that is not a key is `invalid`. */
+const province = z
+  .string({ required_error: "required", invalid_type_error: "invalid" })
+  .transform((value, ctx) => {
+    const cleaned = value.trim();
+    if (cleaned === "") {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "required" });
+      return z.NEVER;
+    }
+    if (!isProvinceKey(cleaned)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid" });
+      return z.NEVER;
+    }
+    return cleaned;
+  });
+
 /** The optional label: a blank value or `null` means no label. */
 const label = z
   .union([z.string({ invalid_type_error: "invalid" }), z.null()])
@@ -68,7 +85,7 @@ const postalCode = z
 
 /** The delivery fields a saved address and an admin's pre-shipment correction share. */
 const fields = {
-  province: text(ADDRESS_PLACE_MAX),
+  province,
   city: text(ADDRESS_PLACE_MAX),
   postalCode,
   addressText: text(ADDRESS_TEXT_MAX, true),
@@ -99,6 +116,7 @@ export type AddressUpdateInput = z.infer<typeof addressUpdateSchema>;
 export interface AddressResponse {
   id: string;
   label: string | null;
+  /** A key of `shared/constants/provinces.ts`; show it with `provinceName`. */
   province: string;
   city: string;
   postalCode: string;

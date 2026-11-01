@@ -1,10 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { PROVINCE_KEYS } from "~~/shared/constants/provinces";
+import { deliveryCorrectionBodySchema } from "~~/shared/schemas/admin-order-detail";
 import { ADDRESS_LIMIT, addressInputSchema, addressUpdateSchema } from "~~/shared/schemas/address";
 
 const valid = {
   label: "Home",
-  province: "Tehran",
+  province: "tehran",
   city: "Tehran",
   postalCode: "1234567890",
   addressText: "Valiasr St, No. 12, Unit 3",
@@ -29,18 +31,25 @@ describe("addressInputSchema", () => {
   });
 
   it("trims text and keeps any script", () => {
-    const parsed = addressInputSchema.parse({ ...valid, province: " تهران ", city: " ونک ", addressText: " خیابان ولیعصر، پلاک ۱۲ " });
-    expect(parsed).toMatchObject({ province: "تهران", city: "ونک", addressText: "خیابان ولیعصر، پلاک ۱۲" });
+    const parsed = addressInputSchema.parse({ ...valid, province: " tehran ", city: " ونک ", addressText: " خیابان ولیعصر، پلاک ۱۲ " });
+    expect(parsed).toMatchObject({ province: "tehran", city: "ونک", addressText: "خیابان ولیعصر، پلاک ۱۲" });
   });
 
-  it("holds the limits: label 30, province and city 60, address text 300 characters", () => {
-    expect(addressInputSchema.safeParse({ ...valid, label: "a".repeat(30), province: "p".repeat(60), city: "c".repeat(60), addressText: "t".repeat(300) }).success).toBe(true);
+  it("holds the limits: label 30, city 60, address text 300 characters", () => {
+    expect(addressInputSchema.safeParse({ ...valid, label: "a".repeat(30), city: "c".repeat(60), addressText: "t".repeat(300) }).success).toBe(true);
     expect(errors({ ...valid, label: "a".repeat(31) })).toEqual({ label: "too_long" });
-    expect(errors({ ...valid, province: "p".repeat(61) })).toEqual({ province: "too_long" });
     expect(errors({ ...valid, city: "c".repeat(61) })).toEqual({ city: "too_long" });
     expect(errors({ ...valid, addressText: "t".repeat(301) })).toEqual({ addressText: "too_long" });
     // Characters, not UTF-16 units.
     expect(addressInputSchema.safeParse({ ...valid, label: "𠮷".repeat(30) }).success).toBe(true);
+  });
+
+  it("takes only one of the 31 province keys, otherwise invalid on province", () => {
+    expect(PROVINCE_KEYS).toHaveLength(31);
+    for (const key of PROVINCE_KEYS) expect(addressInputSchema.safeParse({ ...valid, province: key }).success, key).toBe(true);
+    for (const value of ["Tehran", "تهران", "Khorasan", "tehran-province", 12, null]) expect(errors({ ...valid, province: value }), String(value)).toEqual({ province: "invalid" });
+    expect(errors({ ...valid, province: "   " })).toEqual({ province: "required" });
+    expect(errors({ province: "Tehran" }, addressUpdateSchema)).toEqual({ province: "invalid" });
   });
 
   it.each(["province", "city", "addressText", "postalCode", "recipientPhone"])("requires %s", (field) => {
@@ -70,7 +79,7 @@ describe("addressInputSchema", () => {
   });
 
   it("rejects control characters in the single-line fields but lets the address text span lines", () => {
-    expect(errors({ ...valid, province: "Teh\u0000ran" })).toEqual({ province: "control_characters" });
+    expect(errors({ ...valid, city: "Teh\u0000ran" })).toEqual({ city: "control_characters" });
     expect(errors({ ...valid, label: "Ho\tme" })).toEqual({ label: "control_characters" });
     expect(errors({ ...valid, city: "Te\nhran" })).toEqual({ city: "control_characters" });
     expect(addressInputSchema.parse({ ...valid, addressText: "Street 1\r\nUnit 3" }).addressText).toBe("Street 1\nUnit 3");
@@ -106,5 +115,18 @@ describe("addressUpdateSchema", () => {
   it("still rejects an invalid value, naming the field", () => {
     expect(errors({ postalCode: "123" }, addressUpdateSchema)).toEqual({ postalCode: "invalid_postal_code" });
     expect(errors({ province: "" }, addressUpdateSchema)).toEqual({ province: "required" });
+  });
+});
+
+describe("deliveryCorrectionBodySchema", () => {
+  const { label: _label, ...place } = valid;
+  const correction = { recipientGivenName: "Sara", recipientFamilyName: "Rad", ...place, reason: "Shopper called" };
+  it("stores a province key and refuses anything else, like an address", () => {
+    expect(deliveryCorrectionBodySchema.safeParse({ ...correction, province: "fars" }).success).toBe(true);
+    for (const province of ["Fars", "فارس", "", "Shiraz"]) {
+      const result = deliveryCorrectionBodySchema.safeParse({ ...correction, province });
+      expect(result.success).toBe(false);
+      expect(!result.success && result.error.issues.map((issue) => issue.path.join(".") + ":" + issue.message)).toEqual([province === "" ? "province:required" : "province:invalid"]);
+    }
   });
 });

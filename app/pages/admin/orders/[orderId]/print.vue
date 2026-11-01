@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminOrderFormat } from "~/composables/admin/useAdminOrderFormat";
 import { useAdminOrder } from "~/composables/admin/useAdminOrders";
 import { parseApiError } from "~~/shared/utils/api-error-client";
+import { provincePrintName } from "~~/shared/utils/provinces";
 
 // The packing slip (admin-orders spec "Packing slip"): order number, recipient names and phone, the active
 // address and postal code, the items with size and quantity, a large gift-wrap mark when chosen, and no prices.
@@ -63,7 +64,7 @@ const nameOf = (line: { perfumeNameFa: string; perfumeNameEn: string }) => (loca
           <dt class="text-muted-foreground print:text-black">{{ t("admin.orders.slip.phone") }}</dt>
           <dd dir="ltr" class="justify-self-start font-medium">{{ phone(order.delivery.active.recipientPhone) }}</dd>
           <dt class="text-muted-foreground print:text-black">{{ t("admin.orders.slip.address") }}</dt>
-          <dd class="whitespace-pre-line">{{ order.delivery.active.province }}, {{ order.delivery.active.city }}<br>{{ order.delivery.active.addressText }}</dd>
+          <dd class="whitespace-pre-line">{{ provincePrintName(order.delivery.active.province) }}, {{ order.delivery.active.city }}<br>{{ order.delivery.active.addressText }}</dd>
           <dt class="text-muted-foreground print:text-black">{{ t("admin.orders.slip.postalCode") }}</dt>
           <dd dir="ltr" class="justify-self-start font-medium tabular-nums">{{ order.delivery.active.postalCode }}</dd>
         </dl>

@@ -195,7 +195,7 @@ dbSuite("admin order detail and fulfillment", () => {
       recipientGivenName: "Mina",
       recipientFamilyName: "Karimi",
       recipientPhone: "09123334455",
-      province: "Tehran",
+      province: "tehran",
       city: "Tehran",
       postalCode: "۱۲۳۴۵۶۷۸۹۰",
       addressText: "Valiasr street, new number 12",
@@ -210,7 +210,7 @@ dbSuite("admin order detail and fulfillment", () => {
       await correctOrderDelivery(deps(), admin, ctx(admin), order.id, deliveryCorrectionBodySchema.parse(correction()));
       const rows = await fx.q("SELECT corrected_by, reason, delivery_province, delivery_city, delivery_postal_code, delivery_address_text, recipient_phone, recipient_given_name, recipient_family_name FROM order_delivery_corrections");
       expect(rows).toEqual([
-        { corrected_by: admin.userId, reason: "Shopper called about a typo", delivery_province: "Tehran", delivery_city: "Tehran", delivery_postal_code: "1234567890", delivery_address_text: "Valiasr street, new number 12", recipient_phone: "+989123334455", recipient_given_name: "Mina", recipient_family_name: "Karimi" },
+        { corrected_by: admin.userId, reason: "Shopper called about a typo", delivery_province: "tehran", delivery_city: "Tehran", delivery_postal_code: "1234567890", delivery_address_text: "Valiasr street, new number 12", recipient_phone: "+989123334455", recipient_given_name: "Mina", recipient_family_name: "Karimi" },
       ]);
       expect(await outbox()).toEqual([]);
       const [event] = await audit();

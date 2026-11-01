@@ -634,7 +634,35 @@
   "admin": {
     "dashboard": {
       "title": "Dashboard",
-      "empty": "Nothing to show yet. Pages appear here as features are added."
+      "empty": "Your role has no Dashboard modules. Your pages are in the menu.",
+      "loadFailed": "Couldn't load your Dashboard",
+      "retry": "Retry",
+      "grid": "Dashboard modules",
+      "module": {
+        "updated": "Updated {time}",
+        "refresh": "Refresh",
+        "refreshing": "Refreshing",
+        "loading": "Loading",
+        "error": "Couldn't load",
+        "retry": "Retry"
+      },
+      "modules": {
+        "needsAttention": "Needs attention"
+      },
+      "needsAttention": {
+        "caughtUp": "All caught up",
+        "oldest": "oldest {age}",
+        "age": { "minutes": "{n} min", "hours": "{n} h", "days": "{n} d" },
+        "bankDetails": "{count} waiting for bank details",
+        "rows": {
+          "paymentsNeedingReview": "Payments needing review",
+          "refundsAwaitingCompletion": "Refunds awaiting completion",
+          "paidOrdersAwaitingProcessing": "Paid orders awaiting processing",
+          "cancellationRequests": "Cancellation requests",
+          "reviewsAwaitingModeration": "Reviews awaiting moderation",
+          "contactMessages": "Contact messages"
+        }
+      }
     },
     "shell": {
       "userFallback": "Admin",
@@ -3028,6 +3056,8 @@
             "familyName": "Recipient family name",
             "phone": "Recipient phone",
             "province": "Province",
+            "provincePlaceholder": "Choose a province",
+            "provinceEmpty": "No province matches",
             "city": "City",
             "postalCode": "Postal code",
             "addressText": "Address",
@@ -3927,7 +3957,8 @@
         "label": "Label (optional)",
         "labelPlaceholder": "Home, Office",
         "province": "Province",
-        "provincePlaceholder": "Province",
+        "provincePlaceholder": "Choose a province",
+        "provinceEmpty": "No province matches",
         "city": "City",
         "cityPlaceholder": "City",
         "postalCode": "Postal code",

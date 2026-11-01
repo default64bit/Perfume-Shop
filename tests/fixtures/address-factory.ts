@@ -46,7 +46,7 @@ export function createAddressFactory(q: Query) {
     const record = {
       userId: options.userId,
       label: options.label === undefined ? null : options.label,
-      province: options.province ?? "Tehran",
+      province: options.province ?? "tehran",
       city: options.city ?? "Tehran",
       postalCode: options.postalCode ?? String(1_000_000_000 + addresses),
       addressText: options.addressText ?? `Street ${addresses}, No. ${addresses}`,

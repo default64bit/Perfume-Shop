@@ -154,7 +154,7 @@ dbSuite("admin orders list", () => {
       const intent = await f.orderIntent({ orderId: order.id, status: "settled" });
       await f.reconciliationCase({ intentId: intent, kind: "order", reason: "superseded_success" });
       const admin = await f.user();
-      await fx.q("INSERT INTO order_delivery_corrections (order_id, corrected_by, reason, delivery_province, delivery_city, delivery_postal_code, delivery_address_text, recipient_phone) VALUES ($1,$2,'typo','P','C','1234567890','a','+989120000009')", [order.id, admin]);
+      await fx.q("INSERT INTO order_delivery_corrections (order_id, corrected_by, reason, delivery_province, delivery_city, delivery_postal_code, delivery_address_text, recipient_phone) VALUES ($1,$2,'typo','tehran','C','1234567890','a','+989120000009')", [order.id, admin]);
       await fx.q("UPDATE orders SET gift_wrap_selected = true, gift_wrap_fee_toman = 30, payable_total_toman = payable_total_toman + 30 WHERE id = $1", [order.id]);
       void w;
       const [row] = (await list()).items;
@@ -268,7 +268,7 @@ dbSuite("admin orders list", () => {
       const needsDetails = await f.order({ state: "cancelled", paidAt: NOW, createdAt: minutes(-5) });
       await fx.q("INSERT INTO order_refunds (order_id, amount_toman, method, approved_by) VALUES ($1, $2, 'bank_transfer', $3)", [needsDetails.id, needsDetails.payableTotalToman, needsDetails.userId]);
       const corrected = await f.order({ state: "processing", createdAt: minutes(-4) });
-      await fx.q("INSERT INTO order_delivery_corrections (order_id, corrected_by, reason, delivery_province, delivery_city, delivery_postal_code, delivery_address_text, recipient_phone) VALUES ($1,$2,'typo','P','C','1234567890','a','+989120000009')", [corrected.id, plain.userId]);
+      await fx.q("INSERT INTO order_delivery_corrections (order_id, corrected_by, reason, delivery_province, delivery_city, delivery_postal_code, delivery_address_text, recipient_phone) VALUES ($1,$2,'typo','tehran','C','1234567890','a','+989120000009')", [corrected.id, plain.userId]);
       const wrapped = await f.order({ state: "paid", createdAt: minutes(-3) });
       await fx.q("UPDATE orders SET gift_wrap_selected = true, gift_wrap_fee_toman = 30, payable_total_toman = payable_total_toman + 30 WHERE id = $1", [wrapped.id]);
       const all = { tab: "all" };
