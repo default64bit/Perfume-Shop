@@ -638,6 +638,52 @@
       "loadFailed": "Couldn't load your Dashboard",
       "retry": "Retry",
       "grid": "Dashboard modules",
+      "chartStyle": {
+        "button": "Chart style",
+        "soft": "Soft",
+        "glow": "Glow",
+        "saveFailed": "Couldn't save the chart style. Please try again."
+      },
+      "customize": {
+        "button": "Customize",
+        "bar": "Customize Dashboard",
+        "chooseModules": "Choose modules",
+        "reset": "Reset to default",
+        "resetTitle": "Reset to the default layout?",
+        "resetBody": "This changes your draft only. Your date ranges and Chart style are kept, and nothing is saved until you press Save.",
+        "resetConfirm": "Reset",
+        "cancel": "Cancel",
+        "save": "Save",
+        "saving": "Saving…",
+        "saveFailed": "Couldn't save your Dashboard. Please try again.",
+        "stale": "Your Dashboard was changed on another device",
+        "loadLatest": "Load latest",
+        "leaveTitle": "Leave without saving?",
+        "leaveBody": "Your Dashboard changes haven't been saved.",
+        "leaveStay": "Keep editing",
+        "leaveConfirm": "Leave",
+        "toolbar": "Edit {module}",
+        "move": "Move",
+        "moveLabel": "Move {module}",
+        "moveTo": {
+          "start": "Move to start",
+          "earlier": "Move earlier",
+          "later": "Move later",
+          "end": "Move to end"
+        },
+        "sizeLabel": "Size of {module}: {size}",
+        "widths": {
+          "third": "One third",
+          "half": "Half",
+          "full": "Full width"
+        },
+        "fill": "Fill",
+        "fillLabel": "Fill the row with {module}",
+        "remove": "Remove {module}",
+        "locked": "{module} is always first",
+        "moved": "{module} moved to position {position} of {total}",
+        "removed": "{module} removed"
+      },
       "module": {
         "updated": "Updated {time}",
         "refresh": "Refresh",

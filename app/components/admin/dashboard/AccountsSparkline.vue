@@ -1,7 +1,12 @@
 <script setup lang="ts">
+import { useChartStyle } from "~/composables/admin/useChartStyle";
+
 // A small line of daily counts (the New accounts sparkline). It draws once when it appears, unless the admin prefers
-// reduced motion, and has no axes: the figure beside it carries the number. The words are for screen readers.
+// reduced motion, and has no axes: the figure beside it carries the number. The words are for screen readers. Soft
+// draws it in the module's hue; Glow draws a gradient line with a soft halo (the halo exists in dark only).
 const props = defineProps<{ counts: readonly number[]; label: string }>();
+const style = useChartStyle();
+const gradientId = useId();
 const W = 120;
 const H = 32;
 const PAD = 2;
@@ -13,8 +18,14 @@ const points = computed(() => {
 </script>
 
 <template>
-  <svg data-slot="accounts-sparkline" :viewBox="`0 0 ${W} ${H}`" dir="ltr" role="img" :aria-label="label" preserveAspectRatio="none" class="text-[hsl(var(--dashboard-hue)_70%_38%)] dark:text-[hsl(var(--dashboard-hue)_80%_72%)] h-10 w-full">
-    <polyline :points="points" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" pathLength="1" class="sparkline-line" />
+  <svg data-slot="accounts-sparkline" :data-chart-style="style" :viewBox="`0 0 ${W} ${H}`" dir="ltr" role="img" :aria-label="label" preserveAspectRatio="none" class="h-10 w-full" :class="style === 'glow' ? 'drop-shadow-[0_0_4px_var(--chart-glow-halo)]' : 'text-[hsl(var(--dashboard-hue)_70%_38%)] dark:text-[hsl(var(--dashboard-hue)_80%_72%)]'">
+    <defs v-if="style === 'glow'">
+      <linearGradient :id="gradientId" gradientUnits="userSpaceOnUse" x1="0" y1="0" :x2="W" y2="0">
+        <stop offset="0" class="[stop-color:var(--chart-glow-line-from)]" />
+        <stop offset="1" class="[stop-color:var(--chart-glow-line-to)]" />
+      </linearGradient>
+    </defs>
+    <polyline :points="points" fill="none" :stroke="style === 'glow' ? `url(#${gradientId})` : 'currentColor'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" pathLength="1" class="sparkline-line" />
   </svg>
 </template>
 

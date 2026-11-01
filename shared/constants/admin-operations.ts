@@ -16,6 +16,11 @@ const op = (action: string, entityType: string, id?: string): AdminOperation => 
 export const ADMIN_API_PREFIX = "/api/v1/admin/";
 
 export const ADMIN_OPERATIONS: Record<string, AdminOperation> = {
+  // Dashboard layout, range and Chart style changes are personal preferences and are never audited as successes; only a refused attempt is recorded.
+  "DELETE account/dashboard/arrangement": op("admin_dashboard_preferences.update", "admin_dashboard_preferences"),
+  "PUT account/dashboard/arrangement": op("admin_dashboard_preferences.update", "admin_dashboard_preferences"),
+  "PUT account/dashboard/chart-style": op("admin_dashboard_preferences.update", "admin_dashboard_preferences"),
+  "PUT account/dashboard/ranges/:moduleKey": op("admin_dashboard_preferences.update", "admin_dashboard_preferences"),
   "PUT account/notification-settings": op("admin_notification_preference.update", "admin_notification_preference"),
   "DELETE bottle-sizes/:id": op("bottle-size.delete", "bottle_size", "id"),
   "POST bottle-sizes/:id/disable": op("bottle-size.disable", "bottle_size", "id"),

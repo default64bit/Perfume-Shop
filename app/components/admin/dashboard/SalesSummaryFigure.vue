@@ -50,6 +50,7 @@ const direction = computed(() => (percent.value > 0 ? "up" : percent.value < 0 ?
       <span data-slot="sales-summary-value" class="text-xl font-semibold tabular-nums" dir="auto">{{ text }}</span>
       <span
         data-slot="sales-summary-change"
+        data-chart-part="change"
         :data-change="change.kind === 'percent' ? direction : change.kind"
         class="inline-flex items-center gap-0.5 text-xs font-medium tabular-nums"
         :class="direction === 'flat' ? 'text-muted-foreground' : (direction === 'up') !== !!lowerIsBetter ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'"

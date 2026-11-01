@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { BarController, BarElement, CategoryScale, Chart as ChartJS, LinearScale, type ChartOptions } from "chart.js";
+import { BarController, BarElement, CategoryScale, Chart as ChartJS, LinearScale, type ChartOptions, type ScriptableContext } from "chart.js";
 import { Bar } from "vue-chartjs";
 import { useAdminOrderFormat } from "~/composables/admin/useAdminOrderFormat";
+import { useChartStyle } from "~/composables/admin/useChartStyle";
 import { useChartTheme } from "~/composables/admin/useChartTheme";
 import type { SalesTrend } from "~~/shared/schemas/admin-dashboard";
 import { bucketLabel, bucketPeriod, compactTick } from "~~/shared/utils/chart-format";
 
-// The Sales trend bar chart, in the Soft style (admin-analytics spec "Chart library and base chart rules",
-// ADR-0031). This file is the lazy chunk: it registers only the parts a bar chart uses and is loaded by the module
+// The Sales trend bar chart, in the admin's Chart style: Soft (flat pill bars) or Glow (bars that fade into the card, with
+// the buckets out of focus dimmed) (admin-analytics spec "Chart library and base chart rules", "Chart styles", ADR-0031). This file is the lazy chunk: it registers only the parts a bar chart uses and is loaded by the module
 // once the chart scrolls into view after hydration. Our own HTML tooltip replaces the library's: a tap pins it, a
 // horizontal drag scrubs it, Left/Right step it in visual direction and Escape hides it. The unfinished bucket is
 // hatched; the canvas draws left to right (`direction: ltr`) and `fa` mirrors the axis (newest at the left, the
@@ -18,7 +19,9 @@ const props = defineProps<{ trend: SalesTrend; summary: string; allZero: boolean
 const { t, money, num, locale } = useAdminOrderFormat();
 const lang = computed<"fa" | "en">(() => (locale.value === "en" ? "en" : "fa"));
 const mirrored = computed(() => lang.value === "fa");
-const tokens = useChartTheme();
+const chartStyle = useChartStyle();
+const glow = computed(() => chartStyle.value === "glow");
+const tokens = useChartTheme(chartStyle);
 
 const reducedMotion = ref(false);
 const narrow = ref(false);
@@ -134,6 +137,27 @@ function hatch(color: string, ground: string): CanvasPattern | string {
   return context.createPattern(canvas, "repeat") ?? color;
 }
 
+/**
+ * Glow: each bar is a gradient from its solid end (the value) to the card at the baseline; while a tooltip is open the
+ * other buckets are dimmed. The unfinished bucket keeps the hatch. Tokens are read inside, so a theme or style change
+ * repaints with nothing stale.
+ */
+function glowFill(context: ScriptableContext<"bar">): CanvasGradient | CanvasPattern | string {
+  const palette = tokens.value;
+  const bucket = props.trend.buckets[context.dataIndex];
+  if (!bucket) return palette.bar;
+  const negative = bucket.netSales < 0;
+  const dimmed = active.value !== null && active.value !== context.dataIndex;
+  const solid = negative ? palette.barNegative : dimmed ? palette.barDim : palette.bar;
+  if (bucket.partial) return hatch(negative ? palette.barNegative : palette.bar, palette.hatch);
+  const element = context.chart.getDatasetMeta(context.datasetIndex).data[context.dataIndex] as unknown as { y?: number; base?: number } | undefined;
+  if (!element || element.y === undefined || element.base === undefined) return solid;
+  const gradient = context.chart.ctx.createLinearGradient(0, element.y, 0, element.base === element.y ? element.y + 1 : element.base);
+  gradient.addColorStop(0, solid);
+  gradient.addColorStop(1, negative ? palette.barNegativeFade : dimmed ? palette.barDimFade : palette.barFade);
+  return gradient;
+}
+
 const data = computed(() => {
   const palette = tokens.value;
   const colorOf = (value: number, partial: boolean) => {
@@ -146,10 +170,10 @@ const data = computed(() => {
       {
         label: t("admin.dashboard.salesTrend.netSales"),
         data: props.trend.buckets.map((bucket) => bucket.netSales),
-        backgroundColor: props.trend.buckets.map((bucket) => colorOf(bucket.netSales, bucket.partial)),
+        backgroundColor: glow.value ? glowFill : props.trend.buckets.map((bucket) => colorOf(bucket.netSales, bucket.partial)),
         borderColor: props.trend.buckets.map((_, index) => (index === active.value ? palette.focus : "transparent")),
         borderWidth: 2,
-        borderRadius: 6,
+        borderRadius: glow.value ? 14 : 6,
         borderSkipped: false as const,
         maxBarThickness: 32,
         minBarLength: 3,
@@ -188,6 +212,7 @@ const options = computed<ChartOptions<"bar">>(() => ({
     <div
       ref="frame"
       data-slot="sales-trend-chart"
+      :data-chart-style="chartStyle"
       tabindex="0"
       role="img"
       :aria-label="summary"

@@ -7,6 +7,8 @@ import { DASHBOARD_WIDTHS, NEEDS_ATTENTION_ROW_KEYS } from "../constants/dashboa
 
 export const CHART_STYLES = ["soft", "glow", "pro"] as const;
 export type ChartStyle = (typeof CHART_STYLES)[number];
+/** The styles the picker offers and the API accepts. Pro is stored-compatible but joins with its own slice. */
+export const AVAILABLE_CHART_STYLES = ["soft", "glow"] as const satisfies readonly ChartStyle[];
 
 export const dashboardLayoutEntrySchema = z.object({ key: z.string(), width: z.enum(DASHBOARD_WIDTHS), fill: z.boolean() });
 
@@ -167,5 +169,14 @@ export const reviewsModuleSchema = periodSchema.extend({
 });
 export type ReviewsModule = z.output<typeof reviewsModuleSchema>;
 
-/** `PUT /api/v1/admin/account/dashboard/ranges/:moduleKey`. The range is checked against the module's offered ranges (422). */
-export const moduleRangeBodySchema = z.object({ range: z.string() });
+/** `PUT /api/v1/admin/account/dashboard/ranges/:moduleKey`. The range is checked against the module's offered ranges after the permission check (422), so its shape is left open here. */
+export const moduleRangeBodySchema = z.object({ range: z.unknown() });
+
+/** `PUT .../dashboard/chart-style`. The style is checked against the available styles (422). */
+export const chartStyleBodySchema = z.object({ chartStyle: z.string() });
+
+/**
+ * `PUT .../dashboard/arrangement`: the visible modules of the Customize draft and the version the draft was loaded
+ * with. The modules are checked strictly by the service (422 `invalid_layout`), so their shape is left open here.
+ */
+export const arrangementBodySchema = z.object({ modules: z.unknown(), expectedUpdatedAt: z.unknown() });

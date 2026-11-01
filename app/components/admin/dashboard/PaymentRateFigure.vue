@@ -28,6 +28,7 @@ const changeSpoken = computed(() => {
       </span>
       <span
         data-slot="payment-rate-change"
+        data-chart-part="change"
         :data-change="direction"
         class="inline-flex items-center gap-0.5 text-xs font-medium tabular-nums"
         :class="direction === 'flat' ? 'text-muted-foreground' : (direction === 'up') !== !!lowerIsBetter ? 'text-emerald-600 dark:text-emerald-400' : 'text-destructive'"

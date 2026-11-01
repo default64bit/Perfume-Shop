@@ -3,10 +3,10 @@ import type { Db } from "../database/types";
 import { ORDER_STATES } from "../../shared/constants/database-enums";
 import { MODULE_RANGE_KEYS, type ModuleRangeKey } from "../../shared/constants/analytics";
 import { CANCELLATIONS_KEY, CUSTOMERS_KEY, DASHBOARD_MODULES, DISCOUNTS_PROMOTIONS_KEY, NEEDS_ATTENTION_ROWS, NEW_ACCOUNTS_KEY, ORDER_PIPELINE_KEY, PAYMENT_HEALTH_KEY, REVIEWS_KEY, SALES_SUMMARY_KEY, SALES_TREND_KEY, TOP_PERFUMES_KEY, WALLET_KEY, dashboardModule, needsAttentionRowPermission, type DashboardModuleDefinition } from "../../shared/constants/dashboard-modules";
-import { CHART_STYLES, cancellationsSchema, customersSchema, discountsPromotionsSchema, newAccountsSchema, reviewsModuleSchema, topPerfumesSchema, walletModuleSchema, salesSummarySchema, type ChartStyle, type DashboardPreferences, orderPipelineSchema, paymentHealthSchema, salesTrendSchema, type NeedsAttentionModule, type NeedsAttentionRow, type OrderPipeline, type PaymentHealth, type SalesSummary, type SalesTrend, type Cancellations, type Customers, type DiscountsPromotions, type NewAccounts, type ReviewsModule, type TopPerfumes, type WalletModule } from "../../shared/schemas/admin-dashboard";
-import { defaultLayout, isModuleVisible, repairLayout, visibleEntries } from "../../shared/utils/dashboard-layout";
+import { AVAILABLE_CHART_STYLES, CHART_STYLES, cancellationsSchema, customersSchema, discountsPromotionsSchema, newAccountsSchema, reviewsModuleSchema, topPerfumesSchema, walletModuleSchema, salesSummarySchema, type ChartStyle, type DashboardPreferences, orderPipelineSchema, paymentHealthSchema, salesTrendSchema, type NeedsAttentionModule, type NeedsAttentionRow, type OrderPipeline, type PaymentHealth, type SalesSummary, type SalesTrend, type Cancellations, type Customers, type DiscountsPromotions, type NewAccounts, type ReviewsModule, type TopPerfumes, type WalletModule } from "../../shared/schemas/admin-dashboard";
+import { defaultLayout, isModuleVisible, mergeHiddenEntries, repairLayout, validateArrangement, visibleEntries } from "../../shared/utils/dashboard-layout";
 import { countNeedsActionParts, countRefundsAwaitingBankDetails, oldestPaidAwaitingSince, oldestRefundAwaitingSince } from "../repositories/admin-orders.repository";
-import { findPreferences, upsertRange } from "../repositories/admin-dashboard.repository";
+import { findPreferences, saveArrangement, upsertChartStyle, upsertRange } from "../repositories/admin-dashboard.repository";
 import { countPendingReviews, oldestPendingReviewSince } from "../repositories/admin-reviews.repository";
 import { countPending as countPendingRequests, oldestPendingSince as oldestPendingRequestSince } from "../repositories/cancellation-requests.repository";
 import { countNewUnpurged, oldestNewUnpurgedSince } from "../repositories/contact-messages.repository";
@@ -388,11 +388,50 @@ export async function getReviewsModule({ db, cache = analyticsCache, now = () =>
  * key that does not exist, `403` for one the admin may not see, `422 invalid_range` for a range the module does
  * not offer (Needs attention offers none). Only the caller's own row changes, and never its arrangement version.
  */
-export async function saveModuleRange({ db }: { db: Db }, actor: AdminActor, moduleKey: string, range: string): Promise<{ range: ModuleRangeKey }> {
+export async function saveModuleRange({ db }: { db: Db }, actor: AdminActor, moduleKey: string, range: unknown): Promise<{ range: ModuleRangeKey }> {
   const definition = dashboardModule(moduleKey);
   if (!definition) throw new DomainError(404, "Not Found", "not_found");
   if (!isModuleVisible(definition.key, actor.has)) throw new DomainError(403, "Forbidden", "forbidden");
   if (!isRange(range) || !(definition.ranges as readonly string[]).includes(range)) throw new DomainError(422, "Unprocessable Entity", "invalid_range");
   await upsertRange(db, actor.userId, definition.key, range);
   return { range };
+}
+
+/** Saves the Chart style at once (last write wins). Only the styles that are available are accepted; anything else is 422. */
+export async function saveChartStyle({ db }: { db: Db }, actor: AdminActor, chartStyle: unknown): Promise<{ chartStyle: ChartStyle }> {
+  if (typeof chartStyle !== "string" || !(AVAILABLE_CHART_STYLES as readonly string[]).includes(chartStyle)) throw new DomainError(422, "Unprocessable Entity", "invalid_chart_style");
+  await upsertChartStyle(db, actor.userId, chartStyle);
+  return { chartStyle: chartStyle as ChartStyle };
+}
+
+/** The version a Save loaded with: an ISO string, or null when the admin never saved an arrangement. */
+function parseVersion(value: unknown): Date | null {
+  if (value === null || value === undefined) return null;
+  const date = typeof value === "string" ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime()) || date.toISOString() !== value) throw new DomainError(422, "Unprocessable Entity", "invalid_layout");
+  return date;
+}
+
+/**
+ * Saves the Customize draft (`PUT .../arrangement`). The submitted visible modules are checked strictly (422
+ * `invalid_layout`), the modules the admin cannot see are re-attached after them in their stored order, and the
+ * write succeeds only when `expectedUpdatedAt` is the stored version (409 `stale_layout` otherwise). Ranges and the
+ * Chart style are untouched. Returns the admin's Dashboard as it now reads.
+ */
+export async function saveDashboardArrangement({ db }: { db: Db }, actor: AdminActor, body: { modules?: unknown; expectedUpdatedAt?: unknown }): Promise<DashboardPreferences> {
+  const expected = parseVersion(body.expectedUpdatedAt);
+  const checked = validateArrangement(body.modules, actor.has);
+  if (!checked.ok) throw new DomainError(422, "Unprocessable Entity", "invalid_layout");
+  const row = await findPreferences(db, actor.userId);
+  const stored = row?.arrangement ? repairLayout(row.arrangement) : [];
+  const modules = mergeHiddenEntries(checked.entries, stored, actor.has);
+  if (!(await saveArrangement(db, actor.userId, { version: 1, modules }, expected))) throw new DomainError(409, "Conflict", "stale_layout");
+  return getDashboard({ db }, actor);
+}
+
+/** Saves a Reset draft that was left unchanged (`DELETE .../arrangement`): the arrangement becomes null, the computed default. */
+export async function resetDashboardArrangement({ db }: { db: Db }, actor: AdminActor, expectedUpdatedAt: unknown): Promise<DashboardPreferences> {
+  const expected = parseVersion(expectedUpdatedAt);
+  if (!(await saveArrangement(db, actor.userId, null, expected))) throw new DomainError(409, "Conflict", "stale_layout");
+  return getDashboard({ db }, actor);
 }

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
 import { toast } from "vue-sonner";
 import type { ModuleRangeKey } from "~~/shared/constants/analytics";
-import type { Cancellations, Customers, DashboardPreferences, DiscountsPromotions, NeedsAttentionModule, NewAccounts, OrderPipeline, PaymentHealth, ReviewsModule, SalesSummary, SalesTrend, TopPerfumes, WalletModule } from "~~/shared/schemas/admin-dashboard";
+import type { Cancellations, ChartStyle, Customers, DashboardPreferences, DiscountsPromotions, NeedsAttentionModule, NewAccounts, OrderPipeline, PaymentHealth, ReviewsModule, SalesSummary, SalesTrend, TopPerfumes, WalletModule } from "~~/shared/schemas/admin-dashboard";
 import { ADMIN_NAV_COUNTS_KEY } from "./useAdminNavCounts";
 
 /** The Dashboard's preferences: one query for the layout, ranges and Chart style (admin-dashboard spec "Client data"). */
@@ -147,6 +147,28 @@ export function useSaveModuleRange() {
     onError: (_error, _input, context) => {
       if (context?.previous) queryClient.setQueryData(ADMIN_DASHBOARD_KEY, context.previous);
       toast.error(t("admin.dashboard.range.saveFailed"));
+    },
+  });
+}
+
+/**
+ * Saves the Chart style at once, outside Customize too. The choice applies optimistically to the cached preferences (so
+ * every chart redraws immediately); when the save fails the previous preferences come back and an error toast shows.
+ */
+export function useSaveChartStyle() {
+  const queryClient = useQueryClient();
+  const { t } = useI18n();
+  return useMutation({
+    mutationFn: ({ chartStyle }: { chartStyle: ChartStyle }) => request("/api/v1/admin/account/dashboard/chart-style", { method: "PUT", body: { chartStyle } }) as Promise<{ chartStyle: ChartStyle }>,
+    onMutate: async ({ chartStyle }) => {
+      await queryClient.cancelQueries({ queryKey: ADMIN_DASHBOARD_KEY });
+      const previous = queryClient.getQueryData<DashboardPreferences>(ADMIN_DASHBOARD_KEY);
+      if (previous) queryClient.setQueryData<DashboardPreferences>(ADMIN_DASHBOARD_KEY, { ...previous, chartStyle });
+      return { previous };
+    },
+    onError: (_error, _input, context) => {
+      if (context?.previous) queryClient.setQueryData(ADMIN_DASHBOARD_KEY, context.previous);
+      toast.error(t("admin.dashboard.chartStyle.saveFailed"));
     },
   });
 }
