@@ -1120,6 +1120,30 @@
         }
       }
     },
+    "strips": {
+      "label": "Insights for this page",
+      "insights": "Insights",
+      "showInsights": "Show insights",
+      "hideInsights": "Hide insights",
+      "windows": {
+        "today": "Today",
+        "now": "Now",
+        "last-30-days": "Last 30 days"
+      },
+      "orders": {
+        "netSales": "Net sales",
+        "paidOrders": "Paid orders",
+        "awaitingProcessing": "Awaiting processing",
+        "medianHoursToShip": "Median hours paid → shipped"
+      },
+      "users": {
+        "newAccounts": "New accounts",
+        "totalAccounts": "Total accounts",
+        "disabledAccounts": "Disabled",
+        "admins": "Admins"
+      },
+      "apply": "Show {figure} on the list"
+    },
     "shell": {
       "userFallback": "Admin",
       "userMenu": "Account menu",

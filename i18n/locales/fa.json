@@ -1120,6 +1120,30 @@
         }
       }
     },
+    "strips": {
+      "label": "آمار این صفحه",
+      "insights": "بینش‌ها",
+      "showInsights": "نمایش بینش‌ها",
+      "hideInsights": "پنهان کردن بینش‌ها",
+      "windows": {
+        "today": "امروز",
+        "now": "اکنون",
+        "last-30-days": "۳۰ روز گذشته"
+      },
+      "orders": {
+        "netSales": "فروش خالص",
+        "paidOrders": "سفارش‌های پرداخت‌شده",
+        "awaitingProcessing": "در انتظار پردازش",
+        "medianHoursToShip": "میانهٔ ساعت از پرداخت تا ارسال"
+      },
+      "users": {
+        "newAccounts": "حساب‌های جدید",
+        "totalAccounts": "کل حساب‌ها",
+        "disabledAccounts": "غیرفعال",
+        "admins": "مدیران"
+      },
+      "apply": "نمایش {figure} در فهرست"
+    },
     "shell": {
       "userFallback": "مدیر",
       "userMenu": "منوی حساب",

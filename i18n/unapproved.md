@@ -257,3 +257,7 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 
 - `admin.reports.{now,percent,noRate,nothing,chartSummary,chartSummaryEmpty}`, `admin.reports.names.{products,customers,orders,payments,cancellations,wallet,discounts}` and `admin.reports.{products,customers,orders,payments,cancellations,wallet,discounts}.*`: the spec quotes only "Nothing in this range yet" and the report names in English. Every other English string and all Persian strings are agent drafts awaiting owner approval, including the report names «محصولات», «مشتریان», «سفارش‌ها و ارسال», «پرداخت‌ها», «لغو و بازپرداخت», «کیف پول», «تخفیف‌ها و پیشنهادها», the figure labels, the table headings and footnotes, and the "now" badge «اکنون».
 
+
+## Analytics strips on the Orders and Users pages
+
+- `admin.strips.*`: the spec quotes only "Insights", "Today", "Now", "Last 30 days", "Open report", "Updated HH:MM", "Refresh" and "Couldn't load" (the last four reuse `admin.reports.openReport` and `admin.dashboard.module.*`). Every other English string and all Persian strings are agent drafts awaiting owner approval, including «بینش‌ها», «امروز», «اکنون», «۳۰ روز گذشته», the four Orders figure labels (the spec names "Median hours paid → shipped"), the four Users figure labels, the show/hide Insights button names and the clickable figures' spoken name.

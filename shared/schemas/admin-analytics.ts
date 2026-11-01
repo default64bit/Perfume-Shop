@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BUCKET_SIZES } from "../utils/chart-buckets";
 import { PROVINCE_KEYS } from "../constants/provinces";
+import { STRIP_KEYS } from "../constants/analytics";
 
 // Zod response schemas of the Reports API (`.specs/admin-analytics/spec.md` "API contract"). Money is integer Toman.
 
@@ -147,3 +148,26 @@ export const discountsReportSchema = z.object({
 export type DiscountsReport = z.output<typeof discountsReportSchema>;
 
 export type AnyReport = SalesReport | ProductsReport | CustomersReport | OrdersReport | PaymentsReport | CancellationsReport | WalletReport | DiscountsReport;
+
+/**
+ * `GET /api/v1/admin/analytics/strips/:stripKey`: up to four figures of a page strip. Each carries its own fixed window
+ * (`today`, `now` or `last-30-days`); a `now` figure has no `previous` (no change). A figure whose data key the admin lacks
+ * is not in the list. Money is integer Toman, `hours` has one decimal and `value` is null when there is nothing to measure.
+ */
+export const STRIP_FIGURE_WINDOWS = ["today", "now", "last-30-days"] as const;
+export const stripFigureSchema = z.object({
+  key: z.string(),
+  kind: z.enum(["money", "count", "hours"]),
+  window: z.enum(STRIP_FIGURE_WINDOWS),
+  value: z.number().nullable(),
+  previous: z.number().nullable(),
+  /** Daily counts (oldest first) for a figure drawn with a sparkline. */
+  sparkline: z.array(z.number().int().min(0)).optional(),
+});
+export type StripFigure = z.output<typeof stripFigureSchema>;
+
+export const stripSchema = z.object({
+  strip: z.enum(STRIP_KEYS),
+  figures: z.array(stripFigureSchema).max(4),
+});
+export type Strip = z.output<typeof stripSchema>;

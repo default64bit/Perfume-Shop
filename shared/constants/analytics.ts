@@ -35,3 +35,17 @@ export const isReportKey = (value: unknown): value is ReportKey => typeof value 
 /** The reports an admin may open, in order. */
 export const allowedReports = (has: (key: PermissionKey) => boolean): ReportKey[] =>
   has(REPORT_ANALYTICS_PERMISSION) ? REPORT_KEYS.filter((key) => has(REPORT_PERMISSIONS[key])) : [];
+
+/**
+ * The page strips built so far (`.specs/admin-analytics/spec.md` "Analytics strips on admin pages"); the other pages' strips join this list
+ * with their slices. A strip needs only its page's permission, plus a data key for a figure that draws on other data.
+ */
+export const STRIP_KEYS = ["users", "orders"] as const;
+export type StripKey = (typeof STRIP_KEYS)[number];
+
+export const STRIP_PERMISSIONS: Record<StripKey, PermissionKey> = { users: "view-users", orders: "view-orders" };
+
+/** The report a strip's "Open report" opens. */
+export const STRIP_REPORTS: Record<StripKey, ReportKey> = { users: "customers", orders: "orders" };
+
+export const isStripKey = (value: unknown): value is StripKey => typeof value === "string" && (STRIP_KEYS as readonly string[]).includes(value);

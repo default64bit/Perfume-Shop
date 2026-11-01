@@ -9,6 +9,7 @@ import { DataTable, DataTableEmpty, type DataTableFeatures } from "@/components/
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
+import AdminAnalyticsStrip from "~/components/admin/AdminAnalyticsStrip.vue";
 import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
 import AdminUserCreateDialog from "~/components/admin/AdminUserCreateDialog.vue";
 import { useAdminRoleOptions } from "~/composables/admin/useAdminRoles";
@@ -61,6 +62,12 @@ watch(
     if (data && data.items.length === 0 && data.total > 0 && state.value.page > 1) replaceState({ ...state.value, page: Math.ceil(data.total / ADMIN_PAGE_SIZE) });
   },
 );
+
+// The strip is hidden on the page's empty state; its figures never follow the search or filters. "Disabled" applies the disabled filter alone.
+const noUsersYet = computed(() => !list.isPending.value && !list.isError.value && !hasFilters.value && total.value === 0);
+const selectFigure = (key: string) => {
+  if (key === "disabledAccounts") replaceState({ page: 1, status: "disabled" });
+};
 
 const ALL = "all";
 const roleOptions = useAdminRoleOptions();
@@ -138,34 +145,33 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminUserRow>[]>(() => [
       <template v-if="canCreate" #actions>
         <Button type="button" data-slot="new-user" @click="newUserOpen = true"><IconPlus aria-hidden="true" />{{ t("admin.users.newButton") }}</Button>
       </template>
-      <template #toolbar>
-        <div class="flex w-full flex-wrap items-center gap-2" role="search">
-          <AdminSearchInput v-model="searchText" class="max-w-xs min-w-48 flex-1" :aria-label="t('admin.users.searchLabel')" :placeholder="t('admin.users.searchPlaceholder')" />
-          <Select :model-value="state.type ?? ALL" @update:model-value="setType">
-            <SelectTrigger class="w-40" :aria-label="t('admin.users.filters.type')"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem :value="ALL">{{ t("admin.users.filters.allTypes") }}</SelectItem>
-              <SelectItem v-for="type in USER_TYPES" :key="type" :value="type">{{ t(`admin.users.filters.types.${type}`) }}</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select :model-value="state.status ?? ALL" @update:model-value="(value) => setState({ status: value === ALL ? undefined : (String(value) as UserListState['status']) })">
-            <SelectTrigger class="w-40" :aria-label="t('admin.users.filters.status')"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem :value="ALL">{{ t("admin.users.filters.allStatuses") }}</SelectItem>
-              <SelectItem v-for="status in USER_STATUSES" :key="status" :value="status">{{ t(`admin.users.statuses.${status}`) }}</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select :model-value="state.role ?? ALL" @update:model-value="setRole">
-            <SelectTrigger class="w-48" :aria-label="t('admin.users.filters.role')"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem :value="ALL">{{ t("admin.users.filters.allRoles") }}</SelectItem>
-              <SelectItem v-for="role in roleOptions.data.value?.items ?? []" :key="role.id" :value="role.id">{{ roleLabel(role) }}</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button v-if="hasFilters" type="button" variant="ghost" @click="clearFilters">{{ t("admin.users.clearFilters") }}</Button>
-        </div>
-      </template>
     </AdminPageHeader>
+    <AdminAnalyticsStrip v-if="!noUsersYet" strip-key="users" :selectable="['disabledAccounts']" @select="selectFigure" />
+    <div class="flex w-full flex-wrap items-center gap-2" role="search">
+      <AdminSearchInput v-model="searchText" class="max-w-xs min-w-48 flex-1" :aria-label="t('admin.users.searchLabel')" :placeholder="t('admin.users.searchPlaceholder')" />
+      <Select :model-value="state.type ?? ALL" @update:model-value="setType">
+        <SelectTrigger class="w-40" :aria-label="t('admin.users.filters.type')"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem :value="ALL">{{ t("admin.users.filters.allTypes") }}</SelectItem>
+          <SelectItem v-for="type in USER_TYPES" :key="type" :value="type">{{ t(`admin.users.filters.types.${type}`) }}</SelectItem>
+        </SelectContent>
+      </Select>
+      <Select :model-value="state.status ?? ALL" @update:model-value="(value) => setState({ status: value === ALL ? undefined : (String(value) as UserListState['status']) })">
+        <SelectTrigger class="w-40" :aria-label="t('admin.users.filters.status')"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem :value="ALL">{{ t("admin.users.filters.allStatuses") }}</SelectItem>
+          <SelectItem v-for="status in USER_STATUSES" :key="status" :value="status">{{ t(`admin.users.statuses.${status}`) }}</SelectItem>
+        </SelectContent>
+      </Select>
+      <Select :model-value="state.role ?? ALL" @update:model-value="setRole">
+        <SelectTrigger class="w-48" :aria-label="t('admin.users.filters.role')"><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem :value="ALL">{{ t("admin.users.filters.allRoles") }}</SelectItem>
+          <SelectItem v-for="role in roleOptions.data.value?.items ?? []" :key="role.id" :value="role.id">{{ roleLabel(role) }}</SelectItem>
+        </SelectContent>
+      </Select>
+      <Button v-if="hasFilters" type="button" variant="ghost" @click="clearFilters">{{ t("admin.users.clearFilters") }}</Button>
+    </div>
 
     <div v-if="list.isError.value && !list.data.value" role="alert" class="flex flex-col items-start gap-3 rounded-lg border p-4">
       <p class="text-sm font-medium">{{ t("admin.users.loadError") }}</p>

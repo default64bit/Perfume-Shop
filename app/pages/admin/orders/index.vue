@@ -8,6 +8,7 @@ import { DataTable, DataTableEmpty, type DataTableFeatures } from "@/components/
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import AdminAnalyticsStrip from "~/components/admin/AdminAnalyticsStrip.vue";
 import AdminCheckoutClosedAlert from "~/components/admin/AdminCheckoutClosedAlert.vue";
 import AdminDayInput from "~/components/admin/AdminDayInput.vue";
 import AdminOrderFlagBadges from "~/components/admin/AdminOrderFlagBadges.vue";
@@ -68,6 +69,13 @@ watch(
   },
 );
 
+// The strip is hidden on the page's empty state ("No orders yet"); its figures never follow the tab, search or filters.
+const noOrdersYet = computed(() => !list.isPending.value && !list.isError.value && state.value.tab === "all" && !hasFilters.value && total.value === 0);
+// "Awaiting processing" applies the All tab with state Paid, whatever was set before.
+const selectFigure = (key: string) => {
+  if (key === "awaitingProcessing") replaceState({ tab: "all", state: "paid", page: 1 });
+};
+
 const tabLabel = (tab: OrderListTab) =>
   tab === "needs-action" && needsActionCount.value !== undefined ? `${t("admin.orders.tabs.needsAction")} (${toLocaleDigits(String(needsActionCount.value), digits.value)})` : t(`admin.orders.tabs.${tab === "all" ? "all" : "needsAction"}`);
 
@@ -115,6 +123,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminOrderListItem>[]>(() 
   <div class="flex flex-col gap-4">
     <AdminCheckoutClosedAlert v-if="status.data.value && !status.data.value.deliveryConfigured" :link="canOpenSettings" />
     <AdminPageHeader :title="t('admin.nav.items.orders')" :icon="ADMIN_NAV_ICONS.orders" />
+    <AdminAnalyticsStrip v-if="!noOrdersYet" strip-key="orders" :selectable="['awaitingProcessing']" @select="selectFigure" />
 
     <Tabs :model-value="state.tab" class="gap-4" @update:model-value="(value) => setState({ tab: String(value) as OrderListTab, state: undefined })">
       <div class="overflow-x-auto">
