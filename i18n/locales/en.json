@@ -642,6 +642,7 @@
         "button": "Chart style",
         "soft": "Soft",
         "glow": "Glow",
+        "pro": "Pro",
         "saveFailed": "Couldn't save the chart style. Please try again."
       },
       "customize": {
@@ -682,7 +683,15 @@
         "remove": "Remove {module}",
         "locked": "{module} is always first",
         "moved": "{module} moved to position {position} of {total}",
-        "removed": "{module} removed"
+        "removed": "{module} removed",
+        "added": "{module} added at the end",
+        "choose": {
+          "description": "Tick the modules to show on your Dashboard. The previews use sample data, never your shop's.",
+          "sample": "Sample",
+          "alwaysShown": "Always shown",
+          "count": "{n} of {total} modules chosen",
+          "done": "Done"
+        }
       },
       "module": {
         "updated": "Updated {time}",

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/vue-query";
 import type { DashboardWidth } from "~~/shared/constants/dashboard-modules";
-import { NEEDS_ATTENTION_KEY } from "~~/shared/constants/dashboard-modules";
+import { NEEDS_ATTENTION_KEY, dashboardModule } from "~~/shared/constants/dashboard-modules";
 import type { DashboardPreferences } from "~~/shared/schemas/admin-dashboard";
 import { parseApiError } from "~~/shared/utils/api-error-client";
 import { defaultLayout, moveEntry, sameLayout, visibleEntries, type DashboardLayoutEntry, type MoveDirection } from "~~/shared/utils/dashboard-layout";
@@ -84,6 +84,17 @@ export function useDashboardCustomize() {
     edit(draft.value.filter((entry) => entry.key !== moduleKey));
     announcement.value = t("admin.dashboard.customize.removed", { module: titleOf(moduleKey) });
   }
+  /**
+   * Choose modules: ticking adds a module at the end with its default width and Fill off (its range is the stored or
+   * default one, because ranges are never part of the draft); only a module the admin may see (the picker list) is added.
+   */
+  function add(moduleKey: string) {
+    const definition = dashboardModule(moduleKey);
+    if (!draft.value || !definition || draft.value.some((entry) => entry.key === moduleKey)) return;
+    if (!(preferences.data.value?.pickerModules ?? []).includes(moduleKey)) return;
+    edit([...draft.value, { key: moduleKey, width: definition.defaultWidth, fill: false }]);
+    announcement.value = t("admin.dashboard.customize.added", { module: titleOf(moduleKey) });
+  }
   /** The default list for this admin, as a draft: nothing is sent until Save. */
   function reset() {
     if (!draft.value) return;
@@ -132,6 +143,7 @@ export function useDashboardCustomize() {
     move,
     resize,
     setFill,
+    add,
     remove,
     reset,
     save,

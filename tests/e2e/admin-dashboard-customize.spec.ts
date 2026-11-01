@@ -10,7 +10,7 @@ import { expect, test } from "./support/test";
 // Customize mode and the Chart style picker on the admin Dashboard (admin-dashboard spec "Customize mode", "Fill",
 // "Chart style picker", "Dashboard layout storage"), through the real server: the Move menu as the keyboard path with its
 // announcement and kept focus, resize, Fill, remove, Cancel and Save, Reset, a second device's stale save with Load
-// latest, leaving with an unsaved draft, the remove button on the end corner in both directions, the strict API, and axe
+// latest, Choose modules (sample cards, add and remove, then Save and Cancel), leaving with an unsaved draft, the remove button on the end corner in both directions, the strict API, and axe
 // in both locales and both colour schemes.
 dotenv.config({ quiet: true });
 test.describe.configure({ mode: "serial" });
@@ -258,13 +258,13 @@ test("leaving with an unsaved draft asks first: Keep editing stays, Leave goes o
   await expect(page).toHaveURL(/\/en\/admin\/orders/);
 });
 
-test("Chart style: the menu offers Soft and Glow with previews, saves at once outside Customize, survives a reload, and is hidden when the role has no modules", async ({ page }) => {
+test("Chart style: the menu offers Soft, Glow and Pro with previews, saves at once outside Customize, survives a reload, and is hidden when the role has no modules", async ({ page }) => {
   await designer.signIn(page);
   await gotoHydrated(page, "/en/admin");
   await expect(page.locator('[data-slot="dashboard-grid"]')).toHaveAttribute("data-chart-style", "soft");
   await page.locator('[data-slot="chart-style-trigger"]').click();
-  await expect(page.getByRole("menuitemradio")).toHaveText(["Soft", "Glow"]);
-  await expect(page.locator('[data-slot="chart-style-menu"] [data-slot="chart-style-thumbnail"]')).toHaveCount(2);
+  await expect(page.getByRole("menuitemradio")).toHaveText(["Soft", "Glow", "Pro"]);
+  await expect(page.locator('[data-slot="chart-style-menu"] [data-slot="chart-style-thumbnail"]')).toHaveCount(3);
   await expect(page.getByRole("menuitemradio", { name: "Soft" })).toHaveAttribute("aria-checked", "true");
   const saved = page.waitForResponse((res) => res.url().endsWith("/api/v1/admin/account/dashboard/chart-style") && res.request().method() === "PUT");
   await page.getByRole("menuitemradio", { name: "Glow" }).click();
@@ -320,7 +320,6 @@ test("the layout API is strict: 422 for every invalid case, 409 when stale, hidd
   expect(await call("PUT", { modules: [attention], expectedUpdatedAt: null })).toEqual({ status: 409, code: "stale_layout" });
   expect(await call("DELETE", undefined, `${url}?expectedUpdatedAt=2020-01-01T00:00:00.000Z`)).toEqual({ status: 409, code: "stale_layout" });
   expect(await call("PUT", { chartStyle: "neon" }, "/api/v1/admin/account/dashboard/chart-style")).toEqual({ status: 422, code: "invalid_chart_style" });
-  expect(await call("PUT", { chartStyle: "pro" }, "/api/v1/admin/account/dashboard/chart-style")).toEqual({ status: 422, code: "invalid_chart_style" });
   const stored = (await q("SELECT arrangement FROM admin_dashboard_preferences WHERE admin_user_id = (SELECT id FROM users WHERE phone_e164 = '+989125550441')"))[0]!.arrangement as { modules: Array<{ key: string }> };
   expect(stored.modules.map((m) => m.key)).toEqual(["needs-attention", "wallet"]);
 });
@@ -342,6 +341,80 @@ for (const locale of ["fa", "en"] as const) {
       await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== "running"));
       await settleAnimations(page);
       const results = await new AxeBuilder({ page }).exclude("[data-slot='breadcrumb-item']").analyze();
+      expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+    });
+  }
+}
+
+const chooseDialog = (page: Page) => page.locator('[data-slot="dashboard-choose-dialog"]');
+const openChoose = async (page: Page) => {
+  await page.locator('[data-slot="dashboard-choose-modules"]').click();
+  await expect(chooseDialog(page)).toBeVisible();
+};
+const tick = (page: Page, key: string) => chooseDialog(page).locator(`[data-slot="dashboard-choose-card"][data-module="${key}"] [data-slot="dashboard-choose-checkbox"]`);
+
+test("Choose modules: one sample card per module, Needs attention locked, add at the end and remove, then Save stores it", async ({ page }) => {
+  const seen = saveRequests(page);
+  await designer.signIn(page);
+  await gotoHydrated(page, "/en/admin");
+  await customize(page);
+  await openChoose(page);
+  const dialog = chooseDialog(page);
+  await expect(dialog.locator('[data-slot="dashboard-choose-card"]')).toHaveCount(DEFAULT_ORDER.length);
+  await expect(dialog.locator('[data-slot="dashboard-choose-sample"]')).toHaveText(Array(DEFAULT_ORDER.length).fill("Sample"));
+  await expect(dialog.locator('[data-slot="dashboard-choose-count"]')).toHaveText("8 of 8 modules chosen");
+  await expect(tick(page, "needs-attention")).toBeDisabled();
+  await expect(dialog.locator('[data-slot="dashboard-choose-locked"]')).toHaveText("Always shown");
+  expect(await dialog.locator("a").count()).toBe(0); // samples are never links, and show no shop data
+
+  await tick(page, "customers").click();
+  await tick(page, "reviews").click();
+  await expect(dialog.locator('[data-slot="dashboard-choose-count"]')).toHaveText("6 of 8 modules chosen");
+  await tick(page, "customers").click(); // ticked again: added at the end
+  await expect(dialog.locator('[data-slot="dashboard-choose-count"]')).toHaveText("7 of 8 modules chosen");
+  await dialog.locator('[data-slot="dashboard-choose-done"]').click();
+  await expect(dialog).toHaveCount(0);
+  expect(await order(page)).toEqual([...DEFAULT_ORDER.slice(0, 6), "customers"]);
+  expect(seen).toEqual([]);
+
+  const saved = page.waitForResponse((res) => res.url().endsWith("/api/v1/admin/account/dashboard/arrangement") && res.request().method() === "PUT");
+  await page.locator('[data-slot="dashboard-save"]').click();
+  expect((await saved).status()).toBe(200);
+  const stored = (await q("SELECT arrangement FROM admin_dashboard_preferences WHERE admin_user_id = (SELECT id FROM users WHERE phone_e164 = '+989125550441')"))[0]!.arrangement as { modules: Array<{ key: string; width: string; fill: boolean }> };
+  expect(stored.modules.at(-1)).toEqual({ key: "customers", width: "half", fill: false }); // the default width, Fill off
+  await gotoHydrated(page, "/en/admin");
+  expect(await order(page)).toEqual([...DEFAULT_ORDER.slice(0, 6), "customers"]);
+});
+
+test("Choose modules: Cancel discards the additions and removals and sends nothing", async ({ page }) => {
+  const seen = saveRequests(page);
+  await designer.signIn(page);
+  await gotoHydrated(page, "/en/admin");
+  await customize(page);
+  await openChoose(page);
+  await tick(page, "top-perfumes").click();
+  await chooseDialog(page).locator('[data-slot="dashboard-choose-done"]').click();
+  expect(await order(page)).not.toContain("top-perfumes");
+  await page.locator('[data-slot="dashboard-cancel"]').click();
+  expect(await order(page)).toEqual(DEFAULT_ORDER);
+  expect(seen).toEqual([]);
+});
+
+for (const [locale, path] of [["en", "/en/admin"], ["fa", "/admin"]] as const) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`Choose modules · ${locale} · ${scheme}: the samples follow the Chart style and pass axe`, async ({ page }, info) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      await q("INSERT INTO admin_dashboard_preferences (admin_user_id, chart_style) SELECT id, 'pro' FROM users WHERE phone_e164 = '+989125550441'");
+      await designer.signIn(page);
+      await gotoHydrated(page, path);
+      await customize(page);
+      await openChoose(page);
+      await settleAnimations(page);
+      const dialog = chooseDialog(page);
+      await expect(dialog.locator('[data-slot="module-sample"]').first()).toHaveAttribute("data-chart-style", "pro");
+      await expect(dialog.locator('[data-slot="module-sample"][data-sample-kind="pipeline"] [data-slot="micro-bar"]').first()).toBeVisible();
+      await info.attach(`choose-modules-${locale}-${scheme}.png`, { body: await dialog.screenshot(), contentType: "image/png" });
+      const results = await new AxeBuilder({ page }).include('[data-slot="dashboard-choose-dialog"]').analyze();
       expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
     });
   }

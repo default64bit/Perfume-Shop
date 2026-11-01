@@ -7,8 +7,8 @@ import { useChartTheme } from "~/composables/admin/useChartTheme";
 import type { SalesTrend } from "~~/shared/schemas/admin-dashboard";
 import { bucketLabel, bucketPeriod, compactTick } from "~~/shared/utils/chart-format";
 
-// The Sales trend bar chart, in the admin's Chart style: Soft (flat pill bars) or Glow (bars that fade into the card, with
-// the buckets out of focus dimmed) (admin-analytics spec "Chart library and base chart rules", "Chart styles", ADR-0031). This file is the lazy chunk: it registers only the parts a bar chart uses and is loaded by the module
+// The Sales trend bar chart, in the admin's Chart style: Soft (flat pill bars), Glow (bars that fade into the card, with
+// the buckets out of focus dimmed) or Pro (thin up/down bars of net sales over dim, wider paid-order-count bars) (admin-analytics spec "Chart library and base chart rules", "Chart styles", ADR-0031). This file is the lazy chunk: it registers only the parts a bar chart uses and is loaded by the module
 // once the chart scrolls into view after hydration. Our own HTML tooltip replaces the library's: a tap pins it, a
 // horizontal drag scrubs it, Left/Right step it in visual direction and Escape hides it. The unfinished bucket is
 // hatched; the canvas draws left to right (`direction: ltr`) and `fa` mirrors the axis (newest at the left, the
@@ -21,6 +21,7 @@ const lang = computed<"fa" | "en">(() => (locale.value === "en" ? "en" : "fa"));
 const mirrored = computed(() => lang.value === "fa");
 const chartStyle = useChartStyle();
 const glow = computed(() => chartStyle.value === "glow");
+const pro = computed(() => chartStyle.value === "pro");
 const tokens = useChartTheme(chartStyle);
 
 const reducedMotion = ref(false);
@@ -164,21 +165,33 @@ const data = computed(() => {
     const color = value < 0 ? palette.barNegative : palette.bar;
     return partial ? hatch(color, palette.hatch) : color;
   };
+  const net = {
+    label: t("admin.dashboard.salesTrend.netSales"),
+    data: props.trend.buckets.map((bucket) => bucket.netSales),
+    backgroundColor: glow.value ? glowFill : props.trend.buckets.map((bucket) => colorOf(bucket.netSales, bucket.partial)),
+    borderColor: props.trend.buckets.map((_, index) => (index === active.value ? palette.focus : "transparent")),
+    borderWidth: 2,
+    borderRadius: glow.value ? 14 : pro.value ? 2 : 6,
+    borderSkipped: false as const,
+    maxBarThickness: pro.value ? 8 : 32,
+    minBarLength: 3,
+    ...(pro.value ? { order: 1, grouped: false } : {}),
+  };
+  // Pro: the paid-order counts are dim bars behind the thin up/down bars, on their own hidden scale.
+  const orders = {
+    label: t("admin.dashboard.salesTrend.paidOrders"),
+    data: props.trend.buckets.map((bucket) => bucket.paidOrders),
+    yAxisID: "orders",
+    backgroundColor: palette.barDim,
+    borderWidth: 0,
+    borderRadius: 2,
+    maxBarThickness: 24,
+    order: 2,
+    grouped: false,
+  };
   return {
     labels: props.trend.buckets.map((bucket) => bucketLabel(bucket, props.trend.bucketSize, lang.value)),
-    datasets: [
-      {
-        label: t("admin.dashboard.salesTrend.netSales"),
-        data: props.trend.buckets.map((bucket) => bucket.netSales),
-        backgroundColor: glow.value ? glowFill : props.trend.buckets.map((bucket) => colorOf(bucket.netSales, bucket.partial)),
-        borderColor: props.trend.buckets.map((_, index) => (index === active.value ? palette.focus : "transparent")),
-        borderWidth: 2,
-        borderRadius: glow.value ? 14 : 6,
-        borderSkipped: false as const,
-        maxBarThickness: 32,
-        minBarLength: 3,
-      },
-    ],
+    datasets: pro.value ? [net, orders] : [net],
   };
 });
 
@@ -203,6 +216,8 @@ const options = computed<ChartOptions<"bar">>(() => ({
       grid: { color: tokens.value.grid },
       ticks: { color: tokens.value.text, maxTicksLimit: 5, callback: (value) => compactTick(Number(value), lang.value) },
     },
+    // The order counts sit in the lower part of the chart so the net bars stay readable over them.
+    ...(pro.value ? { orders: { display: false, beginAtZero: true, max: Math.max(1, ...props.trend.buckets.map((bucket) => bucket.paidOrders)) * 2.2 } } : {}),
   },
 }));
 </script>

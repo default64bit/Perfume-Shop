@@ -44,7 +44,13 @@ dbSuite("admin dashboard layout", () => {
       expect((await read(who)).chartStyle).toBe("soft");
     });
 
-    it.each(["neon", "", 3, null, undefined, "pro"])("answers 422 for %j (Pro joins with its own slice)", async (style) => {
+    it("saves Pro like any other style", async () => {
+      const who = await admin(...ORDERS);
+      await saveChartStyle({ db: fx.db }, who, "pro");
+      expect((await read(who)).chartStyle).toBe("pro");
+    });
+
+    it.each(["neon", "", 3, null, undefined, "PRO"])("answers 422 for %j", async (style) => {
       const who = await admin(...ORDERS);
       await expect(saveChartStyle({ db: fx.db }, who, style)).rejects.toMatchObject({ statusCode: 422, data: { code: "invalid_chart_style" } });
       expect(await stored(who)).toBeUndefined();

@@ -615,6 +615,35 @@ html[data-surface="storefront"] [data-slot="accordion-content"][data-state="clos
   --chart-glow-halo: oklch(0.78 0.16 300 / 60%);
 }
 
+/*
+ * Pro (admin-analytics spec "Chart styles"): ticker figures with small up/down lines, thin up/down bars over dim
+ * order-count bars, micro bars in tables and thin rings. Green is up, red is down, slate is the order count and the
+ * ring/micro-bar ink. Marks and text keep 3:1 against the card in both themes (checked by
+ * tests/unit/shared/chart-pro-contrast.test.ts); the ring and micro-bar tracks are decorative.
+ */
+:root {
+  --chart-pro-bar: oklch(0.5 0.14 155);
+  --chart-pro-bar-negative: oklch(0.55 0.22 27);
+  --chart-pro-bar-dim: oklch(0.62 0.03 250);
+  --chart-pro-hatch: oklch(0.93 0.01 250);
+  --chart-pro-grid: oklch(0.922 0 0);
+  --chart-pro-text: oklch(0.5 0.02 250);
+  --chart-pro-focus: oklch(0.25 0.03 250);
+  --chart-pro-ring: oklch(0.45 0.08 250);
+  --chart-pro-track: oklch(0.93 0.01 250);
+}
+.dark {
+  --chart-pro-bar: oklch(0.78 0.16 155);
+  --chart-pro-bar-negative: oklch(0.72 0.19 22);
+  --chart-pro-bar-dim: oklch(0.55 0.03 250);
+  --chart-pro-hatch: oklch(0.3 0.02 250);
+  --chart-pro-grid: oklch(1 0 0 / 12%);
+  --chart-pro-text: oklch(0.78 0.02 250);
+  --chart-pro-focus: oklch(0.985 0 0);
+  --chart-pro-ring: oklch(0.82 0.07 250);
+  --chart-pro-track: oklch(0.3 0.02 250);
+}
+
 /* The chart-like parts outside a canvas follow the Chart style too: Glow draws a change as a status pill outlined with its own text colour (so "lower is better" colours carry over). */
 [data-chart-style="glow"] [data-chart-part="change"] {
   border-radius: 9999px;

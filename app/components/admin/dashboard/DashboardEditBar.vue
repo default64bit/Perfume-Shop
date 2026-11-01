@@ -4,11 +4,11 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button";
 
 // The sticky edit bar of Customize mode (admin-dashboard spec "Customize mode"), below the admin top bar: Choose
-// modules (a placeholder until its ticket), Reset to default (after a confirmation; it changes the draft only),
+// modules (opens the dialog), Reset to default (after a confirmation; it changes the draft only),
 // Cancel (discards the draft) and Save (busy while saving). A failed Save stays here with its error; a stale Save
 // says the Dashboard was changed on another device and offers Load latest.
 defineProps<{ saving: boolean; saveError: boolean; stale: boolean }>();
-const emit = defineEmits<{ reset: []; cancel: []; save: []; "load-latest": [] }>();
+const emit = defineEmits<{ choose: []; reset: []; cancel: []; save: []; "load-latest": [] }>();
 const { t } = useI18n();
 const confirmingReset = ref(false);
 </script>
@@ -17,7 +17,7 @@ const confirmingReset = ref(false);
   <section data-slot="dashboard-edit-bar" :aria-label="t('admin.dashboard.customize.bar')" class="bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky top-14 z-10 -mx-1 flex flex-col gap-2 rounded-lg border px-3 py-2 shadow-sm backdrop-blur">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" size="sm" disabled data-slot="dashboard-choose-modules">
+        <Button type="button" variant="outline" size="sm" data-slot="dashboard-choose-modules" :disabled="saving" @click="emit('choose')">
           <IconLayoutGrid class="size-4" aria-hidden="true" />
           {{ t("admin.dashboard.customize.chooseModules") }}
         </Button>

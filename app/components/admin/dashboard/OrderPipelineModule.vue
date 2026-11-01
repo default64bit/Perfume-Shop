@@ -55,7 +55,7 @@ const oldestAge = computed(() => {
     </template>
     <div v-if="query.data.value" class="grid gap-4">
       <ul data-slot="order-pipeline-statuses" :aria-label="t('admin.dashboard.orderPipeline.statuses')" class="m-0 grid list-none gap-0 p-0">
-        <OrderPipelineStatusRow v-for="entry in query.data.value.statuses" :key="entry.state" :label="t(`admin.orders.states.${camel(entry.state)}`)" :count="entry.count" :to="target(entry.state)" />
+        <OrderPipelineStatusRow v-for="entry in query.data.value.statuses" :key="entry.state" :label="t(`admin.orders.states.${camel(entry.state)}`)" :count="entry.count" :to="target(entry.state)" :max="Math.max(...query.data.value.statuses.map((s) => s.count))" />
       </ul>
       <dl class="m-0 grid gap-4 border-t pt-4">
         <div data-slot="order-pipeline-oldest" class="flex flex-col gap-0.5">

@@ -1,12 +1,13 @@
 import type { ChartStyle } from "~~/shared/schemas/admin-dashboard";
 
-/** The styles a chart can be drawn in today; Pro joins with its own slice and reads as Soft until then. */
-export type DrawnChartStyle = Extract<ChartStyle, "soft" | "glow">;
+/** The styles a chart can be drawn in: Soft, Glow and Pro. */
+export type DrawnChartStyle = ChartStyle;
 
 /**
  * The colours of a chart style for the current theme (ADR-0031): read from the named `--chart-<style>-*` variables.
  * The `*Fade` colours are where a gradient bar dissolves into the card and `barDim` is an out-of-focus bucket; they are
- * empty for a style that draws flat bars (Soft).
+ * empty for a style that draws flat bars (Soft, Pro). In Pro `bar` is an up bar, `barNegative` a down bar and `barDim` the
+ * order-count bar behind them.
  */
 export interface ChartTokens {
   bar: string;

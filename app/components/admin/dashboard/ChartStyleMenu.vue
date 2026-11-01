@@ -3,7 +3,7 @@ import { IconChartBar, IconChevronDown } from "@tabler/icons-vue";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useSaveChartStyle } from "~/composables/admin/useAdminDashboard";
-import { AVAILABLE_CHART_STYLES, type ChartStyle } from "~~/shared/schemas/admin-dashboard";
+import { CHART_STYLES, type ChartStyle } from "~~/shared/schemas/admin-dashboard";
 import type { DrawnChartStyle } from "~/composables/admin/useChartTheme";
 import ChartStyleThumbnail from "./ChartStyleThumbnail.vue";
 
@@ -12,9 +12,9 @@ import ChartStyleThumbnail from "./ChartStyleThumbnail.vue";
 const props = defineProps<{ modelValue: ChartStyle }>();
 const { t } = useI18n();
 const save = useSaveChartStyle();
-const NAMES: Record<DrawnChartStyle, string> = { soft: "admin.dashboard.chartStyle.soft", glow: "admin.dashboard.chartStyle.glow" };
+const NAMES: Record<DrawnChartStyle, string> = { soft: "admin.dashboard.chartStyle.soft", glow: "admin.dashboard.chartStyle.glow", pro: "admin.dashboard.chartStyle.pro" };
 const choose = (value: unknown) => {
-  if (typeof value === "string" && value !== props.modelValue && (AVAILABLE_CHART_STYLES as readonly string[]).includes(value)) save.mutate({ chartStyle: value as ChartStyle });
+  if (typeof value === "string" && value !== props.modelValue && (CHART_STYLES as readonly string[]).includes(value)) save.mutate({ chartStyle: value as ChartStyle });
 };
 </script>
 
@@ -29,7 +29,7 @@ const choose = (value: unknown) => {
     </DropdownMenuTrigger>
     <DropdownMenuContent align="end" data-slot="chart-style-menu">
       <DropdownMenuRadioGroup :model-value="modelValue" :aria-label="t('admin.dashboard.chartStyle.button')" @update:model-value="choose">
-        <DropdownMenuRadioItem v-for="style in AVAILABLE_CHART_STYLES" :key="style" :value="style" :data-chart-style-option="style" class="gap-3 py-2">
+        <DropdownMenuRadioItem v-for="style in CHART_STYLES" :key="style" :value="style" :data-chart-style-option="style" class="gap-3 py-2">
           <ChartStyleThumbnail :style="style" />
           {{ t(NAMES[style]) }}
         </DropdownMenuRadioItem>

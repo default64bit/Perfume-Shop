@@ -5,6 +5,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import ChartStyleMenu from "~/components/admin/dashboard/ChartStyleMenu.vue";
+import DashboardChooseModules from "~/components/admin/dashboard/DashboardChooseModules.vue";
 import DashboardEditBar from "~/components/admin/dashboard/DashboardEditBar.vue";
 import DashboardGrid from "~/components/admin/dashboard/DashboardGrid.vue";
 import { useAdminDashboardPreferences } from "~/composables/admin/useAdminDashboard";
@@ -19,6 +20,8 @@ const query = useAdminDashboardPreferences();
 const saved = computed(() => query.data.value?.modules ?? []);
 const customize = useDashboardCustomize();
 const shown = computed(() => customize.draft.value ?? saved.value);
+const choosing = ref(false);
+const chosen = computed(() => (customize.draft.value ?? []).map((entry) => entry.key));
 const hasModules = computed(() => saved.value.length > 0);
 
 // A move keeps focus on the module's Move button (the list is reordered under it).
@@ -72,6 +75,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", warn));
         :saving="customize.saving.value"
         :save-error="customize.saveError.value"
         :stale="customize.stale.value"
+        @choose="choosing = true"
         @reset="customize.reset()"
         @cancel="customize.cancel()"
         @save="customize.save()"
@@ -85,6 +89,7 @@ onBeforeUnmount(() => window.removeEventListener("beforeunload", warn));
         @fill="customize.setFill"
         @remove="customize.remove"
       />
+      <DashboardChooseModules v-model:open="choosing" :available="query.data.value.pickerModules" :chosen="chosen" @add="customize.add" @remove="customize.remove" />
       <p class="sr-only" role="status" aria-live="polite" data-slot="dashboard-announcement">{{ customize.announcement.value }}</p>
     </template>
 

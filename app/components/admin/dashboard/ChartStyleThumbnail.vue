@@ -16,8 +16,13 @@ const BARS = [10, 18, 13, 22, 16] as const;
         <stop offset="1" class="[stop-color:var(--chart-glow-bar-fade)]" />
       </linearGradient>
     </defs>
+    <template v-if="style === 'pro'">
+      <rect v-for="(height, index) in BARS" :key="`count-${index}`" :x="3 + index * 11" :y="26 - height" width="9" :height="height" rx="1.5" class="[fill:var(--chart-pro-bar-dim)]" opacity="0.5" />
+      <rect v-for="(height, index) in BARS" :key="`net-${index}`" :x="6 + index * 11" :y="24 - height" width="3" :height="height - 2" rx="1" :class="index === 1 ? '[fill:var(--chart-pro-bar-negative)]' : '[fill:var(--chart-pro-bar)]'" />
+    </template>
     <rect
       v-for="(height, index) in BARS"
+      v-else
       :key="index"
       :x="4 + index * 11"
       :y="26 - height"

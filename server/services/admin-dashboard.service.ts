@@ -3,7 +3,7 @@ import type { Db } from "../database/types";
 import { ORDER_STATES } from "../../shared/constants/database-enums";
 import { MODULE_RANGE_KEYS, type ModuleRangeKey } from "../../shared/constants/analytics";
 import { CANCELLATIONS_KEY, CUSTOMERS_KEY, DASHBOARD_MODULES, DISCOUNTS_PROMOTIONS_KEY, NEEDS_ATTENTION_ROWS, NEW_ACCOUNTS_KEY, ORDER_PIPELINE_KEY, PAYMENT_HEALTH_KEY, REVIEWS_KEY, SALES_SUMMARY_KEY, SALES_TREND_KEY, TOP_PERFUMES_KEY, WALLET_KEY, dashboardModule, needsAttentionRowPermission, type DashboardModuleDefinition } from "../../shared/constants/dashboard-modules";
-import { AVAILABLE_CHART_STYLES, CHART_STYLES, cancellationsSchema, customersSchema, discountsPromotionsSchema, newAccountsSchema, reviewsModuleSchema, topPerfumesSchema, walletModuleSchema, salesSummarySchema, type ChartStyle, type DashboardPreferences, orderPipelineSchema, paymentHealthSchema, salesTrendSchema, type NeedsAttentionModule, type NeedsAttentionRow, type OrderPipeline, type PaymentHealth, type SalesSummary, type SalesTrend, type Cancellations, type Customers, type DiscountsPromotions, type NewAccounts, type ReviewsModule, type TopPerfumes, type WalletModule } from "../../shared/schemas/admin-dashboard";
+import { CHART_STYLES, cancellationsSchema, customersSchema, discountsPromotionsSchema, newAccountsSchema, reviewsModuleSchema, topPerfumesSchema, walletModuleSchema, salesSummarySchema, type ChartStyle, type DashboardPreferences, orderPipelineSchema, paymentHealthSchema, salesTrendSchema, type NeedsAttentionModule, type NeedsAttentionRow, type OrderPipeline, type PaymentHealth, type SalesSummary, type SalesTrend, type Cancellations, type Customers, type DiscountsPromotions, type NewAccounts, type ReviewsModule, type TopPerfumes, type WalletModule } from "../../shared/schemas/admin-dashboard";
 import { defaultLayout, isModuleVisible, mergeHiddenEntries, repairLayout, validateArrangement, visibleEntries } from "../../shared/utils/dashboard-layout";
 import { countNeedsActionParts, countRefundsAwaitingBankDetails, oldestPaidAwaitingSince, oldestRefundAwaitingSince } from "../repositories/admin-orders.repository";
 import { findPreferences, saveArrangement, upsertChartStyle, upsertRange } from "../repositories/admin-dashboard.repository";
@@ -397,11 +397,11 @@ export async function saveModuleRange({ db }: { db: Db }, actor: AdminActor, mod
   return { range };
 }
 
-/** Saves the Chart style at once (last write wins). Only the styles that are available are accepted; anything else is 422. */
+/** Saves the Chart style at once (last write wins). Only a known style is accepted; anything else is 422. */
 export async function saveChartStyle({ db }: { db: Db }, actor: AdminActor, chartStyle: unknown): Promise<{ chartStyle: ChartStyle }> {
-  if (typeof chartStyle !== "string" || !(AVAILABLE_CHART_STYLES as readonly string[]).includes(chartStyle)) throw new DomainError(422, "Unprocessable Entity", "invalid_chart_style");
+  if (typeof chartStyle !== "string" || !isStyle(chartStyle)) throw new DomainError(422, "Unprocessable Entity", "invalid_chart_style");
   await upsertChartStyle(db, actor.userId, chartStyle);
-  return { chartStyle: chartStyle as ChartStyle };
+  return { chartStyle };
 }
 
 /** The version a Save loaded with: an ISO string, or null when the admin never saved an arrangement. */

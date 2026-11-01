@@ -7,8 +7,6 @@ import { DASHBOARD_WIDTHS, NEEDS_ATTENTION_ROW_KEYS } from "../constants/dashboa
 
 export const CHART_STYLES = ["soft", "glow", "pro"] as const;
 export type ChartStyle = (typeof CHART_STYLES)[number];
-/** The styles the picker offers and the API accepts. Pro is stored-compatible but joins with its own slice. */
-export const AVAILABLE_CHART_STYLES = ["soft", "glow"] as const satisfies readonly ChartStyle[];
 
 export const dashboardLayoutEntrySchema = z.object({ key: z.string(), width: z.enum(DASHBOARD_WIDTHS), fill: z.boolean() });
 

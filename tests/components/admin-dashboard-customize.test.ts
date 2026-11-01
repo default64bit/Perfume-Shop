@@ -107,7 +107,7 @@ describe.each(["en", "fa"] as const)("Dashboard · Customize (%s)", (locale) => 
   const digits = (text: string) => (locale === "fa" ? text.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]!) : text);
   const title = (key: string) => i18n().t(`admin.dashboard.modules.${key.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())}`);
 
-  it("shows Customize and Chart style, and an edit bar with Choose modules (a placeholder), Reset, Cancel and Save", async () => {
+  it("shows Customize and Chart style, and an edit bar with Choose modules, Reset, Cancel and Save", async () => {
     await openDashboard(locale);
     expect(slot("dashboard-customize")!.textContent).toContain(i18n().t("admin.dashboard.customize.button"));
     expect(slot("chart-style-trigger")).not.toBeNull();
@@ -119,7 +119,7 @@ describe.each(["en", "fa"] as const)("Dashboard · Customize (%s)", (locale) => 
     expect([...bar.querySelectorAll("button")].map((b) => b.textContent!.trim())).toEqual(
       ["chooseModules", "reset", "cancel", "save"].map((k) => i18n().t(`admin.dashboard.customize.${k}`)),
     );
-    expect(slot("dashboard-choose-modules")!.hasAttribute("disabled")).toBe(true);
+    expect(slot("dashboard-choose-modules")!.hasAttribute("disabled")).toBe(false);
     expect(slot("dashboard-customize")).toBeNull();
   });
 
@@ -320,12 +320,12 @@ describe.each(["en", "fa"] as const)("Dashboard · Customize (%s)", (locale) => 
 describe.each(["en", "fa"] as const)("Dashboard · Chart style (%s)", (locale) => {
   const i18nT = (key: string) => i18n().t(`admin.dashboard.chartStyle.${key}`);
 
-  it("lists Soft and Glow with a thumbnail each and the current one ticked", async () => {
+  it("lists Soft, Glow and Pro with a thumbnail each and the current one ticked", async () => {
     await openDashboard(locale);
     await press(slot("chart-style-trigger")!);
     const options = [...document.querySelectorAll<HTMLElement>("[data-chart-style-option]")];
-    expect(options.map((o) => o.dataset.chartStyleOption)).toEqual(["soft", "glow"]);
-    expect(options.map((o) => o.textContent!.trim())).toEqual([i18nT("soft"), i18nT("glow")]);
+    expect(options.map((o) => o.dataset.chartStyleOption)).toEqual(["soft", "glow", "pro"]);
+    expect(options.map((o) => o.textContent!.trim())).toEqual([i18nT("soft"), i18nT("glow"), i18nT("pro")]);
     for (const option of options) expect(option.querySelector('[data-slot="chart-style-thumbnail"]')).not.toBeNull();
     expect(options[0]!.getAttribute("aria-checked")).toBe("true");
     expect(options[1]!.getAttribute("aria-checked")).toBe("false");
@@ -373,5 +373,92 @@ describe("Dashboard · a role with no modules", () => {
     expect(slot("dashboard-no-modules")).not.toBeNull();
     expect(slot("dashboard-customize")).toBeNull();
     expect(slot("chart-style-trigger")).toBeNull();
+  });
+});
+
+describe.each(["en", "fa"] as const)("Dashboard · Choose modules (%s)", (locale) => {
+  const choose = (name: string) => i18n().t(`admin.dashboard.customize.choose.${name}`);
+  const open = async () => {
+    await openDashboard(locale);
+    await customize();
+    slot("dashboard-choose-modules")!.click();
+    await settle();
+  };
+  const card = (key: string) => $(`[data-slot="dashboard-choose-card"][data-module="${key}"]`)!;
+  const box = (key: string) => card(key).querySelector<HTMLElement>('[data-slot="dashboard-choose-checkbox"]')!;
+  const digits = (text: string) => (locale === "fa" ? text.replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[Number(d)]!) : text);
+  const count = () => slot("dashboard-choose-count")!.textContent;
+  const title = (key: string) => i18n().t(`admin.dashboard.modules.${key.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())}`);
+
+  it("shows one 'Sample' card per module the role may use, ticked for those in the draft, with Needs attention locked", async () => {
+    await open();
+    const keys = [...document.querySelectorAll<HTMLElement>('[data-slot="dashboard-choose-card"]')].map((c) => c.dataset.module);
+    expect(keys).toEqual(["needs-attention", "sales-summary", "sales-trend", "reviews"]);
+    for (const key of keys) {
+      expect(card(key!).querySelector('[data-slot="dashboard-choose-sample"]')!.textContent).toBe(choose("sample"));
+      expect(box(key!).getAttribute("aria-checked")).toBe("true");
+      expect(card(key!).querySelector("a")).toBeNull(); // a sample is never a link
+      expect(card(key!).querySelector('[data-slot="module-sample"]')!.getAttribute("aria-hidden")).toBe("true");
+    }
+    expect(box("needs-attention").hasAttribute("disabled")).toBe(true);
+    expect(card("needs-attention").querySelector('[data-slot="dashboard-choose-locked"]')!.textContent).toBe(choose("alwaysShown"));
+    expect(box("sales-trend").hasAttribute("disabled")).toBe(false);
+    expect(count()).toBe(i18n().t("admin.dashboard.customize.choose.count", { n: digits("4"), total: digits("4") }));
+  });
+
+  it("unticking removes the module from the draft and ticking adds it back at the end with its default width and Fill off", async () => {
+    await open();
+    box("sales-trend").click();
+    await settle();
+    expect(box("sales-trend").getAttribute("aria-checked")).toBe("false");
+    expect(count()).toContain(digits("3"));
+    expect(order()).toEqual(["needs-attention", "sales-summary", "reviews"]);
+    box("sales-trend").click();
+    await settle();
+    expect(box("sales-trend").getAttribute("aria-checked")).toBe("true");
+    expect(order()).toEqual(["needs-attention", "sales-summary", "reviews", "sales-trend"]);
+    expect(count()).toContain(digits("4"));
+    expect($('[data-slot="dashboard-announcement"]')!.textContent).toContain(i18n().t("admin.dashboard.customize.added", { module: title("sales-trend") }));
+    slot("dashboard-choose-done")!.click();
+    await settle();
+    slot("dashboard-save")!.click();
+    await settle();
+    expect(arrangementPut.bodies).toEqual([
+      {
+        modules: [
+          { key: "needs-attention", width: "full", fill: false },
+          { key: "sales-summary", width: "third", fill: false },
+          { key: "reviews", width: "half", fill: false },
+          { key: "sales-trend", width: "full", fill: false },
+        ],
+        expectedUpdatedAt: "2026-10-30T10:00:00.000Z",
+      },
+    ]);
+  });
+
+  it("changes nothing on the server until Save; Cancel discards the additions and removals", async () => {
+    await open();
+    box("reviews").click();
+    await settle();
+    slot("dashboard-choose-done")!.click();
+    await settle();
+    expect(order()).not.toContain("reviews");
+    slot("dashboard-cancel")!.click();
+    await settle();
+    expect(arrangementPut.bodies).toEqual([]);
+    expect(order()).toEqual(["needs-attention", "sales-summary", "sales-trend", "reviews"]);
+  });
+
+  it("draws the sample in the admin's Chart style", async () => {
+    preferences = { ...SAVED, chartStyle: "pro" };
+    await open();
+    expect(card("sales-trend").querySelector('[data-slot="module-sample"]')!.getAttribute("data-chart-style")).toBe("pro");
+    expect(card("sales-trend").querySelector('[data-slot="chart-style-thumbnail"]')!.getAttribute("data-style")).toBe("pro");
+  });
+
+  it("has no axe violations", async () => {
+    await open();
+    // The page behind a modal dialog is hidden from assistive technology by the dialog itself; the dialog is what is checked.
+    expect(await axeViolations($('[data-slot="dashboard-choose-dialog"]')!)).toEqual([]);
   });
 });

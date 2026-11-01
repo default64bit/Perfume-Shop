@@ -3,9 +3,9 @@ import { useAdminDashboardPreferences } from "./useAdminDashboard";
 
 /**
  * The signed-in admin's Chart style, read from the one preferences query every chart shares (so a change in the picker
- * redraws every chart at once). Soft until the preferences arrive, and for a style that is not drawn yet.
+ * redraws every chart at once). Soft until the preferences arrive.
  */
 export function useChartStyle() {
   const preferences = useAdminDashboardPreferences();
-  return computed<DrawnChartStyle>(() => (preferences.data.value?.chartStyle === "glow" ? "glow" : "soft"));
+  return computed<DrawnChartStyle>(() => (preferences.data.value?.chartStyle ?? "soft"));
 }
