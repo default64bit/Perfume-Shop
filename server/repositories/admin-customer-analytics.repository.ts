@@ -55,3 +55,23 @@ export async function accountsCreatedByDay(db: Executor, window: { from: Date; t
   `);
   return result.rows.map((row) => ({ day: row.day, count: Number(row.n) }));
 }
+
+/** Accounts now: all, disabled, and admins (an account holding at least one role). */
+export async function accountTotals(db: Executor): Promise<{ all: number; disabled: number; admins: number }> {
+  const result = await db.execute<{ all: string; disabled: string; admins: string }>(sql`
+    SELECT count(*) AS all, count(*) FILTER (WHERE status = 'disabled') AS disabled, (SELECT count(DISTINCT user_id) FROM user_roles) AS admins FROM users
+  `);
+  const row = result.rows[0]!;
+  return { all: Number(row.all), disabled: Number(row.disabled), admins: Number(row.admins) };
+}
+
+/** Customers whose first-ever paid order was paid in `[from, to)`, per Tehran day; days with none are absent. */
+export async function newCustomersByDay(db: Executor, window: { from: Date; to: Date }): Promise<{ day: string; count: number }[]> {
+  const result = await db.execute<{ day: string; n: string }>(sql`
+    SELECT (first_paid AT TIME ZONE 'Asia/Tehran')::date::text AS day, count(*) AS n
+    FROM (SELECT user_id, min(paid_at) AS first_paid FROM orders WHERE paid_at IS NOT NULL AND paid_at < ${window.to.toISOString()}::timestamptz GROUP BY user_id) buyers
+    WHERE first_paid >= ${window.from.toISOString()}::timestamptz
+    GROUP BY 1 ORDER BY 1
+  `);
+  return result.rows.map((row) => ({ day: row.day, count: Number(row.n) }));
+}

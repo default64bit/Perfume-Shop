@@ -14,7 +14,7 @@ test.describe.configure({ mode: "serial" });
 let analyst: AdminAccount; // view-analytics + view-orders
 let noAnalytics: AdminAccount; // view-orders only
 let noSource: AdminAccount; // view-analytics only
-let noOrders: AdminAccount; // view-analytics + view-users
+let noOrders: AdminAccount; // view-analytics + view-users (only the Customers report)
 const PHONES = ["+989125550511", "+989125550512", "+989125550513", "+989125550514"];
 
 test.beforeAll(async () => {
@@ -46,10 +46,13 @@ test("view-analytics alone opens the page with 'Your role can't open any report.
   await expect(page.locator('[data-slot="reports-toolbar"]')).toHaveCount(0);
   const status = (url: string) => page.evaluate(async (target) => (await fetch(target)).status, url);
   expect(await status("/api/v1/admin/analytics/reports/sales")).toBe(403);
-  expect(await status("/api/v1/admin/analytics/reports/wallet")).toBe(404);
+  expect(await status("/api/v1/admin/analytics/reports/wallet")).toBe(403);
+  expect(await status("/api/v1/admin/analytics/reports/reviews")).toBe(404);
   await noOrders.signIn(page);
   await gotoHydrated(page, "/en/admin/reports?report=wallet");
-  await expect(page.locator('[data-slot="reports-none"]')).toBeVisible(); // view-analytics without view-orders: no report at all
+  // view-analytics with view-users but without view-orders or the wallet key: only Customers is listed, and a forbidden ?report= falls back to it.
+  await expect(page.locator('[data-slot="reports-nav-link"]')).toHaveText(["Customers"]);
+  await expect(page.locator('[data-slot="reports-title"]')).toHaveText("Customers");
 });
 
 test("an analyst sees Reports in the menu, opens the Sales report, and an unknown ?report= falls back to it", async ({ page }) => {

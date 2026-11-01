@@ -3,11 +3,19 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import ReportsNav from "~/components/admin/reports/ReportsNav.vue";
 import ReportsToolbar from "~/components/admin/reports/ReportsToolbar.vue";
+import CancellationsReport from "~/components/admin/reports/CancellationsReport.vue";
+import CustomersReport from "~/components/admin/reports/CustomersReport.vue";
+import DiscountsReport from "~/components/admin/reports/DiscountsReport.vue";
+import OrdersReport from "~/components/admin/reports/OrdersReport.vue";
+import PaymentsReport from "~/components/admin/reports/PaymentsReport.vue";
+import ProductsReport from "~/components/admin/reports/ProductsReport.vue";
 import SalesReport from "~/components/admin/reports/SalesReport.vue";
+import WalletReport from "~/components/admin/reports/WalletReport.vue";
 import { useAdminCan } from "~/composables/admin/useAdminCan";
 import { useAdminReport } from "~/composables/admin/useAdminReports";
 import { ADMIN_NAV_ICONS, ADMIN_NAV_HUES } from "~/components/admin/admin-nav-icons";
 import { allowedReports, isReportKey, type ReportKey } from "~~/shared/constants/analytics";
+import type { CancellationsReport as CancellationsData, CustomersReport as CustomersData, DiscountsReport as DiscountsData, OrdersReport as OrdersData, PaymentsReport as PaymentsData, ProductsReport as ProductsData, SalesReport as SalesData, WalletReport as WalletData } from "~~/shared/schemas/admin-analytics";
 import { dayNumber } from "~~/shared/utils/business-calendar";
 import { buildReportToolbarQuery, parseReportToolbar, REPORT_QUERY_KEYS, type ReportToolbarState } from "~~/shared/utils/report-query";
 
@@ -51,7 +59,7 @@ const Icon = ADMIN_NAV_ICONS.reports;
     </header>
 
     <p v-if="!current" data-slot="reports-none" class="text-muted-foreground m-0">{{ t("admin.reports.noneAllowed") }}</p>
-    <div v-else class="grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)]">
+    <div v-else class="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[14rem_minmax(0,1fr)]">
       <ReportsNav :reports="reports" :current="current" :query="carried" />
       <section class="flex min-w-0 flex-col gap-4" :aria-label="t(`admin.reports.names.${current}`)">
         <h2 class="m-0 text-lg font-semibold" data-slot="reports-title">{{ t(`admin.reports.names.${current}`) }}</h2>
@@ -73,7 +81,14 @@ const Icon = ADMIN_NAV_ICONS.reports;
           <Skeleton class="h-64 w-full" />
           <Skeleton class="h-40 w-full" />
         </div>
-        <SalesReport v-else-if="current === 'sales'" :report="query.data.value" :compare="state.compare" />
+        <SalesReport v-else-if="current === 'sales'" :report="query.data.value as SalesData" :compare="state.compare" />
+        <ProductsReport v-else-if="current === 'products'" :report="query.data.value as ProductsData" :compare="state.compare" />
+        <CustomersReport v-else-if="current === 'customers'" :report="query.data.value as CustomersData" :compare="state.compare" />
+        <OrdersReport v-else-if="current === 'orders'" :report="query.data.value as OrdersData" :compare="state.compare" />
+        <PaymentsReport v-else-if="current === 'payments'" :report="query.data.value as PaymentsData" :compare="state.compare" />
+        <CancellationsReport v-else-if="current === 'cancellations'" :report="query.data.value as CancellationsData" :compare="state.compare" />
+        <WalletReport v-else-if="current === 'wallet'" :report="query.data.value as WalletData" :compare="state.compare" />
+        <DiscountsReport v-else-if="current === 'discounts'" :report="query.data.value as DiscountsData" :compare="state.compare" />
       </section>
     </div>
   </div>

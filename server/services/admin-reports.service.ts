@@ -1,49 +1,22 @@
-import type { Db } from "../database/types";
-import { RANGE_PRESET_KEYS, REPORT_ANALYTICS_PERMISSION, REPORT_PERMISSIONS, isReportKey, type RangePresetKey, type ReportKey } from "../../shared/constants/analytics";
+import { REPORT_ANALYTICS_PERMISSION, REPORT_PERMISSIONS, isReportKey, type ReportKey } from "../../shared/constants/analytics";
 import { PROVINCE_KEYS } from "../../shared/constants/provinces";
-import { dayIso, dayNumber, resolveCustomRange, resolveRange, tehranDay, type ResolvedRange } from "../../shared/utils/business-calendar";
-import { bucketsOf, BUCKET_SIZES, type BucketSize } from "../../shared/utils/chart-buckets";
-import { customRangeError, effectiveBucket } from "../../shared/utils/report-query";
+import { dayIso, tehranDay } from "../../shared/utils/business-calendar";
+import { bucketsOf, type BucketSize } from "../../shared/utils/chart-buckets";
 import { salesReportSchema, type SalesReport } from "../../shared/schemas/admin-analytics";
 import { salesBySize, salesByBrand, salesByProvince, salesSplit } from "../repositories/admin-sales-report.repository";
 import { salesByDay } from "../repositories/admin-sales-trend.repository";
 import { salesTotals } from "../repositories/admin-sales.repository";
-import { analyticsCache, analyticsTtl, type AnalyticsCache } from "../utils/analytics-cache";
+import { analyticsCache, analyticsTtl } from "../utils/analytics-cache";
 import { DomainError } from "../utils/domain-errors";
 import type { AdminActor } from "./authorization";
 import { withAnalyticsTimeout } from "./admin-dashboard.service";
+import { resolveReportRange, type ReportDeps } from "./admin-report-support";
+import * as builders from "./admin-report-builders";
 
 // The Reports API (`.specs/admin-analytics/spec.md` "Reports permissions", "API contract"). Permission is checked
 // before the cache is read; the cache key carries the resolved window and bucket size, so admins share entries.
 
-export interface ReportDeps {
-  db: Db;
-  cache?: AnalyticsCache;
-  now?: () => Date;
-}
-
-const first = (value: unknown): string | undefined => {
-  const single = Array.isArray(value) ? value[0] : value;
-  return typeof single === "string" ? single : undefined;
-};
-
-/** The range and bucket of a request: a preset (unknown values fall back to Last 30 days) or a custom range (422 when invalid). */
-export function resolveReportRange(query: Record<string, unknown>, now: Date): { resolved: ResolvedRange; size: BucketSize; days: number } {
-  const from = first(query.from);
-  const to = first(query.to);
-  let resolved: ResolvedRange;
-  if (from !== undefined || to !== undefined) {
-    const valid = from && to && /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to) && dayIso(dayNumber(from)) === from && dayIso(dayNumber(to)) === to;
-    if (!valid || customRangeError(from, to, now) !== null) throw new DomainError(422, "Unprocessable Entity", "invalid_range");
-    resolved = resolveCustomRange(from, to, now)!;
-  } else {
-    const key = RANGE_PRESET_KEYS.find((candidate): candidate is RangePresetKey => candidate === first(query.range)) ?? "last-30-days";
-    resolved = resolveRange(key, now);
-  }
-  const days = dayNumber(resolved.lastDay) - dayNumber(resolved.firstDay) + 1;
-  const by = BUCKET_SIZES.find((candidate) => candidate === first(query.by)) ?? null;
-  return { resolved, size: effectiveBucket(by, days), days };
-}
+export { resolveReportRange, type ReportDeps };
 
 const splitOf = (part: { merchandiseToman: number; deliveryToman: number; giftWrapToman: number }) => ({
   merchandise: part.merchandiseToman,
@@ -126,5 +99,19 @@ export async function getReport(deps: ReportDeps, actor: AdminActor, reportKey: 
   switch (key) {
     case "sales":
       return getSalesReport(deps, actor, query);
+    case "products":
+      return builders.getProductsReport(deps, actor, query);
+    case "customers":
+      return builders.getCustomersReport(deps, actor, query);
+    case "orders":
+      return builders.getOrdersReport(deps, actor, query);
+    case "payments":
+      return builders.getPaymentsReport(deps, actor, query);
+    case "cancellations":
+      return builders.getCancellationsReport(deps, actor, query);
+    case "wallet":
+      return builders.getWalletReport(deps, actor, query);
+    case "discounts":
+      return builders.getDiscountsReport(deps, actor, query);
   }
 }

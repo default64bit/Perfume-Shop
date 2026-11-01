@@ -2,6 +2,7 @@
 import { IconTicket } from "@tabler/icons-vue";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminDashboardPreferences, useDiscountsPromotions, useSaveModuleRange } from "~/composables/admin/useAdminDashboard";
+import { useOpenReportLink } from "~/composables/admin/useAdminReports";
 import { useAdminOrderFormat } from "~/composables/admin/useAdminOrderFormat";
 import { dashboardModule, DISCOUNTS_PROMOTIONS_KEY } from "~~/shared/constants/dashboard-modules";
 import type { ModuleRangeKey } from "~~/shared/constants/analytics";
@@ -17,6 +18,7 @@ const { t, num, localePath } = useAdminOrderFormat();
 const definition = dashboardModule(DISCOUNTS_PROMOTIONS_KEY)!;
 const preferences = useAdminDashboardPreferences();
 const range = computed<ModuleRangeKey>(() => preferences.data.value?.ranges[DISCOUNTS_PROMOTIONS_KEY] ?? definition.defaultRange!);
+const reportLink = useOpenReportLink("discounts", range);
 const query = useDiscountsPromotions(range);
 const save = useSaveModuleRange();
 const title = computed(() => t("admin.dashboard.modules.discountsPromotions"));
@@ -58,7 +60,8 @@ const choose = (next: ModuleRangeKey) => save.mutate({ moduleKey: DISCOUNTS_PROM
       </div>
     </div>
     <template #footer-link>
-      <NuxtLink :to="localePath('/admin/discounts')" data-slot="discounts-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.dashboard.discounts.openDiscounts") }}</NuxtLink>
+      <NuxtLink v-if="reportLink" :to="reportLink" data-slot="discounts-report-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.reports.openReport") }}</NuxtLink>
+      <NuxtLink v-else :to="localePath('/admin/discounts')" data-slot="discounts-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.dashboard.discounts.openDiscounts") }}</NuxtLink>
     </template>
   </DashboardModuleCard>
 </template>

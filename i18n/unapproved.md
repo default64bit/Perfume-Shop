@@ -252,3 +252,8 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Reports page and the Sales report
 
 - `admin.nav.items.reports` («گزارش‌ها»), `admin.permissions.keys.viewAnalytics.*` (the spec quotes "View reports" / «مشاهدهٔ گزارش‌ها»; the hint is a draft), `admin.reports.*`: the spec quotes only "Your role can't open any report.", "Up to 2 years, ending today at the latest.", "Couldn't load this report", "No data in this range yet", "Nothing in this range yet", "Open report", the "N provinces with no sales in this range" line, "each perfume's current brand" and the preset names. Every other English string and all Persian strings are agent drafts awaiting owner approval, including the toolbar labels, the table headings, the chart summary and the Persian preset names. The Reports icon and hue are drafts too.
+
+## The other seven reports (Reports slice 2)
+
+- `admin.reports.{now,percent,noRate,nothing,chartSummary,chartSummaryEmpty}`, `admin.reports.names.{products,customers,orders,payments,cancellations,wallet,discounts}` and `admin.reports.{products,customers,orders,payments,cancellations,wallet,discounts}.*`: the spec quotes only "Nothing in this range yet" and the report names in English. Every other English string and all Persian strings are agent drafts awaiting owner approval, including the report names «محصولات», «مشتریان», «سفارش‌ها و ارسال», «پرداخت‌ها», «لغو و بازپرداخت», «کیف پول», «تخفیف‌ها و پیشنهادها», the figure labels, the table headings and footnotes, and the "now" badge «اکنون».
+

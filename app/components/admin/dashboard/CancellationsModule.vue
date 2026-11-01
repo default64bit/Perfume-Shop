@@ -2,6 +2,7 @@
 import { IconCircleX } from "@tabler/icons-vue";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminDashboardPreferences, useCancellations, useSaveModuleRange } from "~/composables/admin/useAdminDashboard";
+import { useOpenReportLink } from "~/composables/admin/useAdminReports";
 import { useAdminOrderFormat } from "~/composables/admin/useAdminOrderFormat";
 import { CANCELLATIONS_KEY, dashboardModule } from "~~/shared/constants/dashboard-modules";
 import type { ModuleRangeKey } from "~~/shared/constants/analytics";
@@ -18,6 +19,7 @@ const { t, num, te, localePath } = useAdminOrderFormat();
 const definition = dashboardModule(CANCELLATIONS_KEY)!;
 const preferences = useAdminDashboardPreferences();
 const range = computed<ModuleRangeKey>(() => preferences.data.value?.ranges[CANCELLATIONS_KEY] ?? definition.defaultRange!);
+const reportLink = useOpenReportLink("cancellations", range);
 const query = useCancellations(range);
 const save = useSaveModuleRange();
 const title = computed(() => t("admin.dashboard.modules.cancellations"));
@@ -74,7 +76,8 @@ const reasonLabel = (reason: string) => {
       />
     </dl>
     <template #footer-link>
-      <NuxtLink :to="localePath('/admin/cancellation-requests')" data-slot="cancellations-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.dashboard.cancellations.openRequests") }}</NuxtLink>
+      <NuxtLink v-if="reportLink" :to="reportLink" data-slot="cancellations-report-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.reports.openReport") }}</NuxtLink>
+      <NuxtLink v-else :to="localePath('/admin/cancellation-requests')" data-slot="cancellations-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.dashboard.cancellations.openRequests") }}</NuxtLink>
     </template>
   </DashboardModuleCard>
 </template>

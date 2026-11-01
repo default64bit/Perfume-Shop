@@ -49,8 +49,11 @@ describe("custom ranges and buckets", () => {
 describe("which reports an admin may open", () => {
   const has = (...keys: string[]) => (key: string) => keys.includes(key);
   it("needs view-analytics plus the report's own key", () => {
-    expect(REPORT_KEYS).toContain("sales");
-    expect(allowedReports(has("view-analytics", "view-orders") as never)).toEqual(["sales"]);
+    expect(REPORT_KEYS).toEqual(["sales", "products", "customers", "orders", "payments", "cancellations", "wallet", "discounts"]);
+    expect(allowedReports(has("view-analytics", "view-orders") as never)).toEqual(["sales", "products", "orders", "payments"]);
+    expect(allowedReports(has("view-analytics", "view-users", "manage-discounts") as never)).toEqual(["customers", "discounts"]);
+    expect(allowedReports(has("view-analytics", "view-wallet-transactions", "review-cancellation-requests") as never)).toEqual(["cancellations", "wallet"]);
+    expect(allowedReports(has("view-orders", "view-users", "view-wallet-transactions") as never)).toEqual([]);
     expect(allowedReports(has("view-analytics") as never)).toEqual([]);
     expect(allowedReports(has("view-orders") as never)).toEqual([]);
     expect(isReportKey("sales")).toBe(true);

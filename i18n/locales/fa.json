@@ -838,7 +838,14 @@
       "pageTitle": "گزارش‌ها",
       "noneAllowed": "نقش شما به هیچ گزارشی دسترسی ندارد.",
       "names": {
-        "sales": "فروش"
+        "sales": "فروش",
+        "products": "محصولات",
+        "customers": "مشتریان",
+        "orders": "سفارش‌ها و ارسال",
+        "payments": "پرداخت‌ها",
+        "cancellations": "لغو و بازپرداخت",
+        "wallet": "کیف پول",
+        "discounts": "تخفیف‌ها و پیشنهادها"
       },
       "toolbar": {
         "label": "گزینه‌های گزارش",
@@ -939,6 +946,177 @@
           "noSales": "{n} استان بدون فروش در این بازه",
           "noSalesOne": "۱ استان بدون فروش در این بازه",
           "hide": "بستن فهرست"
+        }
+      },
+      "now": "اکنون",
+      "percent": "{n}٪",
+      "noRate": "هنوز چیزی اندازه‌گیری نشده",
+      "nothing": "هنوز موردی در این بازه نیست",
+      "chartSummary": "{title} در هر {size}، از {from} تا {to}",
+      "chartSummaryEmpty": "{title}، از {from} تا {to}: هنوز داده‌ای در این بازه نیست",
+      "products": {
+        "bottlesSold": "بطری فروخته‌شده",
+        "perfumesSold": "عطر فروخته‌شده",
+        "published": "عطرهای منتشرشده",
+        "noSales": "عطرهای بدون فروش",
+        "noSalesSub": "۹۰ روز گذشته",
+        "openProducts": "باز کردن محصولات",
+        "chartTitle": "بطری فروخته‌شده",
+        "bottles": "بطری",
+        "perfume": "عطر",
+        "netSales": "فروش خالص",
+        "archived": "بایگانی‌شده",
+        "unavailable": "ناموجود",
+        "top": {
+          "title": "پرفروش‌ترین عطرها"
+        },
+        "favorites": {
+          "title": "محبوب‌ترین‌ها",
+          "count": "علاقه‌مندی"
+        },
+        "noSalesList": {
+          "title": "عطرهای بدون فروش",
+          "availability": "موجودی",
+          "footnote": "حداقل ۹۰ روز پیش منتشر شده و در ۹۰ روز گذشته بطری‌ای از آن فروخته نشده است.",
+          "more": "{n} مورد دیگر نمایش داده نمی‌شود. حداقل ۹۰ روز پیش منتشر شده و در ۹۰ روز گذشته بطری‌ای از آن فروخته نشده است."
+        },
+        "counts": {
+          "title": "تعداد عطرها",
+          "status": "وضعیت",
+          "count": "عطر",
+          "published": "منتشرشده",
+          "draft": "پیش‌نویس",
+          "archived": "بایگانی‌شده",
+          "unavailable": "ناموجود (منتشرشده)"
+        }
+      },
+      "customers": {
+        "newAccounts": "حساب‌های جدید",
+        "newCustomers": "مشتریان جدید",
+        "returningRate": "نرخ مشتریان بازگشتی",
+        "allAccounts": "همهٔ حساب‌ها",
+        "openUsers": "باز کردن کاربران",
+        "noBuyers": "هنوز خریداری نیست",
+        "chartTitle": "حساب‌های جدید",
+        "newCustomersChart": "مشتریان جدید",
+        "accounts": {
+          "title": "حساب‌ها اکنون",
+          "group": "حساب‌ها",
+          "count": "تعداد",
+          "disabled": "غیرفعال",
+          "admins": "مدیران"
+        }
+      },
+      "orders": {
+        "completionRate": "نرخ تکمیل پرداخت",
+        "medianShip": "میانهٔ زمان ارسال",
+        "p90Ship": "صدک ۹۰ زمان ارسال",
+        "oldest": "قدیمی‌ترین سفارش پردازش‌نشده",
+        "noOrders": "هنوز سفارشی نیست",
+        "noneWaiting": "سفارش پرداخت‌شدهٔ منتظری نیست",
+        "openPaid": "باز کردن سفارش‌های پرداخت‌شده",
+        "chartTitle": "سفارش‌های پرداخت‌شده",
+        "paidOrders": "سفارش‌های پرداخت‌شده",
+        "completionChart": "تکمیل پرداخت در هر دوره",
+        "statuses": {
+          "title": "سفارش‌ها در هر وضعیت",
+          "state": "وضعیت",
+          "count": "سفارش"
+        }
+      },
+      "payments": {
+        "gatewayOrders": "موفقیت درگاه · سفارش‌ها",
+        "gatewayTopups": "موفقیت درگاه · شارژ کیف پول",
+        "needsReview": "پرداخت‌های نیازمند بررسی",
+        "manualReturns": "بازگشت‌های دستی",
+        "oldest": "قدیمی‌ترین: {age}",
+        "returned": "{amount} بازگردانده شد",
+        "openReconciliation": "باز کردن مغایرت‌گیری پرداخت",
+        "chartTitle": "نرخ موفقیت درگاه",
+        "failure": {
+          "title": "کدهای خطا",
+          "code": "کد",
+          "attempts": "تلاش",
+          "noCode": "بدون کد"
+        },
+        "split": {
+          "title": "موفقیت درگاه به تفکیک سفارش و شارژ",
+          "kind": "پرداخت‌ها",
+          "succeeded": "موفق",
+          "finished": "پایان‌یافته",
+          "rate": "نرخ موفقیت",
+          "orders": "سفارش‌ها",
+          "topups": "شارژ کیف پول",
+          "footnote": "تلاش رهاشده ناموفق حساب می‌شود؛ تلاش‌های جایگزین‌شده و هنوز باز شمرده نمی‌شوند."
+        }
+      },
+      "cancellations": {
+        "requests": "درخواست‌های لغو",
+        "afterPaymentRate": "نرخ لغو پس از پرداخت",
+        "refundsPending": "بازپرداخت‌های در انتظار",
+        "refundsCompleted": "بازپرداخت‌های انجام‌شده",
+        "openRequests": "باز کردن درخواست‌ها",
+        "openPending": "باز کردن بازپرداخت‌های در انتظار",
+        "pendingSub": "{n} سفارش، {waiting} در انتظار اطلاعات بانکی",
+        "refundsCount": "{n} بازپرداخت",
+        "chartTitle": "درخواست‌های لغو",
+        "byReason": {
+          "title": "درخواست‌ها بر اساس دلیل",
+          "reason": "دلیل",
+          "requests": "درخواست"
+        },
+        "byMethod": {
+          "title": "بازپرداخت‌های انجام‌شده بر اساس روش",
+          "method": "روش",
+          "refunds": "بازپرداخت",
+          "amount": "تومان",
+          "wallet": "کیف پول",
+          "bank": "انتقال بانکی"
+        },
+        "pending": {
+          "title": "بازپرداخت‌های در انتظار",
+          "group": "بازپرداخت‌ها",
+          "refunds": "سفارش",
+          "waiting": "در انتظار اطلاعات بانکی"
+        }
+      },
+      "wallet": {
+        "owed": "بدهی کیف پول‌ها",
+        "held": "مسدودشده",
+        "topUps": "شارژها",
+        "spent": "خرج‌شده برای سفارش‌ها",
+        "openWallets": "باز کردن کیف پول‌ها",
+        "chartTitle": "شارژ و خرج کیف پول",
+        "flows": {
+          "title": "جریان‌ها",
+          "flow": "جریان",
+          "thisPeriod": "این دوره",
+          "previous": "دورهٔ قبل",
+          "refunds": "بازپرداخت به کیف پول",
+          "credits": "اعتبار مدیر",
+          "debits": "برداشت مدیر",
+          "footnote": "این جریان‌ها هرگز با هم جمع زده نمی‌شوند."
+        }
+      },
+      "discounts": {
+        "given": "تخفیف داده‌شده",
+        "costShare": "سهم هزینهٔ تخفیف",
+        "withCode": "سفارش‌های دارای کد",
+        "promotionSavings": "صرفه‌جویی پیشنهادها",
+        "chartTitle": "تخفیف داده‌شده",
+        "codes": {
+          "title": "به تفکیک کد",
+          "code": "کد",
+          "redemptions": "استفادهٔ پرداخت‌شده",
+          "sales": "فروش",
+          "discount": "تخفیف داده‌شده"
+        },
+        "promotions": {
+          "title": "به تفکیک پیشنهاد",
+          "promotion": "پیشنهاد",
+          "bottles": "بطری",
+          "revenue": "درآمد ردیف‌ها",
+          "savings": "صرفه‌جویی"
         }
       }
     },

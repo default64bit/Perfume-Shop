@@ -2,6 +2,7 @@
 import { IconTruckDelivery } from "@tabler/icons-vue";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminDashboardPreferences, useOrderPipeline, useSaveModuleRange } from "~/composables/admin/useAdminDashboard";
+import { useOpenReportLink } from "~/composables/admin/useAdminReports";
 import { useAdminOrderFormat } from "~/composables/admin/useAdminOrderFormat";
 import { dashboardModule, ORDER_PIPELINE_KEY } from "~~/shared/constants/dashboard-modules";
 import type { ModuleRangeKey } from "~~/shared/constants/analytics";
@@ -20,6 +21,7 @@ const { t, num, localePath } = useAdminOrderFormat();
 const definition = dashboardModule(ORDER_PIPELINE_KEY)!;
 const preferences = useAdminDashboardPreferences();
 const range = computed<ModuleRangeKey>(() => preferences.data.value?.ranges[ORDER_PIPELINE_KEY] ?? definition.defaultRange!);
+const reportLink = useOpenReportLink("orders", range);
 const query = useOrderPipeline(range);
 const save = useSaveModuleRange();
 const title = computed(() => t("admin.dashboard.modules.orderPipeline"));
@@ -72,7 +74,8 @@ const oldestAge = computed(() => {
       </dl>
     </div>
     <template #footer-link>
-      <NuxtLink :to="localePath('/admin/orders')" data-slot="order-pipeline-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.dashboard.salesSummary.openOrders") }}</NuxtLink>
+      <NuxtLink v-if="reportLink" :to="reportLink" data-slot="order-pipeline-report-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.reports.openReport") }}</NuxtLink>
+      <NuxtLink v-else :to="localePath('/admin/orders')" data-slot="order-pipeline-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.dashboard.salesSummary.openOrders") }}</NuxtLink>
     </template>
   </DashboardModuleCard>
 </template>

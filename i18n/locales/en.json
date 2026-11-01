@@ -838,7 +838,14 @@
       "pageTitle": "Reports",
       "noneAllowed": "Your role can't open any report.",
       "names": {
-        "sales": "Sales"
+        "sales": "Sales",
+        "products": "Products",
+        "customers": "Customers",
+        "orders": "Orders & fulfilment",
+        "payments": "Payments",
+        "cancellations": "Cancellations & refunds",
+        "wallet": "Wallet",
+        "discounts": "Discounts & promotions"
       },
       "toolbar": {
         "label": "Report options",
@@ -939,6 +946,177 @@
           "noSales": "{n} provinces with no sales in this range",
           "noSalesOne": "1 province with no sales in this range",
           "hide": "Hide the list"
+        }
+      },
+      "now": "now",
+      "percent": "{n}%",
+      "noRate": "Nothing measured yet",
+      "nothing": "Nothing in this range yet",
+      "chartSummary": "{title} per {size}, {from} to {to}",
+      "chartSummaryEmpty": "{title}, {from} to {to}: no data in this range yet",
+      "products": {
+        "bottlesSold": "Bottles sold",
+        "perfumesSold": "Perfumes sold",
+        "published": "Published perfumes",
+        "noSales": "Perfumes with no sales",
+        "noSalesSub": "Last 90 days",
+        "openProducts": "Open products",
+        "chartTitle": "Bottles sold",
+        "bottles": "Bottles",
+        "perfume": "Perfume",
+        "netSales": "Net sales",
+        "archived": "archived",
+        "unavailable": "Unavailable",
+        "top": {
+          "title": "Top perfumes"
+        },
+        "favorites": {
+          "title": "Most favorited",
+          "count": "Favorites"
+        },
+        "noSalesList": {
+          "title": "Perfumes with no sales",
+          "availability": "Availability",
+          "footnote": "Published at least 90 days ago, with no bottle sold in the last 90 days.",
+          "more": "{n} more are not shown. Published at least 90 days ago, with no bottle sold in the last 90 days."
+        },
+        "counts": {
+          "title": "Perfume counts",
+          "status": "Status",
+          "count": "Perfumes",
+          "published": "Published",
+          "draft": "Draft",
+          "archived": "Archived",
+          "unavailable": "Unavailable (published)"
+        }
+      },
+      "customers": {
+        "newAccounts": "New accounts",
+        "newCustomers": "New customers",
+        "returningRate": "Returning-customer rate",
+        "allAccounts": "All accounts",
+        "openUsers": "Open users",
+        "noBuyers": "No buyers yet",
+        "chartTitle": "New accounts",
+        "newCustomersChart": "New customers",
+        "accounts": {
+          "title": "Accounts now",
+          "group": "Accounts",
+          "count": "Number",
+          "disabled": "Disabled",
+          "admins": "Admins"
+        }
+      },
+      "orders": {
+        "completionRate": "Payment completion rate",
+        "medianShip": "Median time to ship",
+        "p90Ship": "90th percentile to ship",
+        "oldest": "Oldest unprocessed order",
+        "noOrders": "No orders yet",
+        "noneWaiting": "No paid orders waiting",
+        "openPaid": "Open paid orders",
+        "chartTitle": "Paid orders",
+        "paidOrders": "Paid orders",
+        "completionChart": "Payment completion per period",
+        "statuses": {
+          "title": "Orders in each status",
+          "state": "Status",
+          "count": "Orders"
+        }
+      },
+      "payments": {
+        "gatewayOrders": "Gateway success · orders",
+        "gatewayTopups": "Gateway success · top-ups",
+        "needsReview": "Payments needing review",
+        "manualReturns": "Manual returns",
+        "oldest": "Oldest waiting {age}",
+        "returned": "{amount} returned",
+        "openReconciliation": "Open payment reconciliation",
+        "chartTitle": "Gateway success rate",
+        "failure": {
+          "title": "Failure codes",
+          "code": "Code",
+          "attempts": "Attempts",
+          "noCode": "No code"
+        },
+        "split": {
+          "title": "Gateway success by orders and top-ups",
+          "kind": "Payments",
+          "succeeded": "Succeeded",
+          "finished": "Finished",
+          "rate": "Success rate",
+          "orders": "Orders",
+          "topups": "Wallet top-ups",
+          "footnote": "An abandoned attempt counts as failed; superseded and still-open attempts are not counted."
+        }
+      },
+      "cancellations": {
+        "requests": "Cancellation requests",
+        "afterPaymentRate": "Cancelled-after-payment rate",
+        "refundsPending": "Refunds pending",
+        "refundsCompleted": "Refunds completed",
+        "openRequests": "Open requests",
+        "openPending": "Open pending refunds",
+        "pendingSub": "{n} orders, {waiting} waiting for bank details",
+        "refundsCount": "{n} refunds",
+        "chartTitle": "Cancellation requests",
+        "byReason": {
+          "title": "Requests by reason",
+          "reason": "Reason",
+          "requests": "Requests"
+        },
+        "byMethod": {
+          "title": "Refunds completed by method",
+          "method": "Method",
+          "refunds": "Refunds",
+          "amount": "Toman",
+          "wallet": "Wallet",
+          "bank": "Bank transfer"
+        },
+        "pending": {
+          "title": "Refunds pending",
+          "group": "Refunds",
+          "refunds": "Orders",
+          "waiting": "Waiting for bank details"
+        }
+      },
+      "wallet": {
+        "owed": "Money owed",
+        "held": "Held",
+        "topUps": "Top-ups",
+        "spent": "Spent on orders",
+        "openWallets": "Open wallets",
+        "chartTitle": "Top-ups and wallet spent",
+        "flows": {
+          "title": "Flows",
+          "flow": "Flow",
+          "thisPeriod": "This period",
+          "previous": "Previous period",
+          "refunds": "Refunds to wallet",
+          "credits": "Admin credits",
+          "debits": "Admin debits",
+          "footnote": "These flows are never added together."
+        }
+      },
+      "discounts": {
+        "given": "Discount given",
+        "costShare": "Discount cost share",
+        "withCode": "Orders with a code",
+        "promotionSavings": "Promotion savings",
+        "chartTitle": "Discount given",
+        "codes": {
+          "title": "Per code",
+          "code": "Code",
+          "redemptions": "Paid redemptions",
+          "sales": "Sales",
+          "discount": "Discount given"
+        },
+        "promotions": {
+          "title": "Per promotion",
+          "promotion": "Promotion",
+          "bottles": "Bottles",
+          "revenue": "Line revenue",
+          "savings": "Savings"
         }
       }
     },

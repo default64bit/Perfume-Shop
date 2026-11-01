@@ -40,3 +40,110 @@ export const salesReportSchema = z.object({
   }),
 });
 export type SalesReport = z.output<typeof salesReportSchema>;
+
+// The other seven reports (`.specs/admin-analytics/spec.md` "Report contents"). Each answers its headline figures (with the
+// previous period's values), the main chart, the breakdowns, and a `now` object of the figures that are read live and never
+// cached ("now" metrics carry no change). Rates are percentages with one decimal, or null when nothing was measured.
+
+const nullableNumber = z.number().nullable();
+const comparedNullableSchema = z.object({ current: nullableNumber, previous: nullableNumber });
+const chartBucketSchema = z.object({ from: z.string(), to: z.string(), partial: z.boolean() });
+/** One drawn series: its values per bucket (null where a rate had no denominator) and, when comparing, the previous period's. */
+export const reportSeriesSchema = z.object({
+  key: z.string(),
+  kind: z.enum(["bar", "line"]),
+  format: z.enum(["money", "count", "percent"]),
+  values: z.array(nullableNumber),
+  previous: z.array(nullableNumber).nullable(),
+});
+export const reportChartSchema = z.object({ buckets: z.array(chartBucketSchema), series: z.array(reportSeriesSchema) });
+export type ReportChart = z.output<typeof reportChartSchema>;
+
+const baseShape = {
+  range: z.string(),
+  period: periodSchema,
+  previousPeriod: periodSchema,
+  includesToday: z.boolean(),
+  bucketSize: z.enum(BUCKET_SIZES),
+  chart: reportChartSchema,
+};
+const perfumeRef = { perfumeId: z.string(), nameFa: z.string().nullable(), nameEn: z.string().nullable(), archived: z.boolean() };
+
+export const productsReportSchema = z.object({
+  report: z.literal("products"),
+  ...baseShape,
+  figures: z.object({ bottlesSold: comparedNullableSchema, perfumesSold: comparedNullableSchema }),
+  topPerfumes: z.array(z.object({ ...perfumeRef, bottles: z.number().int(), netSalesToman: z.number().int() })),
+  mostFavorited: z.array(z.object({ ...perfumeRef, favorites: z.number().int() })),
+  now: z.object({
+    counts: z.object({ published: z.number().int(), draft: z.number().int(), archived: z.number().int(), unavailable: z.number().int() }),
+    noSales: z.object({ total: z.number().int(), perfumes: z.array(z.object({ perfumeId: z.string(), nameFa: z.string().nullable(), nameEn: z.string().nullable(), unavailable: z.boolean() })) }),
+  }),
+});
+export type ProductsReport = z.output<typeof productsReportSchema>;
+
+export const customersReportSchema = z.object({
+  report: z.literal("customers"),
+  ...baseShape,
+  figures: z.object({ newAccounts: comparedNullableSchema, newCustomers: comparedNullableSchema, returningRate: comparedNullableSchema }),
+  newCustomersChart: reportChartSchema,
+  now: z.object({ accounts: z.object({ all: z.number().int(), disabled: z.number().int(), admins: z.number().int() }) }),
+});
+export type CustomersReport = z.output<typeof customersReportSchema>;
+
+export const ordersReportSchema = z.object({
+  report: z.literal("orders"),
+  ...baseShape,
+  figures: z.object({ completionRate: comparedNullableSchema, medianHoursToShip: comparedNullableSchema, p90HoursToShip: comparedNullableSchema }),
+  completionChart: reportChartSchema,
+  now: z.object({ statuses: z.array(z.object({ state: z.string(), count: z.number().int() })), oldestPaidAt: z.string().nullable() }),
+});
+export type OrdersReport = z.output<typeof ordersReportSchema>;
+
+export const paymentsReportSchema = z.object({
+  report: z.literal("payments"),
+  ...baseShape,
+  figures: z.object({
+    gatewayOrders: comparedNullableSchema,
+    gatewayTopups: comparedNullableSchema,
+    manualReturns: z.object({ count: comparedNullableSchema, toman: comparedNullableSchema }),
+  }),
+  split: z.object({ orders: z.object({ succeeded: z.number().int(), finished: z.number().int() }), topups: z.object({ succeeded: z.number().int(), finished: z.number().int() }) }),
+  failureCodes: z.array(z.object({ code: z.string().nullable(), count: z.number().int() })),
+  now: z.object({ needsReview: z.object({ count: z.number().int(), oldestAt: z.string().nullable() }) }),
+});
+export type PaymentsReport = z.output<typeof paymentsReportSchema>;
+
+export const cancellationsReportSchema = z.object({
+  report: z.literal("cancellations"),
+  ...baseShape,
+  figures: z.object({
+    requests: comparedNullableSchema,
+    cancelledAfterPaymentRate: comparedNullableSchema,
+    refundsCompleted: z.object({ count: comparedNullableSchema, toman: comparedNullableSchema }),
+  }),
+  byReason: z.array(z.object({ reason: z.string(), count: z.number().int() })),
+  completedByMethod: z.array(z.object({ method: z.enum(["wallet", "bank_transfer"]), count: z.number().int(), toman: z.number().int() })),
+  now: z.object({ refundsPending: z.object({ count: z.number().int(), toman: z.number().int(), waitingForBankDetails: z.number().int() }) }),
+});
+export type CancellationsReport = z.output<typeof cancellationsReportSchema>;
+
+export const walletReportSchema = z.object({
+  report: z.literal("wallet"),
+  ...baseShape,
+  figures: z.object({ topUps: comparedNullableSchema, spent: comparedNullableSchema }),
+  flows: z.object({ topUps: comparedNullableSchema, spent: comparedNullableSchema, refundsToWallet: comparedNullableSchema, adminCredits: comparedNullableSchema, adminDebits: comparedNullableSchema }),
+  now: z.object({ owedToman: z.number().int(), heldToman: z.number().int() }),
+});
+export type WalletReport = z.output<typeof walletReportSchema>;
+
+export const discountsReportSchema = z.object({
+  report: z.literal("discounts"),
+  ...baseShape,
+  figures: z.object({ discountGiven: comparedNullableSchema, costShare: comparedNullableSchema, ordersWithCode: comparedNullableSchema, promotionSavings: comparedNullableSchema }),
+  codes: z.array(z.object({ code: z.string(), redemptions: z.number().int(), salesToman: z.number().int(), discountToman: z.number().int() })),
+  promotions: z.array(z.object({ promotionId: z.string(), titleFa: z.string(), titleEn: z.string(), bottles: z.number().int(), revenueToman: z.number().int(), savingsToman: z.number().int() })),
+});
+export type DiscountsReport = z.output<typeof discountsReportSchema>;
+
+export type AnyReport = SalesReport | ProductsReport | CustomersReport | OrdersReport | PaymentsReport | CancellationsReport | WalletReport | DiscountsReport;

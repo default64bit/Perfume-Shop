@@ -2,6 +2,7 @@
 import { IconUserPlus } from "@tabler/icons-vue";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminDashboardPreferences, useNewAccounts, useSaveModuleRange } from "~/composables/admin/useAdminDashboard";
+import { useOpenReportLink } from "~/composables/admin/useAdminReports";
 import { useAdminOrderFormat } from "~/composables/admin/useAdminOrderFormat";
 import { dashboardModule, NEW_ACCOUNTS_KEY } from "~~/shared/constants/dashboard-modules";
 import type { ModuleRangeKey } from "~~/shared/constants/analytics";
@@ -18,6 +19,7 @@ const { t, num, localePath } = useAdminOrderFormat();
 const definition = dashboardModule(NEW_ACCOUNTS_KEY)!;
 const preferences = useAdminDashboardPreferences();
 const range = computed<ModuleRangeKey>(() => preferences.data.value?.ranges[NEW_ACCOUNTS_KEY] ?? definition.defaultRange!);
+const reportLink = useOpenReportLink("customers", range);
 const query = useNewAccounts(range);
 const save = useSaveModuleRange();
 const title = computed(() => t("admin.dashboard.modules.newAccounts"));
@@ -57,7 +59,8 @@ const spoken = computed(() => t("admin.dashboard.newAccounts.sparkline", { days:
       </p>
     </div>
     <template #footer-link>
-      <NuxtLink :to="localePath('/admin/users')" data-slot="new-accounts-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.dashboard.newAccounts.openUsers") }}</NuxtLink>
+      <NuxtLink v-if="reportLink" :to="reportLink" data-slot="new-accounts-report-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.reports.openReport") }}</NuxtLink>
+      <NuxtLink v-else :to="localePath('/admin/users')" data-slot="new-accounts-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.dashboard.newAccounts.openUsers") }}</NuxtLink>
     </template>
   </DashboardModuleCard>
 </template>

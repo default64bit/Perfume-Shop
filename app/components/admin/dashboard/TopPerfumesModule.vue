@@ -3,6 +3,7 @@ import { IconTrophy } from "@tabler/icons-vue";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminCan } from "~/composables/admin/useAdminCan";
 import { useAdminDashboardPreferences, useSaveModuleRange, useTopPerfumes } from "~/composables/admin/useAdminDashboard";
+import { useOpenReportLink } from "~/composables/admin/useAdminReports";
 import { useChartStyle } from "~/composables/admin/useChartStyle";
 import { useAdminOrderFormat } from "~/composables/admin/useAdminOrderFormat";
 import { dashboardModule, TOP_PERFUMES_KEY } from "~~/shared/constants/dashboard-modules";
@@ -22,6 +23,7 @@ const definition = dashboardModule(TOP_PERFUMES_KEY)!;
 const chartStyle = useChartStyle();
 const preferences = useAdminDashboardPreferences();
 const range = computed<ModuleRangeKey>(() => preferences.data.value?.ranges[TOP_PERFUMES_KEY] ?? definition.defaultRange!);
+const reportLink = useOpenReportLink("products", range);
 const query = useTopPerfumes(range);
 const save = useSaveModuleRange();
 const title = computed(() => t("admin.dashboard.modules.topPerfumes"));
@@ -68,7 +70,8 @@ const nameOf = (name: { fa: string | null; en: string | null }) => (locale.value
       </ol>
     </template>
     <template #footer-link>
-      <NuxtLink :to="localePath('/admin/orders')" data-slot="top-perfumes-link-orders" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.dashboard.salesSummary.openOrders") }}</NuxtLink>
+      <NuxtLink v-if="reportLink" :to="reportLink" data-slot="top-perfumes-report-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.reports.openReport") }}</NuxtLink>
+      <NuxtLink v-else :to="localePath('/admin/orders')" data-slot="top-perfumes-link-orders" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.dashboard.salesSummary.openOrders") }}</NuxtLink>
     </template>
   </DashboardModuleCard>
 </template>

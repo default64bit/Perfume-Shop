@@ -12,14 +12,22 @@ export const MODULE_RANGE_KEYS = ["today", "yesterday", "last-7-days", "last-30-
 export type ModuleRangeKey = (typeof MODULE_RANGE_KEYS)[number];
 
 /**
- * The Reports page's reports (`.specs/admin-analytics/spec.md` "Report contents", "Reports permissions"). Keys join this
- * list as their slices land. Every report needs `view-analytics` plus its own source key.
+ * The Reports page's reports (`.specs/admin-analytics/spec.md` "Report contents", "Reports permissions"). Every report needs `view-analytics` plus its own source key.
  */
-export const REPORT_KEYS = ["sales"] as const;
+export const REPORT_KEYS = ["sales", "products", "customers", "orders", "payments", "cancellations", "wallet", "discounts"] as const;
 export type ReportKey = (typeof REPORT_KEYS)[number];
 
 /** The source key a report needs besides `view-analytics`. */
-export const REPORT_PERMISSIONS: Record<ReportKey, PermissionKey> = { sales: "view-orders" };
+export const REPORT_PERMISSIONS: Record<ReportKey, PermissionKey> = {
+  sales: "view-orders",
+  products: "view-orders",
+  customers: "view-users",
+  orders: "view-orders",
+  payments: "view-orders",
+  cancellations: "review-cancellation-requests",
+  wallet: "view-wallet-transactions",
+  discounts: "manage-discounts",
+};
 export const REPORT_ANALYTICS_PERMISSION = "view-analytics" satisfies PermissionKey;
 
 export const isReportKey = (value: unknown): value is ReportKey => typeof value === "string" && (REPORT_KEYS as readonly string[]).includes(value);

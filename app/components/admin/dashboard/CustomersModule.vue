@@ -2,6 +2,7 @@
 import { IconUsers } from "@tabler/icons-vue";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminDashboardPreferences, useCustomers, useSaveModuleRange } from "~/composables/admin/useAdminDashboard";
+import { useOpenReportLink } from "~/composables/admin/useAdminReports";
 import { useAdminOrderFormat } from "~/composables/admin/useAdminOrderFormat";
 import { CUSTOMERS_KEY, dashboardModule } from "~~/shared/constants/dashboard-modules";
 import type { ModuleRangeKey } from "~~/shared/constants/analytics";
@@ -18,6 +19,7 @@ const { t, localePath } = useAdminOrderFormat();
 const definition = dashboardModule(CUSTOMERS_KEY)!;
 const preferences = useAdminDashboardPreferences();
 const range = computed<ModuleRangeKey>(() => preferences.data.value?.ranges[CUSTOMERS_KEY] ?? definition.defaultRange!);
+const reportLink = useOpenReportLink("customers", range);
 const query = useCustomers(range);
 const save = useSaveModuleRange();
 const title = computed(() => t("admin.dashboard.modules.customers"));
@@ -50,7 +52,8 @@ const choose = (next: ModuleRangeKey) => save.mutate({ moduleKey: CUSTOMERS_KEY,
       <PaymentRateFigure :label="t('admin.dashboard.customers.returningRate')" :value="query.data.value.returningRate.current" :previous="query.data.value.returningRate.previous" :empty="t('admin.dashboard.customers.noBuyers')" />
     </dl>
     <template #footer-link>
-      <NuxtLink :to="localePath('/admin/orders')" data-slot="customers-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.dashboard.salesSummary.openOrders") }}</NuxtLink>
+      <NuxtLink v-if="reportLink" :to="reportLink" data-slot="customers-report-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.reports.openReport") }}</NuxtLink>
+      <NuxtLink v-else :to="localePath('/admin/orders')" data-slot="customers-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.dashboard.salesSummary.openOrders") }}</NuxtLink>
     </template>
   </DashboardModuleCard>
 </template>

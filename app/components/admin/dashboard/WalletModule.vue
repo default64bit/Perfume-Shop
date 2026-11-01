@@ -3,6 +3,7 @@ import { IconWallet } from "@tabler/icons-vue";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminCan } from "~/composables/admin/useAdminCan";
 import { useAdminDashboardPreferences, useSaveModuleRange, useWalletModule } from "~/composables/admin/useAdminDashboard";
+import { useOpenReportLink } from "~/composables/admin/useAdminReports";
 import { useAdminOrderFormat } from "~/composables/admin/useAdminOrderFormat";
 import { dashboardModule, WALLET_KEY } from "~~/shared/constants/dashboard-modules";
 import type { ModuleRangeKey } from "~~/shared/constants/analytics";
@@ -19,6 +20,7 @@ const can = useAdminCan();
 const definition = dashboardModule(WALLET_KEY)!;
 const preferences = useAdminDashboardPreferences();
 const range = computed<ModuleRangeKey>(() => preferences.data.value?.ranges[WALLET_KEY] ?? definition.defaultRange!);
+const reportLink = useOpenReportLink("wallet", range);
 const query = useWalletModule(range);
 const save = useSaveModuleRange();
 const title = computed(() => t("admin.dashboard.modules.wallet"));
@@ -54,8 +56,9 @@ const choose = (next: ModuleRangeKey) => save.mutate({ moduleKey: WALLET_KEY, ra
         <SalesSummaryFigure :label="t('admin.dashboard.wallet.spent')" kind="money" :value="query.data.value.spent.current" :previous="query.data.value.spent.previous" />
       </dl>
     </div>
-    <template v-if="can('view-wallets')" #footer-link>
-      <NuxtLink :to="localePath('/admin/wallets')" data-slot="wallet-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.dashboard.wallet.openWallets") }}</NuxtLink>
+    <template v-if="reportLink || can('view-wallets')" #footer-link>
+      <NuxtLink v-if="reportLink" :to="reportLink" data-slot="wallet-report-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.reports.openReport") }}</NuxtLink>
+      <NuxtLink v-else-if="can('view-wallets')" :to="localePath('/admin/wallets')" data-slot="wallet-link" class="hover:text-foreground underline-offset-4 hover:underline">{{ t("admin.dashboard.wallet.openWallets") }}</NuxtLink>
     </template>
   </DashboardModuleCard>
 </template>
