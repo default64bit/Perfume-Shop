@@ -8,14 +8,16 @@ const routes = useShopRoutes();
 <template>
   <NuxtLink
     :to="routes.home()"
-    class="focus-visible:ring-shop-ring ring-offset-shop-bg inline-flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+    class="focus-visible:ring-shop-ring ring-offset-shop-bg inline-flex justify-center items-center gap-1 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
   >
-    <span
+    <!-- <span
       aria-hidden="true"
       class="bg-shop-inverse text-shop-inverse-ink grid size-9 place-items-center rounded-[10px] text-sm font-semibold"
     >
       {{ t("shop.name").charAt(0) }}
-    </span>
-    <span class="text-shop-ink text-base font-semibold">{{ t("shop.name") }}</span>
+    </span> -->
+    <img src="/logo.webp" alt="logo" class="size-16 dark:invert-100" />
+    <img src="/logo-text.svg" :alt="t('shop.name')" class="h-14 pt-3 w-auto dark:invert-100" />
+    <!-- <span class="text-shop-ink text-3xl font-bold">{{ t("shop.name") }}</span> -->
   </NuxtLink>
 </template>

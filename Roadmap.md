@@ -1,3 +1,4 @@
+- [] FAQ section in admin panel.
 - [] PWA and Web Push Notifications for admins.
 - [] Kanban view for moving orders in admin panel (different view from table view).
 
