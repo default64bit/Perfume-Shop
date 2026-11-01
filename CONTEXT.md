@@ -198,7 +198,7 @@ _Avoid_: estimate, cart total
 ## Orders
 
 **Address**:
-An Iranian delivery place saved on a logged-in user. It includes province, city, a 10-digit postal code, full address text, an optional user-facing label, and a required valid recipient phone. At most one of a user's addresses may be the default, but a user may have no default address. An order stores a snapshot of its selected address and recipient phone; checkout may override the recipient phone for that order without changing the saved address. The logged-in user's order-contact phone is a separate field.
+An Iranian delivery place saved on a logged-in user. It includes a province chosen from Iran's 31 provinces, a free-text city, a 10-digit postal code, full address text, an optional user-facing label, and a required valid recipient phone. At most one of a user's addresses may be the default, but a user may have no default address. An order stores a snapshot of its selected address and recipient phone; checkout may override the recipient phone for that order without changing the saved address. The logged-in user's order-contact phone is a separate field.
 _Avoid_: shipping address
 
 **Purchaser**:
