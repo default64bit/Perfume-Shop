@@ -25,7 +25,10 @@ for host in "${HOSTS[@]}"; do
     elif [ -z "${answer}" ]; then
       fail "${host} has no A record via ${name} (zone missing or not yet propagated)" 7
     else
-      fail "${host} resolves to '${answer% }' via ${name}, expected only ${VPS_IP}" 7
+      case "${answer}" in
+        185.143.23[2-5].*) fail "${host} resolves to Arvan CDN '${answer% }' via ${name}: turn the Arvan proxy (cloud) OFF" 7 ;;
+        *) fail "${host} resolves to '${answer% }' via ${name}, expected only ${VPS_IP}" 7 ;;
+      esac
     fi
   done
   aaaa="$(curl -s --max-time 10 -H 'accept: application/dns-json' "https://dns.google/resolve?name=${host}&type=AAAA" \
@@ -37,7 +40,7 @@ echo "== SSH authentication (steps 3 and 5)"
 methods() {
   ssh -v -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new -o PubkeyAuthentication=no \
     -o PreferredAuthentications=password,keyboard-interactive "$1@${VPS_IP}" true 2>&1 \
-    | grep -m1 'Authentications that can continue' | sed 's/.*continue: //'
+    | grep -m1 'Authentications that can continue' | sed 's/.*continue: //' | tr -d '\r'
 }
 for user in root kasra; do
   offered="$(methods "${user}")"
@@ -62,7 +65,11 @@ pass "key login as '${SSH_TARGET}' works"
 
 echo "== Firewall as seen from outside (step 6)"
 # ufw drops denied ports (connection times out) but lets allowed ones through, where a port with nothing
-# listening answers with a fast refusal. Upstream filtering on the path can blur this, so failures here are WARN.
+# listening answers with a fast refusal. A middlebox on the path (e.g. an ISP transparent proxy) can answer for
+# ports the VPS does not listen on, so an outside result is compared with what really listens on the server.
+listening=" $(ssh -o BatchMode=yes -o ConnectTimeout=10 "${SSH_TARGET}" \
+  "ss -tlnH | awk '{print \$4}' | grep -v -E '^(127\\.|\\[::1\\]|.*%lo:)' | sed 's/.*://' | sort -un | tr '\\n' ' '") "
+echo "INFO  ports listening on public interfaces of the VPS:${listening}"
 probe_port() {
   local start end
   start=$(date +%s%N)
@@ -73,17 +80,29 @@ probe_port() {
 for port in 22 80 443; do
   state="$(probe_port "${port}")"
   case "${state}" in
-    open|refused) pass "tcp/${port} allowed (${state})" ;;
+    refused) pass "tcp/${port} allowed (refused: nothing listens yet)" ;;
+    open)
+      case "${listening}" in
+        *" ${port} "*) pass "tcp/${port} allowed (open)" ;;
+        *) warn "tcp/${port} answers but nothing listens on the VPS (path interception); confirm the rule with 'sudo ufw status'" ;;
+      esac ;;
     *) warn "tcp/${port} looks dropped; it must be allowed in ufw and in any Hostiran panel firewall" ;;
   esac
 done
 for port in 3000 5432 8000 9000 9001 8080; do
   state="$(probe_port "${port}")"
   case "${state}" in
-    open) fail "tcp/${port} is reachable from outside; only 22/80/443 may be" 6 ;;
+    open)
+      case "${listening}" in
+        *" ${port} "*) fail "tcp/${port} listens publicly on the VPS and is reachable from outside; only 22/80/443 may be" 6 ;;
+        *) warn "tcp/${port} answers from outside but nothing listens on the VPS: something on the network path intercepts it (not the server)" ;;
+      esac ;;
     refused) warn "tcp/${port} answers with a refusal: is ufw enabled with 'default deny incoming'?" ;;
     *) pass "tcp/${port} blocked (${state})" ;;
   esac
+done
+for port in ${listening}; do
+  case "${port}" in 22|80|443) ;; *) fail "tcp/${port} listens on a public interface of the VPS; bind it to 127.0.0.1" 6 ;; esac
 done
 
 echo "== Server state readable without sudo (steps 2-6)"
