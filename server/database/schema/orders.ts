@@ -113,6 +113,13 @@ export const orders = pgTable(
     index("orders_user_recent_idx").on(t.userId, t.createdAt.desc()),
     index("orders_state_recent_idx").on(t.state, t.createdAt),
     index("orders_paid_at_idx").on(t.paidAt).where(sql`${t.paidAt} IS NOT NULL`),
+    // Analytics (#380): the trailing columns let the Sales, Orders, Products and Discounts reports answer from the index alone.
+    index("orders_paid_report_idx")
+      .on(t.paidAt, t.id, t.payableTotalToman, t.userId, t.deliveryProvince, t.discountToman, t.merchandiseSubtotalToman, t.discountCode)
+      .where(sql`${t.paidAt} IS NOT NULL`),
+    index("orders_created_report_idx").on(t.createdAt, t.state, t.paidAt),
+    // Buyers and first-ever paid orders (Customers report and Customers module) scan this in `user_id` order.
+    index("orders_user_paid_idx").on(t.userId, t.paidAt).where(sql`${t.paidAt} IS NOT NULL`),
     // Open-order limit (`user_id, state`); the hourly limit is served by `orders_user_recent_idx`.
     index("orders_user_state_idx").on(t.userId, t.state),
     // Keyset pagination of the admin list.
@@ -220,7 +227,7 @@ export const orderStateHistory = pgTable(
   (t) => [
     index("order_state_history_order_idx").on(t.orderId, t.createdAt),
     // Analytics dates a reversal by the history row that moved the order to `cancelled`.
-    index("order_state_history_to_state_idx").on(t.toState, t.createdAt),
+    index("order_state_history_to_state_idx").on(t.toState, t.createdAt, t.orderId),
     check(
       "order_state_history_actor_consistent",
       sql`${t.actorType} = 'system' OR ${t.actorUserId} IS NOT NULL`,

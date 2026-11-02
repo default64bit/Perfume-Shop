@@ -183,6 +183,13 @@
       "when": 1793527575658,
       "tag": "0025_payment-attempts-redirected-at-index",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1793609669448,
+      "tag": "0026_analytics-report-indexes",
+      "breakpoints": true
     }
   ]
 }

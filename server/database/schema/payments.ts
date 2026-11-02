@@ -100,7 +100,7 @@ export const paymentAttempts = pgTable(
       .on(t.provider, t.providerReference)
       .where(sql`${t.providerReference} IS NOT NULL`),
     // Analytics dates a gateway attempt by the moment it was redirected.
-    index("payment_attempts_redirected_at_idx").on(t.redirectedAt),
+    index("payment_attempts_redirected_at_idx").on(t.redirectedAt, t.intentId, t.status, t.safeResponseCode, t.sequence, t.callbackReceivedAt),
     check("payment_attempts_sequence_range", sql`${t.sequence} BETWEEN 1 AND 3`),
     check("payment_attempts_amount_positive", sql`${t.amountToman} > 0`),
     check(
