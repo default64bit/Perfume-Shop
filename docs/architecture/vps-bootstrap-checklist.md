@@ -42,17 +42,23 @@ Run on **your computer**, not the VPS. Use a dedicated key for this server, and 
 ssh-keygen -t ed25519 -f ~/.ssh/peyda_vps -C "kasra@peyda-vps"
 ```
 
-Add a host alias so that `ssh peyda` works. Append this to `~/.ssh/config`:
+Add a host alias so that `ssh peyda` works. `~/.ssh/config` may not exist yet; this creates it if needed (it
+must not be writable by others, or SSH ignores it) and appends the alias:
 
-```
+```bash
+touch ~/.ssh/config && chmod 600 ~/.ssh/config
+cat >> ~/.ssh/config <<'EOF'
 Host peyda
     HostName 213.176.28.179
     User kasra
     IdentityFile ~/.ssh/peyda_vps
     IdentitiesOnly yes
+EOF
 ```
 
-**Verify:** `ls ~/.ssh/peyda_vps ~/.ssh/peyda_vps.pub` lists both files.
+**Verify:** `ls ~/.ssh/peyda_vps ~/.ssh/peyda_vps.pub` lists both files, and
+`ssh -G peyda | grep -E '^(hostname|user|identityfile) '` prints `213.176.28.179`, `kasra` and the `peyda_vps` key.
+`ssh peyda` itself only works after step 3.
 
 ## 2. Update the server and set basics (as root)
 
