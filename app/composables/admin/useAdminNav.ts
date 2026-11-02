@@ -1,5 +1,7 @@
 import { ADMIN_NAV, type AdminNavItem } from "~~/shared/constants/admin-nav";
+import { formatNavCount } from "~~/shared/schemas/admin-nav-counts";
 import { currentNavItem, visibleNavGroups } from "~~/shared/utils/admin-nav";
+import { useAdminNavCounts } from "./useAdminNavCounts";
 import { localizedPath } from "~~/shared/utils/locale-path";
 
 /**
@@ -21,5 +23,14 @@ export function useAdminNav() {
   const current = computed<AdminNavItem | null>(() => currentNavItem(ADMIN_NAV, route.path));
   const hrefFor = (item: AdminNavItem) => localizedPath(item.path, locale.value === "en" ? "en" : "fa");
 
-  return { groups, current, hrefFor };
+  // Every admin has the bell, whose count comes from the same call, so the counts are always requested.
+  const { counts } = useAdminNavCounts(computed(() => true));
+  /** The item's badge text and the raw count for its accessible name; null when there is nothing to show. */
+  const countFor = (item: AdminNavItem) => {
+    const count = item.countKey ? counts.value[item.countKey] : undefined;
+    const text = formatNavCount(count, locale.value === "en" ? "en" : "fa");
+    return text && count ? { text, count } : null;
+  };
+
+  return { groups, current, hrefFor, countFor };
 }

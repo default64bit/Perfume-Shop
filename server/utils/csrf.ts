@@ -14,6 +14,16 @@ const STATE_CHANGING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
  */
 export const CSRF_EXEMPT_PATHS: readonly string[] = [];
 
+/**
+ * Routes that accept a non-JSON body (the admin image upload sends raw bytes). Exact path and
+ * method only; the origin check above still applies to them, so a cross-site form cannot reach one.
+ */
+export const CSRF_BINARY_ROUTES: readonly { method: string; path: string }[] = [
+  { method: "POST", path: "/api/v1/admin/media" },
+  { method: "POST", path: "/api/v1/admin/catalog-import/preview" },
+  { method: "POST", path: "/api/v1/admin/catalog-import/commit" },
+];
+
 export type CsrfRejection =
   | { statusCode: 403; code: "csrf_rejected" }
   | { statusCode: 415; code: "unsupported_media_type" };
@@ -65,6 +75,8 @@ export function evaluateCsrf(request: CsrfRequest): CsrfRejection | null {
   } else {
     return { statusCode: 403, code: "csrf_rejected" };
   }
+
+  if (CSRF_BINARY_ROUTES.some((route) => route.method === method && route.path === pathname)) return null;
 
   const declaresContent = hasBody(request.headers) || request.headers["content-type"] !== undefined;
   if (declaresContent && !isJson(request.headers["content-type"])) {

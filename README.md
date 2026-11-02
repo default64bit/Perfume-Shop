@@ -20,7 +20,7 @@ Services: `app` (Nuxt), `notification-worker`, `postgres`, `rustfs` (S3 storage)
 ### Prerequisites
 
 - Docker Engine with the Compose plugin, and [`just`](https://github.com/casey/just) 1.43+.
-- Nothing else for running the app: Node and pnpm are **not** required on your machine for the dev workflow. (Node 24 + Corepack is only needed to run `lint`, `typecheck`, `test` and `build` directly on the host; the pinned pnpm is activated with `corepack enable`.)
+- Nothing else for running the app: Node and pnpm are **not** required on your machine for the dev workflow. (Node 24.5+ + Corepack is only needed to run `lint`, `typecheck`, `test` and `build` directly on the host; the pinned pnpm is activated with `corepack enable`.)
 
 ### First run
 
@@ -50,13 +50,10 @@ The first run builds the dev image and installs dependencies, so allow a couple 
 | Shell inside a container | `just shell app` |
 | Create a migration after changing the Drizzle schema | `just db-generate <name>`, then **review the SQL and commit it** |
 | Apply pending migrations / seeds | `just db-migrate` / `just db-seed` |
+| Remove abandoned uploads and replaced images (older than 24 h; never one that is still used) | `just media-gc` (`--dry-run` to preview, `--older-than-hours=N` to change the grace period) |
 | Wipe all local data and volumes (**destructive**, needs `APP_ENV=local` and a typed confirmation) | `just dev-reset` |
 
-Quality gates run on the host (they need Node 24 + Corepack): `just ci-install`, `just lint`, `just typecheck`, `just test`, `just test-integration` (set `TEST_DATABASE_ADMIN_URL` to a disposable PostgreSQL superuser URL, otherwise the database tests are skipped), `just build`, `just test-e2e`, and `just compose-check`. `just predeploy-check` runs them all together and refuses to run with `APP_ENV=production`.
-
-### Known limitation (dev and prod)
-
-`/api/health/ready` currently returns **503** and the `app` container reports *unhealthy* until the least-privilege RustFS application identity (`NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY`) is created in RustFS. Provisioning it is not automated yet. The app still serves pages in development; `/api/health/live` returns 200.
+Quality gates run on the host (they need Node 24 + Corepack): `just ci-install`, `just lint`, `just typecheck`, `just test`, `just test-integration` (set `TEST_DATABASE_ADMIN_URL` to a disposable PostgreSQL superuser URL, otherwise the database tests are skipped), `just build`, `just test-e2e`, `just test-e2e-cross-browser` (the `@cross-browser` subset in Firefox and WebKit), `just test-e2e-walkthrough` (the profile acceptance walkthrough on a throwaway database and its own production build; needs `just services-up`), and `just compose-check`. `just predeploy-check` runs them all together and refuses to run with `APP_ENV=production`.
 
 ---
 
@@ -73,7 +70,7 @@ Production targets a single Linux VPS. The flow is: **merge to `master` → CI b
 
 ### 2. One-time server setup
 
-- A Linux VPS with Docker Engine + Compose plugin, `just` 1.43+, `flock` (util-linux), `git`, and Node 24 with Corepack (the deploy recipes use host Node for the smoke check and backup status; they do not install dependencies).
+- A Linux VPS with Docker Engine + Compose plugin, `just` 1.43+, `flock` (util-linux), `git`, and Node 24.5 or newer with Corepack (the deploy recipes use host Node for the smoke check and backup status; they do not install dependencies).
 - Firewall: allow SSH, TCP 80, TCP 443 and UDP 443 only. PostgreSQL, RustFS and GlitchTip ports are bound to loopback and must never be exposed.
 - DNS: point three hostnames at the VPS before the first deploy: the shop (`SITE_DOMAIN`), public media (`MEDIA_DOMAIN`) and error tracking (`ERRORS_DOMAIN`). Caddy obtains and renews Let's Encrypt certificates automatically; keep its Docker volumes.
 - Clone the repository on the server and check out the commit or tag you will deploy. The checkout supplies the justfile, Compose files, Caddyfile and scripts; the application itself comes from the registry image.
@@ -84,7 +81,7 @@ Create `.env` on the server from `.env.example` with **real, unique secrets** an
 
 - `APP_ENV=production`.
 - Real values for `SITE_DOMAIN`, `MEDIA_DOMAIN`, `ERRORS_DOMAIN`, `ACME_EMAIL`, and matching URLs: `NUXT_PUBLIC_SITE_URL=https://<SITE_DOMAIN>` and `NUXT_PUBLIC_MEDIA_BASE_URL=https://<MEDIA_DOMAIN>/<public bucket>`. Placeholder domains/emails make `deploy` refuse to run.
-- Strong database, RustFS root and application S3 credentials. RustFS root credentials are used only by RustFS and the storage-init job, never by the app.
+- Strong database, RustFS root and application S3 credentials. RustFS root credentials are used only by RustFS and the storage-init job, never by the app; storage-init also creates the app identity from `NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY` (these must differ from the root pair).
 - `DEFAULT_ADMIN_PHONE` for the first super admin (created once by the seed; later changes never modify it).
 - A real SMS provider. Production refuses a disabled or mock SMS adapter, and the vendor is still undecided, so a customer-facing release is blocked on that decision.
 - Optional: `BACKUP_S3_*` for off-host backups. Blank values only print a warning.
@@ -131,7 +128,7 @@ Release state is kept in `.deploy/release.env` on the server (git-ignored).
 
 ### 7. First-deploy follow-ups and caveats
 
-- **Readiness:** as noted above, `/api/health/ready` stays 503 until the RustFS application identity is provisioned, which also makes the deploy's health wait fail. This must be solved before the first real deploy.
+- **Readiness:** `storage-init` provisions the least-privilege RustFS application identity from `NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY`, so `/api/health/ready` can reach both buckets on the first deploy. It has not yet been run against a real VPS.
 - **GlitchTip:** complete the one-time admin/project bootstrap and set the DSNs; keep registration disabled.
 - **Not yet verified on a real server:** Let's Encrypt issuance, firewall exposure, pulling from GHCR on the VPS, GlitchTip, and backups. See the "Not yet verified" list in the [runbook](docs/architecture/vps-runbook.md) and do not assume these work until you have tried them.
 

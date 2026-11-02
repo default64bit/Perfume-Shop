@@ -145,6 +145,9 @@
   --color-shop-inverse: var(--shop-inverse);
   --color-shop-inverse-ink: var(--shop-inverse-ink);
   --color-shop-soft: var(--shop-soft);
+  --color-shop-tint-rose: var(--shop-tint-rose);
+  --color-shop-tint-sage: var(--shop-tint-sage);
+  --color-shop-tint-lavender: var(--shop-tint-lavender);
   --color-shop-popover: var(--shop-popover);
   --color-shop-popover-foreground: var(--shop-popover-foreground);
   --color-shop-card-foreground: var(--shop-card-foreground);
@@ -152,6 +155,7 @@
   --color-shop-secondary-foreground: var(--shop-secondary-foreground);
   --color-shop-destructive: var(--shop-destructive);
   --color-shop-success: var(--shop-success);
+  --color-shop-success-ink: var(--shop-success-ink);
   --color-shop-warning: var(--shop-warning);
   --color-shop-info: var(--shop-info);
   --color-shop-ring: var(--shop-ring);
@@ -165,6 +169,24 @@
   --shadow-shop-lg: var(--shop-shadow-lg);
   --shadow-shop-xl: var(--shop-shadow-xl);
   --font-shop-sans: var(--shop-font-sans);
+
+  /* Admin status tokens (Orders effort): the order and payment badges. Values below in :root and .dark. */
+  --color-status-pending: var(--status-pending);
+  --color-status-pending-foreground: var(--status-pending-foreground);
+  --color-status-paid: var(--status-paid);
+  --color-status-paid-foreground: var(--status-paid-foreground);
+  --color-status-processing: var(--status-processing);
+  --color-status-processing-foreground: var(--status-processing-foreground);
+  --color-status-shipped: var(--status-shipped);
+  --color-status-shipped-foreground: var(--status-shipped-foreground);
+  --color-status-delivered: var(--status-delivered);
+  --color-status-delivered-foreground: var(--status-delivered-foreground);
+  --color-status-cancelled: var(--status-cancelled);
+  --color-status-cancelled-foreground: var(--status-cancelled-foreground);
+  --color-status-expired: var(--status-expired);
+  --color-status-expired-foreground: var(--status-expired-foreground);
+  --color-status-refunded: var(--status-refunded);
+  --color-status-refunded-foreground: var(--status-refunded-foreground);
 }
 
 :root {
@@ -200,6 +222,24 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  /* Admin status tokens: tinted background + text pairs, AA (>= 4.5:1) in both modes. */
+  --status-pending: oklch(0.95 0.04 80);
+  --status-pending-foreground: oklch(0.4 0.13 80);
+  --status-paid: oklch(0.95 0.04 255);
+  --status-paid-foreground: oklch(0.4 0.13 255);
+  --status-processing: oklch(0.95 0.04 300);
+  --status-processing-foreground: oklch(0.4 0.13 300);
+  --status-shipped: oklch(0.95 0.04 225);
+  --status-shipped-foreground: oklch(0.4 0.13 225);
+  --status-delivered: oklch(0.95 0.04 150);
+  --status-delivered-foreground: oklch(0.4 0.13 150);
+  --status-cancelled: oklch(0.95 0.04 25);
+  --status-cancelled-foreground: oklch(0.4 0.13 25);
+  --status-expired: oklch(0.95 0 0);
+  --status-expired-foreground: oklch(0.4 0 0);
+  --status-refunded: oklch(0.95 0.04 190);
+  --status-refunded-foreground: oklch(0.4 0.13 190);
 }
 
 .dark {
@@ -234,6 +274,24 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+
+  /* Admin status tokens: tinted background + text pairs, AA (>= 4.5:1) in both modes. */
+  --status-pending: oklch(0.3 0.06 80);
+  --status-pending-foreground: oklch(0.88 0.09 80);
+  --status-paid: oklch(0.3 0.06 255);
+  --status-paid-foreground: oklch(0.88 0.09 255);
+  --status-processing: oklch(0.3 0.06 300);
+  --status-processing-foreground: oklch(0.88 0.09 300);
+  --status-shipped: oklch(0.3 0.06 225);
+  --status-shipped-foreground: oklch(0.88 0.09 225);
+  --status-delivered: oklch(0.3 0.06 150);
+  --status-delivered-foreground: oklch(0.88 0.09 150);
+  --status-cancelled: oklch(0.3 0.06 25);
+  --status-cancelled-foreground: oklch(0.88 0.09 25);
+  --status-expired: oklch(0.3 0 0);
+  --status-expired-foreground: oklch(0.88 0 0);
+  --status-refunded: oklch(0.3 0.06 190);
+  --status-refunded-foreground: oklch(0.88 0.09 190);
 }
 
 /*
@@ -259,6 +317,10 @@ html[data-surface="storefront"] {
   --shop-inverse: #161616;
   --shop-inverse-ink: #ffffff;
   --shop-soft: #f7f5f2;
+  /* Inferred (not in Figma): pastel accent fills; `ink` text stays AA on all three in both modes. */
+  --shop-tint-rose: #f5d9d6;
+  --shop-tint-sage: #d9e8d8;
+  --shop-tint-lavender: #e3dff3;
   --shop-popover: var(--shop-surface);
   --shop-popover-foreground: var(--shop-ink);
   --shop-card-foreground: var(--shop-ink);
@@ -266,6 +328,8 @@ html[data-surface="storefront"] {
   --shop-secondary-foreground: var(--shop-ink);
   --shop-destructive: #9c3b32;
   --shop-success: #2e9e61;
+  /* Inferred (not in Figma): `success` is 3.4:1 on white, below AA for text. Success-coloured text uses this darker green (5.8:1 on surface); bars and fills keep `success`. */
+  --shop-success-ink: #1c7444;
   --shop-warning: #d49129;
   --shop-info: #3b6ed9;
   /* Inferred (not in Figma): 2px ring, 2px offset in `bg`. */
@@ -321,8 +385,13 @@ html[data-surface="storefront"].dark {
   --shop-inverse: #f6f3ee;
   --shop-inverse-ink: #161616;
   --shop-soft: #22201e;
+  --shop-tint-rose: #3d2826;
+  --shop-tint-sage: #24332a;
+  --shop-tint-lavender: #2c2940;
   --shop-secondary: #2a2a2a;
   --shop-destructive: #f0b4ae;
+  /* `success` itself is AA on the dark surfaces. */
+  --shop-success-ink: var(--shop-success);
 }
 
 html[data-surface="storefront"]:lang(fa) {
@@ -371,7 +440,213 @@ html[data-surface="storefront"] [data-sonner-toast][data-type="error"] {
   * {
     @apply border-border outline-ring/50;
   }
+  /*
+   * Reserve the scrollbar's space whether or not the page currently scrolls. Without it, content
+   * that grows past the viewport (switching to a longer tab, loading rows) makes a classic scrollbar
+   * appear, which narrows the layout and shifts everything sideways by the scrollbar's width.
+   */
+  html {
+    scrollbar-gutter: stable;
+  }
+  /* Set by `ScrollLock` for non-modal overlays; the gutter above keeps the layout from shifting. */
+  html.scroll-locked {
+    overflow: hidden;
+  }
   body {
     @apply bg-background text-foreground;
   }
+
+  /*
+   * Thin, subtle scrollbars on both surfaces and in both color modes. The thumb is the current
+   * `--foreground` at low strength on a transparent track, so it follows the admin shadcn tokens, the
+   * storefront Figma tokens (which remap `--foreground`) and light/dark without a second set of
+   * colors. `scrollbar-width`/`scrollbar-color` are the standard properties; the `::-webkit-`
+   * rules only serve older Safari (browsers that support the standard ones ignore them).
+   */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 24%, transparent) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--foreground) 24%, transparent);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in oklab, var(--foreground) 42%, transparent);
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+/* Closed accordion answers stay in the DOM (server-rendered, crawlable) but are not displayed. */
+html[data-surface="storefront"] [data-slot="accordion-content"][data-state="closed"] {
+  display: none;
+}
+
+/* The shared accordion primitive animates height unconditionally; the storefront honors reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  html[data-surface="storefront"] [data-slot="accordion-content"] {
+    animation: none;
+  }
+}
+
+/*
+ * Dashboard module colours (admin-dashboard spec "Colour and motion"): one named hue per module, read by the
+ * module card for its tinted icon tile and faint glow. Each module slice adds its line. No inline styles.
+ */
+:root {
+  --dashboard-hue-needs-attention: 24;
+  --dashboard-hue-sales-summary: 152;
+  --dashboard-hue-order-pipeline: 215;
+  --dashboard-hue-payment-health: 268;
+  --dashboard-hue-sales-trend: 190;
+  --dashboard-hue-top-perfumes: 330;
+  --dashboard-hue-customers: 45;
+  --dashboard-hue-new-accounts: 100;
+  --dashboard-hue-cancellations: 8;
+  --dashboard-hue-wallet: 170;
+  --dashboard-hue-discounts-promotions: 290;
+  --dashboard-hue-reviews: 60;
+}
+[data-dashboard-module="needs-attention"] {
+  --dashboard-hue: var(--dashboard-hue-needs-attention);
+}
+[data-dashboard-module="sales-summary"] {
+  --dashboard-hue: var(--dashboard-hue-sales-summary);
+}
+[data-dashboard-module="order-pipeline"] {
+  --dashboard-hue: var(--dashboard-hue-order-pipeline);
+}
+[data-dashboard-module="payment-health"] {
+  --dashboard-hue: var(--dashboard-hue-payment-health);
+}
+[data-dashboard-module="sales-trend"] {
+  --dashboard-hue: var(--dashboard-hue-sales-trend);
+}
+[data-dashboard-module="top-perfumes"] {
+  --dashboard-hue: var(--dashboard-hue-top-perfumes);
+}
+[data-dashboard-module="customers"] {
+  --dashboard-hue: var(--dashboard-hue-customers);
+}
+[data-dashboard-module="new-accounts"] {
+  --dashboard-hue: var(--dashboard-hue-new-accounts);
+}
+[data-dashboard-module="cancellations"] {
+  --dashboard-hue: var(--dashboard-hue-cancellations);
+}
+[data-dashboard-module="wallet"] {
+  --dashboard-hue: var(--dashboard-hue-wallet);
+}
+[data-dashboard-module="discounts-promotions"] {
+  --dashboard-hue: var(--dashboard-hue-discounts-promotions);
+}
+[data-dashboard-module="reviews"] {
+  --dashboard-hue: var(--dashboard-hue-reviews);
+}
+
+/*
+ * Admin chart tokens, Soft style (admin-analytics spec "Chart styles", ADR-0031). Named variables per style and
+ * theme; the canvas reads them with getComputedStyle and redraws when the theme changes. Marks keep 3:1 against
+ * the card; negative values use the destructive hue. Glow has its own set below; Pro adds its own later.
+ */
+:root {
+  --chart-soft-bar: oklch(0.58 0.13 190);
+  --chart-soft-bar-negative: oklch(0.577 0.245 27.3);
+  --chart-soft-hatch: oklch(0.9 0.04 190);
+  --chart-soft-grid: oklch(0.922 0 0);
+  --chart-soft-text: oklch(0.5 0 0);
+  --chart-soft-focus: oklch(0.205 0 0);
+}
+.dark {
+  --chart-soft-bar: oklch(0.76 0.12 190);
+  --chart-soft-bar-negative: oklch(0.704 0.191 22.2);
+  --chart-soft-hatch: oklch(0.3 0.03 190);
+  --chart-soft-grid: oklch(1 0 0 / 12%);
+  --chart-soft-text: oklch(0.78 0 0);
+  --chart-soft-focus: oklch(0.985 0 0);
+}
+
+/*
+ * Glow (admin-analytics spec "Chart styles"): bars that fade into the card (`bar` is the solid end, which keeps 3:1
+ * against the card; `-fade` is where it dissolves), buckets out of focus dimmed, a gradient line (`line-from` to
+ * `line-to`) and a soft halo that exists in dark only (transparent in light), and status pills. Marks and
+ * text keep 3:1 against the card in both themes (checked by tests/unit/shared/chart-glow-contrast.test.ts).
+ */
+:root {
+  --chart-glow-bar: oklch(0.52 0.21 285);
+  --chart-glow-bar-fade: oklch(0.52 0.21 285 / 8%);
+  --chart-glow-bar-dim: oklch(0.52 0.21 285 / 38%);
+  --chart-glow-bar-dim-fade: oklch(0.52 0.21 285 / 4%);
+  --chart-glow-bar-negative: oklch(0.55 0.23 18);
+  --chart-glow-bar-negative-fade: oklch(0.55 0.23 18 / 8%);
+  --chart-glow-hatch: oklch(0.93 0.04 285);
+  --chart-glow-grid: oklch(0.922 0.01 285);
+  --chart-glow-text: oklch(0.5 0.03 285);
+  --chart-glow-focus: oklch(0.3 0.12 285);
+  --chart-glow-line-from: oklch(0.55 0.22 300);
+  --chart-glow-line-to: oklch(0.55 0.15 235);
+  --chart-glow-halo: transparent;
+}
+.dark {
+  --chart-glow-bar: oklch(0.76 0.15 290);
+  --chart-glow-bar-fade: oklch(0.76 0.15 290 / 6%);
+  --chart-glow-bar-dim: oklch(0.76 0.15 290 / 34%);
+  --chart-glow-bar-dim-fade: oklch(0.76 0.15 290 / 3%);
+  --chart-glow-bar-negative: oklch(0.75 0.17 20);
+  --chart-glow-bar-negative-fade: oklch(0.75 0.17 20 / 6%);
+  --chart-glow-hatch: oklch(0.3 0.05 290);
+  --chart-glow-grid: oklch(1 0 0 / 10%);
+  --chart-glow-text: oklch(0.78 0.03 290);
+  --chart-glow-focus: oklch(0.985 0.01 290);
+  --chart-glow-line-from: oklch(0.78 0.16 310);
+  --chart-glow-line-to: oklch(0.8 0.13 220);
+  --chart-glow-halo: oklch(0.78 0.16 300 / 60%);
+}
+
+/*
+ * Pro (admin-analytics spec "Chart styles"): ticker figures with small up/down lines, thin up/down bars over dim
+ * order-count bars, micro bars in tables and thin rings. Green is up, red is down, slate is the order count and the
+ * ring/micro-bar ink. Marks and text keep 3:1 against the card in both themes (checked by
+ * tests/unit/shared/chart-pro-contrast.test.ts); the ring and micro-bar tracks are decorative.
+ */
+:root {
+  --chart-pro-bar: oklch(0.5 0.14 155);
+  --chart-pro-bar-negative: oklch(0.55 0.22 27);
+  --chart-pro-bar-dim: oklch(0.62 0.03 250);
+  --chart-pro-hatch: oklch(0.93 0.01 250);
+  --chart-pro-grid: oklch(0.922 0 0);
+  --chart-pro-text: oklch(0.5 0.02 250);
+  --chart-pro-focus: oklch(0.25 0.03 250);
+  --chart-pro-ring: oklch(0.45 0.08 250);
+  --chart-pro-track: oklch(0.93 0.01 250);
+}
+.dark {
+  --chart-pro-bar: oklch(0.78 0.16 155);
+  --chart-pro-bar-negative: oklch(0.72 0.19 22);
+  --chart-pro-bar-dim: oklch(0.55 0.03 250);
+  --chart-pro-hatch: oklch(0.3 0.02 250);
+  --chart-pro-grid: oklch(1 0 0 / 12%);
+  --chart-pro-text: oklch(0.78 0.02 250);
+  --chart-pro-focus: oklch(0.985 0 0);
+  --chart-pro-ring: oklch(0.82 0.07 250);
+  --chart-pro-track: oklch(0.3 0.02 250);
+}
+
+/* The chart-like parts outside a canvas follow the Chart style too: Glow draws a change as a status pill outlined with its own text colour (so "lower is better" colours carry over). */
+[data-chart-style="glow"] [data-chart-part="change"] {
+  border-radius: 9999px;
+  padding: 0.125rem 0.5rem;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, currentColor 45%, transparent);
 }

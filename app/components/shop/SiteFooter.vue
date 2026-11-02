@@ -6,7 +6,7 @@ const { t } = useI18n();
 const routes = useShopRoutes();
 const dialog = useSignInDialog();
 const siteInfo = useSiteInfo();
-const contactOpen = ref(false);
+const signOutOpen = ref(false);
 
 const visibility = siteInfo.visibility;
 const loading = siteInfo.isLoading;
@@ -19,7 +19,7 @@ const linkClass = "hover:text-shop-ink underline-offset-4 hover:underline";
     <div class="px-shop-page mx-auto max-w-[calc(1312px+2*var(--spacing-shop-page))] py-10">
       <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div class="max-w-sm">
-          <NuxtLink :to="routes.about()" class="text-shop-ink font-semibold">{{ t("footer.aboutTitle") }}</NuxtLink>
+          <NuxtLink :to="routes.about()" :prefetch="false" class="text-shop-ink font-semibold">{{ t("footer.aboutTitle") }}</NuxtLink>
           <p class="mt-2">{{ t("footer.aboutBlurb") }}</p>
         </div>
 
@@ -41,12 +41,8 @@ const linkClass = "hover:text-shop-ink underline-offset-4 hover:underline";
             <li v-if="loading" aria-hidden="true"><span class="bg-shop-soft block h-5 w-24 motion-safe:animate-pulse rounded" /></li>
             <template v-else>
               <li v-if="visibility.faq"><NuxtLink :to="routes.faq()" :class="linkClass">{{ t("footer.faq") }}</NuxtLink></li>
-              <li v-if="visibility.contact">
-                <button type="button" data-slot="footer-contact" :class="[linkClass, 'text-start']" @click="contactOpen = true">
-                  {{ t("footer.contact") }}
-                </button>
-              </li>
             </template>
+            <li><NuxtLink :to="routes.contact()" data-slot="footer-contact" :class="linkClass">{{ t("footer.contact") }}</NuxtLink></li>
           </ul>
         </nav>
 
@@ -64,6 +60,8 @@ const linkClass = "hover:text-shop-ink underline-offset-4 hover:underline";
                 <li><NuxtLink :to="routes.profile()" :class="linkClass">{{ t("nav.profile") }}</NuxtLink></li>
                 <li><NuxtLink :to="routes.orders()" :class="linkClass">{{ t("nav.orders") }}</NuxtLink></li>
                 <li><NuxtLink :to="routes.wallet()" :class="linkClass">{{ t("nav.wallet") }}</NuxtLink></li>
+                <!-- The only Sign out on phones (their top bar has no avatar menu); same confirmation as the avatar menu. -->
+                <li><button type="button" data-slot="footer-sign-out" :class="[linkClass, 'text-start']" @click="signOutOpen = true">{{ t("nav.signOut") }}</button></li>
               </ul>
             </template>
           </AuthState>
@@ -82,6 +80,6 @@ const linkClass = "hover:text-shop-ink underline-offset-4 hover:underline";
         </div>
       </div>
     </div>
-    <FooterContactDialog v-model:open="contactOpen" :info="siteInfo.info.value" />
+    <SignOutConfirm v-model:open="signOutOpen" />
   </footer>
 </template>

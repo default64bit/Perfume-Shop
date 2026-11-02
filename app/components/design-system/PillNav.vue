@@ -4,6 +4,8 @@ export interface PillNavItem {
   label: string;
   to: string;
   active: boolean;
+  /** False for a link whose page may answer an expected 404 (About before its first save): no payload prefetch. */
+  prefetch?: boolean;
 }
 
 // `pending` appends a skeleton pill that reserves the space of an item still being decided.
@@ -19,6 +21,7 @@ defineProps<{ items: PillNavItem[]; label: string; pending?: boolean }>();
       <slot :name="`item-${item.key}`" :item="item">
         <NuxtLink
           :to="item.to"
+          :prefetch="item.prefetch ?? true"
           :aria-current="item.active ? 'page' : undefined"
           class="focus-visible:ring-shop-ring ring-offset-shop-bg rounded-shop-pill inline-flex h-9.25 items-center px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
           :class="

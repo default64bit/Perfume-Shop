@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, check, integer, pgTable, smallint, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, check, index, integer, pgTable, smallint, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { createdAt, timestamptz, toman, updatedAt, uuidPk } from "./_helpers";
 import { discountReservationStatusEnum } from "./enums";
 import { users } from "./identity";
@@ -61,6 +61,8 @@ export const discountReservations = pgTable(
   },
   (t) => [
     uniqueIndex("discount_reservations_order_unique").on(t.orderId),
+    // Usage counts per code and status for the admin Discounts list.
+    index("discount_reservations_code_status_idx").on(t.discountCodeId, t.status),
     uniqueIndex("discount_reservations_one_use_per_user_unique")
       .on(t.discountCodeId, t.userId)
       .where(sql`${t.status} IN ('reserved', 'consumed')`),

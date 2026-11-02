@@ -1,7 +1,12 @@
 // @vitest-environment node
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { SMS_TEMPLATE_CONFIG_KEYS } from "../../../shared/constants/notification-catalog";
 import { formatIssues, validateRuntimeConfig } from "../../../server/utils/runtime-config-schema";
+
+// Every OTP and order event has a provider template in both locales.
+const smsTemplates = () =>
+  Object.fromEntries(SMS_TEMPLATE_CONFIG_KEYS.map((key) => [key, { fa: `${key}-fa-id`, en: `${key}-en-id` }]));
 
 const valid = (overrides: Record<string, unknown> = {}) => ({
   appEnv: "production",
@@ -17,16 +22,37 @@ const valid = (overrides: Record<string, unknown> = {}) => ({
     privateBucket: "private",
     publicBucket: "public",
   },
-  sms: { provider: "real-vendor" },
+  sms: { provider: "real-vendor", template: smsTemplates() },
+  payment: { provider: "zarinpal" },
+  zarinpal: { merchantId: "0190a000-0000-7000-8000-00000000abcd", sandbox: false, timeoutMs: 10_000 },
   public: { siteUrl: "https://shop.test.ir", mediaBaseUrl: "https://media.test.ir/public" },
   ...overrides,
 });
 
 describe("validateRuntimeConfig", () => {
   it.each(["disabled", "mock", " mock ", ""])("rejects the %j SMS provider in production only", (provider) => {
-    expect(validateRuntimeConfig(valid({ sms: { provider } })).map((i) => i.path)).toEqual(["sms.provider"]);
-    expect(validateRuntimeConfig(valid({ sms: { provider }, appEnv: "local" }))).toEqual([]);
-    expect(validateRuntimeConfig(valid({ sms: { provider }, appEnv: "staging" }))).toEqual([]);
+    expect(validateRuntimeConfig(valid({ sms: { provider, template: smsTemplates() } })).map((i) => i.path)).toEqual(["sms.provider"]);
+    expect(validateRuntimeConfig(valid({ sms: { provider, template: smsTemplates() }, appEnv: "local" }))).toEqual([]);
+    expect(validateRuntimeConfig(valid({ sms: { provider, template: smsTemplates() }, appEnv: "staging" }))).toEqual([]);
+  });
+
+  it("requires a provider template for every SMS event in both locales in production", () => {
+    const missing = validateRuntimeConfig(valid({ sms: { provider: "real-vendor", template: { ...smsTemplates(), orderShippedUntracked: { fa: "id", en: "" }, refundDetailsNeeded: { en: "id" } } } }));
+    expect(missing.map((i) => i.path).sort()).toEqual(["sms.template.orderShippedUntracked.en", "sms.template.refundDetailsNeeded.fa"]);
+    const none = validateRuntimeConfig(valid({ sms: { provider: "real-vendor" } }));
+    expect(none).toHaveLength(SMS_TEMPLATE_CONFIG_KEYS.length * 2);
+  });
+
+  it("does not require SMS templates outside production", () => {
+    expect(validateRuntimeConfig(valid({ appEnv: "local", sms: { provider: "mock" } }))).toEqual([]);
+    expect(validateRuntimeConfig(valid({ appEnv: "staging", sms: { provider: "mock" } }))).toEqual([]);
+  });
+
+  it("names the missing template by its configuration key and never echoes a configured value", () => {
+    const report = formatIssues(validateRuntimeConfig(valid({ sms: { provider: "real-vendor", template: { ...smsTemplates(), orderPaid: { fa: "   ", en: "secret-template-id" }, otp: { fa: "x" } } } })));
+    expect(report).toContain("sms.template.orderPaid.fa");
+    expect(report).toContain("sms.template.otp.en");
+    expect(report).not.toContain("secret-template-id");
   });
 
   it("accepts a complete production configuration", () => {
@@ -41,6 +67,18 @@ describe("validateRuntimeConfig", () => {
   it("requires the refund encryption key to decode to exactly 32 bytes", () => {
     expect(validateRuntimeConfig(valid({ refundDestinationEncryptionKey: randomBytes(16).toString("base64") }))).toHaveLength(1);
     expect(validateRuntimeConfig(valid({ refundDestinationEncryptionKey: "not base64!!" }))).toHaveLength(1);
+  });
+
+  it("checks the key version and the previous keys, naming only the key (R7)", () => {
+    const current = randomBytes(32).toString("base64");
+    const old = randomBytes(32).toString("base64");
+    expect(validateRuntimeConfig(valid({ refundDestinationEncryptionKey: current, refundDestinationEncryptionKeyVersion: "2", refundDestinationPreviousKeys: `1:${old}` }))).toEqual([]);
+    expect(validateRuntimeConfig(valid({ refundDestinationEncryptionKeyVersion: "0" })).map((i) => i.path)).toEqual(["refundDestinationEncryptionKeyVersion"]);
+    expect(validateRuntimeConfig(valid({ refundDestinationEncryptionKeyVersion: "two" })).map((i) => i.path)).toEqual(["refundDestinationEncryptionKeyVersion"]);
+    const issues = validateRuntimeConfig(valid({ refundDestinationEncryptionKey: current, refundDestinationEncryptionKeyVersion: "2", refundDestinationPreviousKeys: `2:${old}` }));
+    expect(issues.map((i) => i.path)).toEqual(["refundDestinationPreviousKeys"]);
+    expect(JSON.stringify(issues)).not.toContain(old);
+    expect(validateRuntimeConfig(valid({ refundDestinationPreviousKeys: "1:short" })).map((i) => i.path)).toEqual(["refundDestinationPreviousKeys"]);
   });
 
   it("rejects .env.example placeholders only in production", () => {
@@ -61,5 +99,61 @@ describe("validateRuntimeConfig", () => {
 
   it("flags an unknown environment flag", () => {
     expect(validateRuntimeConfig(valid({ appEnv: "prod" })).map((i) => i.path)).toEqual(["appEnv"]);
+  });
+});
+
+describe("validateRuntimeConfig payment provider (payments spec, ADR-0021)", () => {
+  const paths = (config: Record<string, unknown>) => validateRuntimeConfig(config).map((issue) => issue.path);
+
+  it.each(["mock", " mock "])("refuses the %j payment adapter in production only", (provider) => {
+    expect(paths(valid({ payment: { provider } }))).toEqual(["payment.provider"]);
+    for (const appEnv of ["local", "test", "staging"]) expect(paths(valid({ payment: { provider }, appEnv }))).toEqual([]);
+  });
+
+  it("treats a blank provider as zarinpal in production, so it then needs the merchant id", () => {
+    expect(paths(valid({ payment: { provider: "" } }))).toEqual([]);
+    expect(paths(valid({ payment: { provider: "" }, zarinpal: { merchantId: "", sandbox: false, timeoutMs: 10_000 } }))).toEqual(["zarinpal.merchantId"]);
+  });
+
+  it("refuses an unknown payment provider in production", () => {
+    expect(paths(valid({ payment: { provider: "stripe" } }))).toEqual(["payment.provider"]);
+  });
+
+  it.each([true, "true", "TRUE", "1", 1])("refuses the Zarinpal sandbox flag %j in production, and allows it elsewhere", (sandbox) => {
+    const zarinpal = { merchantId: "0190a000-0000-7000-8000-00000000abcd", sandbox, timeoutMs: 10_000 };
+    expect(paths(valid({ zarinpal }))).toEqual(["zarinpal.sandbox"]);
+    for (const appEnv of ["local", "test", "staging"]) expect(paths(valid({ zarinpal, appEnv }))).toEqual([]);
+  });
+
+  it.each([false, "false", "0", "", 0, undefined])("accepts the sandbox flag %j in production", (sandbox) => {
+    expect(paths(valid({ zarinpal: { merchantId: "0190a000-0000-7000-8000-00000000abcd", sandbox, timeoutMs: 10_000 } }))).toEqual([]);
+  });
+
+  it.each(["", "   ", "not-a-uuid", "0190a000-0000-7000-8000-00000000abc"])("requires a merchant id in production: refuses %j", (merchantId) => {
+    expect(paths(valid({ zarinpal: { merchantId, sandbox: false, timeoutMs: 10_000 } }))).toEqual(["zarinpal.merchantId"]);
+  });
+
+  it("never needs Zarinpal or a merchant id outside production", () => {
+    for (const appEnv of ["local", "test", "staging"]) {
+      expect(paths(valid({ appEnv, payment: { provider: "" }, zarinpal: undefined }))).toEqual([]);
+      expect(paths(valid({ appEnv, payment: undefined, zarinpal: { merchantId: "" } }))).toEqual([]);
+      expect(paths(valid({ appEnv, payment: { provider: "mock" }, zarinpal: { merchantId: "", sandbox: true, timeoutMs: 10_000 } }))).toEqual([]);
+    }
+  });
+
+  it("accepts a timeout between 1 and 60 seconds, as a number or numeric text, and reports others by key in every environment", () => {
+    for (const timeoutMs of [1_000, 10_000, 60_000, "10000"]) expect(paths(valid({ zarinpal: { merchantId: "0190a000-0000-7000-8000-00000000abcd", sandbox: false, timeoutMs } }))).toEqual([]);
+    for (const timeoutMs of [0, 999, 60_001, -5, 1.5, "soon", null]) {
+      expect(paths(valid({ zarinpal: { merchantId: "0190a000-0000-7000-8000-00000000abcd", sandbox: false, timeoutMs } })), String(timeoutMs)).toEqual(["zarinpal.timeoutMs"]);
+      expect(paths(valid({ appEnv: "local", zarinpal: { merchantId: "", sandbox: false, timeoutMs } })), String(timeoutMs)).toEqual(["zarinpal.timeoutMs"]);
+    }
+  });
+
+  it("never echoes the merchant id or any configured value in an issue message", () => {
+    const secret = "11111111-2222-3333-4444-555555555555";
+    const issues = validateRuntimeConfig(valid({ payment: { provider: "mock" }, zarinpal: { merchantId: secret, sandbox: true, timeoutMs: 10_000 } }));
+    expect(issues.length).toBeGreaterThan(0);
+    expect(JSON.stringify(issues)).not.toContain(secret);
+    expect(formatIssues(issues)).not.toContain(secret);
   });
 });

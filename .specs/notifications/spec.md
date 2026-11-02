@@ -23,7 +23,23 @@ V1 MUST support customer SMS notifications for these events:
 - Order marked delivered.
 - Cancellation request approved.
 - Cancellation request rejected.
-- Full refund recorded as completed.
+- Full refund recorded as completed (also a recorded reconciliation return).
+- Refund details needed (the admin chose a bank transfer, or a reconciliation admin asked for return details).
+
+The catalog (event key, tokens in order, draft English copy; each event has `fa` and `en` templates):
+
+| Event key | Tokens | Draft (en) | Dedupe key |
+| --- | --- | --- | --- |
+| `order.paid` | number, total | "Order {1} is confirmed. Paid: {2} Toman." | `sms:order.paid:<orderId>` |
+| `order.shipped` | number, tracking code | "Order {1} has shipped. Tracking code: {2}." | `sms:order.shipped:<orderId>` |
+| `order.shipped_untracked` | number | "Order {1} has shipped." | `sms:order.shipped:<orderId>` (shared) |
+| `order.delivered` | number | "Order {1} is marked delivered." | `sms:order.delivered:<orderId>` |
+| `order.cancellation_approved` | number | "Your cancellation of order {1} was approved. Your refund follows." | `sms:order.cancellation_approved:<requestId>` |
+| `order.cancellation_rejected` | number | "Your cancellation request for order {1} was declined. See the reason in your orders." | `sms:order.cancellation_rejected:<requestId>` |
+| `order.refund_details_needed` | number | "Add your card or IBAN in order {1} so the shop can send your money back." | `sms:order.refund_details_needed:refund:<refundId>` or `…:case:<caseId>` |
+| `order.refund_completed` | number, amount | "We sent back {2} Toman for order {1}." | `sms:order.refund_completed:refund:<refundId>` or `…:case:<caseId>` |
+
+Two shipped templates exist because providers reject empty tokens. The cancellation-rejection reason is **never** in the SMS. Tokens are formatted for the order's checkout locale when queued (Persian digits and `٬` grouping for `fa`, Western digits and commas for `en`; a tracking code as typed). A top-up credited after review sends no SMS.
 
 OTP messages are authentication-only and MUST use the authentication provider flow. Admin SMS and admin email notifications are explicitly out of scope. Each event MUST be generated at most once logically for its source transition. Notification sending MUST be idempotent so callback duplication or a repeated state-transition request does not send duplicate SMS messages. SMS provider errors MUST NOT roll back a successful order/payment/state transition; the notification attempt/result must be recorded for operational visibility and safe retry under a bounded implementation policy.
 
@@ -33,7 +49,7 @@ All customer order SMS MUST be sent to the purchaser's verified account/sign-in 
 
 The application MUST expose a stable `SmsProvider` interface. Authentication and notification services submit a semantic event key, locale (`fa`/`en`), recipient, and typed variables; application/business services MUST NOT call vendor SDKs directly. The chosen provider implementation is selected through server-only configuration. The real provider selection remains intentionally deferred; production MUST fail configuration validation until a real adapter and required event/locale configuration are supplied.
 
-For an external provider that uses provider-managed templates, the adapter maps event+locale to the provider template name/ID and supplies no more than three token values in the provider-required order. Template identifiers and mappings are code/deployment configuration, not editable through the shop admin panel. A future in-house SMS adapter may render approved localized message content itself behind the same interface, using the same event keys and typed variables; switching to it MUST NOT require changes to order/auth domain services or notification events. Required semantic events cover OTP and the six order events for both `fa` and `en`: paid, shipped, delivered, cancellation approved, cancellation rejected, and refund completed. OTP codes MUST never be written to the notification outbox, logs, audit records, telemetry, or durable notification records.
+For an external provider that uses provider-managed templates, the adapter maps event+locale to the provider template name/ID and supplies no more than three token values in the provider-required order. Template identifiers and mappings are code/deployment configuration, not editable through the shop admin panel. A future in-house SMS adapter may render approved localized message content itself behind the same interface, using the same event keys and typed variables; switching to it MUST NOT require changes to order/auth domain services or notification events. Required semantic events cover OTP and the eight order templates above for both `fa` and `en` (new env mappings `NUXT_SMS_TEMPLATE_ORDER_SHIPPED_UNTRACKED_{FA,EN}` and `NUXT_SMS_TEMPLATE_REFUND_DETAILS_NEEDED_{FA,EN}`). OTP codes MUST never be written to the notification outbox, logs, audit records, telemetry, or durable notification records.
 
 #### Scenario: Localized template is selected
 
@@ -81,6 +97,21 @@ The admin dashboard MUST surface work requiring attention and MUST provide an in
 - Uncertain or late payment results requiring reconciliation.
 - Approved refunds not yet recorded as completed.
 - Reviews awaiting moderation.
+- Contact messages waiting for a reply.
+
+The attention catalog (one `notifications` row each, created and resolved in the same transaction as the source change; Dashboard counts stay in the deferred Dashboard effort):
+
+| Type | Created when | Permission | Resolved when | Link | Dedupe key |
+| --- | --- | --- | --- | --- | --- |
+| `order.awaiting_processing` | order → `paid` (settlement or wallet-only creation) | `manage-order-fulfillment` | order leaves `paid` | `/admin/orders/{id}` | `attention:order-paid:<orderId>` |
+| `cancellation.requested` | request filed | `review-cancellation-requests` | approved or rejected | `/admin/orders/{orderId}` (request panel) | `attention:cancellation:<requestId>` |
+| `refund.awaiting_completion` | paid order → `cancelled` | `issue-refunds` | order → `refunded` | `/admin/orders/{id}` (refund panel) | `attention:refund:<orderId>` |
+| `refund.details_added` | shopper first submits refund or return details | `issue-refunds` (refund) / `resolve-payment-reconciliation` (return) | refund or return recorded | refund panel / `?case=<id>` | `attention:details:refund:<refundId>` or `…:case:<caseId>` |
+| `reconciliation.needs_review` | an `unknown`, `late_success`, `amount_mismatch` or `duplicate_success` case opens | `resolve-payment-reconciliation` | case resolved | `/admin/payment-reconciliation?case=<id>` | `attention:case:<caseId>` |
+| `review.awaiting_moderation` | review submitted (pending) | `moderate-reviews` | verified or rejected | `/admin/reviews?review=<id>` | `attention:review:<reviewId>` |
+| `contact.message_waiting` | a contact message is stored (in the same transaction as the message) | `manage-shop-content` | the message is marked handled | `/admin/shop-content?tab=messages&message=<id>` | `attention:contact-message:<messageId>` |
+
+A later change of refund details creates no new item. Reviews already pending when this ships get no backfill. The `contact.message_waiting` item has source type `contact_message` and **no tokens at all**: tokens must be non-personal, so the sender's name, phone and text never appear in the inbox row, the outbox payload or the Telegram alert. Its draft copy is `en` "A contact message is waiting for a reply." with a Persian equivalent, its inbox title is "Contact message waiting", and the external Telegram message uses exactly that generic sentence plus the Open in admin link (all draft and unapproved). Opening the message in the admin does not mark the inbox item read; only clicking the inbox item does, and marking the message handled resolves the item for every admin. A purge of personal details never reopens or deletes the item. Each row carries at most three **non-personal** `tokens` (order number, amount, case type, perfume name) from which the inbox and external channels render text.
 
 Each actionable item MUST link to the relevant admin record and show current status. Read/unread state MUST be per admin: marking a notification read by one admin MUST NOT mark it read for another admin. The unread count in each admin's inbox MUST be calculated independently. Marking read MUST NOT close or resolve the underlying business task. Resolving an underlying task MUST update its source record and remove it from the unresolved dashboard queue. Notifications MUST be linked to a stable source-event/record so repeated delivery does not create duplicate logical entries.
 
@@ -96,7 +127,7 @@ V1 MUST provide a Telegram Bot through which an active admin can subscribe to ad
 
 **Security requirement:** a freely typed phone number alone is not sufficient proof of ownership because another person could submit an admin's known phone number. The preferred flow is a Telegram contact-sharing action where the shared contact is the sender's own contact; verify that the Telegram contact's `user_id` matches the sender's Telegram user ID and that its normalized phone matches the active admin record. If contact sharing is unavailable, require a separate verified challenge before linking. Never link a Telegram chat based solely on an unverified typed number.
 
-Every active, subscribed admin Telegram chat MUST receive each admin attention notification produced by this system **for which that admin currently holds the notification type's required permission** (for example `resolve-payment-reconciliation` for reconciliation items, `moderate-reviews` for review moderation). The same permission scoping applies to the in-system inbox, and an admin's unread count covers only unresolved notifications visible to them. V1 does not require a per-notification preference matrix. If an admin has not subscribed, in-system notifications still work normally. Admin notifications MUST omit full refund destinations, OTP values, secrets, payment credentials, and unnecessary customer personal data. Where feasible, a notification may include an authenticated admin-panel deep link; the Telegram message itself MUST NOT grant application authorization.
+An active admin whose Telegram binding is active and whose Telegram channel choice is on MUST receive each admin attention notification produced by this system **for which that admin currently holds the notification type's required permission** (for example `resolve-payment-reconciliation` for reconciliation items, `moderate-reviews` for review moderation), while the Telegram channel is operational (see "Admin notification channels"). The same permission scoping applies to the in-system inbox, and an admin's unread count covers only unresolved notifications visible to them. V1 has per-channel choices only, no per-notification preference matrix. The bot itself (polling, commands, verification, rebind, message format and errors) is specified in `.specs/telegram-bot/spec.md`. If an admin has not subscribed, in-system notifications still work normally. Admin notifications MUST omit full refund destinations, OTP values, secrets, payment credentials, and unnecessary customer personal data. Where feasible, a notification may include an authenticated admin-panel deep link; the Telegram message itself MUST NOT grant application authorization.
 
 The bot MUST support a safe stop/unsubscribe command. Unsubscribing disconnects Telegram delivery only and MUST NOT change admin privileges or disable in-system notifications. Admin disablement/demotion or phone changes MUST invalidate a subscription until the user's active-admin status and phone binding are confirmed again. Each admin manages only their own Telegram subscription through the bot; V1 MUST NOT include an admin-panel interface for viewing or revoking other admins' subscriptions. Each admin may have at most one active Telegram identity/chat binding. An authorized rebind requires the admin to repeat the ownership verification flow and invalidates the prior binding.
 
@@ -113,12 +144,45 @@ The bot MUST support a safe stop/unsubscribe command. Unsubscribing disconnects 
 #### Scenario: An admin attention item is created
 
 - **WHEN** a supported admin attention event is committed
-- **THEN** an in-system notification is persisted and one Telegram delivery is queued for every active subscribed admin chat
+- **THEN** an in-system notification is persisted and one Telegram delivery is queued for every admin who holds its permission, has an active binding and has Telegram on, while the channel is operational
 
 #### Scenario: Telegram delivery fails
 
 - **WHEN** Telegram is unavailable or a bot request fails
 - **THEN** the underlying business task and in-system notification remain available; Telegram delivery can be retried safely without duplicate logical notifications
+
+### Requirement: Events are written in the source transaction
+
+One server helper, `recordNotificationEvent(tx, …)`, MUST insert the `notifications` row (attention types) and its outbox rows with `ON CONFLICT (dedupe_key) DO NOTHING`, always inside the caller's transaction; `resolveAttention(tx, dedupeKey)` sets `resolved_at` once. A repeated transition, callback or replay therefore writes nothing new. Every external channel keeps the five-attempt backoff (60 s, 5 min, 15 min, 1 h, then terminal). A failed or terminal send never touches business state. OTP keeps bypassing the outbox.
+
+#### Scenario: Business transaction rolls back
+
+- **WHEN** an order settlement fails after `recordNotificationEvent` ran inside it
+- **THEN** neither the notification nor its outbox rows exist
+
+### Requirement: Admin notification channels
+
+**In-app is the base record, not a provider:** every attention event always writes its `notifications` row, which is the inbox and the source of truth; admins cannot turn it off. **External channels** implement one `AdminNotificationChannel` contract registered in one typed list: `key` (`telegram` in v1; `sms` and `email` reserved and **out of scope in v1**), `availability()` → `operational | not_configured | disabled | degraded`, `addressFor(adminUserId)` → an address or `null` when the admin is unreachable, `render(eventKey, tokens, locale, link)`, `send(message)` → the existing `DeliveryResult` (which gains optional `retryAfterSeconds`). The worker dispatches by `channel` through the registry. A later admin SMS is one adapter wrapping `SmsProvider` plus templates and a registry entry; email is an `email` enum value plus an adapter; neither changes domain services or events.
+
+**Preferences:** `admin_notification_channel_preferences (admin_user_id, channel, enabled, updated_at)`, primary key `(admin_user_id, channel)`; a missing row means **on**. Each admin also has one **message language** (`fa` default, `en`) for all external channels. Changes are audited as `admin_notification_preference.update`. The settings page is in `.specs/admin-notifications/spec.md`.
+
+**Availability:** a channel is unavailable when (1) **not configured** (required config missing; never blocks startup or readiness), (2) **disabled** by the per-channel env kill switch (`NUXT_ADMIN_CHANNEL_TELEGRAM_ENABLED=false`, on restart), or (3) **degraded**: `notification_channel_health (channel, status, since, consecutive_failures, last_failure_category, next_probe_at)` trips after 10 consecutive transient failures across the channel, or at once on a credential failure; while degraded the worker probes every 5 minutes (Telegram `getMe`), and one success restores `operational`. Each change writes a structured log line and a GlitchTip event.
+
+**Fan-out:** at event commit, for each active admin holding the type's permission and each registered external channel, one outbox row is created only when the channel is operational, the admin's choice is on and the admin is reachable; the row stores `recipient_user_id`, the address snapshot and the admin's message language (dedupe `<channel>:<notificationId>:<adminUserId>`). At send time everything is re-checked, plus the item being unresolved and the address unchanged; any miss closes the row as **`skipped`** (`skipped_at`, category `channel_unavailable`, `preference_off`, `recipient_ineligible` or `resolved_before_send`). While a channel is unavailable, new events create no rows for it and rows already queued are closed at once as `skipped`/`channel_unavailable`; after recovery nothing is replayed. External admin messages carry at most three non-personal tokens and never a customer name, phone, address or refund destination; the deep link grants nothing without a session.
+
+**Customer SMS is never subject to channel health or skipping:** rows without `recipient_user_id` keep the five attempts, then terminal `failed`, visible in logs and GlitchTip.
+
+#### Scenario: Telegram goes down
+
+- **GIVEN** Telegram answers ten consecutive requests with a network error
+- **WHEN** a new attention event commits
+- **THEN** the channel is `degraded`, no Telegram row is created, queued Telegram rows are `skipped`/`channel_unavailable`, the inbox still shows the item, and customer SMS is unaffected
+
+#### Scenario: Admin mutes Telegram
+
+- **GIVEN** an admin with an active binding turned Telegram off
+- **WHEN** a paid order arrives
+- **THEN** their inbox shows it and no Telegram row is created for them
 
 ### Requirement: Telegram Bot configuration and security
 
@@ -138,7 +202,8 @@ Notification records MUST capture event type, source entity/transition, destinat
 - Successfully delivered external channel payload/destination details MUST be retained for 90 days after delivery.
 - Terminally failed external delivery payload/destination details MUST be retained for 180 days after the final failure.
 - After the relevant period, cleanup MUST remove sensitive payload and destination values while preserving minimal delivery metadata, source-event references, and idempotency records needed to prevent duplicate logical delivery and support operations.
-- External transport-attempt retention MUST NOT purge the authoritative order, payment, refund, audit event, or in-system admin notification. The in-system inbox is separate from transport-attempt history and MUST NOT be implicitly purged by this cleanup.
+- External transport-attempt retention MUST NOT purge the authoritative order, payment, refund, audit event, or in-system admin notification. The in-system inbox is separate from transport-attempt history and MUST NOT be implicitly purged by this cleanup. In v1, `notifications` and `admin_notification_reads` rows are never purged.
+- `skipped` outbox rows are purged like delivered ones (90 days after `skipped_at`). The existing hourly purge in the worker performs the cleanup.
 - Cleanup MUST be idempotent, observable, and safe to rerun. A missing optional monitoring/backup destination MUST NOT block cleanup of local operational records or application readiness.
 
 ## Resolved SMS and retention policies

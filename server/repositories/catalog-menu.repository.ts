@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
 import {
   bottleSizes,
@@ -136,4 +136,31 @@ export async function lowestEnabledPrices(db: Executor, perfumeIds: string[]): P
     .where(inArray(perfumeSizePrices.perfumeId, perfumeIds))
     .groupBy(perfumeSizePrices.perfumeId);
   return new Map(rows.map((row) => [row.perfumeId, row.price]));
+}
+
+/** Newest published perfumes: publication time descending, then slug ascending. */
+export async function newestPublishedPerfumeIds(db: Executor, limit: number, excludeIds: string[]): Promise<string[]> {
+  const rows = await db
+    .select({ id: perfumes.id })
+    .from(perfumes)
+    .where(and(eq(perfumes.status, "published"), excludeIds.length ? notInArray(perfumes.id, excludeIds) : undefined))
+    .orderBy(desc(perfumes.publishedAt), asc(perfumes.slug))
+    .limit(limit);
+  return rows.map((row) => row.id);
+}
+
+/** Gender and temperature of the given perfumes, for filter checks on already-ranked ids. */
+export async function perfumeFacets(
+  db: Executor,
+  ids: string[],
+): Promise<Map<string, { gender: "women" | "men" | "both"; temperature: "cold" | "warm" }>> {
+  if (ids.length === 0) return new Map();
+  const rows = await db
+    .select({ id: perfumes.id, gender: perfumes.gender, temperature: perfumes.temperature })
+    .from(perfumes)
+    .where(inArray(perfumes.id, ids));
+  // Draft perfumes may lack these; a published perfume always has both (database check constraint).
+  const facets = new Map<string, { gender: "women" | "men" | "both"; temperature: "cold" | "warm" }>();
+  for (const row of rows) if (row.gender && row.temperature) facets.set(row.id, { gender: row.gender, temperature: row.temperature });
+  return facets;
 }

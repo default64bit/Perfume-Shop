@@ -39,21 +39,29 @@ The storefront MUST use one Nuxt layout, `default`, composed of: a skip-to-conte
 
 ### Requirement: Breakpoint and gated rendering
 
-The shell has one breakpoint, `lg` (1024 px). At `lg` and above the desktop `SiteHeader` renders; below `lg` the `MobileTopBar` and `MobileTabBar` render. The inactive set MUST NOT be rendered (gated by a viewport-aware condition, not duplicated and hidden with CSS), so only one set of landmarks, navs and focus targets exists at any time. There is no tablet layout. The header and the bars appear on every storefront page, checkout included.
+The shell has one breakpoint, `lg` (1024 px). At `lg` and above the desktop `SiteHeader` is shown; below `lg` the `MobileTopBar` and `MobileTabBar` are shown. There is no tablet layout. The header and the bars appear on every storefront page, checkout included.
+
+Because SEO pages are shared-cached and their HTML is identical for every visitor, the server cannot know the viewport. The server HTML therefore contains **both** chrome sets, and CSS (`max-lg:hidden` on the desktop header, `lg:hidden` on the mobile bars) shows exactly the right one from the first paint; the hidden set is `display: none`, so it is outside the accessibility tree and focus order. The first client render is identical to the server HTML (the hide classes are static), and once the app has hydrated the layout removes the set that does not match the viewport, so from then on the DOM holds one set of landmarks, navs and focus targets. This supersedes the earlier rule that the inactive set must never be rendered: that rule could not be met on a shared-cached page without either showing the wrong chrome to phones until hydration or shifting the page when the client swapped it.
 
 #### Scenario: Crossing the breakpoint
 
-- **WHEN** the viewport width crosses 1024 px
+- **WHEN** the viewport width crosses 1024 px after hydration
 - **THEN** the shell swaps between the desktop header and the mobile bars, and the DOM never contains both sets
 
 #### Scenario: First paint on cached HTML
 
-- **WHEN** a cached SEO page is delivered to a phone-sized viewport
-- **THEN** the shell shows no mixed or duplicated chrome before hydration, and the shell contributes 0 to CLS
+- **WHEN** a cached SEO page is delivered to a phone-sized or a desktop-sized viewport
+- **THEN** only that viewport's chrome is visible before hydration, nothing is repositioned when the other set is removed, and the shell contributes no layout shift
+
+#### Scenario: Hydration agrees with the server
+
+- **WHEN** a storefront page hydrates
+- **THEN** generated ids (for example Reka trigger ids) match between the server HTML and the client, and no hydration mismatch is reported
+- **AND** a composable registers `onServerPrefetch` unconditionally (never behind `import.meta.server`), because Vue's `useId()` adds an id-path segment for every component that has a server-prefetch hook, so a server-only registration makes the component and its descendants generate different ids on the server
 
 ### Requirement: Rendering mode and cache invariants for shell data
 
-SEO pages (landing, about, policy pages, shop/catalog, perfume) are shared-cached `swr` SSR whose HTML never contains session data. Private pages (cart, checkout, profile/wallet/orders, `/sign-in`) are uncached SSR with the session in the payload, `Cache-Control: private, no-store` and `X-Robots-Tag: noindex`. Every route rule exists for both the unprefixed and the `/en/` path. The shell MUST obey these invariants:
+SEO pages (landing, about, contact, policy pages, shop/catalog, perfume) are shared-cached `swr` SSR whose HTML never contains session data. Private pages (cart, checkout, `/profile/**` (Account, Addresses, Wallet, Favorites and, later, Orders), `/sign-in`) are uncached SSR with the session in the payload, `Cache-Control: private, no-store` and `X-Robots-Tag: noindex`. Every route rule exists for both the unprefixed and the `/en/` path. The shell MUST obey these invariants:
 
 - Cached HTML MUST be identical for every visitor: no session, no user name, no cookie-dependent value, no `Set-Cookie`.
 - The shell's own public reads (`GET /api/v1/public/site-info`, `GET /api/v1/catalog/menu`) are on the public cache allowlist with `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`, carry no cookie and no `Vary: cookie`.
@@ -99,6 +107,8 @@ The pill navigation MUST mark the active item with `aria-current="page"` using t
 | About | `/about` |
 | FAQ | never route-active (it is an anchor) |
 
+`/contact` activates no navigation item (Contact is a footer link, not a header item).
+
 Cart, checkout, profile, `/sign-in` and error pages activate nothing. The mobile tab bar uses the same rules for Home and Shop, plus Cart active on `/cart` and checkout, Profile active on `/profile/**`; the Login tab is never active.
 
 #### Scenario: Perfume page
@@ -117,14 +127,14 @@ The header auth slot is rendered through the shared `<AuthState>` component with
 
 Guest: the Login pill opens the global dialog with no intent (`useSignInDialog().open()`), staying on the current page.
 
-Signed in: a 40 px avatar (the initial of `givenName`, or a user icon when `givenName` is null) opens a Reka `DropdownMenu` with, in order: Profile, Orders, Wallet, Favorites, **Admin panel** (only when `isAdmin`; a full page load to `/admin` or `/en/admin`), a separator, Sign out. The menu has no header label (the session payload carries no phone). Each item has a leading icon (Profile, Orders, Wallet, Favorites, Admin panel, Sign out) and a comfortable row height; item corners are concentric with the panel (panel radius minus the panel padding). Items are links except Sign out, which is styled destructive in its normal and hover/focus states.
+Signed in: a 40 px avatar (the initial of `givenName`, or a user icon when `givenName` is null) opens a Reka `DropdownMenu` with, in order: Profile, Addresses, Orders, Wallet, Favorites, **Admin panel** (only when `isAdmin`; a full page load to `/admin` or `/en/admin`), a separator, Sign out. The menu has no header label (the session payload carries no phone). Each item has a leading icon (Profile, Addresses, Orders, Wallet, Favorites, Admin panel, Sign out) and a comfortable row height; item corners are concentric with the panel (panel radius minus the panel padding). Items are links except Sign out, which is styled destructive in its normal and hover/focus states.
 
 Choosing Sign out first opens a confirmation dialog (Cancel and a destructive Sign out); nothing is sent until the visitor confirms, and Cancel leaves the session untouched. On confirmation, sign-out calls `POST /api/v1/auth/logout`, clears the session cache and any pending sign-in intent, shows a toast, leaves the cart untouched, and keeps the visitor on the page unless it is a private user route or admin, in which case it navigates to `/`. A failed sign-out shows an error toast and leaves the state unchanged (no retry).
 
 #### Scenario: Admin opens the avatar menu
 
 - **WHEN** a signed-in user with `isAdmin: true` opens the avatar menu
-- **THEN** it lists Profile, Orders, Wallet, Favorites, Admin panel, then a separator and Sign out
+- **THEN** it lists Profile, Addresses, Orders, Wallet, Favorites, Admin panel, then a separator and Sign out
 
 #### Scenario: Normal user opens the avatar menu
 
@@ -153,7 +163,7 @@ Choosing Sign out first opens a confirmation dialog (Cancel and a destructive Si
 
 ### Requirement: Mobile top bar and tab bar
 
-Below `lg`, `MobileTopBar` MUST show the logo only, as drawn in Figma; it has no cart control and no language or theme switches (those are in the footer). `MobileTabBar` MUST be a floating 358 × 67 px pill as drawn, respecting the bottom safe-area inset, with four tabs in order: Home (`/`), Shop (`/shop`), Cart (`/cart`), and Login (button, opens the dialog with no intent) for guests or Profile (`/profile`) for signed-in users. While the session is unknown (cached pages) the fourth tab shows a fixed icon and a reserved-width label skeleton. Page content gets bottom padding that clears the bar (95 px as drawn plus the safe-area inset). On mobile there is no mega menu and no cart popover; the Shop tab goes straight to `/shop` and the Cart tab to the `/cart` page.
+Below `lg`, `MobileTopBar` MUST show the logo only, as drawn in Figma; it has no cart control and no language or theme switches (those are in the footer). `MobileTabBar` MUST be a floating 358 × 67 px pill as drawn, respecting the bottom safe-area inset, with four tabs in order: Home (`/`), Shop (`/shop`), Cart (`/cart`), and Login (button, opens the dialog with no intent) for guests or Profile (`/profile`) for signed-in users. While the session is unknown (cached pages) the fourth tab shows a fixed icon and a reserved-width label skeleton. Page content gets bottom padding that clears the bar (95 px as drawn plus the safe-area inset). On mobile there is no mega menu and no cart popover; the Shop tab goes straight to `/shop`. The Cart tab goes to the `/cart` page once it exists; until then (shop-page effort) it opens a bottom cart drawer with the same content as the desktop dropdown, see `.specs/shop-page/spec.md`.
 
 Tab bar items are links except Login, which is a `<button>`. The tab bar is a `nav` with its own `aria-label`.
 
@@ -300,14 +310,14 @@ The footer is a full-width `surface` band with a 1 px `line` top border: an Abou
 | Shop | Women, Men, Popular, Brands | `/shop` with the parameters defined by catalog-browsing (gender, Popular sort, brand-list view) |
 | Visit | Notes | `/shop` notes view (catalog-browsing) |
 |  | FAQ | `/#faq`, hidden when no FAQ exists |
-|  | Contact | button opening `FooterContactDialog`; hidden when site-info has no contact data |
+|  | Contact | plain link to the Contact page (`/contact`, `/en/contact`), always visible; the footer no longer mounts `FooterContactDialog` |
 | Account | guest | Sign in (opens the global dialog, no intent) |
-|  | signed in | Profile, Orders, Wallet |
+|  | signed in | Profile, Orders, Wallet, Sign out (a button that opens the same confirmation dialog as the avatar menu; it is the only Sign out on phones, whose top bar has no avatar menu) |
 | Base row | tagline | fixed translated copy |
 |  | Language switch, Theme switch | shared `LanguageSwitch` and `AppearanceSwitch`, `variant="footer"`, at the inline-end of the base row beside Social profiles; language first, then theme |
 |  | Social profiles | button opening `FooterSocialPopover`; hidden when no social link exists |
 
-Empty columns and parts collapse without a placeholder; the Visit column disappears when all three of its items are hidden, and the base row collapses to the tagline and the two switches (the switches never hide). About is always visible. `FooterContactDialog` lists, only when configured: support phone (`tel:`), support email (`mailto:`), business hours, address (active-locale values only) and messaging links. `FooterSocialPopover` lists social links as text links. Every external link shows its admin-entered `platform` label (no brand icons in v1), opens in a new tab and uses `rel="noopener noreferrer"`.
+Visit items are ordered Notes, FAQ (only while FAQs exist) and Contact. Empty columns and parts collapse without a placeholder; because Contact is always visible, the Visit column never disappears, and the base row collapses to the tagline and the two switches (the switches never hide). About is always visible. `FooterContactDialog` is no longer opened from the footer; the order dialog still opens it (`.specs/profile/spec.md`) and it lists, only when configured: support phone (`tel:`), support email (`mailto:`), business hours, address (active-locale values only) and messaging links, and it always ends with a "Send a message" link to the Contact page. `FooterSocialPopover` is unchanged and lists social links as text links. Every external link shows its admin-entered `platform` label (no brand icons in v1), opens in a new tab and uses `rel="noopener noreferrer"`.
 
 Mobile (not drawn in Figma): the footer renders at the end of the page content, stacked, with the link columns in a two-column grid, the two switches in the base row (wrapping under the tagline if needed), and bottom padding that clears the tab bar and the safe-area inset.
 
@@ -316,7 +326,7 @@ The footer's optional parts MUST NOT cause layout shift: on SEO pages they come 
 #### Scenario: Nothing configured
 
 - **WHEN** site-info has no contact, no links and `hasFaqs: false`
-- **THEN** the footer shows the About blurb, the Shop column, the Account column, the tagline and the language and theme switches; Visit has only Notes; no Contact, FAQ or Social profiles control and no placeholder text exists
+- **THEN** the footer shows the About blurb, the Shop column, the Account column, the tagline and the language and theme switches; Visit has Notes and the Contact link; no FAQ or Social profiles control and no placeholder text exists
 
 #### Scenario: Guest sees Account
 
@@ -326,7 +336,13 @@ The footer's optional parts MUST NOT cause layout shift: on SEO pages they come 
 #### Scenario: Signed-in sees Account
 
 - **WHEN** a signed-in user views the footer
-- **THEN** Account lists Profile, Orders and Wallet and no Sign in item
+- **THEN** Account lists Profile, Orders, Wallet and Sign out and no Sign in item
+
+#### Scenario: Signed-in phone user signs out from the footer
+
+- **GIVEN** a signed-in user on a phone-width screen (no avatar menu)
+- **WHEN** they choose Sign out in the footer and confirm
+- **THEN** the same confirmation and sign-out behavior as the avatar menu applies
 
 #### Scenario: Social link opens safely
 
@@ -336,7 +352,12 @@ The footer's optional parts MUST NOT cause layout shift: on SEO pages they come 
 #### Scenario: Site-info fetch fails
 
 - **WHEN** the site-info request fails
-- **THEN** the footer renders without Contact, FAQ and Social profiles, the header omits FAQ, and the page is not blocked
+- **THEN** the footer renders without FAQ and Social profiles (the Contact link stays, because it does not depend on site-info), the header omits FAQ, and the page is not blocked
+
+#### Scenario: Contact link in the footer
+
+- **WHEN** a visitor activates the footer Contact item on any page, in either language, with or without any contact detail configured
+- **THEN** the browser opens `/contact` (or `/en/contact`) and no dialog opens
 
 ### Requirement: Public site-info read
 
@@ -349,6 +370,7 @@ type SiteInfo = {
     email?: string;                // supportEmail
     hours?: { fa?: string; en?: string };
     address?: { fa?: string; en?: string };
+    mapsUrl?: string;              // maps link; omitted while neither address exists
   };
   links?: {                        // each group omitted when empty; ordered by position
     messaging?: { platform: string; url: string }[];
@@ -358,9 +380,9 @@ type SiteInfo = {
 };
 ```
 
-Sources: `shop_contact` (`supportPhone`, `supportEmail`, `businessHours{Fa,En}`, `physicalAddress{Fa,En}`), `shop_contact_links` (`group`, `platform`, `url`, `position`) and `faqs` (existence only). A locale-specific field missing in one locale is omitted for that locale only; the client MUST NOT substitute the other locale's text. URLs are `http(s)` only (enforced by the database check and re-validated when serialized). Cache header `public, s-maxage=60, stale-while-revalidate=300`, so an admin edit appears within about a minute; no `Set-Cookie`. Layering per ADR-0005 (route → `site-info.service` → `shop-contact`, `shop-contact-links`, `faqs` repositories). Reading is public and creates no audit record.
+Sources: `shop_contact` (`supportPhone`, `supportEmail`, `businessHours{Fa,En}`, `physicalAddress{Fa,En}`, `mapsUrl`), `shop_contact_links` (`group`, `platform`, `url`, `position`) and `faqs` (existence only). A locale-specific field missing in one locale is omitted for that locale only; the client MUST NOT substitute the other locale's text. The maps URL is locale-neutral and is a public value only while at least one address exists; the pages show its link only beside the active language's address, so a Persian page with no Persian address never shows it. URLs are `http(s)` only (enforced by the database check and re-validated when serialized). Cache header `public, s-maxage=60, stale-while-revalidate=300`, so an admin edit appears within about a minute; no `Set-Cookie`. Layering per ADR-0005 (route → `site-info.service` → `shop-contact`, `shop-contact-links`, `faqs` repositories). Reading is public and creates no audit record.
 
-Client contract: composable `useSiteInfo()` over Vue Query key `['site-info']` with `$fetch` only inside the query function. On SEO pages it is fetched during SSR and reused on the client without a second request while fresh; on non-SEO pages the dependent shell parts render inside `<Suspense>` with skeletons. Visibility derivation: Contact control = any contact field or any messaging link; Social profiles control = any social link; header and footer FAQ = `hasFaqs`.
+Client contract: composable `useSiteInfo()` over Vue Query key `['site-info']` with `$fetch` only inside the query function. On SEO pages it is fetched during SSR and reused on the client without a second request while fresh; on non-SEO pages the dependent shell parts render inside `<Suspense>` with skeletons. Visibility derivation: the footer Contact item is always visible and independent of site-info; the order dialog's contact dialog lists whatever contact data exists (any contact field or any messaging link) and always its message link; Social profiles control = any social link; header and footer FAQ = `hasFaqs`. The Contact page reads the same feed with the same query key (`.specs/contact-page/spec.md`).
 
 #### Scenario: Only a phone is configured
 
@@ -371,6 +393,16 @@ Client contract: composable `useSiteInfo()` over Vue Query key `['site-info']` w
 
 - **WHEN** `businessHoursEn` is set and `businessHoursFa` is not
 - **THEN** `contact.hours` is `{ "en": "..." }` and the Persian dialog omits the hours row
+
+#### Scenario: Maps link follows the address
+
+- **WHEN** `mapsUrl` and only `physicalAddressEn` are set
+- **THEN** the response holds `contact.address` as `{ "en": "..." }` and `contact.mapsUrl`, and the Persian Contact page renders neither
+
+#### Scenario: Maps link without any address
+
+- **WHEN** `mapsUrl` is stored but both addresses are empty
+- **THEN** the response omits `mapsUrl`
 
 #### Scenario: Last FAQ deleted
 
@@ -440,7 +472,7 @@ Shell visuals use the `--shop-*` token layer defined in `.specs/design-system/to
 
 | Item | Contract |
 |---|---|
-| Site-info | `GET /api/v1/public/site-info`, shape above; tables `shop_contact`, `shop_contact_links`, `faqs` (read-only). No new table. |
+| Site-info | `GET /api/v1/public/site-info`, shape above; tables `shop_contact` (gains one nullable maps URL column in the Shop content effort), `shop_contact_links`, `faqs` (read-only). No new table. |
 | Catalog menu | `GET /api/v1/catalog/menu`, shape above; reads brands, notes, perfumes, perfume images, enabled sizes and prices; calls `PopularRanking.top`. No new table. |
 | Session read | `GET /api/v1/auth/session` owned by `.specs/authentication/spec.md`; the shell only consumes `loggedIn`, `givenName`, `isAdmin`. |
 | Client state | Vue Query keys `['site-info']`, `['catalog-menu']`, the session key; sign-in dialog open state and sign-in intent in the Pinia store defined by authentication; cart popover open state in `useCartPopover()`. No remote data is mirrored into Pinia. |
@@ -453,7 +485,7 @@ Shell visuals use the `--shop-*` token layer defined in `.specs/design-system/to
 - Header is sticky; no scrolled state is drawn.
 - Language switch, theme switch and avatar menu are added (undrawn). The switches are placed in the footer base row at the owner's request (2026-10-18), not in the header or mobile top bar.
 - Signed-in header is derived from the guest header plus the 40 px avatar spec, because Figma's signed-in variants are mis-drawn (inventory G1–G3).
-- Footer Account column depends on session state (Figma shows Orders and Wallet to guests); Contact and Social profiles are a dialog and a popover instead of single links; Visit items hide when empty.
+- Footer Account column depends on session state (Figma shows Orders and Wallet to guests); Social profiles is a popover instead of a single link; the Contact item links to the Contact page and is always visible (Shop content effort); Visit items other than Contact hide when empty.
 - Mega menu price line reads "From [price] Toman/تومان" (Figma shows a bare price).
 - The mobile footer (including its switches) and the mobile sign-in presentation are invented from the nearest pattern.
 - Mega-menu kicker, divider and active-item colors map to `muted`, `line` and `soft` instead of Figma's hard-coded hex.
@@ -472,7 +504,7 @@ Shell visuals use the `--shop-*` token layer defined in `.specs/design-system/to
 
 Per ADR-0017 (Playwright + axe for critical flows, component and unit tests elsewhere):
 
-- Unit: active-route rules (with `/en/`), site-info visibility derivation, logical arrow-key handler, `surfaceForPath`, link serialization (omit absent fields).
+- Unit: active-route rules (with `/en/`), site-info visibility derivation (including the maps URL rule), logical arrow-key handler, `surfaceForPath`, link serialization (omit absent fields).
 - Component: header guest/signed-in/admin variants, tab bar variants, cart popover states, footer collapse, switches.
 - Playwright + axe: breakpoint swap at 1023/1024 px; RTL and LTR; light and dark; overlay exclusivity; mega-menu hover/keyboard/Esc/route-change; sign-in dialog focus return; toast placement desktop/mobile; no layout shift of the shell (CLS 0) on a cached page with a delayed session read; cached HTML identical for guest and signed-in requests; no-JS language link in the footer; the switches are absent from the header and mobile top bar.
 - Contract: both read endpoints' shapes and cache headers; `Set-Cookie` and `Vary: cookie` never present.
@@ -484,10 +516,10 @@ Per ADR-0017 (Playwright + axe for critical flows, component and unit tests else
 3. The mobile tab bar height and the 95 px content bottom padding follow Figma and add the safe-area inset.
 4. Footer blurb, tagline and every empty-state string start from Figma's English draft; Persian wording is drafted and unapproved until the owner signs off (map fog "Owner copy approval").
 5. The i18n key catalog is created during implementation from the strings named in this spec; its approval is tracked separately.
-6. `/shop`, `/about`, `/cart`, `/profile` are reserved routes; pages that do not exist yet answer the normal 404.
+6. `/shop`, `/about`, `/contact`, `/cart`, `/profile` are reserved routes; pages that do not exist yet answer the normal 404. `/about` and `/contact` are SEO pages (shared-cached `swr: 60`, both locales) specified in `.specs/about-page/spec.md` and `.specs/contact-page/spec.md`; the route-rule table gains a `contact` entry next to `about`.
 7. Notes/brands/Popular footer targets and the perfume route are defined by `.specs/catalog-browsing/spec.md` (catalog hand-off task); until then the typed helpers may point to `/shop` unfiltered.
 8. Figma's `line` border contrast (1.17:1 light, 1.38:1 dark against `bg`) is kept as drawn and listed as an open design item for the owner in the component inventory.
-9. A cap such as "99+" for the cart badge belongs to the cart effort.
+9. The cart badge shows the total bottle count capped at "99+" (decided in `.specs/shop-page/spec.md`).
 10. The "Unavailable" label on a menu Popular card reuses the catalog's existing localized unavailable label.
 
 No product question remains open for this spec.

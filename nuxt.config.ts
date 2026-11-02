@@ -1,9 +1,13 @@
 import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
+import { SMS_TEMPLATE_CONFIG_KEYS } from "./shared/constants/notification-catalog";
 import { buildRouteRules } from "./shared/utils/route-rules";
 
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
+  // A second server on the same checkout (the profile walkthrough's throwaway database) must not
+  // share the first one's build directory, build output or persisted page cache, so it names its own.
+  ...(process.env.E2E_BUILD_DIR ? { buildDir: process.env.E2E_BUILD_DIR, nitro: { output: { dir: `${process.env.E2E_BUILD_DIR}/output` } } } : {}),
   devtools: { enabled: false },
 
   // Storefront compositions and design-system wrappers are used by their bare file name (no
@@ -50,7 +54,31 @@ export default defineNuxtConfig({
     // per-phone and per-IP rolling send limits live in the auth service. It is off everywhere else
     // so ordinary page loads, assets and the session read are never throttled.
     "/**": { security: { rateLimiter: false } },
+    // The admin image upload sends one raw body of up to 10 MiB. The module's default 2 MB body cap
+    // would answer first, so it is raised here; the handler's own streaming cap (10 MiB, refused
+    // before reading when declared) stays the effective limit and answers with `too_large`.
+    // The module's XSS validator is off here: it reads the body as text and rejects image bytes that
+    // happen to look like HTML with a bare 400, and it drains the stream before the handler reads it.
+    // The bytes are never rendered; the handler sniffs and re-encodes the image.
+    "/api/v1/admin/media": {
+      security: { xssValidator: false, requestSizeLimiter: { maxRequestSizeInBytes: 64 * 1024 * 1024, maxUploadFileRequestInBytes: 64 * 1024 * 1024 } },
+    },
+    // The catalog import sends one multipart body of up to 96 MiB (its own streaming cap answers `too_large`). The
+    // XSS validator would drain the stream before the handler reads it and the module's 2 MB default would answer
+    // first. File text is never rendered as markup: the page shows it as plain text.
+    "/api/v1/admin/catalog-import/**": {
+      security: { xssValidator: false, requestSizeLimiter: { maxRequestSizeInBytes: 100 * 1024 * 1024, maxUploadFileRequestInBytes: 100 * 1024 * 1024 } },
+    },
     "/api/v1/auth/otp/**": { security: { rateLimiter: { tokensPerInterval: 20, interval: 60_000 } } },
+    // Suggestions are read as the shopper types (one request per debounced pause), so the per-IP
+    // limit is generous but bounded.
+    // The cart check runs when the cart opens (cached 30 s on the client): a modest per-IP limit.
+    "/api/v1/catalog/cart-check": { security: { rateLimiter: { tokensPerInterval: 60, interval: 60_000 } } },
+    // The live quote is re-requested (debounced) as the shopper edits checkout: generous, but bounded.
+    // Placing an order is also limited per shopper (ten an hour) in the service.
+    "/api/v1/me/orders": { security: { rateLimiter: { tokensPerInterval: 30, interval: 60_000 } } },
+    "/api/v1/me/checkout/quote": { security: { rateLimiter: { tokensPerInterval: 120, interval: 60_000 } } },
+    "/api/v1/catalog/search-suggestions": { security: { rateLimiter: { tokensPerInterval: 120, interval: 60_000 } } },
   },
 
   hooks: {
@@ -99,15 +127,39 @@ export default defineNuxtConfig({
       publicBucket: "",
     },
     refundDestinationEncryptionKey: "",
+    // Key rotation (refunds spec "Encryption and reveal"): this key's version, and earlier `version:base64` keys that only decrypt.
+    refundDestinationEncryptionKeyVersion: "1",
+    refundDestinationPreviousKeys: "",
     ipHashSecret: "",
     glitchtipServerDsn: "",
+    // The bot is optional (telegram-bot spec "Configuration"); the channel and the worker read these same
+    // NUXT_TELEGRAM_* variables from the environment, and bad values never block startup. No webhook secret: updates are polled.
     telegram: {
       botToken: "",
-      webhookSecret: "",
+      botUsername: "",
+      proxyUrl: "",
+      apiBaseUrl: "",
+      timeoutMs: "",
+      pollTimeoutSeconds: "",
     },
     sms: {
       // Blank = the dev adapter (mock) in local/test, disabled elsewhere; see effectiveSmsProvider.
       provider: "",
+      // Provider-managed template ids per event and locale (NUXT_SMS_TEMPLATE_<EVENT>_<FA|EN>), required in
+      // production by validateRuntimeConfig. The keys are SMS_TEMPLATE_CONFIG_KEYS; message copy lives with the provider.
+      template: Object.fromEntries(SMS_TEMPLATE_CONFIG_KEYS.map((key) => [key, { fa: "", en: "" }])),
+    },
+    payment: {
+      // Blank = the dev adapter (mock) in local/test, zarinpal elsewhere; see effectivePaymentProvider.
+      provider: "",
+    },
+    zarinpal: {
+      // Server-only secret, required in production only (NUXT_ZARINPAL_MERCHANT_ID); never logged.
+      merchantId: "",
+      // Explicit sandbox host switch (NUXT_ZARINPAL_SANDBOX); production configuration refuses it.
+      sandbox: false,
+      // Per-call HTTP timeout (NUXT_ZARINPAL_TIMEOUT_MS); calls are never retried automatically.
+      timeoutMs: 10000,
     },
     public: {
       siteUrl: "",
@@ -119,6 +171,11 @@ export default defineNuxtConfig({
   shadcn: {
     prefix: "",
     componentDir: "@/components/ui",
+  },
+
+  // Perfume pages are dynamic: the source lists every published perfume's current slug (both locales).
+  sitemap: {
+    sources: ["/api/__sitemap__/urls"],
   },
 
   i18n: {

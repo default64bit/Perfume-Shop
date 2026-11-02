@@ -21,6 +21,7 @@ export const PERMISSION_KEYS = [
   "manage-product-availability",
   "manage-product-prices",
   "manage-product-images",
+  "import-catalog",
   // Catalog taxonomy
   "manage-bottle-sizes",
   "manage-brands",
@@ -30,6 +31,7 @@ export const PERMISSION_KEYS = [
   "view-orders",
   "manage-order-fulfillment",
   "review-cancellation-requests",
+  "view-analytics",
   // Payments/wallet
   "issue-refunds",
   "view-refund-destinations",

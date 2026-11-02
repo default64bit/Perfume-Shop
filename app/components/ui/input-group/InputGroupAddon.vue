@@ -34,7 +34,7 @@ function handleInputGroupAddonClick(e: MouseEvent) {
     :class="
       cn(
         inputGroupAddonVariants({ align: props.align }),
-        'bg-muted pe-1.75',
+        'bg-muted px-1.75!',
         props.class,
       )
     "

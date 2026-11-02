@@ -53,7 +53,7 @@ A visitor MUST be able to add a published, available perfume and a globally enab
 
 ### Requirement: Cart page
 
-The cart MUST have its own page. It MUST show each line's perfume, bottle size, last-observed unit price, quantity, and line subtotal. A quantity increment/decrement control MUST be shown. Increment MUST be disabled at 5. When quantity is 1, the decrement control MUST use a trash/remove icon and remove the line on activation; at quantities 2–5 it decrements by one. The cart total is an estimate; the server MUST recalculate authoritative prices, configured fees, discounts, and delivery before order creation. A price snapshot stored in browser state is informational/comparison data only and MUST never be trusted for payment calculation. When current server-authoritative prices differ from prices last shown/acknowledged by the shopper, checkout MUST display changed lines and the new complete total and require explicit confirmation before order creation. If a price changes again before order creation, the server MUST reject the stale quote and require a new confirmation. Quantity controls MUST enforce the same 1–5 invariant in browser state, and checkout validation MUST reject tampered quantities outside this range.
+The cart MUST have its own page, `/cart` (layout, states and the checkout gate in `.specs/checkout/spec.md`, "Cart page"). It MUST show each line's perfume, bottle size, last-observed unit price, quantity, and line subtotal. A quantity increment/decrement control MUST be shown. Increment MUST be disabled at 5. When quantity is 1, the decrement control MUST use a trash/remove icon and remove the line on activation; at quantities 2–5 it decrements by one. The cart total is an estimate; the server MUST recalculate authoritative prices, configured fees, discounts, and delivery before order creation. A price snapshot stored in browser state is informational/comparison data only and MUST never be trusted for payment calculation. When current server-authoritative prices differ from prices last shown/acknowledged by the shopper, checkout MUST display changed lines and the new complete total and require explicit confirmation before order creation. If a price changes again before order creation, the server MUST reject the stale quote and require a new confirmation. Quantity controls MUST enforce the same 1–5 invariant in browser state, and checkout validation MUST reject tampered quantities outside this range.
 
 ### Requirement: Cart is stored in one browser-local key for one week
 
@@ -118,6 +118,10 @@ When the server successfully creates an order and persists its immutable item/pr
 - **WHEN** server validation or order creation fails without creating an order
 - **THEN** the cart remains unchanged
 
+
+### Requirement: Cart size limits and header dropdown (shop-page effort)
+
+A browser-local cart holds at most 20 lines (a perfume-size pair is one line; the maximum bottle count is therefore 100). The header dropdown specified in `.specs/shop-page/spec.md` stays: lines show their unit price, an estimated subtotal covers purchasable lines only, and its footer gains **View cart** (outline) and **Checkout** (primary, blocked by the cart page's rules). The interim phone cart drawer is removed; the phone Cart tab links to `/cart` (Orders effort, `.specs/checkout/spec.md`). The dropdown learns availability, archive and disabled-size status and current prices through a no-store availability check; a changed price is displayed but the stored last-observed price is only replaced on add and at checkout acknowledgement.
 
 ### Requirement: Cart handles disabled global bottle sizes
 

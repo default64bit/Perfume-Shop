@@ -16,6 +16,8 @@ export interface ResolvedSession {
   sessionId: string;
   userId: string;
   isAdmin: boolean;
+  /** Holds the super role, read per request from the account's role memberships. */
+  isSuper: boolean;
   permissions: string[];
   givenName: string | null;
   familyName: string | null;
@@ -34,7 +36,7 @@ export async function resolveSession(
   const row = await sessions.findWithUser(db, tokenHash);
   if (!row || row.status === "disabled") return null;
 
-  const { hasRole, keys } = await sessions.permissionKeysForUser(db, row.userId);
+  const { hasRole, isSuper, keys } = await sessions.permissionKeysForUser(db, row.userId);
   const at = now();
   if (!isSessionLive(row, hasRole, at)) return null;
 
@@ -45,6 +47,7 @@ export async function resolveSession(
     sessionId: row.id,
     userId: row.userId,
     isAdmin: hasRole,
+    isSuper: hasRole && isSuper,
     permissions: hasRole ? keys : [],
     givenName: row.givenName,
     familyName: row.familyName,

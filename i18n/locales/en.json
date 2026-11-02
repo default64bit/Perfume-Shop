@@ -33,7 +33,200 @@
     "backHome": "Back to home"
   },
   "shop": {
-    "name": "Perfume Shop"
+    "name": "Peyda",
+    "price": {
+      "amount": "{price} Toman"
+    },
+    "catalog": {
+      "page": {
+        "title": "Shop",
+        "eyebrow": "The shop",
+        "heading": "All perfumes",
+        "sentence": {
+          "lead": "{temperature} {unisex} perfumes {gender}",
+          "temperature": {
+            "cold": "cold",
+            "warm": "warm"
+          },
+          "unisex": "unisex",
+          "genderList": {
+            "men": "men",
+            "women": "women"
+          },
+          "forGender": "for {list}",
+          "occasion": "ideal for {list}",
+          "note": "with {list} notes",
+          "brand": "by {list}",
+          "priceRange": "priced between {min} and {max} Toman",
+          "priceFrom": "priced from {min} Toman",
+          "priceUpTo": "priced up to {max} Toman",
+          "available": "available to buy"
+        }
+      },
+      "search": {
+        "label": "Search the shop",
+        "placeholder": "Search perfumes, brands, and notes",
+        "submit": "Search",
+        "clear": "Clear search text"
+      },
+      "card": {
+        "fromPrice": "From {price} Toman",
+        "from": "From",
+        "sizeLead": "{size} ml",
+        "sizePrice": "{size} ml · {price} Toman",
+        "unavailable": "Unavailable",
+        "favorite": "Favorite {name}"
+      },
+      "list": {
+        "label": "Perfumes",
+        "loading": "Loading perfumes",
+        "loadingMore": "Loading more perfumes",
+        "loadMore": "Load more",
+        "moreLoaded": "{count} more perfumes loaded",
+        "end": "You've seen every perfume.",
+        "error": "We couldn't load the perfumes.",
+        "moreError": "We couldn't load more perfumes.",
+        "retry": "Retry",
+        "updated": "Results updated"
+      },
+      "empty": {
+        "title": "No perfumes found",
+        "body": "Nothing matches this search. Try a perfume, a brand, or a note.",
+        "clearFilters": "Clear filters",
+        "clearSearch": "Clear search"
+      },
+      "filters": {
+        "label": "Filters",
+        "clearAll": "Clear all",
+        "category": {
+          "title": "Category",
+          "women": "Women",
+          "men": "Men",
+          "unisex": "Unisex"
+        },
+        "temperature": {
+          "title": "Temperature",
+          "cold": "Cold",
+          "warm": "Warm"
+        },
+        "occasion": "Occasion",
+        "notes": "Notes",
+        "brands": "Brands",
+        "price": {
+          "title": "Price",
+          "min": "Minimum price",
+          "max": "Maximum price",
+          "amount": "{amount} Toman"
+        },
+        "available": {
+          "title": "Available only",
+          "off": "Unavailable perfumes stay listed.",
+          "on": "Unavailable perfumes are hidden."
+        },
+        "error": "We couldn't load the filters."
+      },
+      "sort": {
+        "label": "Sort",
+        "suggested": "Suggested",
+        "popular": "Popular",
+        "bestseller": "Best seller",
+        "cheapest": "Cheapest",
+        "expensive": "Most expensive",
+        "newest": "Newest",
+        "oldest": "Oldest"
+      },
+      "promotion": {
+        "chip": "Promotion: {title}",
+        "unavailable": "This offer has ended or is not available. All perfumes are shown.",
+        "dismiss": "Dismiss"
+      },
+      "mobile": {
+        "close": "Close",
+        "showResults": "Show results",
+        "filtersHelp": "Choose filters. Results update as you choose.",
+        "sortHelp": "Choose how to sort the perfumes.",
+        "activeLabel": "Active filters",
+        "removeFilter": "Remove filter: {label}",
+        "priceRange": "{min}–{max} Toman",
+        "priceFrom": "From {min} Toman",
+        "priceUpTo": "Up to {max} Toman",
+        "activeSuffix": "active"
+      }
+    },
+    "perfume": {
+      "page": {
+        "back": "Shop",
+        "backLabel": "Back to the shop",
+        "breadcrumb": "Breadcrumb",
+        "quantity": "Quantity"
+      },
+      "attributes": {
+        "separator": " · "
+      },
+      "details": {
+        "label": "Details"
+      },
+      "sizes": {
+        "label": "Bottle size, in Toman",
+        "option": "{ml} ml",
+        "optionLabel": "{ml} ml, {price} Toman",
+        "prev": "Previous sizes",
+        "next": "Next sizes"
+      },
+      "gallery": {
+        "label": "Photos of {name}",
+        "slide": "Photo {n} of {total}",
+        "goTo": "Image {n} of {total}",
+        "thumbs": "Thumbnails of {name}"
+      },
+      "favorite": "Favorite {name}",
+      "unavailable": "Unavailable",
+      "loading": "Loading the perfume",
+      "error": "We couldn't load this perfume.",
+      "retry": "Retry",
+      "reviews": {
+        "title": "Reviews",
+        "verified": "{count} verified",
+        "noRating": "No ratings yet",
+        "stars": "{rating} out of 5 stars",
+        "buyer": "Buyer",
+        "more": "Show more reviews",
+        "moreLoaded": "{count} more reviews loaded",
+        "loading": "Loading reviews",
+        "error": "We couldn't load the reviews.",
+        "moreError": "We couldn't load more reviews.",
+        "retry": "Retry",
+        "empty": {
+          "title": "No reviews yet",
+          "body": "The stars stay empty until an admin verifies one."
+        },
+        "signIn": "Sign in to write a review",
+        "write": "Write a review",
+        "waiting": "Waiting for verification. It stays hidden until an admin verifies it.",
+        "reviewed": "You have reviewed this perfume.",
+        "composer": {
+          "title": "Write a review",
+          "close": "Close",
+          "help": "Choose a ranking and write your review. An admin verifies it before it is shown.",
+          "ranking": "Your ranking",
+          "star": "{n} of 5 stars",
+          "rankingError": "Choose a ranking",
+          "text": "Your review",
+          "placeholder": "What did you think of this perfume?",
+          "textError": "Write a few words",
+          "submit": "Send review",
+          "sentTitle": "Review sent",
+          "sentBody": "An admin verifies it before it is shown.",
+          "failed": "We couldn't send your review. Please try again.",
+          "rateLimited": "You've sent too many reviews. Please try again later."
+        }
+      },
+      "dialog": {
+        "close": "Close",
+        "label": "Perfume"
+      },
+      "addToCart": "Add to cart"
+    }
   },
   "a11y": {
     "skipToContent": "Skip to content"
@@ -48,6 +241,7 @@
     "cart": "Cart",
     "login": "Login",
     "profile": "Profile",
+    "addresses": "Addresses",
     "orders": "Orders",
     "wallet": "Wallet",
     "favorites": "Favorites",
@@ -62,7 +256,8 @@
       "context": {
         "checkout": "Sign in to continue to checkout. Your cart stays as it is.",
         "favorite": "Sign in to save this to your favorites.",
-        "review": "Sign in to write a review."
+        "review": "Sign in to write a review.",
+        "account": "Sign in again to save your changes."
       },
       "phone": {
         "label": "Phone number",
@@ -116,7 +311,299 @@
   "cart": {
     "title": "Your cart",
     "emptyTitle": "The cart is empty",
-    "emptyBody": "Perfumes you add will appear here."
+    "emptyBody": "Perfumes you add will appear here.",
+    "errors": {
+      "unavailable": "This perfume can't be bought right now",
+      "max": "Maximum 5 per bottle size",
+      "full": "Your cart is full",
+      "storage": "We couldn't save your cart in this browser.",
+      "sizeMissing": "This bottle size isn't available anymore"
+    },
+    "counter": "Cart: no bottles | Cart: 1 bottle | Cart: {count} bottles",
+    "dropdown": {
+      "price": "{price} Toman",
+      "count": "no bottles | 1 bottle | {count} bottles",
+      "size": "{ml} ml",
+      "priceChanged": "Price changed",
+      "reason": {
+        "unavailable": "Unavailable",
+        "archived": "No longer available",
+        "sizeDisabled": "Size unavailable"
+      },
+      "remove": "Remove {name}",
+      "decrease": "Decrease quantity of {name}",
+      "increase": "Increase quantity of {name}",
+      "quantity": "Quantity {count}",
+      "maxHint": "Maximum 5",
+      "subtotal": "Estimated subtotal",
+      "checkFailed": "Couldn't check availability.",
+      "retry": "Retry",
+      "help": "Your cart. Change quantities or remove bottles."
+    },
+    "page": {
+      "cartTitle": "Cart",
+      "summaryTitle": "Summary",
+      "loading": "Loading your cart",
+      "calculatedAtCheckout": "Delivery and discounts are calculated at checkout",
+      "freeDelivery": {
+        "threshold": "Free delivery from {price} Toman",
+        "remaining": "Add {price} Toman more for free delivery"
+      },
+      "checkout": "Checkout",
+      "viewCart": "View cart",
+      "browse": "Browse the shop",
+      "blocked": {
+        "unavailableLines": "Remove the unavailable items to continue",
+        "closed": "Ordering is temporarily unavailable. Your cart is saved."
+      }
+    }
+  },
+  "checkout": {
+    "title": "Checkout",
+    "back": "Cart",
+    "loading": "Loading checkout",
+    "details": {
+      "title": "Your details",
+      "sendToOther": "Send to another person",
+      "givenName": "Given name",
+      "familyName": "Family name",
+      "phone": "Phone",
+      "phonePlaceholder": "0912 000 0000",
+      "phoneHelper": "Order updates are texted to this number",
+      "telephone": "Telephone, optional"
+    },
+    "recipient": {
+      "title": "Recipient"
+    },
+    "address": {
+      "title": "Delivery address",
+      "empty": "Add a delivery address to continue.",
+      "required": "Choose a delivery address.",
+      "loadFailed": "Couldn't load your addresses."
+    },
+    "delivery": {
+      "title": "Delivery and gift wrap",
+      "row": "Delivery",
+      "free": "Free",
+      "note": "One delivery charge for every order.",
+      "hintFree": "Free delivery from {price} Toman.",
+      "hintAdd": "Add {price} Toman more of merchandise for free delivery.",
+      "giftWrap": "Gift wrap",
+      "giftWrapNote": "Packaging only. No message is included."
+    },
+    "summary": {
+      "title": "Order",
+      "promotions": "Promotions",
+      "saved": "You saved {price}",
+      "promotionApplied": "Promotion applied · code not applicable",
+      "lineMeta": "{ml} ml · {count}",
+      "merchandise": "Merchandise",
+      "discount": "Discount",
+      "giftWrap": "Gift wrap",
+      "delivery": "Delivery",
+      "total": "Total",
+      "fromWallet": "From your wallet",
+      "atBank": "To pay at the bank",
+      "paidInFull": "Paid in full from your wallet",
+      "walletFirst": "Your wallet is used first.",
+      "continue": "Continue to payment",
+      "placeOrder": "Place order",
+      "pricesChanged": "Prices changed since you added these items",
+      "priceChangedRow": "{name}, {ml} ml: {from} → {to} Toman"
+    },
+    "discount": {
+      "label": "Discount code",
+      "placeholder": "Discount code",
+      "apply": "Apply",
+      "remove": "Remove code {code}",
+      "percentOff": "{percent}% off",
+      "promotionHint": "Items already on promotion are excluded from discount codes.",
+      "appliedTo": "Applied to {applied} of {total} products",
+      "qualifying": "On a subtotal of {price}",
+      "removed": "Discount code removed.",
+      "appliedAnnouncement": "Discount applied. Your total is now {price} Toman.",
+      "errors": {
+        "invalid": "This code isn't valid.",
+        "notStarted": "This code isn't active yet.",
+        "ended": "This code has expired.",
+        "belowMinimum": "This code needs at least {price} Toman of merchandise.",
+        "usedUp": "This code has been used up.",
+        "alreadyUsed": "You've already used this code.",
+        "noEligibleItems": "This code can't be used: every item in your cart is already on promotion."
+      }
+    },
+    "errors": {
+      "required": "Enter this field.",
+      "tooLong": "This is too long.",
+      "controlCharacters": "This contains characters that aren't allowed.",
+      "invalid": "Enter a valid value.",
+      "invalidPhone": "Enter a mobile number like 0912 000 0000.",
+      "closed": "Ordering is temporarily unavailable. Your cart is saved.",
+      "server": "We couldn't update your total.",
+      "retry": "Retry",
+      "tooLarge": "Bank payments are limited to 100,000,000 Toman per order.",
+      "tooSmall": "This order is too small to pay at the bank. Add more items.",
+      "openLimit": "You already have 3 orders waiting for payment. Pay or cancel one first.",
+      "rateLimited": "You've placed too many orders in the last hour. Try again a little later.",
+      "failed": "We couldn't place your order. Nothing was charged. Press again to retry."
+    },
+    "notice": {
+      "totalChanged": "Your total changed to {price} Toman. Check it and press again.",
+      "timedOut": "The price check timed out. Your total is still {price} Toman. Press again.",
+      "walletChanged": "Your wallet balance changed, so the amount to pay at the bank is now {price} Toman. Check it and press again.",
+      "walletCovers": "Your wallet balance changed and now covers the whole total. Check it and press again."
+    },
+    "result": {
+      "title": "Order placed",
+      "tag": "Order {number}",
+      "paidInFull": "Paid in full from your wallet.",
+      "paidMixed": "Paid {wallet} Toman from your wallet and {bank} Toman at the bank.",
+      "items": "Items · {total}",
+      "itemLine": "{name}, {ml} ml × {count}",
+      "viewOrder": "View order",
+      "continueShopping": "Continue shopping",
+      "announce": "Order placed",
+      "pending": {
+        "title": "Checking your payment...",
+        "body": "We're waiting for the bank. Refresh to see the latest."
+      },
+      "refresh": "Refresh",
+      "ended": {
+        "title": "This order is no longer payable",
+        "body": "Any charge is returned automatically."
+      },
+      "loadFailed": "We couldn't load this order.",
+      "retry": "Retry",
+      "notFound": {
+        "title": "Order not found",
+        "body": "This order doesn't exist or isn't yours."
+      },
+      "notStarted": {
+        "title": "Couldn't start the payment",
+        "body": "Nothing was charged. Pay by {time}.",
+        "bodyOver": "Nothing was charged. This order can't be paid any more."
+      },
+      "notCompleted": {
+        "title": "Payment not completed",
+        "body": "Pay by {time}",
+        "over": "This order can't be paid any more."
+      },
+      "underReview": {
+        "title": "We couldn't confirm the payment yet",
+        "body": "The shop will check it. Nothing more is needed from you."
+      },
+      "replaced": {
+        "title": "This payment link was replaced",
+        "body": "Any charge is returned automatically."
+      },
+      "tryAgain": "Try again",
+      "continuePayment": "Continue payment",
+      "continueErrors": {
+        "startFailed": "Couldn't start the payment. Nothing was charged.",
+        "failed": "We couldn't reach the bank. Nothing was charged. Try again.",
+        "notPayable": "This order can't be paid any more."
+      },
+      "cancelOrder": "Cancel order",
+      "cancelledAnnounce": "Order cancelled",
+      "cancelConfirm": {
+        "title": "Cancel this order?",
+        "body": "Funds on hold go back to your wallet.",
+        "keep": "Keep order",
+        "confirm": "Cancel order"
+      },
+      "cancelErrors": {
+        "inProgress": "We're confirming a payment for this order. Try again in a minute.",
+        "notCancellable": "This order can't be cancelled any more.",
+        "failed": "We couldn't cancel the order. Try again."
+      }
+    }
+  },
+  "about": {
+    "page": {
+      "eyebrow": "The house",
+      "title": "About",
+      "index": "Highlight {number}"
+    },
+    "bodyLabel": "The house",
+    "closing": {
+      "lead": "Have a question about our perfumes?",
+      "link": "Contact the shop"
+    },
+    "unavailable": {
+      "title": "About is not available yet",
+      "description": "This page has not been published."
+    },
+    "error": {
+      "message": "We couldn’t load this page."
+    }
+  },
+  "contact": {
+    "page": {
+      "eyebrow": "Get in touch",
+      "title": "Contact",
+      "lead": "Send a message to the shop. Card details are never entered here."
+    },
+    "details": {
+      "email": "Email",
+      "phone": "Phone",
+      "hours": "Business hours",
+      "address": "Address",
+      "maps": "Open in maps",
+      "follow": "Follow"
+    },
+    "form": {
+      "region": "Send a message",
+      "givenName": "Given name",
+      "familyName": "Family name",
+      "phone": "Phone",
+      "phoneHelper": "A mobile number or a landline with its area code.",
+      "message": "Message",
+      "counter": "{count} / {max}",
+      "honeypot": "Leave this field empty",
+      "signedInNote": "We filled in your details. You can change them.",
+      "orderLine": "About order {number}: ",
+      "send": "Send",
+      "footnote": "We answer outside the app, by phone or message.",
+      "errors": {
+        "givenName": {
+          "required": "Enter your given name.",
+          "invalid": "Remove the special characters from your given name."
+        },
+        "familyName": {
+          "required": "Enter your family name.",
+          "invalid": "Remove the special characters from your family name."
+        },
+        "phone": {
+          "required": "Enter your phone number.",
+          "invalid": "Enter a valid mobile number or a landline with its area code."
+        },
+        "message": {
+          "required": "Write your message.",
+          "invalid": "Remove the special characters from your message."
+        },
+        "tooLong": "Use at most {max} characters.",
+        "tooShort": "Write at least {min} characters."
+      },
+      "success": {
+        "title": "Message sent",
+        "body": "Thank you. The shop will answer you by phone or message.",
+        "again": "Send another message"
+      },
+      "notices": {
+        "rateLimited": {
+          "title": "Please try again later",
+          "body": "You have sent several messages recently. Try again a little later."
+        },
+        "tooFast": {
+          "title": "That was quick",
+          "body": "Please send your message once more."
+        },
+        "failed": {
+          "title": "The message could not be sent",
+          "body": "Check your connection and try again. Your text is still here."
+        }
+      }
+    }
   },
   "footer": {
     "label": "Site footer",
@@ -141,12 +628,574 @@
     "contactHours": "Business hours",
     "contactAddress": "Address",
     "contactMessaging": "Messaging",
-    "settings": "Display settings"
+    "settings": "Display settings",
+    "contactSend": "Send a message"
   },
   "admin": {
     "dashboard": {
       "title": "Dashboard",
-      "empty": "Nothing to show yet. Pages appear here as features are added."
+      "empty": "Your role has no Dashboard modules. Your pages are in the menu.",
+      "loadFailed": "Couldn't load your Dashboard",
+      "retry": "Retry",
+      "grid": "Dashboard modules",
+      "chartStyle": {
+        "button": "Chart style",
+        "soft": "Soft",
+        "glow": "Glow",
+        "pro": "Pro",
+        "saveFailed": "Couldn't save the chart style. Please try again."
+      },
+      "customize": {
+        "button": "Customize",
+        "bar": "Customize Dashboard",
+        "chooseModules": "Choose modules",
+        "reset": "Reset to default",
+        "resetTitle": "Reset to the default layout?",
+        "resetBody": "This changes your draft only. Your date ranges and Chart style are kept, and nothing is saved until you press Save.",
+        "resetConfirm": "Reset",
+        "cancel": "Cancel",
+        "save": "Save",
+        "saving": "Saving…",
+        "saveFailed": "Couldn't save your Dashboard. Please try again.",
+        "stale": "Your Dashboard was changed on another device",
+        "loadLatest": "Load latest",
+        "leaveTitle": "Leave without saving?",
+        "leaveBody": "Your Dashboard changes haven't been saved.",
+        "leaveStay": "Keep editing",
+        "leaveConfirm": "Leave",
+        "toolbar": "Edit {module}",
+        "move": "Move",
+        "moveLabel": "Move {module}",
+        "moveTo": {
+          "start": "Move to start",
+          "earlier": "Move earlier",
+          "later": "Move later",
+          "end": "Move to end"
+        },
+        "sizeLabel": "Size of {module}: {size}",
+        "widths": {
+          "third": "One third",
+          "half": "Half",
+          "full": "Full width"
+        },
+        "fill": "Fill",
+        "fillLabel": "Fill the row with {module}",
+        "remove": "Remove {module}",
+        "locked": "{module} is always first",
+        "grip": "Drag {module} to a new place",
+        "moved": "{module} moved to position {position} of {total}",
+        "removed": "{module} removed",
+        "added": "{module} added at the end",
+        "choose": {
+          "description": "Tick the modules to show on your Dashboard. The previews use sample data, never your shop's.",
+          "sample": "Sample",
+          "alwaysShown": "Always shown",
+          "count": "{n} of {total} modules chosen",
+          "done": "Done"
+        }
+      },
+      "module": {
+        "updated": "Updated {time}",
+        "refresh": "Refresh",
+        "refreshing": "Refreshing",
+        "loading": "Loading",
+        "error": "Couldn't load",
+        "retry": "Retry"
+      },
+      "modules": {
+        "needsAttention": "Needs attention",
+        "salesSummary": "Sales summary",
+        "orderPipeline": "Order pipeline",
+        "paymentHealth": "Payment health",
+        "salesTrend": "Sales trend",
+        "topPerfumes": "Top perfumes",
+        "customers": "Customers",
+        "newAccounts": "New accounts",
+        "cancellations": "Cancellations",
+        "wallet": "Wallet",
+        "discountsPromotions": "Discounts & promotions",
+        "reviews": "Reviews"
+      },
+      "range": {
+        "menuLabel": "{module}: range, {range}",
+        "saveFailed": "Couldn't save the range. Please try again.",
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "last7Days": "Last 7 days",
+        "last30Days": "Last 30 days",
+        "thisMonth": "This month",
+        "lastMonth": "Last month"
+      },
+      "salesSummary": {
+        "netSales": "Net sales",
+        "paidOrders": "Paid orders",
+        "averageOrderValue": "Average order value",
+        "new": "New",
+        "changeUp": "Up {percent}% from the previous period",
+        "changeDown": "Down {percent}% from the previous period",
+        "changeFlat": "No change from the previous period",
+        "changeNew": "New: nothing in the previous period",
+        "changeNone": "No change: nothing in either period",
+        "openOrders": "Open orders"
+      },
+      "orderPipeline": {
+        "statuses": "Orders by state",
+        "oldest": "Oldest unprocessed paid order",
+        "noneWaiting": "No paid orders waiting",
+        "median": "Median time from paid to shipped",
+        "hours": "{n} h"
+      },
+      "paymentHealth": {
+        "completion": "Payment completion",
+        "gatewaySuccess": "Bank gateway success",
+        "rate": "{n}%",
+        "points": "{n} pts",
+        "noPayments": "No payments yet",
+        "changeUp": "Up {n} percentage points from the previous period",
+        "changeDown": "Down {n} percentage points from the previous period",
+        "changeFlat": "No change from the previous period",
+        "changeNone": "No comparison: a rate is missing in one of the periods"
+      },
+      "salesTrend": {
+        "netSales": "Net sales",
+        "paidOrders": "Paid orders",
+        "period": "Period",
+        "soFar": "so far",
+        "viewAsTable": "View as table",
+        "viewAsChart": "View as chart",
+        "empty": "No sales in this range yet",
+        "summary": "Net sales, {range}: total {total}, highest {highest}",
+        "summaryEmpty": "Net sales, {range}: no sales in this range yet"
+      },
+      "needsAttention": {
+        "caughtUp": "All caught up",
+        "oldest": "oldest {age}",
+        "age": {
+          "minutes": "{n} min",
+          "hours": "{n} h",
+          "days": "{n} d"
+        },
+        "bankDetails": "{count} waiting for bank details",
+        "rows": {
+          "paymentsNeedingReview": "Payments needing review",
+          "refundsAwaitingCompletion": "Refunds awaiting completion",
+          "paidOrdersAwaitingProcessing": "Paid orders awaiting processing",
+          "cancellationRequests": "Cancellation requests",
+          "reviewsAwaitingModeration": "Reviews awaiting moderation",
+          "contactMessages": "Contact messages"
+        }
+      },
+      "topPerfumes": {
+        "empty": "No perfumes sold in this range",
+        "archived": "Archived",
+        "bottles": "{n} bottle | {n} bottles"
+      },
+      "customers": {
+        "newCustomers": "New customers",
+        "returningRate": "Returning customers",
+        "noBuyers": "No buyers yet"
+      },
+      "newAccounts": {
+        "newAccounts": "New accounts",
+        "total": "Total accounts",
+        "sparkline": "New accounts per day over the last {days} days: {total} in all",
+        "openUsers": "Open users"
+      },
+      "cancellations": {
+        "requests": "Cancellation requests",
+        "topReason": "Top reason",
+        "noRequests": "No requests in this range",
+        "afterPayment": "Cancelled after payment",
+        "noPaidOrders": "No paid orders yet",
+        "openRequests": "Open requests"
+      },
+      "wallet": {
+        "owed": "Money owed to shoppers",
+        "held": "{amount} of it on hold",
+        "topUps": "Top-ups",
+        "spent": "Spent on orders",
+        "openWallets": "Open wallets"
+      },
+      "discounts": {
+        "given": "Discount given",
+        "promotionSavings": "Promotion savings",
+        "topCodes": "Top codes by redemptions",
+        "noCodes": "No codes used in this range",
+        "redemptions": "{n} redemption | {n} redemptions",
+        "openDiscounts": "Open discounts"
+      },
+      "reviews": {
+        "average": "Average ranking",
+        "count": "from {n} review | from {n} reviews",
+        "noReviews": "No reviews yet",
+        "low": "Latest low rankings (1–2)",
+        "noLow": "No low rankings",
+        "openReviews": "Open reviews"
+      }
+    },
+    "reports": {
+      "list": "Reports",
+      "pageTitle": "Reports",
+      "noneAllowed": "Your role can't open any report.",
+      "names": {
+        "sales": "Sales",
+        "products": "Products",
+        "customers": "Customers",
+        "orders": "Orders & fulfilment",
+        "payments": "Payments",
+        "cancellations": "Cancellations & refunds",
+        "wallet": "Wallet",
+        "discounts": "Discounts & promotions"
+      },
+      "toolbar": {
+        "label": "Report options",
+        "range": "Range",
+        "custom": "Custom",
+        "from": "From",
+        "to": "To",
+        "pickDay": "Pick a day",
+        "clear": "Clear",
+        "resolved": "{from} – {to}",
+        "bucket": "Group by",
+        "bucketAuto": "Automatic",
+        "compare": "Compare with previous period",
+        "updated": "Updated {time}",
+        "refresh": "Refresh",
+        "refreshing": "Refreshing"
+      },
+      "range": {
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "last7Days": "Last 7 days",
+        "last30Days": "Last 30 days",
+        "last90Days": "Last 90 days",
+        "thisWeek": "This week",
+        "thisMonth": "This month",
+        "lastMonth": "Last month",
+        "thisYear": "This year"
+      },
+      "rangeError": {
+        "order": "From must be on or before To.",
+        "future": "Up to 2 years, ending today at the latest.",
+        "tooLong": "Up to 2 years, ending today at the latest."
+      },
+      "bucket": {
+        "day": "Daily",
+        "week": "Weekly",
+        "month": "Monthly"
+      },
+      "states": {
+        "loading": "Loading the report",
+        "error": "Couldn't load this report",
+        "retry": "Retry"
+      },
+      "openReport": "Open report",
+      "sales": {
+        "figures": "Headline figures",
+        "netSales": "Net sales",
+        "paidOrders": "Paid orders",
+        "averageOrderValue": "Average order value",
+        "reversedOrders": "Reversed orders",
+        "chartTitle": "Net sales",
+        "chartCurrent": "This period",
+        "chartPrevious": "Previous period",
+        "viewAsTable": "View as table",
+        "viewAsChart": "View as chart",
+        "noData": "No data in this range yet",
+        "soFar": "so far",
+        "period": "Period",
+        "summary": "Net sales per {size}, {from} to {to}: total {total}",
+        "summaryEmpty": "Net sales, {from} to {to}: no data in this range yet",
+        "bucketSize": {
+          "day": "day",
+          "week": "week",
+          "month": "month"
+        },
+        "nothing": "Nothing in this range yet",
+        "flow": {
+          "title": "From paid to net sales",
+          "step": "Step",
+          "paid": "Paid",
+          "reversals": "Reversals",
+          "net": "Net sales",
+          "merchandise": "Merchandise",
+          "delivery": "Delivery",
+          "giftWrap": "Gift wrap",
+          "total": "Total",
+          "reversalsLink": "{amount} · see cancelled orders"
+        },
+        "bySize": {
+          "title": "Sales by bottle size",
+          "size": "Size",
+          "netSales": "Net sales",
+          "bottles": "Bottles",
+          "sizeMl": "{ml} ml"
+        },
+        "byBrand": {
+          "title": "Sales by brand",
+          "brand": "Brand",
+          "netSales": "Net sales",
+          "bottles": "Bottles",
+          "footnote": "Each perfume's current brand."
+        },
+        "byProvince": {
+          "title": "Sales by province",
+          "province": "Province",
+          "netSales": "Net sales",
+          "paidOrders": "Paid orders",
+          "noSales": "{n} provinces with no sales in this range",
+          "noSalesOne": "1 province with no sales in this range",
+          "hide": "Hide the list"
+        }
+      },
+      "now": "now",
+      "percent": "{n}%",
+      "noRate": "Nothing measured yet",
+      "nothing": "Nothing in this range yet",
+      "chartSummary": "{title} per {size}, {from} to {to}",
+      "chartSummaryEmpty": "{title}, {from} to {to}: no data in this range yet",
+      "products": {
+        "bottlesSold": "Bottles sold",
+        "perfumesSold": "Perfumes sold",
+        "published": "Published perfumes",
+        "noSales": "Perfumes with no sales",
+        "noSalesSub": "Last 90 days",
+        "openProducts": "Open products",
+        "chartTitle": "Bottles sold",
+        "bottles": "Bottles",
+        "perfume": "Perfume",
+        "netSales": "Net sales",
+        "archived": "archived",
+        "unavailable": "Unavailable",
+        "top": {
+          "title": "Top perfumes"
+        },
+        "favorites": {
+          "title": "Most favorited",
+          "count": "Favorites"
+        },
+        "noSalesList": {
+          "title": "Perfumes with no sales",
+          "availability": "Availability",
+          "footnote": "Published at least 90 days ago, with no bottle sold in the last 90 days.",
+          "more": "{n} more are not shown. Published at least 90 days ago, with no bottle sold in the last 90 days."
+        },
+        "counts": {
+          "title": "Perfume counts",
+          "status": "Status",
+          "count": "Perfumes",
+          "published": "Published",
+          "draft": "Draft",
+          "archived": "Archived",
+          "unavailable": "Unavailable (published)"
+        }
+      },
+      "customers": {
+        "newAccounts": "New accounts",
+        "newCustomers": "New customers",
+        "returningRate": "Returning-customer rate",
+        "allAccounts": "All accounts",
+        "openUsers": "Open users",
+        "noBuyers": "No buyers yet",
+        "chartTitle": "New accounts",
+        "newCustomersChart": "New customers",
+        "accounts": {
+          "title": "Accounts now",
+          "group": "Accounts",
+          "count": "Number",
+          "disabled": "Disabled",
+          "admins": "Admins"
+        }
+      },
+      "orders": {
+        "completionRate": "Payment completion rate",
+        "medianShip": "Median time to ship",
+        "p90Ship": "90th percentile to ship",
+        "oldest": "Oldest unprocessed order",
+        "noOrders": "No orders yet",
+        "noneWaiting": "No paid orders waiting",
+        "openPaid": "Open paid orders",
+        "chartTitle": "Paid orders",
+        "paidOrders": "Paid orders",
+        "completionChart": "Payment completion per period",
+        "statuses": {
+          "title": "Orders in each status",
+          "state": "Status",
+          "count": "Orders"
+        }
+      },
+      "payments": {
+        "gatewayOrders": "Gateway success · orders",
+        "gatewayTopups": "Gateway success · top-ups",
+        "needsReview": "Payments needing review",
+        "manualReturns": "Manual returns",
+        "oldest": "Oldest waiting {age}",
+        "returned": "{amount} returned",
+        "openReconciliation": "Open payment reconciliation",
+        "chartTitle": "Gateway success rate",
+        "failure": {
+          "title": "Failure codes",
+          "code": "Code",
+          "attempts": "Attempts",
+          "noCode": "No code"
+        },
+        "split": {
+          "title": "Gateway success by orders and top-ups",
+          "kind": "Payments",
+          "succeeded": "Succeeded",
+          "finished": "Finished",
+          "rate": "Success rate",
+          "orders": "Orders",
+          "topups": "Wallet top-ups",
+          "footnote": "An abandoned attempt counts as failed; superseded and still-open attempts are not counted."
+        }
+      },
+      "cancellations": {
+        "requests": "Cancellation requests",
+        "afterPaymentRate": "Cancelled-after-payment rate",
+        "refundsPending": "Refunds pending",
+        "refundsCompleted": "Refunds completed",
+        "openRequests": "Open requests",
+        "openPending": "Open pending refunds",
+        "pendingSub": "{n} orders, {waiting} waiting for bank details",
+        "refundsCount": "{n} refunds",
+        "chartTitle": "Cancellation requests",
+        "byReason": {
+          "title": "Requests by reason",
+          "reason": "Reason",
+          "requests": "Requests"
+        },
+        "byMethod": {
+          "title": "Refunds completed by method",
+          "method": "Method",
+          "refunds": "Refunds",
+          "amount": "Toman",
+          "wallet": "Wallet",
+          "bank": "Bank transfer"
+        },
+        "pending": {
+          "title": "Refunds pending",
+          "group": "Refunds",
+          "refunds": "Orders",
+          "waiting": "Waiting for bank details"
+        }
+      },
+      "wallet": {
+        "owed": "Money owed",
+        "held": "Held",
+        "topUps": "Top-ups",
+        "spent": "Spent on orders",
+        "openWallets": "Open wallets",
+        "chartTitle": "Top-ups and wallet spent",
+        "flows": {
+          "title": "Flows",
+          "flow": "Flow",
+          "thisPeriod": "This period",
+          "previous": "Previous period",
+          "refunds": "Refunds to wallet",
+          "credits": "Admin credits",
+          "debits": "Admin debits",
+          "footnote": "These flows are never added together."
+        }
+      },
+      "discounts": {
+        "given": "Discount given",
+        "costShare": "Discount cost share",
+        "withCode": "Orders with a code",
+        "promotionSavings": "Promotion savings",
+        "chartTitle": "Discount given",
+        "codes": {
+          "title": "Per code",
+          "code": "Code",
+          "redemptions": "Paid redemptions",
+          "sales": "Sales",
+          "discount": "Discount given"
+        },
+        "promotions": {
+          "title": "Per promotion",
+          "promotion": "Promotion",
+          "bottles": "Bottles",
+          "revenue": "Line revenue",
+          "savings": "Savings"
+        }
+      }
+    },
+    "strips": {
+      "label": "Insights for this page",
+      "insights": "Insights",
+      "showInsights": "Show insights",
+      "hideInsights": "Hide insights",
+      "windows": {
+        "today": "Today",
+        "now": "Now",
+        "last-30-days": "Last 30 days",
+        "last-90-days": "Last 90 days",
+        "all-time": "All time",
+        "since-created": "Since the code was created",
+        "since-started": "Since it started"
+      },
+      "orders": {
+        "netSales": "Net sales",
+        "paidOrders": "Paid orders",
+        "awaitingProcessing": "Awaiting processing",
+        "medianHoursToShip": "Median hours paid → shipped"
+      },
+      "users": {
+        "newAccounts": "New accounts",
+        "totalAccounts": "Total accounts",
+        "disabledAccounts": "Disabled",
+        "admins": "Admins"
+      },
+      "products": {
+        "published": "Published",
+        "draft": "Draft",
+        "unavailable": "Unavailable",
+        "noSales": "Perfumes with no sales"
+      },
+      "product": {
+        "bottlesSold": "Bottles sold",
+        "netSales": "Net sales",
+        "favorites": "Favorites",
+        "averageRanking": "Average ranking"
+      },
+      "reviews": {
+        "pending": "Pending",
+        "averageRanking": "Average ranking",
+        "lowRankings": "Low rankings (1–2)"
+      },
+      "cancellationRequests": {
+        "pending": "Pending",
+        "requests": "Requests",
+        "topReason": "Top reason",
+        "cancelledAfterPayment": "Cancelled after payment"
+      },
+      "paymentReconciliation": {
+        "needsReview": "Needs review",
+        "manualReturnsCount": "Manual returns",
+        "manualReturnsToman": "Manual returns, Toman"
+      },
+      "wallets": {
+        "totalBalance": "Total balance",
+        "totalOnHold": "Total on hold",
+        "topUps": "Top-ups",
+        "spent": "Wallet spent on orders"
+      },
+      "discounts": {
+        "discountGiven": "Discount given",
+        "ordersWithCode": "Orders with a code",
+        "promotionSavings": "Promotion savings"
+      },
+      "discount": {
+        "redemptions": "Paid redemptions",
+        "sales": "Sales with this code",
+        "discountGiven": "Discount given"
+      },
+      "promotion": {
+        "bottles": "Bottles sold under it",
+        "revenue": "Line revenue",
+        "savings": "Savings given"
+      },
+      "apply": "Show {figure} on the list"
     },
     "shell": {
       "userFallback": "Admin",
@@ -157,7 +1206,9 @@
       "toggleSidebar": "Toggle sidebar",
       "pageError": "This page failed to load.",
       "retry": "Retry",
-      "forbiddenToast": "You no longer have permission to do that."
+      "forbiddenToast": "You no longer have permission to do that.",
+      "menu": "Admin menu",
+      "notificationSettings": "Notification settings"
     },
     "nav": {
       "groups": {
@@ -168,13 +1219,22 @@
         "people": "People",
         "system": "System"
       },
+      "counts": {
+        "pendingReviews": "{label}, {count} waiting for verification",
+        "ordersNeedingAction": "{label}, {count} need action",
+        "pendingCancellationRequests": "{label}, {count} waiting",
+        "openReconciliationCases": "{label}, {count} need review",
+        "newContactMessages": "{label}, {count} new messages"
+      },
       "items": {
         "dashboard": "Dashboard",
+        "reports": "Reports",
         "products": "Products",
         "brands": "Brands",
         "scentNotes": "Scent notes",
         "occasions": "Occasions",
         "bottleSizes": "Bottle sizes",
+        "import": "Import",
         "orders": "Orders",
         "cancellationRequests": "Cancellation requests",
         "paymentReconciliation": "Payment reconciliation",
@@ -194,6 +1254,3046 @@
       "endedAction": "Go to the shop",
       "forbiddenTitle": "You no longer have access to this.",
       "forbiddenBody": "Your permissions changed. The menu has been refreshed."
+    },
+    "table": {
+      "previous": "Previous",
+      "next": "Next",
+      "showing": "Showing {from}–{to} of {total}",
+      "pagination": "Pagination"
+    },
+    "brands": {
+      "newButton": "New brand",
+      "searchLabel": "Search brands",
+      "searchPlaceholder": "Search brands",
+      "clearSearch": "Clear search",
+      "columns": {
+        "name": "Brand",
+        "perfumes": "Perfumes",
+        "updated": "Updated",
+        "actions": "Actions",
+        "image": "Logo"
+      },
+      "noAlias": "No Persian alias",
+      "actions": {
+        "open": "Actions for {name}",
+        "edit": "Edit",
+        "delete": "Delete"
+      },
+      "usedBy": "In use ({count}) | In use ({count})",
+      "empty": {
+        "title": "No brands yet",
+        "description": "Brands group your perfumes. Create the first one."
+      },
+      "noResults": {
+        "title": "No brands match",
+        "description": "Try a different search."
+      },
+      "loadError": "Brands could not be loaded.",
+      "dialog": {
+        "createTitle": "New brand",
+        "editTitle": "Edit brand",
+        "nameEn": "English name",
+        "nameFa": "Persian alias (optional)",
+        "cancel": "Cancel",
+        "create": "Create brand",
+        "save": "Save changes",
+        "image": "Logo"
+      },
+      "errors": {
+        "required": "Enter the English name.",
+        "invalid": "This value is not valid.",
+        "tooLong": "This is too long (200 characters at most).",
+        "duplicateName": "A brand with this name already exists."
+      },
+      "toast": {
+        "created": "Brand created.",
+        "updated": "Brand saved.",
+        "deleted": "Brand deleted.",
+        "saveFailed": "The brand could not be saved. Try again.",
+        "deleteFailed": "The brand could not be deleted. Try again.",
+        "inUse": "This brand is in use and cannot be deleted."
+      },
+      "deleteDialog": {
+        "title": "Delete this brand?",
+        "description": "“{name}” will be permanently removed. This cannot be undone.",
+        "confirm": "Delete brand",
+        "cancel": "Cancel"
+      }
+    },
+    "scentNotes": {
+      "newButton": "New scent note",
+      "searchLabel": "Search scent notes",
+      "searchPlaceholder": "Search scent notes",
+      "clearSearch": "Clear search",
+      "columns": {
+        "name": "Scent note",
+        "perfumes": "Perfumes",
+        "updated": "Updated",
+        "actions": "Actions",
+        "image": "Image"
+      },
+      "actions": {
+        "open": "Actions for {name}",
+        "edit": "Edit",
+        "delete": "Delete"
+      },
+      "usedBy": "In use ({count}) | In use ({count})",
+      "empty": {
+        "title": "No scent notes yet",
+        "description": "Scent notes describe a perfume's fragrance. Create the first one."
+      },
+      "noResults": {
+        "title": "No scent notes match",
+        "description": "Try a different search."
+      },
+      "loadError": "Scent notes could not be loaded.",
+      "dialog": {
+        "createTitle": "New scent note",
+        "editTitle": "Edit scent note",
+        "nameFa": "Persian name",
+        "nameEn": "English name",
+        "cancel": "Cancel",
+        "create": "Create scent note",
+        "save": "Save changes"
+      },
+      "errors": {
+        "required": "Enter this name.",
+        "tooLong": "This is too long (200 characters at most).",
+        "duplicateName": "A scent note with this English name already exists.",
+        "invalid": "This value is not valid."
+      },
+      "toast": {
+        "created": "Scent note created.",
+        "updated": "Scent note saved.",
+        "deleted": "Scent note deleted.",
+        "saveFailed": "The scent note could not be saved. Try again.",
+        "deleteFailed": "The scent note could not be deleted. Try again.",
+        "inUse": "This scent note is in use and cannot be deleted."
+      },
+      "deleteDialog": {
+        "title": "Delete this scent note?",
+        "description": "“{name}” will be permanently removed. This cannot be undone.",
+        "confirm": "Delete scent note",
+        "cancel": "Cancel"
+      }
+    },
+    "occasions": {
+      "newButton": "New occasion",
+      "searchLabel": "Search occasions",
+      "searchPlaceholder": "Search occasions",
+      "clearSearch": "Clear search",
+      "columns": {
+        "name": "Occasion",
+        "perfumes": "Perfumes",
+        "updated": "Updated",
+        "actions": "Actions"
+      },
+      "actions": {
+        "open": "Actions for {name}",
+        "edit": "Edit",
+        "delete": "Delete"
+      },
+      "usedBy": "In use ({count}) | In use ({count})",
+      "empty": {
+        "title": "No occasions yet",
+        "description": "Occasions tell shoppers when a perfume suits. Create the first one."
+      },
+      "noResults": {
+        "title": "No occasions match",
+        "description": "Try a different search."
+      },
+      "loadError": "Occasions could not be loaded.",
+      "dialog": {
+        "createTitle": "New occasion",
+        "editTitle": "Edit occasion",
+        "nameFa": "Persian name",
+        "nameEn": "English name",
+        "cancel": "Cancel",
+        "create": "Create occasion",
+        "save": "Save changes"
+      },
+      "errors": {
+        "required": "Enter this name.",
+        "tooLong": "This is too long (200 characters at most).",
+        "duplicateName": "A occasion with this English name already exists.",
+        "invalid": "This value is not valid."
+      },
+      "toast": {
+        "created": "Occasion created.",
+        "updated": "Occasion saved.",
+        "deleted": "Occasion deleted.",
+        "saveFailed": "The occasion could not be saved. Try again.",
+        "deleteFailed": "The occasion could not be deleted. Try again.",
+        "inUse": "This occasion is in use and cannot be deleted."
+      },
+      "deleteDialog": {
+        "title": "Delete this occasion?",
+        "description": "“{name}” will be permanently removed. This cannot be undone.",
+        "confirm": "Delete occasion",
+        "cancel": "Cancel"
+      }
+    },
+    "importCatalog": {
+      "title": "Import catalog",
+      "intro": "Add brands, scent notes, occasions and perfumes from one file. Nothing is saved until you confirm.",
+      "kinds": {
+        "brand": "brand",
+        "scent-note": "scent note",
+        "occasion": "occasion",
+        "perfume": "perfume"
+      },
+      "upload": {
+        "heading": "Choose your catalog file",
+        "drop": "Drop catalog.json and the image files it names here, or choose a folder. The folder is read as it is on your computer.",
+        "folder": "Choose a folder",
+        "files": "Choose files",
+        "split": "Larger catalog? Split it into several files.",
+        "selected": "Selected files",
+        "sending": "Uploading",
+        "progress": "Upload progress",
+        "sent": "{sent} of {total}",
+        "cancel": "Cancel",
+        "start": "Check the file",
+        "noCatalog": "Choose a file named catalog.json (or a single .json file) with the images it names.",
+        "manyJson": "More than one .json file was selected. Keep only the catalog file.",
+        "unreadable": "The catalog file could not be read as JSON.",
+        "overCap": "This file has {actual} {what}; the limit is {limit}. Split it into smaller files.",
+        "tooBig": "These files add up to {actual}; the limit is {limit}. Split the catalog into smaller files.",
+        "caps": {
+          "perfumes": "perfumes",
+          "taxonomyEntries": "brand, scent note and occasion entries",
+          "imageFiles": "image files",
+          "catalogPartBytes": "bytes in the catalog file"
+        }
+      },
+      "checking": {
+        "title": "Checking your file",
+        "text": "The file is being read, the images decoded and every name compared with the shop. Nothing is saved yet.",
+        "images": "{count} images are being decoded."
+      },
+      "preview": {
+        "heading": "Preview",
+        "saved": "Nothing has been saved yet.",
+        "tiles": {
+          "published": "Will be published",
+          "draft": "Will be a draft",
+          "skipped": "Skipped",
+          "leftOut": "Left out"
+        },
+        "filter": "Filter by outcome",
+        "tabs": {
+          "perfumes": "Perfumes",
+          "brands": "Brands",
+          "scentNotes": "Scent notes",
+          "occasions": "Occasions",
+          "headsUp": "Heads-up"
+        },
+        "status": {
+          "create": "New",
+          "reuse": "Existing",
+          "left_out": "Left out"
+        },
+        "name": "Name",
+        "outcome": "Outcome",
+        "notes": "Notes",
+        "none": "Nothing here.",
+        "notImported": "Not imported",
+        "noWarnings": "No warnings.",
+        "nothingToCreate": "Nothing can be created from this file.",
+        "willCreate": "{count} records will be created",
+        "startOver": "Start over",
+        "reasonPath": "Where in the file",
+        "unnamed": "Unnamed entry",
+        "perfumeName": "Perfume",
+        "brand": "Brand",
+        "price": "From",
+        "slugFromName": "from name",
+        "newBrand": "New brand",
+        "noPrice": "No price",
+        "fromPrice": "{amount} Toman",
+        "expand": "Show details",
+        "collapse": "Hide details",
+        "checklist": "Publication checklist",
+        "met": "Met",
+        "unmet": "Missing",
+        "prices": "Prices",
+        "noPrices": "No prices",
+        "images": "{count} images",
+        "rows": "{count} detail rows",
+        "status_published": "Published",
+        "status_draft": "Draft",
+        "status_skipped": "Skipped",
+        "status_left_out": "Left out",
+        "createButton": "Create {count} records",
+        "breakdown": "{perfumes} perfumes, {brands} brands, {notes} notes, {occasions} occasions",
+        "newTag": "new",
+        "primary": "primary",
+        "requirements": {
+          "names": "Names in both languages",
+          "descriptions": "Descriptions in both languages",
+          "slug": "Slug",
+          "brand": "Brand",
+          "notes": "At least one scent note",
+          "occasions": "At least one occasion",
+          "attributes": "Gender and temperature",
+          "rows": "Complete detail rows",
+          "prices": "A price for every enabled size",
+          "images": "An image with both alt texts"
+        },
+        "fieldNames": {
+          "nameFa": "Persian name",
+          "nameEn": "English name",
+          "descriptionFa": "Persian description",
+          "descriptionEn": "English description",
+          "slug": "slug",
+          "brandId": "brand",
+          "noteIds": "scent notes",
+          "occasionIds": "occasions",
+          "gender": "gender",
+          "temperature": "temperature",
+          "images": "images",
+          "altFa": "Persian alt text",
+          "altEn": "English alt text",
+          "labelFa": "Persian label",
+          "labelEn": "English label",
+          "valueFa": "Persian value",
+          "valueEn": "English value",
+          "image": "image",
+          "row": "row"
+        },
+        "ml": "{n} ml"
+      },
+      "errors": {
+        "title": "Nothing was created",
+        "generic": "Something went wrong while checking the file. Nothing was created.",
+        "tryAgain": "Try again",
+        "network": "The connection dropped. Nothing was created.",
+        "import_invalid_file": "The file is not a valid catalog file.",
+        "import_is_template": "This is the unchanged template. Delete the \"_example\" line and replace the sample records with your own.",
+        "import_in_progress": "An import of yours is already running. Wait for it to finish.",
+        "too_large": "The upload is larger than the limit. Split the catalog into smaller files.",
+        "unsupported_media_type": "The file could not be sent. Try again.",
+        "forbidden": "You do not have permission to import a catalog.",
+        "csrf_rejected": "The request was refused. Reload the page and try again.",
+        "malformed_multipart": "The upload was incomplete. Try again.",
+        "issues": {
+          "invalid_json": "The text is not valid JSON.",
+          "invalid_type": "This must be a list.",
+          "invalid_format": "\"format\" must be \"perfume-shop-catalog\".",
+          "invalid_version": "\"version\" must be 1.",
+          "unknown_key": "This key is not part of the format.",
+          "catalog_part_required": "The catalog file is missing."
+        },
+        "import_file_changed": "The files changed since the preview. Nothing was created. Check the file again.",
+        "commitNetworkTitle": "The result is not known",
+        "commitNetwork": "The connection dropped while creating. The server may still finish. Upload the same files again to see what was saved, or look in the Audit log."
+      },
+      "reasons": {
+        "unknown_key": "Unknown key. Correct or remove it.",
+        "invalid_value": "{field}: {why}",
+        "persian_name_required": "A {kind} needs a Persian name.",
+        "name_conflict": "Two descriptions of this {kind} give different values for {attribute}.",
+        "name_exists": "Already in the shop. It will be reused unchanged.",
+        "existing_not_updated": "Already in the shop. The {attribute} in the file is not applied.",
+        "file_disagrees": "The file disagrees with itself about this existing {kind}.",
+        "image_dropped_missing_alt": "The image is dropped because it needs both alt texts.",
+        "alt_without_image": "Alt text without an image is ignored.",
+        "occasion_image_ignored": "Occasions have no image. It is ignored.",
+        "spellings_folded": "Written more than one way, treated as one: {variants}.",
+        "identical_repeat": "Described more than once with the same values. Counted once.",
+        "schema": {
+          "required": "required",
+          "too_long": "too long",
+          "invalid": "not valid"
+        },
+        "attributes": {
+          "nameFa": "Persian name",
+          "image": "image",
+          "imageFile": "image file",
+          "imageAltEn": "English alt text",
+          "imageAltFa": "Persian alt text"
+        },
+        "perfume_identity_missing": "This perfume has no slug and no English name to make one from.",
+        "slug_repeated_in_file": "Another perfume in the file has the same slug ({slug}). Both are left out.",
+        "slug_exists": "A perfume with the slug {slug} already exists. It is skipped and not changed.",
+        "unknown_bottle_size": "There is no {ml} ml bottle size.",
+        "size_disabled_ignored": "The {ml} ml size is switched off, so its price is ignored.",
+        "multiple_primary_images": "More than one image is marked primary.",
+        "primary_defaulted": "No image is marked primary. The first one is used.",
+        "duplicate_image_in_perfume": "The same image file is listed twice for this perfume.",
+        "image_path_invalid": "The image path must be relative, use / and contain no \"..\".",
+        "image_file_missing": "No selected file has this name.",
+        "reference_blocked": "The {kind} \"{name}\" is left out, so this perfume cannot be created.",
+        "reference_unresolved": "The {kind} \"{name}\" is not in the shop and not described in the file.",
+        "unreferenced_file": "The selected file {file} is not used by the catalog. It is ignored.",
+        "image_unsupported_type": "The image must be a JPEG, PNG or WebP file.",
+        "image_too_large": "The image is larger than 10 MB.",
+        "image_not_decodable": "The image could not be read. It may be damaged.",
+        "image_too_many_pixels": "The image is larger than 8,000 pixels on a side or 40 megapixels.",
+        "image_animated": "Animated images are not allowed.",
+        "commit_failed": "This record could not be saved. Nothing of it was kept."
+      },
+      "template": {
+        "download": "Download template"
+      },
+      "how": {
+        "title": "How the file works",
+        "names": "Names identify records. A brand, scent note or occasion is the same record when its English name matches, ignoring capital letters and spaces at the ends. A perfume is identified by its slug.",
+        "existing": "An existing record is never changed. If a name or slug is already in the shop it is reused or skipped, and nothing in the file is applied to it.",
+        "draft": "A perfume is published only when it meets every publication requirement: both names and descriptions, a slug, a brand, notes, occasions, gender and temperature, complete detail rows, a price for every enabled bottle size, and an image with both alt texts. Anything missing makes it a draft, and the preview lists what is missing.",
+        "images": "Image files are chosen together with catalog.json, ideally as one folder. The path in the file (for example brands/logo.jpg) must match the file's path in that folder exactly, including capital letters, with / separators.",
+        "strict": "The file is read strictly. A misspelled key leaves that record out, and a value that is sent but wrong (a price like \"650,000\", an unknown bottle size) leaves it out too, while a value left out only makes a draft.",
+        "template": "The template is filled with examples. Delete its \"_example\" line and replace the sample records with your own before uploading."
+      },
+      "creating": {
+        "title": "Creating your records",
+        "text": "Keep this page open until it finishes. Each record is saved on its own, so a problem with one does not stop the others."
+      },
+      "results": {
+        "heading": "Import finished",
+        "tiles": {
+          "created": "Created",
+          "skipped": "Skipped or reused",
+          "leftOut": "Left out",
+          "failed": "Failed",
+          "notAttempted": "Not attempted"
+        },
+        "created": "Created records",
+        "nothingCreated": "Nothing was created. Everything in the file already exists or was left out.",
+        "problems": "Needs attention",
+        "status_failed": "Failed",
+        "status_not_attempted": "Not attempted",
+        "notAttempted_consecutive_failures": "Not attempted: the import stopped after three failures in a row.",
+        "notAttempted_deadline": "Not attempted: the import ran out of time.",
+        "requestId": "Request id:",
+        "retry": "Upload the same files again to retry the records that failed or were not attempted; records already created are reused.",
+        "open": "Open",
+        "again": "Import another file"
+      }
+    },
+    "bottleSizes": {
+      "newButton": "New size",
+      "sizeLabel": "{ml} ml",
+      "columns": {
+        "size": "Size",
+        "status": "Status",
+        "coverage": "Prices",
+        "updated": "Updated",
+        "actions": "Actions"
+      },
+      "status": {
+        "enabled": "Enabled",
+        "disabled": "Disabled"
+      },
+      "coverage": {
+        "enabled": "Priced on {count} perfume | Priced on {count} perfumes",
+        "disabled": "{priced} of {total} published perfumes priced",
+        "noPublished": "No published perfumes",
+        "otherMissing": "{count} draft or archived perfume has no price yet | {count} draft or archived perfumes have no price yet"
+      },
+      "empty": {
+        "title": "No bottle sizes yet",
+        "description": "Shoppers cannot buy anything until at least one bottle size is enabled. Create the first one."
+      },
+      "loadError": "Bottle sizes could not be loaded.",
+      "dialog": {
+        "createTitle": "New bottle size",
+        "description": "A new size starts disabled. Price it for your perfumes, then enable it.",
+        "sizeMl": "Size (ml)",
+        "cancel": "Cancel",
+        "create": "Create size"
+      },
+      "errors": {
+        "required": "Enter the size in millilitres.",
+        "invalid": "Enter a whole number.",
+        "outOfRange": "The size must be between 1 and 1000 ml.",
+        "duplicateSize": "This size already exists."
+      },
+      "toast": {
+        "created": "Bottle size created.",
+        "saveFailed": "The bottle size could not be saved. Try again.",
+        "enabled": "{size} enabled.",
+        "disabled": "{size} disabled.",
+        "changed": "This size was changed in the meantime. The list has been refreshed.",
+        "enableFailed": "The size could not be enabled. Try again.",
+        "disableFailed": "The size could not be disabled. Try again.",
+        "deleted": "{size} deleted.",
+        "inUse": "This size is used by prices or orders and cannot be deleted.",
+        "deleteFailed": "The size could not be deleted. Try again."
+      },
+      "actions": {
+        "open": "Actions for {size}",
+        "enable": "Enable",
+        "disable": "Disable",
+        "enableBlocked": "{count} published perfume still needs a price | {count} published perfumes still need a price",
+        "delete": "Delete",
+        "usedBy": "Used by {usage}",
+        "usedPrices": "{count} price | {count} prices",
+        "usedOrderLines": "{count} order line | {count} order lines",
+        "usedAnd": "{first} and {second}",
+        "setPrices": "Set prices"
+      },
+      "disableDialog": {
+        "title": "Disable {size}?",
+        "effects": "Shoppers can no longer add this size or check it out. Carts that already hold it keep the line with a warning until it is removed. Orders awaiting payment and all order history stay as they are, and you can enable the size again later.",
+        "lastEnabled": "This is the last enabled size. Until a size is enabled again, shoppers cannot buy anything.",
+        "cancel": "Cancel",
+        "confirm": "Disable size"
+      },
+      "deleteDialog": {
+        "title": "Delete {size}?",
+        "description": "{size} will be permanently removed. This cannot be undone.",
+        "confirm": "Delete size",
+        "cancel": "Cancel"
+      },
+      "panel": {
+        "title": "Prices for {size}",
+        "back": "Back to bottle sizes",
+        "enable": "Enable size",
+        "enableUnsaved": "Save your prices first.",
+        "toman": "Toman",
+        "priceLabel": "Price of {name} for {size}",
+        "columns": {
+          "perfume": "Perfume",
+          "status": "Status",
+          "availability": "Availability",
+          "price": "Price"
+        },
+        "scope": {
+          "label": "Show",
+          "missing": "Needs a price",
+          "all": "All perfumes"
+        },
+        "otherMissing": "{count} draft or archived perfume also has no price yet. It does not block enabling, but cannot be published or restored until priced. | {count} draft or archived perfumes also have no price yet. They do not block enabling, but cannot be published or restored until priced.",
+        "allPriced": "Every perfume has a price for {size}.",
+        "noPerfumes": "There are no perfumes to price for {size} yet.",
+        "hint": "Leave a field empty to keep it as it is. Prices are whole Toman.",
+        "unsaved": "{count} unsaved price | {count} unsaved prices",
+        "save": "Save prices",
+        "enabledNotice": "This size is already enabled. Prices of an enabled size are changed per perfume in the product form.",
+        "missingNotice": "This bottle size no longer exists.",
+        "loadError": "The prices could not be loaded.",
+        "errors": {
+          "invalid": "Enter a whole number greater than zero.",
+          "notFound": "This perfume no longer exists."
+        },
+        "toast": {
+          "saved": "{count} price saved. | {count} prices saved.",
+          "saveFailed": "The prices could not be saved. Try again.",
+          "changed": "This size was changed in the meantime. Reload the page.",
+          "stillBlocked": "Some published perfumes still have no price for this size."
+        },
+        "discard": {
+          "title": "Discard unsaved prices?",
+          "description": "Prices you entered but did not save will be lost.",
+          "stay": "Keep editing",
+          "leave": "Discard"
+        }
+      }
+    },
+    "media": {
+      "field": {
+        "label": "Image",
+        "select": "Select file",
+        "replace": "Replace file",
+        "remove": "Remove image",
+        "cancel": "Cancel upload",
+        "retry": "Retry",
+        "uploading": "Uploading…",
+        "idle": "No file selected",
+        "hint": "JPEG, PNG or WebP, up to 10 MiB.",
+        "altFa": "Alt text (Persian)",
+        "altEn": "Alt text (English)",
+        "previewAlt": "Preview of the selected image",
+        "progress": "Upload progress",
+        "dimensions": "{width} × {height} px"
+      },
+      "errors": {
+        "unsupportedType": "Choose a JPEG, PNG or WebP image.",
+        "tooLarge": "The file is larger than 10 MiB.",
+        "notDecodable": "This file could not be read as an image.",
+        "tooManyPixels": "The image is too large (at most 8000 px per side and 40 megapixels).",
+        "rateLimited": "Too many uploads. Wait a minute and try again.",
+        "network": "The upload could not reach the server. Try again.",
+        "failed": "The upload failed. Try again.",
+        "required": "Enter the alt text.",
+        "tooLong": "This is too long.",
+        "invalid": "This value is not valid.",
+        "mediaInvalid": "The image is no longer available. Select the file again."
+      },
+      "units": {
+        "kib": "{value} KiB",
+        "mib": "{value} MiB"
+      }
+    },
+    "reviews": {
+      "tabsLabel": "Review status",
+      "tabs": {
+        "pending": "Pending",
+        "verified": "Verified",
+        "rejected": "Rejected",
+        "hidden": "Hidden"
+      },
+      "searchLabel": "Search reviews",
+      "searchPlaceholder": "Author phone or perfume name",
+      "clearFilters": "Clear filters",
+      "filters": {
+        "ranking": "Ranking",
+        "anyRanking": "Any ranking"
+      },
+      "stars": "{n} of 5 stars",
+      "columns": {
+        "perfume": "Perfume",
+        "author": "Author",
+        "ranking": "Ranking",
+        "text": "Review",
+        "buyer": "Buyer",
+        "submitted": "Submitted",
+        "moderated": "Moderated",
+        "reason": "Reason",
+        "actions": "Actions"
+      },
+      "perfume": {
+        "archived": "Archived",
+        "draft": "Draft",
+        "untitled": "Untitled perfume"
+      },
+      "author": {
+        "noName": "No name",
+        "disabled": "Disabled"
+      },
+      "buyer": "Buyer",
+      "actions": {
+        "label": "Actions for the review of {name}",
+        "open": "Open",
+        "verify": "Verify",
+        "reject": "Reject",
+        "hide": "Hide"
+      },
+      "empty": {
+        "pending": "No reviews waiting for verification",
+        "verified": "No verified reviews",
+        "rejected": "No rejected reviews",
+        "hidden": "No hidden reviews"
+      },
+      "noResults": {
+        "title": "No reviews match",
+        "description": "Try a different search or filter."
+      },
+      "loadError": "Reviews could not be loaded.",
+      "sheet": {
+        "title": "Review",
+        "description": "The full review of {perfume} by {author}.",
+        "missing": "This review no longer exists",
+        "loadError": "This review could not be loaded.",
+        "perfume": "Perfume",
+        "author": "Author",
+        "ranking": "Ranking",
+        "text": "Review",
+        "submitted": "Submitted",
+        "verifiedAt": "Verified",
+        "moderatedAt": "Last moderated",
+        "moderator": "Moderator",
+        "reason": "Reason",
+        "none": "—"
+      },
+      "toast": {
+        "verify": "Review verified",
+        "reject": "Review rejected",
+        "hide": "Review hidden",
+        "publicNote": "Public pages update within a few minutes",
+        "alreadyModerated": "This review was already moderated",
+        "failed": "The review could not be updated. Try again."
+      },
+      "dialog": {
+        "reasonLabel": "Reason (internal, never shown to the shopper)",
+        "counter": "{count} / {max}",
+        "cancel": "Cancel",
+        "reject": {
+          "title": "Reject this review?",
+          "description": "The review stays hidden and does not count toward the rating. This cannot be undone.",
+          "confirm": "Reject review"
+        },
+        "hide": {
+          "title": "Hide this review?",
+          "description": "The review leaves the public list and the rating. This cannot be undone.",
+          "confirm": "Hide review"
+        },
+        "errors": {
+          "tooShort": "Write a reason of at least {min} characters",
+          "tooLong": "The reason is too long"
+        }
+      }
+    },
+    "products": {
+      "newButton": "New product",
+      "searchLabel": "Search products",
+      "searchPlaceholder": "Search by name, brand, note or slug",
+      "clearFilters": "Clear filters",
+      "filters": {
+        "label": "Filters",
+        "status": "Status",
+        "availability": "Availability",
+        "brand": "Brand",
+        "gender": "Gender",
+        "temperature": "Temperature",
+        "all": "All",
+        "allBrands": "All brands",
+        "noBrand": "No brand",
+        "searchBrands": "Search brands",
+        "noBrandsFound": "No brands found"
+      },
+      "status": {
+        "draft": "Draft",
+        "published": "Published",
+        "archived": "Archived"
+      },
+      "availability": {
+        "available": "Available",
+        "unavailable": "Unavailable"
+      },
+      "gender": {
+        "women": "Women",
+        "men": "Men",
+        "both": "Both"
+      },
+      "temperature": {
+        "cold": "Cold",
+        "warm": "Warm"
+      },
+      "columns": {
+        "image": "Image",
+        "name": "Name",
+        "brand": "Brand",
+        "status": "Status",
+        "availability": "Availability",
+        "gender": "Gender",
+        "updated": "Updated",
+        "actions": "Actions"
+      },
+      "name": {
+        "untitled": "Untitled draft",
+        "noFa": "(no Persian name)",
+        "noEn": "(no English name)"
+      },
+      "noImage": "No image",
+      "actions": {
+        "open": "Actions for {name}",
+        "edit": "Edit",
+        "archive": "Archive",
+        "restore": "Restore as draft"
+      },
+      "empty": {
+        "title": "No products yet",
+        "description": "Products are the perfumes you sell. Create the first one.",
+        "import": "Or import a catalog from a file"
+      },
+      "noResults": {
+        "title": "No products match",
+        "description": "Try different filters or a different search."
+      },
+      "loadError": "Products could not be loaded.",
+      "form": {
+        "titleNew": "New product",
+        "readiness": "{met} of {total} publication requirements met",
+        "readinessHint": "A dot on a tab means it still has requirements to complete.",
+        "readOnly": "You can view this product but not edit it.",
+        "sectionReadOnly": "You can't edit this section.",
+        "tabs": {
+          "basics": "Basics",
+          "classification": "Classification",
+          "details": "Detail rows",
+          "prices": "Prices",
+          "images": "Images"
+        },
+        "save": "Save draft",
+        "saving": "Saving…",
+        "basics": {
+          "nameFa": "Name (Persian)",
+          "nameEn": "Name (English)",
+          "descriptionFa": "Description (Persian)",
+          "descriptionEn": "Description (English)",
+          "slug": "URL slug",
+          "slugHint": "/shop/{slug} · generated from the English name until you edit it.",
+          "slugEmpty": "/shop/… · generated from the English name when you save."
+        },
+        "classification": {
+          "brand": {
+            "title": "Brand",
+            "hint": "One brand.",
+            "empty": "No brands yet.",
+            "create": "New brand"
+          },
+          "notes": {
+            "title": "Scent notes",
+            "hint": "At least one is needed to publish.",
+            "empty": "No scent notes yet.",
+            "create": "New scent note"
+          },
+          "occasions": {
+            "title": "Occasions",
+            "hint": "At least one is needed to publish.",
+            "empty": "No occasions yet.",
+            "create": "New occasion"
+          },
+          "gender": {
+            "title": "Gender",
+            "hint": "“Both” appears under women and men."
+          },
+          "temperature": {
+            "title": "Temperature",
+            "hint": "Cold or warm."
+          },
+          "search": "Search",
+          "noMatches": "Nothing matches your search."
+        },
+        "details": {
+          "hint": "Optional. Bilingual label and value pairs shown on the product page.",
+          "add": "Add row",
+          "row": "Row {n}",
+          "moveUp": "Move up",
+          "moveDown": "Move down",
+          "remove": "Remove row",
+          "labelFa": "Label (Persian)",
+          "valueFa": "Value (Persian)",
+          "labelEn": "Label (English)",
+          "valueEn": "Value (English)"
+        },
+        "errors": {
+          "required": "This field is required.",
+          "tooLong": "This is too long.",
+          "invalid": "This value is not valid.",
+          "slugTaken": "This slug is already used by another product.",
+          "notFound": "This choice no longer exists. Select again.",
+          "duplicate": "Each choice can only be selected once."
+        },
+        "toast": {
+          "created": "Product created.",
+          "saved": "Product saved.",
+          "saveFailed": "The product could not be saved. Try again.",
+          "forbidden": "You are not allowed to change: {sections}.",
+          "fixErrors": "Fix the highlighted fields and save again.",
+          "publishBlocked": "This product can't be published yet. Complete the tabs marked with a dot.",
+          "savedNotPublished": "Saved as a draft, but it can't be published yet. Complete the tabs marked with a dot."
+        },
+        "stale": {
+          "title": "This product was changed elsewhere",
+          "description": "Someone saved a newer version. Load it to continue; your unsaved edits on this page will be replaced.",
+          "load": "Load the latest version"
+        },
+        "loadError": "The product could not be loaded.",
+        "notFound": {
+          "title": "Product not found",
+          "description": "It may have been removed, or the link is wrong."
+        },
+        "back": "Back to products",
+        "prices": {
+          "hint": "One price per enabled bottle size, in whole Toman. A draft may have some or none; every enabled size needs a price to publish.",
+          "size": "{ml} ml",
+          "toman": "Toman",
+          "none": "No bottle size is enabled yet. Enable one first, then set its price here.",
+          "invalid": "Enter a whole number greater than zero."
+        },
+        "images": {
+          "hint": "Up to 10 images (JPEG, PNG or WebP). Reorder them, choose one primary image, and give each Persian and English alt text before publishing.",
+          "add": "Add image",
+          "counter": "{count} / {max}",
+          "none": "No images yet.",
+          "primary": "Primary image",
+          "makePrimary": "Make primary",
+          "moveEarlier": "Move earlier",
+          "moveLater": "Move later",
+          "imageN": "Image {n}",
+          "uploading": "Wait for the uploads to finish before saving."
+        },
+        "publish": "Publish",
+        "publishing": "Publishing…",
+        "saveKeep": "Save and keep published",
+        "saveArchived": "Save changes",
+        "archive": "Archive",
+        "restore": "Restore as draft",
+        "availability": {
+          "label": "Available to buy",
+          "hint": "Turn off to show this product as unavailable while it stays in the shop."
+        }
+      },
+      "archiveDialog": {
+        "title": "Archive this product?",
+        "description": "“{name}” leaves the shop and is hidden from the catalog, search and sitemaps. Order history is kept, and you can restore it as a draft later.",
+        "cancel": "Cancel",
+        "confirm": "Archive"
+      },
+      "toast": {
+        "published": "Product published.",
+        "archived": "Product archived.",
+        "restored": "Product restored as a draft.",
+        "availableOn": "Product marked available.",
+        "availableOff": "Product marked unavailable.",
+        "stateFailed": "The change could not be made. Try again.",
+        "invalidTransition": "This product can't be changed that way any more. Reload and try again.",
+        "stale": "This product was changed elsewhere. Reload and try again."
+      }
+    },
+    "setup": {
+      "title": "Before your first product",
+      "description": "Create these first. They are suggestions, not requirements: you can start a draft any time.",
+      "done": "Done",
+      "items": {
+        "brand": {
+          "label": "Create a brand",
+          "action": "Create brand",
+          "askAdmin": "Ask an admin who can manage brands to create one."
+        },
+        "scentNote": {
+          "label": "Create a scent note",
+          "action": "Create scent note",
+          "askAdmin": "Ask an admin who can manage scent notes to create one."
+        },
+        "occasion": {
+          "label": "Create an occasion",
+          "action": "Create occasion",
+          "askAdmin": "Ask an admin who can manage occasions to create one."
+        },
+        "bottleSize": {
+          "label": "Enable a bottle size",
+          "action": "Open bottle sizes",
+          "askAdmin": "Ask an admin who can manage bottle sizes to enable one."
+        }
+      },
+      "loadError": "The setup status could not be loaded.",
+      "retry": "Retry"
+    },
+    "wallets": {
+      "searchLabel": "Search wallets",
+      "searchPlaceholder": "Phone number or name",
+      "clearFilters": "Clear filters",
+      "filters": {
+        "show": "Show",
+        "all": "All wallets",
+        "balance": "With balance",
+        "held": "With held funds",
+        "pending": "With pending payments"
+      },
+      "totals": {
+        "balance": "Total balance",
+        "held": "Total on hold"
+      },
+      "columns": {
+        "name": "Name",
+        "phone": "Phone",
+        "balance": "Balance",
+        "held": "On hold",
+        "spendable": "Spendable",
+        "pending": "Pending",
+        "lastActivity": "Last activity"
+      },
+      "amount": "{amount} Toman",
+      "noName": "No name",
+      "disabled": "Disabled",
+      "noActivity": "No wallet activity",
+      "pendingBadge": "{count} pending",
+      "empty": {
+        "title": "No wallets yet",
+        "description": "A wallet appears here after its first top-up, adjustment or hold."
+      },
+      "noResults": {
+        "title": "No wallets match",
+        "description": "Try a different search or filter. A phone number finds any customer, even one without a wallet."
+      },
+      "loadError": "Wallets could not be loaded.",
+      "detail": {
+        "loadingName": "Wallet",
+        "loadError": "This wallet could not be loaded.",
+        "backToList": "Back to wallets",
+        "notFound": {
+          "title": "Customer not found",
+          "description": "There is no customer with this id."
+        },
+        "stats": {
+          "balance": "Balance",
+          "held": "On hold",
+          "spendable": "Spendable"
+        },
+        "holds": {
+          "title": "Funds on hold",
+          "empty": "No funds on hold",
+          "order": "Order",
+          "amount": "Amount",
+          "placed": "Placed"
+        },
+        "pending": {
+          "title": "Pending payments",
+          "waiting": "Waiting top-up",
+          "deadline": "Deadline",
+          "redirects": "Gateway redirects",
+          "redirectsUsed": "{used} of {max}",
+          "case": "Open case",
+          "expected": "Expected amount",
+          "opened": "Opened",
+          "link": "Link",
+          "openInReconciliation": "Open in Payment reconciliation",
+          "kinds": {
+            "walletTopup": "Top-up",
+            "order": "Order payment"
+          },
+          "reasons": {
+            "unknown": "Result unknown",
+            "lateSuccess": "Paid after the deadline",
+            "supersededSuccess": "Paid on an earlier attempt",
+            "duplicateSuccess": "Duplicate payment",
+            "amountMismatch": "Amount mismatch",
+            "noCallback": "No answer from the gateway"
+          }
+        },
+        "history": {
+          "title": "Transactions",
+          "empty": "No transactions yet",
+          "noPermission": "You don't have permission to see transactions",
+          "loadError": "Transactions could not be loaded.",
+          "by": "by {name}",
+          "columns": {
+            "date": "Date",
+            "type": "Type",
+            "amount": "Amount",
+            "balanceAfter": "Balance after",
+            "reference": "Reference"
+          }
+        }
+      },
+      "adjust": {
+        "button": "Adjust balance",
+        "title": "Adjust balance",
+        "description": "Add to or deduct from {name}'s wallet. The change is posted to the ledger and cannot be edited afterwards.",
+        "confirmDescription": "Check the result. Nothing is saved until you confirm.",
+        "direction": "Direction",
+        "credit": "Add to wallet",
+        "debit": "Deduct from wallet",
+        "amountLabel": "Amount",
+        "reasonLabel": "Reason",
+        "reasonHelp": "The customer sees this reason in their wallet history",
+        "counter": "{count} / {max}",
+        "cancel": "Cancel",
+        "review": "Review",
+        "back": "Back",
+        "confirm": "Confirm",
+        "summary": {
+          "credit": "Add {amount} Toman to {name} ({phone}).",
+          "debit": "Deduct {amount} Toman from {name} ({phone})."
+        },
+        "rows": {
+          "balance": "Balance",
+          "spendable": "Spendable",
+          "reason": "Reason"
+        },
+        "change": "{before} → {after}",
+        "errors": {
+          "amountRange": "Enter an amount from 1 to {max} Toman",
+          "insufficient": "Only {amount} Toman can be deducted",
+          "reasonTooShort": "Write a reason of at least {min} characters",
+          "reasonTooLong": "The reason is too long"
+        },
+        "toast": {
+          "done": "Balance adjusted",
+          "failed": "The balance could not be adjusted. Try again."
+        }
+      }
+    },
+    "permissions": {
+      "groups": {
+        "users": {
+          "label": "Users and accounts",
+          "hint": "Accounts, sign-in access and admin status."
+        },
+        "roles": {
+          "label": "Roles",
+          "hint": "Roles and who holds them."
+        },
+        "products": {
+          "label": "Products",
+          "hint": "Perfumes: content, publishing, prices and images."
+        },
+        "taxonomy": {
+          "label": "Catalog",
+          "hint": "Brands, notes, occasions and bottle sizes."
+        },
+        "orders": {
+          "label": "Orders",
+          "hint": "Orders, fulfilment and cancellations."
+        },
+        "money": {
+          "label": "Payments and wallets",
+          "hint": "Refunds, wallets and gateway payments."
+        },
+        "merch": {
+          "label": "Merchandising and content",
+          "hint": "Discounts, reviews and public content."
+        },
+        "settings": {
+          "label": "Settings and audit",
+          "hint": "Delivery and gift-wrap settings, and the audit log."
+        }
+      },
+      "keys": {
+        "viewUsers": {
+          "label": "View users",
+          "hint": "Open the Users list and user pages."
+        },
+        "createUsers": {
+          "label": "Create users",
+          "hint": "Add a shopper account by phone number."
+        },
+        "editUsers": {
+          "label": "Edit users",
+          "hint": "Change a user's names."
+        },
+        "disableUsers": {
+          "label": "Disable and re-enable users",
+          "hint": "Block or restore sign-in; ends their sessions."
+        },
+        "promoteAdmins": {
+          "label": "Make users admins",
+          "hint": "Give a user admin roles."
+        },
+        "demoteAdmins": {
+          "label": "Remove admin access",
+          "hint": "Turn an admin back into a shopper."
+        },
+        "viewRoles": {
+          "label": "View roles",
+          "hint": "Open the Roles list and role pages."
+        },
+        "manageRoles": {
+          "label": "Manage roles",
+          "hint": "Create, edit and delete roles; assign roles to admins."
+        },
+        "viewProducts": {
+          "label": "View products",
+          "hint": "Open the Products list and product pages read-only."
+        },
+        "createProducts": {
+          "label": "Create products",
+          "hint": "Add new draft perfumes."
+        },
+        "editProducts": {
+          "label": "Edit products",
+          "hint": "Change names, descriptions, classification and detail rows."
+        },
+        "publishProducts": {
+          "label": "Publish products",
+          "hint": "Make a draft visible in the shop."
+        },
+        "archiveProducts": {
+          "label": "Archive and restore products",
+          "hint": "Take a perfume out of the shop, or bring it back as a draft."
+        },
+        "manageProductAvailability": {
+          "label": "Change availability",
+          "hint": "Mark a published perfume available or unavailable."
+        },
+        "manageProductPrices": {
+          "label": "Change prices",
+          "hint": "Set the Toman price of each bottle size."
+        },
+        "manageProductImages": {
+          "label": "Change images",
+          "hint": "Upload, order and remove product photos."
+        },
+        "importCatalog": {
+          "label": "Import catalog",
+          "hint": "Add brands, notes, occasions and perfumes from a file. Complete perfumes are published."
+        },
+        "manageBottleSizes": {
+          "label": "Manage bottle sizes",
+          "hint": "Add, enable, disable and price sizes."
+        },
+        "manageBrands": {
+          "label": "Manage brands",
+          "hint": "Create, edit and delete unused brands."
+        },
+        "manageScentNotes": {
+          "label": "Manage scent notes",
+          "hint": "Create, edit and delete unused notes."
+        },
+        "manageOccasions": {
+          "label": "Manage occasions",
+          "hint": "Create, edit and delete unused occasions."
+        },
+        "viewOrders": {
+          "label": "View orders",
+          "hint": "Open the Orders list and order pages."
+        },
+        "manageOrderFulfillment": {
+          "label": "Fulfil orders",
+          "hint": "Advance shipping states, add tracking codes, correct delivery details."
+        },
+        "reviewCancellationRequests": {
+          "label": "Review cancellation requests",
+          "hint": "Approve or reject a shopper's cancellation request."
+        },
+        "viewAnalytics": {
+          "label": "View reports",
+          "hint": "Open the Reports page. Each report also needs the permission of its data."
+        },
+        "issueRefunds": {
+          "label": "Issue refunds",
+          "hint": "Refund a cancelled order to the wallet or by bank transfer."
+        },
+        "viewRefundDestinations": {
+          "label": "See refund card and IBAN",
+          "hint": "Reveal full refund destinations (each view is audited)."
+        },
+        "viewWallets": {
+          "label": "View wallets",
+          "hint": "Open the Wallets list and wallet balances."
+        },
+        "viewWalletTransactions": {
+          "label": "View wallet history",
+          "hint": "See every ledger entry and who adjusted it."
+        },
+        "adjustWallets": {
+          "label": "Adjust wallet balances",
+          "hint": "Add to or deduct from a wallet with a reason."
+        },
+        "viewPaymentReconciliation": {
+          "label": "View payment reviews",
+          "hint": "Open unresolved gateway payments."
+        },
+        "resolvePaymentReconciliation": {
+          "label": "Resolve payment reviews",
+          "hint": "Record the outcome of an unresolved payment."
+        },
+        "manageDiscounts": {
+          "label": "Manage discount codes",
+          "hint": "Create, edit, enable and disable codes."
+        },
+        "moderateReviews": {
+          "label": "Moderate reviews",
+          "hint": "Verify, reject or hide shopper reviews."
+        },
+        "manageShopContent": {
+          "label": "Manage shop content",
+          "hint": "About, policies, FAQ and contact details."
+        },
+        "viewShopSettings": {
+          "label": "View shop settings",
+          "hint": "Open delivery and gift-wrap settings read-only."
+        },
+        "manageDeliverySettings": {
+          "label": "Change delivery settings",
+          "hint": "Set the delivery fee and free-delivery threshold."
+        },
+        "manageGiftWrapSettings": {
+          "label": "Change gift-wrap settings",
+          "hint": "Set the gift-wrap fee."
+        },
+        "viewAuditLog": {
+          "label": "View audit log",
+          "hint": "See who changed what and when."
+        }
+      }
+    },
+    "discounts": {
+      "tab": "Codes",
+      "newButton": "New code",
+      "searchLabel": "Search codes",
+      "searchPlaceholder": "Search by code",
+      "clearFilters": "Clear filters",
+      "filters": {
+        "status": "Status",
+        "allStatuses": "All statuses"
+      },
+      "status": {
+        "active": "Active",
+        "scheduled": "Scheduled",
+        "ended": "Ended",
+        "disabled": "Disabled",
+        "usedUp": "Used up"
+      },
+      "columns": {
+        "code": "Code",
+        "percentage": "Percentage",
+        "window": "Window",
+        "minimum": "Minimum",
+        "usage": "Usage",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "percent": "{value}%",
+      "amount": "{amount} Toman",
+      "windowFrom": "From {time}",
+      "windowTo": "To {time}",
+      "pendingCount": "{count} pending",
+      "actions": {
+        "open": "Actions for {code}",
+        "edit": "Edit",
+        "enable": "Enable",
+        "disable": "Disable",
+        "delete": "Delete"
+      },
+      "usage": {
+        "paid": "Paid",
+        "pending": "Pending",
+        "remaining": "Remaining",
+        "noLimit": "No limit"
+      },
+      "fields": {
+        "code": "Code",
+        "percentage": "Percentage",
+        "startsAt": "Start",
+        "endsAt": "End",
+        "startDate": "Start date",
+        "startTime": "Start time",
+        "endDate": "End date",
+        "endTime": "End time",
+        "minSubtotal": "Minimum subtotal",
+        "maxRedemptions": "Redemption limit",
+        "enabled": "Enabled"
+      },
+      "dialog": {
+        "createTitle": "New discount code",
+        "createDescription": "Shoppers apply the code at checkout.",
+        "editTitle": "Edit discount code",
+        "editDescription": "Orders already placed keep their discount.",
+        "locked": "Locked because this code has been used",
+        "windowHint": "Dates and times are in Tehran time.",
+        "minHint": "Merchandise before discount; delivery and gift wrap don't count",
+        "limitHint": "Counts pending and paid orders",
+        "enabledHint": "A disabled code cannot be applied.",
+        "cancel": "Cancel",
+        "create": "Create code",
+        "save": "Save changes"
+      },
+      "confirmDisable": {
+        "title": "Disable {code}?",
+        "description": "Shoppers can no longer apply it. Orders already placed with it keep their discount.",
+        "confirm": "Disable"
+      },
+      "confirmDelete": {
+        "title": "Delete {code}?",
+        "description": "The code is removed. This cannot be undone.",
+        "confirm": "Delete"
+      },
+      "errors": {
+        "required": "This field is required",
+        "codeShort": "Use at least {min} characters",
+        "codeLong": "Use at most {max} characters",
+        "codeInvalid": "Use only letters, digits, - and _",
+        "duplicateCode": "This code already exists",
+        "percentageRange": "Enter a whole number from {low} to {high}",
+        "dateRequired": "Choose a date and a time",
+        "windowOrder": "The end must be after the start",
+        "positiveNumber": "Enter a whole number above zero",
+        "fieldLocked": "Locked because this code has been used",
+        "limitBelowUsage": "The limit can't be below the current usage ({count})"
+      },
+      "toast": {
+        "created": "Code created",
+        "saved": "Code saved",
+        "enabled": "Code enabled",
+        "disabled": "Code disabled",
+        "deleted": "Code deleted",
+        "stale": "This code was changed by someone else. The list was refreshed.",
+        "invalidTransition": "This code is already in that state. The list was refreshed.",
+        "inUse": "A used code can't be deleted. Disable it instead.",
+        "saveFailed": "The code could not be saved. Try again.",
+        "stateFailed": "The code could not be updated. Try again.",
+        "deleteFailed": "The code could not be deleted. Try again."
+      },
+      "empty": {
+        "title": "No discount codes yet",
+        "description": "Create a percentage code shoppers can apply to their merchandise."
+      },
+      "noResults": {
+        "title": "No codes match",
+        "description": "Try a different search or status."
+      },
+      "loadError": "Discount codes could not be loaded."
+    },
+    "promotions": {
+      "tab": "Promotions",
+      "newButton": "New promotion",
+      "searchLabel": "Search promotions",
+      "searchPlaceholder": "Search by title",
+      "clearFilters": "Clear filters",
+      "filters": {
+        "status": "Status",
+        "allStatuses": "All statuses"
+      },
+      "percent": "{value}%",
+      "windowFrom": "From {time}",
+      "windowTo": "To {time}",
+      "columns": {
+        "title": "Title",
+        "percentage": "Percentage",
+        "target": "Applies to",
+        "window": "Window",
+        "status": "Status",
+        "actions": "Actions"
+      },
+      "actions": {
+        "open": "Actions for {title}",
+        "edit": "Edit",
+        "enable": "Enable",
+        "disable": "Disable",
+        "delete": "Delete"
+      },
+      "confirmDisable": {
+        "title": "Disable {title}?",
+        "description": "It stops lowering prices right away. Orders already placed keep the price they paid.",
+        "confirm": "Disable"
+      },
+      "confirmDelete": {
+        "title": "Delete {title}?",
+        "description": "The promotion is removed. This cannot be undone.",
+        "confirm": "Delete"
+      },
+      "kinds": {
+        "all": "All products",
+        "perfume": "Specific perfumes",
+        "brand": "Brand",
+        "note": "Note",
+        "occasion": "Occasion",
+        "gender": "Gender",
+        "temperature": "Temperature"
+      },
+      "target": {
+        "all": "All products",
+        "perfume": "{count} perfume | {count} perfumes",
+        "brand": "{count} brand | {count} brands",
+        "note": "{count} note | {count} notes",
+        "occasion": "{count} occasion | {count} occasions",
+        "gender": {
+          "women": "Women (women and unisex)",
+          "men": "Men (men and unisex)",
+          "both": "Unisex only"
+        },
+        "temperature": {
+          "cold": "Cold",
+          "warm": "Warm"
+        }
+      },
+      "status": {
+        "active": "Active",
+        "scheduled": "Scheduled",
+        "ended": "Ended",
+        "disabled": "Disabled"
+      },
+      "fields": {
+        "titleFa": "Persian title",
+        "titleEn": "English title",
+        "subtitleFa": "Persian subtitle",
+        "subtitleEn": "English subtitle",
+        "percentage": "Percentage",
+        "target": "Applies to",
+        "showInMarquee": "Show in marquee",
+        "showAsBanner": "Show as banner card",
+        "startsAt": "Start",
+        "endsAt": "End",
+        "startDate": "Start date",
+        "startTime": "Start time",
+        "endDate": "End date",
+        "endTime": "End time",
+        "enabled": "Enabled"
+      },
+      "dialog": {
+        "createTitle": "New promotion",
+        "createDescription": "Choose who takes this percentage off the list price.",
+        "matchCount": "{count} published perfumes match",
+        "matchNone": "No published perfume matches. Shoppers will not see a new price.",
+        "matchLoading": "Counting published perfumes",
+        "perfumeSearch": "Search published and archived perfumes",
+        "archived": "Archived",
+        "removeValue": "Remove {name}",
+        "windowHint": "Dates and times are in Tehran time.",
+        "statusTitle": "Status",
+        "enabledHint": "A disabled promotion never lowers a price, whatever its dates.",
+        "appliesToTitle": "Applies to",
+        "appliesToDescription": "Pick what this percentage is taken off.",
+        "searchPlaceholder": "Search by name",
+        "noResults": "Nothing found",
+        "resultsLabel": "Search results",
+        "selectedLabel": "Selected ({count})",
+        "add": "Add",
+        "added": "Added",
+        "cancel": "Cancel",
+        "create": "Create promotion",
+        "editTitle": "Edit promotion",
+        "editDescription": "Changes reach shoppers within about a minute.",
+        "save": "Save changes",
+        "scrollPrevious": "Scroll to previous kinds",
+        "scrollNext": "Scroll to next kinds",
+        "selectedCount": "{count} of {max} selected",
+        "clearAll": "Clear all",
+        "addAllShown": "Select all shown"
+      },
+      "errors": {
+        "required": "This field is required",
+        "titleLong": "Use at most {max} characters",
+        "percentageRange": "Enter a whole number from {low} to {high}",
+        "dateRequired": "Choose a date and a time",
+        "windowOrder": "The end must be after the start",
+        "subtitlePair": "Fill both subtitles, or leave both empty",
+        "subtitleLong": "Use at most {max} characters",
+        "tooMany": "Choose at most {max}",
+        "targetRequired": "Choose at least one"
+      },
+      "toast": {
+        "created": "Saved. Shoppers will see the change within about a minute.",
+        "saveFailed": "The promotion could not be saved. Try again.",
+        "saved": "Saved. Shoppers will see the change within about a minute.",
+        "enabled": "Promotion enabled. Shoppers will see the change within about a minute.",
+        "disabled": "Promotion disabled. Shoppers will see the change within about a minute.",
+        "deleted": "Promotion deleted",
+        "stale": "This promotion was changed by someone else. The list was refreshed.",
+        "invalidTransition": "This promotion is already in that state. The list was refreshed.",
+        "inUse": "A promotion that an order used can't be deleted. Disable it instead.",
+        "notFound": "This promotion no longer exists. The list was refreshed.",
+        "loadOneFailed": "The promotion could not be opened. Try again.",
+        "stateFailed": "The promotion could not be updated. Try again.",
+        "deleteFailed": "The promotion could not be deleted. Try again."
+      },
+      "empty": {
+        "title": "No promotions yet",
+        "description": "Create a percentage that applies to every published perfume."
+      },
+      "loadError": "Promotions could not be loaded.",
+      "noResults": {
+        "title": "No promotions match",
+        "description": "Try a different search or status."
+      }
+    },
+    "roles": {
+      "superName": "Super admin",
+      "superBadge": "Super admin",
+      "newButton": "New role",
+      "newTitle": "New role",
+      "loadingName": "Role",
+      "searchLabel": "Search roles",
+      "searchPlaceholder": "Search by name",
+      "clearFilters": "Clear filters",
+      "columns": {
+        "name": "Name",
+        "permissions": "Permissions",
+        "members": "Members",
+        "updated": "Last updated"
+      },
+      "noResults": {
+        "title": "No roles match",
+        "description": "Try a different search."
+      },
+      "listError": "Roles could not be loaded.",
+      "loadError": "This role could not be loaded.",
+      "noName": "No name",
+      "save": "Save role",
+      "reset": "Reset",
+      "superNote": "The Super admin role always has every permission. It cannot be renamed, reduced or deleted.",
+      "viewOnly": "You can view roles but not change them.",
+      "fields": {
+        "name": "Role name"
+      },
+      "editor": {
+        "groups": "Permission groups",
+        "count": "{on}/{total}",
+        "countOf": "{on} of {total}",
+        "allowGroup": "Allow all in group",
+        "clearGroup": "Clear group",
+        "neededBy": "Can't turn off: needed by {names}"
+      },
+      "members": {
+        "title": "Members",
+        "hint": "Roles are given to people from their user page",
+        "none": "No one holds this role."
+      },
+      "deleteBlocked": "Can't delete: {count} admin holds this role. Remove it from them first.|Can't delete: {count} admins hold this role. Remove it from them first.",
+      "delete": {
+        "button": "Delete role",
+        "title": "Delete {name}?",
+        "description": "The role is removed. This cannot be undone.",
+        "cancel": "Cancel",
+        "confirm": "Delete"
+      },
+      "ownAccess": {
+        "title": "Remove your own access?",
+        "description": "Saving takes these permissions away from you:",
+        "keep": "Keep editing",
+        "saveAnyway": "Save anyway"
+      },
+      "errors": {
+        "nameShort": "Use at least {min} characters",
+        "nameLong": "Use at most {max} characters",
+        "duplicateName": "A role with this name already exists"
+      },
+      "notFound": {
+        "title": "Role not found",
+        "description": "There is no role with this id.",
+        "back": "Back to roles"
+      },
+      "toast": {
+        "created": "Role created",
+        "saved": "Role saved",
+        "deleted": "Role deleted",
+        "stale": "This role was changed by someone else. It was reloaded.",
+        "superProtected": "The Super admin role can't be changed.",
+        "saveFailed": "The role could not be saved. Try again.",
+        "deleteFailed": "The role could not be deleted. Try again."
+      }
+    },
+    "users": {
+      "searchLabel": "Search users",
+      "searchPlaceholder": "Phone number or name",
+      "newButton": "New user",
+      "clearFilters": "Clear filters",
+      "filters": {
+        "type": "Type",
+        "allTypes": "All types",
+        "types": {
+          "shopper": "Shoppers",
+          "admin": "Admins"
+        },
+        "status": "Status",
+        "allStatuses": "All statuses",
+        "role": "Role",
+        "allRoles": "All roles"
+      },
+      "columns": {
+        "name": "Name",
+        "phone": "Phone",
+        "type": "Type",
+        "roles": "Roles",
+        "status": "Status",
+        "joined": "Joined",
+        "lastActive": "Last active"
+      },
+      "noName": "No name",
+      "you": "You",
+      "types": {
+        "shopper": "Shopper",
+        "admin": "Admin"
+      },
+      "defaultAdmin": "Default admin",
+      "rolesMore": "+{count}",
+      "statuses": {
+        "active": "Active",
+        "disabled": "Disabled"
+      },
+      "neverSignedIn": "Never signed in",
+      "noResults": {
+        "title": "No users match",
+        "description": "Try a different search or filter. A phone number finds any account."
+      },
+      "loadError": "Users could not be loaded.",
+      "fields": {
+        "givenName": "Given name",
+        "familyName": "Family name",
+        "phone": "Phone"
+      },
+      "errors": {
+        "required": "This field is required.",
+        "tooLong": "Use at most 50 characters.",
+        "controlCharacters": "Remove characters that can't be shown.",
+        "invalid": "Enter a valid name."
+      },
+      "actions": {
+        "editNames": "Edit names",
+        "disable": "Disable account",
+        "enable": "Enable account",
+        "makeAdmin": "Make admin",
+        "editRoles": "Edit roles",
+        "removeAccess": "Remove admin access"
+      },
+      "detail": {
+        "loadingName": "Loading…",
+        "loadError": "This account could not be loaded.",
+        "notFound": {
+          "title": "User not found",
+          "description": "This account doesn't exist.",
+          "back": "Back to users"
+        },
+        "account": {
+          "title": "Account",
+          "sessions": "Active sessions"
+        },
+        "access": {
+          "title": "Access",
+          "shopper": "No roles. This account is a shopper."
+        },
+        "links": {
+          "label": "Related pages",
+          "wallet": "Wallet",
+          "reviews": "Reviews by this user"
+        }
+      },
+      "dialogs": {
+        "cancel": "Cancel",
+        "names": {
+          "title": "Edit names",
+          "description": "Only the names can be changed here. The phone number is changed by its owner.",
+          "save": "Save names"
+        },
+        "reason": {
+          "label": "Reason (internal, never shown to the person)",
+          "counter": "{count} / {max}",
+          "errors": {
+            "tooShort": "Write a reason of at least {min} characters.",
+            "tooLong": "The reason is too long."
+          }
+        },
+        "disable": {
+          "title": "Disable {name}?",
+          "description": "They are signed out everywhere and can't sign in. An admin's roles are kept, and any Telegram connection is switched off.",
+          "confirm": "Disable account"
+        },
+        "enable": {
+          "title": "Enable {name}?",
+          "description": "They can sign in again; no session is restored. An admin gets their access back through the roles they kept.",
+          "confirm": "Enable account"
+        },
+        "demote": {
+          "title": "Remove admin access from {name}?",
+          "description": "All their roles are removed and they are signed out everywhere. They stay a shopper, and any Telegram connection is switched off.",
+          "confirm": "Remove admin access"
+        },
+        "roles": {
+          "groupLabel": "Roles",
+          "none": "No roles exist yet.",
+          "loadError": "Roles could not be loaded.",
+          "superLocked": "The default admin always keeps the Super admin role.",
+          "promote": {
+            "title": "Make admin",
+            "description": "Choose at least one role. The person keeps using the shop as a customer.",
+            "confirm": "Make admin"
+          },
+          "edit": {
+            "title": "Edit roles",
+            "description": "Changes apply on this admin's next request; nobody is signed out.",
+            "confirm": "Save roles"
+          },
+          "problems": {
+            "none": "Choose at least one role.",
+            "lastRole": "An admin must keep at least one role. To take all their roles away, use Remove admin access.",
+            "unknownRole": "A role was deleted while this dialog was open. The list was refreshed; check the roles and try again."
+          }
+        },
+        "create": {
+          "title": "New user",
+          "description": "No code or message is sent. The person signs in with their phone number.",
+          "namesHint": "Names (optional, both or neither)",
+          "makeAdmin": "Make admin",
+          "makeAdminHint": "Gives the account roles for the admin panel.",
+          "submit": "Create user",
+          "openAccount": "Open that account",
+          "errors": {
+            "phone": {
+              "required": "Enter a phone number.",
+              "invalid": "Enter an Iranian mobile number.",
+              "inUse": "An account with this phone number already exists."
+            }
+          }
+        }
+      },
+      "toast": {
+        "namesSaved": "Names saved",
+        "disabled": "Account disabled",
+        "enabled": "Account enabled",
+        "promoted": "Admin access granted",
+        "rolesSaved": "Roles saved",
+        "demoted": "Admin access removed",
+        "created": "User created",
+        "stale": "This account was already changed. It was reloaded.",
+        "defaultAdminProtected": "The default admin can't be disabled or lose admin access.",
+        "failed": "That didn't work. Try again."
+      }
+    },
+    "shopSettings": {
+      "closedAlert": "Checkout is closed until the delivery fee and free-delivery threshold are set.",
+      "closedAlertLink": "Open Shop settings",
+      "loadError": "The shop settings could not be loaded.",
+      "retry": "Try again",
+      "save": "Save",
+      "saving": "Saving…",
+      "readOnly": "You can view these settings but not change them.",
+      "stale": "Someone else changed these settings. The values below are the current ones; check them and save again.",
+      "lastChanged": "Last changed by {name}, {time}",
+      "toast": {
+        "saved": "Settings saved",
+        "giftWrapOff": "Gift wrap turned off",
+        "trackingCleared": "Tracking link removed",
+        "failed": "The settings could not be saved. Try again."
+      },
+      "errors": {
+        "required": "Enter an amount.",
+        "invalid": "Enter a whole number of Toman.",
+        "tracking": {
+          "invalid": "Enter a full web address starting with http:// or https://, without spaces.",
+          "tooLong": "The address can be at most {max} characters."
+        },
+        "outOfRange": "Enter an amount from {min} to {max} Toman."
+      },
+      "delivery": {
+        "title": "Delivery",
+        "description": "Shoppers pay the fee below the free-delivery threshold. Both values are required to open checkout, and once set they can be changed but not cleared.",
+        "configured": "Configured",
+        "notConfigured": "Not configured: checkout is closed",
+        "fee": "Delivery fee",
+        "feeHelp": "Charged when the order is below the threshold. 0 means delivery is always free.",
+        "threshold": "Free-delivery threshold",
+        "thresholdHelp": "Delivery is free when the merchandise total after discount reaches this amount."
+      },
+      "giftWrap": {
+        "title": "Gift wrap",
+        "description": "An optional paid extra. Shoppers see the choice only while a fee is set.",
+        "on": "On",
+        "off": "Off",
+        "fee": "Gift wrap fee",
+        "feeHelp": "Clear the fee to turn gift wrap off.",
+        "offTitle": "Turn gift wrap off?",
+        "offBody": "Shoppers will no longer be offered gift wrap. Existing orders keep their fee.",
+        "offCancel": "Keep gift wrap on",
+        "offConfirm": "Turn off"
+      },
+      "tracking": {
+        "title": "Order tracking",
+        "description": "Orders with a tracking code link to the Iran Post tracking page. Nothing is checked or fetched from that site.",
+        "configured": "Configured",
+        "notConfigured": "Not configured: codes show without a link",
+        "prefix": "Iran Post tracking address",
+        "prefixHelp": "The tracking code is added to the end of this address. Leave empty to show codes without a link.",
+        "preview": "Preview for the code ABC123",
+        "noLink": "No link: tracking codes show without a link."
+      }
+    },
+    "shopContent": {
+      "tabs": {
+        "label": "Shop content sections",
+        "about": "About",
+        "contact": "Contact",
+        "messages": "Messages"
+      },
+      "unsaved": "Unsaved changes",
+      "lastChanged": "Last changed by {name}, {time}",
+      "retry": "Try again",
+      "save": "Save",
+      "saving": "Saving…",
+      "viewPage": {
+        "fa": "View Persian page",
+        "en": "View English page"
+      },
+      "languages": {
+        "fa": "Persian",
+        "en": "English"
+      },
+      "discard": {
+        "title": "Discard unsaved changes?",
+        "description": "What you typed on this page and did not save will be lost.",
+        "stay": "Keep editing",
+        "leave": "Discard"
+      },
+      "toast": {
+        "invalid": "Some fields need attention.",
+        "failed": "The changes could not be saved. Try again."
+      },
+      "stale": {
+        "title": "Someone else changed this",
+        "description": "Reload to see their version. What you typed stays here until you reload.",
+        "reload": "Reload",
+        "saveDisabled": "Saving is off until you reload."
+      },
+      "errors": {
+        "required": "This field is required.",
+        "tooLong": "Use at most {max} characters.",
+        "tooShort": "Use at least {min} characters.",
+        "tooMany": "At most {max} links.",
+        "duplicate": "This label is already used in this list.",
+        "unknown": "This value is not accepted.",
+        "invalid": {
+          "email": "Enter a valid email address.",
+          "phone": "Use digits, spaces, + - and parentheses, with at least 3 digits.",
+          "url": "Enter a full web address starting with http:// or https://, without spaces.",
+          "text": "Remove characters that are not allowed."
+        },
+        "tooManyHighlights": "At most {max} highlights.",
+        "unsupportedContent": "This text has formatting or links that are not allowed. Remove them and try again."
+      },
+      "links": {
+        "platform": "Platform label",
+        "url": "Link address",
+        "moveUp": "Move link {n} up",
+        "moveDown": "Move link {n} down",
+        "remove": "Remove link {n}",
+        "empty": "No links yet.",
+        "add": "Add link",
+        "count": "{count} of {max}"
+      },
+      "contact": {
+        "title": "Contact details",
+        "description": "Shown on the Contact page, in the footer and in the order dialog's contact dialog. Every field is optional; an empty field is not shown.",
+        "configured": "Configured",
+        "notConfigured": "Not configured: the Contact page shows only the form",
+        "loadError": "The contact details could not be loaded.",
+        "toast": {
+          "saved": "Contact details saved"
+        },
+        "emailPhone": {
+          "title": "Email and phone",
+          "description": "Shoppers can write or call the shop."
+        },
+        "email": "Email",
+        "phone": "Phone",
+        "phoneHelp": "Shown exactly as you type it.",
+        "hours": {
+          "title": "Business hours",
+          "description": "One text per language, with line breaks kept."
+        },
+        "address": {
+          "title": "Address",
+          "description": "One text per language, with line breaks kept."
+        },
+        "mapsUrl": "Maps link",
+        "mapsHelp": "Shown only while an address is set for the visitor's language.",
+        "messaging": {
+          "title": "Messaging links",
+          "description": "Chat apps shoppers can use to reach the shop (at most 6). The label is shown as the link text."
+        },
+        "social": {
+          "title": "Social links",
+          "description": "Social profiles (at most 8). The label is shown as the link text."
+        }
+      },
+      "messages": {
+        "tabs": {
+          "new": "New",
+          "handled": "Handled"
+        },
+        "newCount": "New ({count})",
+        "tabsLabel": "Message status",
+        "searchLabel": "Search messages",
+        "searchPlaceholder": "Search by name, phone or text",
+        "clear": "Clear",
+        "columns": {
+          "sender": "Sender",
+          "message": "Message",
+          "received": "Received",
+          "handled": "Handled"
+        },
+        "signedIn": "Signed-in customer",
+        "purged": "Personal details removed",
+        "handlerNoName": "No name",
+        "empty": {
+          "new": "No messages waiting",
+          "handled": "No handled messages yet"
+        },
+        "noResults": {
+          "title": "No messages match",
+          "description": "Try a different name, phone number or word."
+        },
+        "loadError": "The messages could not be loaded.",
+        "tableLabel": "Contact messages",
+        "sheet": {
+          "title": "Contact message",
+          "description": "What the sender wrote.",
+          "sender": "Sender",
+          "phone": "Phone",
+          "copy": "Copy",
+          "copied": "Phone number copied.",
+          "copyFailed": "Couldn't copy the phone number.",
+          "text": "Message",
+          "account": "Account",
+          "received": "Received",
+          "language": "Language",
+          "handledBy": "Handled by",
+          "handle": "Mark as handled",
+          "purgedOn": "Personal details removed on {date}",
+          "retention": "Personal details are removed 180 days after a message is handled.",
+          "missing": "This message no longer exists",
+          "loadError": "The message could not be loaded."
+        },
+        "confirm": {
+          "title": "Mark as handled?",
+          "description": "Mark this message as handled? It moves to Handled and leaves every admin's inbox. This can't be undone.",
+          "cancel": "Cancel",
+          "action": "Mark as handled"
+        },
+        "toast": {
+          "handled": "Message marked as handled.",
+          "failed": "The message could not be marked as handled. Try again."
+        }
+      },
+      "about": {
+        "title": "About page",
+        "description": "What the About page shows, in both languages. Saving publishes both languages immediately.",
+        "published": "Published",
+        "notPublished": "Not published yet",
+        "notPublishedNote": "Until the first save, the public About page shows “not available”.",
+        "loadError": "The About content could not be loaded.",
+        "toast": {
+          "saved": "About page published"
+        },
+        "save": "Save",
+        "publishNote": "Saving publishes both languages at once. There are no drafts.",
+        "counter": "{count} / {max}",
+        "intro": {
+          "title": "Intro",
+          "description": "The lead excerpt under the title, {min} to {max} characters in each language."
+        },
+        "hero": {
+          "title": "Hero image",
+          "hint": "Portrait photos work best",
+          "preview": "How it looks on the page: a centred crop in a 3:4 arch.",
+          "invalid": "The image could not be used. Upload it again."
+        },
+        "highlights": {
+          "title": "Highlights",
+          "description": "Up to {max} short points shown as a numbered list. Each needs a title and a line in both languages.",
+          "row": "Highlight {n}",
+          "titleLabel": "Title",
+          "lineLabel": "Line",
+          "add": "Add highlight",
+          "empty": "No highlights yet.",
+          "moveUp": "Move highlight {n} up",
+          "moveDown": "Move highlight {n} down",
+          "remove": "Remove highlight {n}"
+        },
+        "body": {
+          "title": "Body",
+          "description": "The story under the highlights. Headings, lists and links only."
+        },
+        "editor": {
+          "toolbar": "Formatting for the {language} body",
+          "h2": "Heading 2",
+          "h3": "Heading 3",
+          "bulletList": "Bulleted list",
+          "orderedList": "Numbered list",
+          "link": "Link",
+          "undo": "Undo",
+          "redo": "Redo",
+          "linkTitle": "Link",
+          "linkDescription": "Only https, http, mailto and tel links are allowed.",
+          "linkAddress": "Link address",
+          "linkInvalid": "Use a full address starting with https://, http://, mailto: or tel:, without spaces.",
+          "linkApply": "Apply link",
+          "linkRemove": "Remove link"
+        }
+      }
+    },
+    "orders": {
+      "tabsLabel": "Order list",
+      "tabs": {
+        "needsAction": "Needs action",
+        "all": "All"
+      },
+      "searchLabel": "Search orders",
+      "searchPlaceholder": "Phone, order number or name",
+      "filters": {
+        "state": "State",
+        "anyState": "Any state",
+        "placedBetween": "Placed between",
+        "from": "From",
+        "to": "To",
+        "clearFrom": "Clear the From date",
+        "clearTo": "Clear the To date",
+        "flag": "Flag",
+        "anyFlag": "Any flag"
+      },
+      "clearFilters": "Clear filters",
+      "loadError": "Orders could not be loaded.",
+      "noResults": {
+        "title": "No orders match",
+        "description": "Try a different search or filter."
+      },
+      "empty": {
+        "needsAction": "Nothing needs action",
+        "all": "No orders yet"
+      },
+      "columns": {
+        "order": "Order",
+        "placed": "Placed",
+        "customer": "Customer",
+        "items": "Items",
+        "total": "Total",
+        "payment": "Payment",
+        "state": "State",
+        "flags": "Flags"
+      },
+      "states": {
+        "pendingPayment": "Pending payment",
+        "paid": "Paid",
+        "processing": "Processing",
+        "shipped": "Shipped",
+        "delivered": "Delivered",
+        "cancelled": "Cancelled",
+        "expired": "Expired",
+        "refunded": "Refunded"
+      },
+      "payment": {
+        "wallet": "Wallet",
+        "bank": "Bank",
+        "walletBank": "Wallet + Bank"
+      },
+      "flags": {
+        "cancellationRequested": "Cancellation requested",
+        "paymentUnderReview": "Payment under review",
+        "refundPending": "Refund pending",
+        "refundDetailsNeeded": "Refund details needed",
+        "deliveryCorrected": "Delivery corrected",
+        "giftWrap": "Gift wrap"
+      },
+      "disabled": "Disabled",
+      "amount": "{amount} Toman",
+      "detail": {
+        "title": "Order {number}",
+        "backOrders": "Back to Orders",
+        "backRequests": "Back to Cancellation requests",
+        "crumb": "Order {number}",
+        "loadingTitle": "Order",
+        "placed": "Placed {date}",
+        "loadError": "This order could not be loaded.",
+        "notFound": {
+          "title": "This order doesn't exist",
+          "description": "It may have been removed, or the link is wrong.",
+          "back": "Back to Orders"
+        },
+        "viewOnlyNote": "Fulfillment needs the “Manage order fulfillment” permission.",
+        "giftChip": "Gift wrap",
+        "giftInfoLabel": "About gift wrap",
+        "giftInfo": "Paid gift wrap · {fee}. No message: gift messages aren't collected in v1.",
+        "actions": {
+          "printSlip": "Print packing slip",
+          "correctDelivery": "Correct delivery details",
+          "editTracking": "Edit tracking code",
+          "startProcessing": "Start processing",
+          "markShipped": "Mark shipped",
+          "markDelivered": "Mark delivered"
+        },
+        "nextStep": {
+          "title": "Next step",
+          "paid": "Pack the order and start processing",
+          "processing": "Ship the parcel",
+          "shipped": "Waiting for delivery",
+          "delivered": "Nothing left to do",
+          "pendingPayment": "Waiting for the shopper to pay",
+          "pendingOverdue": "Deadline passed. It expires on the next check.",
+          "refundPending": "Complete the refund",
+          "requestWaiting": "A cancellation request is waiting. Decide it first.",
+          "done": "Nothing left to do",
+          "openRequest": "Open request"
+        },
+        "request": {
+          "title": "Cancellation request",
+          "requestedOn": "Requested on {date}",
+          "reason": "Reason",
+          "note": "Shopper's note",
+          "reasons": {
+            "changedMind": "Changed my mind",
+            "orderedByMistake": "Ordered by mistake",
+            "deliveryTooSlow": "Delivery is taking too long",
+            "wrongDetails": "Wrong address or details",
+            "other": "Other"
+          },
+          "titleMany": "Cancellation requests",
+          "status": {
+            "pending": "Pending",
+            "approved": "Approved",
+            "rejected": "Rejected"
+          },
+          "decidedBy": "Decided by {name} on {date}",
+          "decidedByAnon": "Decided on {date}",
+          "rejectionReason": "Rejection reason: {reason}",
+          "approve": "Approve",
+          "reject": "Reject",
+          "ownOrderNote": "Another admin must decide a request on your own order.",
+          "approveDialog": {
+            "title": "Cancel order {number}?",
+            "description": "This can't be undone. The refund of {amount} is handled next.",
+            "confirm": "Cancel order",
+            "keep": "Keep order"
+          },
+          "rejectDialog": {
+            "title": "Reject the cancellation request",
+            "description": "The shopper keeps the order and can ask again.",
+            "label": "Reason for the shopper",
+            "helper": "The shopper reads this exactly as written. It is not sent by text.",
+            "counter": "{count} / {max}",
+            "confirm": "Reject request",
+            "errors": {
+              "tooShort": "Write at least {min} characters.",
+              "tooLong": "That is too long.",
+              "controlCharacters": "Remove special characters.",
+              "required": "Required."
+            }
+          },
+          "toast": {
+            "approved": "Cancellation approved. The order is cancelled.",
+            "rejected": "Request rejected.",
+            "decided": "Another admin decided this request.",
+            "failed": "Something went wrong. Try again."
+          }
+        },
+        "items": {
+          "title": "Items",
+          "size": "{ml} ml",
+          "each": "{price} each",
+          "quantity": "× {count}",
+          "imageUnavailable": "Image unavailable"
+        },
+        "delivery": {
+          "title": "Delivery",
+          "recipient": "Recipient",
+          "phone": "Recipient phone",
+          "address": "Address",
+          "postalCode": "Postal code",
+          "corrected": "Corrected by the shop",
+          "history": "Delivery history",
+          "original": "Checkout snapshot",
+          "correctionBy": "Correction by {name} on {date}",
+          "correctionAnon": "Correction on {date}",
+          "reason": "Reason: {reason}",
+          "noRecipientName": "—"
+        },
+        "summary": {
+          "title": "Summary",
+          "merchandise": "Merchandise",
+          "discount": "Discount ({code}, {percent}%)",
+          "giftWrap": "Gift wrap",
+          "delivery": "Delivery",
+          "free": "Free",
+          "thresholdMet": "Free from {amount}: reached",
+          "thresholdNotMet": "Free from {amount}: not reached",
+          "total": "Payable total"
+        },
+        "payment": {
+          "title": "Payment",
+          "none": "No payment record",
+          "wallet": "Wallet",
+          "walletStatus": {
+            "held": "Held for this order",
+            "debited": "Debited",
+            "released": "Hold released"
+          },
+          "bank": "Bank",
+          "deadline": "Deadline {date}",
+          "deadlinePassed": "Deadline passed",
+          "redirects": "{used} of {limit} redirects used",
+          "attempts": "Attempts",
+          "noAttempts": "No attempt was started",
+          "attempt": "Attempt {n}",
+          "reference": "Reference {value}",
+          "attemptStatus": {
+            "created": "Created",
+            "redirected": "Waiting",
+            "pending": "Waiting",
+            "superseded": "Superseded",
+            "succeeded": "Succeeded",
+            "failed": "Failed",
+            "cancelled": "Cancelled",
+            "expired": "Expired",
+            "unknown": "Unknown",
+            "unsupported": "Unsupported"
+          },
+          "discountReservation": "Discount code",
+          "reservation": {
+            "reserved": "Reserved",
+            "consumed": "Used",
+            "released": "Released"
+          }
+        },
+        "customer": {
+          "title": "Customer",
+          "name": "Name",
+          "phone": "Phone",
+          "telephone": "Telephone",
+          "viewAccount": "View account",
+          "viewWallet": "View wallet"
+        },
+        "tracking": {
+          "title": "Tracking",
+          "code": "Tracking code",
+          "none": "No tracking code",
+          "link": "Track the parcel",
+          "unavailableState": "Added when the order ships"
+        },
+        "timeline": {
+          "title": "Timeline",
+          "empty": "Nothing has happened yet.",
+          "actors": {
+            "shopper": "Shopper",
+            "system": "System",
+            "admin": "Admin",
+            "adminNamed": "{name}"
+          },
+          "by": "by {actor}",
+          "reason": "Reason: {reason}",
+          "events": {
+            "stateChanged": "Order {state}",
+            "paymentRedirected": "Sent to the bank",
+            "paymentFailed": "Bank attempt failed",
+            "paymentSucceeded": "Bank payment confirmed",
+            "paymentSuperseded": "Bank attempt replaced",
+            "cancellationRequested": "Cancellation requested",
+            "cancellationApproved": "Cancellation approved",
+            "cancellationRejected": "Cancellation rejected",
+            "deliveryCorrected": "Delivery details corrected",
+            "trackingUpdated": "Tracking code set to {code}",
+            "trackingRemoved": "Tracking code removed",
+            "refundDetailsAdded": "Refund details added",
+            "refundRecorded": "Refund of {amount} recorded",
+            "reconciliationOpened": "Payment case opened",
+            "reconciliationResolved": "Payment case resolved"
+          },
+          "reasons": {
+            "gateway": "Paid at the bank",
+            "wallet": "Paid from the wallet",
+            "paymentDeadline": "Payment deadline passed",
+            "shopperCancelled": "Cancelled by the shopper",
+            "unknown": "Unknown result",
+            "lateSuccess": "Success after the deadline",
+            "supersededSuccess": "Success on a replaced link",
+            "duplicateSuccess": "Duplicate success",
+            "amountMismatch": "Amount mismatch",
+            "noCallback": "No callback",
+            "walletCredit": "Credited to the wallet",
+            "manualReturn": "Returned manually",
+            "noFundsReceived": "No money received"
+          }
+        },
+        "toast": {
+          "processing": "Order moved to processing",
+          "shipped": "Order marked shipped",
+          "delivered": "Order marked delivered",
+          "trackingSaved": "Tracking code saved",
+          "trackingRemoved": "Tracking code removed",
+          "corrected": "Delivery details updated",
+          "stale": "This order changed. Here's its current status.",
+          "requestPending": "A cancellation request is waiting. Decide it first.",
+          "failed": "Something went wrong. Try again."
+        },
+        "dialogs": {
+          "cancel": "Cancel",
+          "ship": {
+            "title": "Mark order {number} shipped",
+            "description": "The shopper is texted that the order has shipped, with the tracking code when you enter one.",
+            "confirm": "Mark shipped"
+          },
+          "deliver": {
+            "title": "Mark order {number} delivered?",
+            "description": "The shopper is texted that the order was delivered. This cannot be undone.",
+            "confirm": "Mark delivered"
+          },
+          "tracking": {
+            "title": "Edit tracking code",
+            "description": "No new text is sent to the shopper.",
+            "save": "Save"
+          },
+          "trackingField": {
+            "label": "Tracking code (optional)",
+            "hint": "1–50 letters, digits or hyphens. Persian digits are converted."
+          },
+          "correction": {
+            "title": "Correct delivery details",
+            "description": "The shopper isn't texted. The checkout details stay on record, and lines and totals don't change.",
+            "givenName": "Recipient given name",
+            "familyName": "Recipient family name",
+            "phone": "Recipient phone",
+            "province": "Province",
+            "provincePlaceholder": "Choose a province",
+            "provinceEmpty": "No province matches",
+            "city": "City",
+            "postalCode": "Postal code",
+            "addressText": "Address",
+            "reason": "Reason (internal)",
+            "reasonHint": "Never shown to the shopper.",
+            "counter": "{count} / {max}",
+            "save": "Save correction"
+          },
+          "errors": {
+            "required": "Required.",
+            "invalid": "Check this value.",
+            "invalidTrackingCode": "Use 1–50 letters, digits or hyphens.",
+            "invalidPhone": "Enter an Iranian mobile number.",
+            "invalidPostalCode": "The postal code is 10 digits.",
+            "tooShort": "Write at least {min} characters.",
+            "tooLong": "That is too long.",
+            "controlCharacters": "Remove special characters.",
+            "unchanged": "Change at least one field."
+          }
+        },
+        "refund": {
+          "title": "Refund",
+          "amount": "Refund {amount}",
+          "intro": "The whole payable total goes to one place. It is never split.",
+          "toWallet": "Refund to wallet",
+          "byBank": "Refund by bank transfer",
+          "disabledWarning": "This account is disabled; they can't use wallet funds until it's enabled. A bank transfer may suit better.",
+          "ownOrderNote": "Another admin must refund your own order.",
+          "noPermission": "Refunds need the “Issue refunds” permission.",
+          "status": {
+            "awaitingDetails": "Bank transfer chosen. Waiting for the shopper's card or IBAN details; they were sent a text message.",
+            "detailsAdded": "The shopper added their refund details. Recording the transfer comes next.",
+            "completedWallet": "Credited to the shopper's wallet on {date}.",
+            "completedBank": "Refunded by bank transfer on {date}.",
+            "completedBankRef": "Refunded by bank transfer on {date}. Reference {reference}."
+          },
+          "walletConfirm": {
+            "title": "Refund to wallet?",
+            "description": "Credit {amount} to {name}'s wallet? The order becomes Refunded.",
+            "confirm": "Credit wallet",
+            "cancel": "Cancel"
+          },
+          "bankConfirm": {
+            "title": "Refund by bank transfer?",
+            "description": "{name} is texted to add their card or IBAN details. You then transfer {amount} outside the app and record it.",
+            "confirm": "Ask for details",
+            "cancel": "Cancel"
+          },
+          "toast": {
+            "wallet": "Refunded to the wallet. The order is Refunded.",
+            "bank": "Bank transfer chosen. The shopper was asked for their details.",
+            "stale": "This order changed. Here's its current status.",
+            "failed": "Something went wrong. Try again.",
+            "recorded": "Transfer recorded. The order is Refunded.",
+            "switched": "Switched to a wallet refund. The order is Refunded."
+          },
+          "details": {
+            "card": "Card number added {date}",
+            "iban": "IBAN added {date}"
+          },
+          "noRevealPermission": "You don't have permission to see refund details.",
+          "reveal": "Reveal",
+          "hide": "Hide",
+          "copy": "Copy",
+          "copied": "Copied",
+          "revealed": {
+            "title": "Refund details",
+            "card": "Card number",
+            "iban": "IBAN",
+            "holder": "Account holder",
+            "autoHide": "Hidden again after a minute."
+          },
+          "revealFailed": "The details could not be shown. Try again.",
+          "recordTransfer": "Record transfer",
+          "recordDisabledNote": "Record transfer unlocks once the shopper adds their details.",
+          "switchToWallet": "Switch to wallet refund",
+          "recordDialog": {
+            "title": "Record the bank transfer",
+            "description": "Record the transfer you made outside the app. The shopper is told the refund was sent and the order becomes Refunded.",
+            "amount": "Amount",
+            "reference": "Bank reference",
+            "date": "Transfer date",
+            "datePlaceholder": "Pick the date",
+            "dateClear": "Clear the transfer date",
+            "confirm": "Record transfer",
+            "errors": {
+              "required": "Required.",
+              "tooLong": "That is too long.",
+              "invalid": "Check this value.",
+              "inFuture": "The transfer date can't be in the future.",
+              "beforeChoice": "The transfer date can't be before you chose the bank transfer."
+            }
+          },
+          "switchConfirm": {
+            "title": "Switch to a wallet refund?",
+            "description": "Credit {amount} to {name}'s wallet instead? The order becomes Refunded. This is only possible while they haven't added details.",
+            "confirm": "Credit wallet"
+          }
+        },
+        "reconciliation": {
+          "title": "Payment reconciliation",
+          "intro": "The payment for this order needed a manual check. An open case doesn't block the order.",
+          "open": "Open in Payment reconciliation"
+        }
+      },
+      "slip": {
+        "title": "Packing slip",
+        "order": "Order {number}",
+        "placed": "Placed {date}",
+        "recipient": "Deliver to",
+        "phone": "Phone",
+        "address": "Address",
+        "postalCode": "Postal code",
+        "items": "Items",
+        "item": "Item",
+        "size": "Size",
+        "quantity": "Qty",
+        "giftWrap": "GIFT WRAP",
+        "giftWrapNote": "Wrap this order as a gift.",
+        "print": "Print",
+        "backToOrder": "Back to the order",
+        "loadError": "The packing slip could not be loaded."
+      }
+    },
+    "cancellationRequests": {
+      "tabsLabel": "Request status",
+      "tabs": {
+        "pending": "Pending",
+        "approved": "Approved",
+        "rejected": "Rejected"
+      },
+      "searchLabel": "Search requests",
+      "searchPlaceholder": "Phone or order number",
+      "clearSearch": "Clear search",
+      "loadError": "Cancellation requests could not be loaded.",
+      "empty": {
+        "pending": "No cancellation requests waiting",
+        "approved": "No approved requests",
+        "rejected": "No rejected requests"
+      },
+      "noResults": {
+        "title": "No requests match",
+        "description": "Try a different phone number or order number."
+      },
+      "columns": {
+        "requested": "Requested",
+        "order": "Order",
+        "customer": "Customer",
+        "state": "Order state",
+        "total": "Total",
+        "reason": "Reason",
+        "decidedBy": "Decided by",
+        "decidedAt": "Decided",
+        "rejectionReason": "Rejection reason"
+      },
+      "waiting": {
+        "minutes": "{n} min",
+        "hours": "{n} h",
+        "days": "{n} d"
+      },
+      "waitingLabel": "waiting {age}"
+    },
+    "reconciliation": {
+      "tabsLabel": "Case status",
+      "tabs": {
+        "open": "Open",
+        "resolved": "Resolved"
+      },
+      "searchLabel": "Search payment cases",
+      "searchPlaceholder": "Phone, order number, ref ID or authority",
+      "clearFilters": "Clear filters",
+      "loadError": "Payment cases could not be loaded.",
+      "filters": {
+        "type": "Case type",
+        "typeAll": "All case types",
+        "subject": "Subject",
+        "subjects": {
+          "all": "All subjects",
+          "order": "Orders",
+          "topup": "Top-ups"
+        }
+      },
+      "types": {
+        "unknown": "Result unknown",
+        "lateSuccess": "Paid after the deadline",
+        "supersededSuccess": "Paid on an earlier attempt",
+        "duplicateSuccess": "Duplicate payment",
+        "amountMismatch": "Amount mismatch",
+        "noCallback": "No answer from the gateway"
+      },
+      "topupStates": {
+        "open": "Open",
+        "settled": "Credited",
+        "expired": "Expired",
+        "cancelled": "Cancelled"
+      },
+      "subject": {
+        "order": "Order {number}",
+        "topup": "Top-up"
+      },
+      "needsReview": {
+        "title": "Needs review"
+      },
+      "lowRisk": {
+        "title": "Likely returned automatically ({count})",
+        "hint": "Zarinpal returns payments it could not confirm by itself. Check the merchant portal, then close these as no money received.",
+        "emptyPage": "None of this page's cases are in this group."
+      },
+      "empty": {
+        "open": "Nothing to review",
+        "openHint": "Cases that may have kept money appear here.",
+        "resolved": "No resolved cases yet"
+      },
+      "noResults": {
+        "title": "No cases match",
+        "description": "Try a different phone number, order number, ref ID or authority."
+      },
+      "columns": {
+        "opened": "Opened",
+        "waiting": "waiting {age}",
+        "type": "Case type",
+        "open": "Open case: {type}",
+        "subject": "Subject",
+        "customer": "Customer",
+        "expected": "Expected amount",
+        "authority": "Authority",
+        "copy": "Copy",
+        "copied": "Authority copied.",
+        "copyAuthority": "Copy authority",
+        "state": "Subject state",
+        "resolution": "Resolution",
+        "confirmed": "Confirmed amount",
+        "resolvedBy": "Resolved by",
+        "resolvedAt": "Resolved"
+      },
+      "resolutions": {
+        "walletCredit": "Wallet credited",
+        "manualReturn": "Returned to customer",
+        "noFundsReceived": "No money received"
+      },
+      "bulk": {
+        "selectAll": "Select all cases in this group",
+        "selectOne": "Select {type}, {amount} Toman",
+        "selected": "{count} selected",
+        "action": "Mark as no money received",
+        "clear": "Clear selection",
+        "title": "Mark as no money received",
+        "description": "Close {count} cases that the merchant portal shows no money for. All or none are closed.",
+        "evidenceHint": "For example the portal page or report you checked.",
+        "cancel": "Cancel",
+        "submit": "Mark as no money received",
+        "done": "{count} cases closed.",
+        "refused": {
+          "caseAlreadyResolved": "One of these cases was already resolved. Nothing was changed.",
+          "caseNotLowRisk": "One of these cases may have kept money, so it cannot be closed in bulk. Nothing was changed.",
+          "caseSubjectLive": "One of these orders or top-ups is still open. Nothing was changed.",
+          "ownCase": "One of these cases is about your own payment. Nothing was changed.",
+          "stale": "The list changed. Nothing was changed."
+        }
+      },
+      "toast": {
+        "resolved": "Case resolved.",
+        "alreadyResolved": "Someone already resolved this case. Here is its current state.",
+        "stale": "This case changed. Here is its current state.",
+        "detailsMissing": "The shopper has not added return details yet.",
+        "asked": "We asked {name} for their return details.",
+        "failed": "That did not work. Try again."
+      },
+      "destination": {
+        "card": "Card number added on {date}",
+        "iban": "IBAN added on {date}",
+        "reveal": "Reveal",
+        "hide": "Hide",
+        "copy": "Copy",
+        "copied": "Copied",
+        "revealedTitle": "Return destination",
+        "revealed": {
+          "card": "Card number",
+          "iban": "IBAN",
+          "holder": "Account holder"
+        },
+        "autoHide": "Hides again after a minute.",
+        "noPermission": "You don't have permission to see return details.",
+        "revealFailed": "The details could not be shown."
+      },
+      "sheet": {
+        "title": "Payment case",
+        "description": "{type} · {amount}",
+        "missing": "This case doesn't exist.",
+        "loadError": "This case could not be loaded.",
+        "noName": "No name",
+        "none": "—",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copyFailed": "Could not copy.",
+        "status": {
+          "open": "Open",
+          "resolved": "Resolved"
+        },
+        "expected": "Expected amount",
+        "authority": "Authority",
+        "refId": "Provider ref ID",
+        "attempt": "Payment attempt",
+        "redirected": "Redirected",
+        "callback": "Callback received",
+        "verification": "Verification started",
+        "outcome": "Outcome",
+        "opened": "Case opened",
+        "attemptStatus": {
+          "created": "Created",
+          "redirected": "Redirected",
+          "failed": "Failed",
+          "cancelled": "Cancelled",
+          "unknown": "Unknown",
+          "succeeded": "Verified",
+          "superseded": "Replaced by a newer link"
+        },
+        "subject": "Subject",
+        "others": "Other cases on this payment",
+        "explanation": {
+          "unknown": "We asked Zarinpal to confirm this payment and got no answer. Check the merchant portal: the payment may have been taken.",
+          "lateSuccess": "Zarinpal confirmed this payment after its deadline had passed, so nothing was credited or settled. Check the merchant portal and decide where the money goes.",
+          "amountMismatch": "Zarinpal reported a different amount from the one we expected, so nothing was credited. Check the amount in the merchant portal.",
+          "duplicateSuccess": "A second payment with a new reference arrived for something already paid. Check the merchant portal: the extra money may need to go back.",
+          "noCallback": "The shopper was sent to Zarinpal but no result came back before the deadline. Zarinpal usually returns such payments by itself.",
+          "supersededSuccess": "The shopper paid on an older payment link after starting a newer one, or after the order ended. Zarinpal usually returns such payments by itself."
+        },
+        "live": {
+          "order": "Wait until this order ends (by {deadline}).",
+          "topup": "Wait until this top-up ends (by {deadline})."
+        },
+        "own": "This case is about your own payment. Another admin has to resolve it.",
+        "viewOnly": "You can see this case but not resolve it.",
+        "resolvedBy": "Resolved by",
+        "confirmed": "Confirmed amount",
+        "mismatch": "Mismatch reason",
+        "transferReference": "Transfer reference",
+        "transferDate": "Transfer date",
+        "evidence": "Evidence reference",
+        "reason": "Internal reason"
+      },
+      "form": {
+        "title": "Resolve this case",
+        "resolution": "What happened?",
+        "choices": {
+          "walletCredit": {
+            "label": "Credit wallet",
+            "hint": "The portal shows the money arrived. It goes to the shopper's wallet."
+          },
+          "manualReturn": {
+            "label": "Return to customer",
+            "hint": "The portal shows the money arrived. You send it back to the shopper's card or IBAN."
+          },
+          "noFunds": {
+            "label": "No money received",
+            "hint": "The portal shows nothing was taken. Nothing moves."
+          }
+        },
+        "returnDetails": {
+          "title": "Where to return the money",
+          "intro": "Ask the shopper for the card or IBAN to send it to.",
+          "ask": "Ask for return details",
+          "waiting": "Waiting for the shopper to add their return details."
+        },
+        "amount": "Confirmed amount (Toman)",
+        "amountHint": "The portal amount. The expected amount is {amount}; a different amount needs a reason.",
+        "mismatch": "Why does the amount differ?",
+        "transferReference": "Bank transfer reference",
+        "transferDate": "Transfer date",
+        "datePlaceholder": "Pick a day",
+        "dateClear": "Clear date",
+        "evidence": "Evidence reference",
+        "evidenceHint": "For example the portal transaction id.",
+        "reason": "Internal reason",
+        "reasonHint": "For the team only; the shopper never sees it.",
+        "submit": "Resolve case",
+        "creditConfirm": {
+          "title": "Credit this wallet?",
+          "description": "Credit {amount} to {name}'s wallet. This can't be undone.",
+          "cancel": "Cancel",
+          "confirm": "Credit wallet"
+        },
+        "errors": {
+          "required": "Required.",
+          "tooLong": "That is too long.",
+          "tooShort": "Write a little more.",
+          "invalid": "Check this value.",
+          "tooSmall": "Enter at least 1 Toman.",
+          "tooLarge": "Enter at most 100,000,000 Toman.",
+          "notAllowed": "Not needed for this resolution.",
+          "inFuture": "The date can't be in the future.",
+          "beforeOpened": "The date can't be before the case opened.",
+          "notAllowedForSubject": "This resolution doesn't fit this case.",
+          "alreadyCredited": "This top-up was already credited.",
+          "detailsMissing": "Ask the shopper for their return details first.",
+          "duplicate": "Each case can be listed once.",
+          "tooMany": "Choose at most 20 cases."
+        }
+      }
+    },
+    "account": {
+      "notifications": {
+        "title": "Notification settings",
+        "inboxNote": "Your admin inbox always shows every notification you have access to.",
+        "loadError": "Couldn't load your notification settings.",
+        "badge": {
+          "connected": "Connected",
+          "notConnected": "Not connected",
+          "unavailable": "Not available",
+          "degraded": "Temporarily unavailable"
+        },
+        "channels": {
+          "telegram": "Telegram"
+        },
+        "send": {
+          "telegram": "Send my notifications to Telegram"
+        },
+        "notConnected": "Not connected",
+        "connect": "Open the bot to connect",
+        "unavailable": "Not available in this shop",
+        "degraded": "Temporarily unavailable since {time}. Your inbox still has everything.",
+        "language": {
+          "title": "Message language",
+          "help": "The language of the messages sent to your connected channels."
+        },
+        "save": "Save",
+        "saving": "Saving…",
+        "saved": "Notification settings saved.",
+        "saveFailed": "Couldn't save your settings. Please try again."
+      }
+    },
+    "notifications": {
+      "title": "Notifications",
+      "bell": "Notifications",
+      "bellUnread": "Notifications, {count} unread",
+      "markAllRead": "Mark all as read",
+      "viewAll": "View all",
+      "open": "Open",
+      "done": "Done",
+      "unreadDot": "Unread",
+      "markRead": "Mark as read",
+      "markUnread": "Mark as unread",
+      "actions": "Actions for: {title}",
+      "tabsLabel": "Notification filter",
+      "tabs": {
+        "unread": "Unread",
+        "all": "All",
+        "read": "Read"
+      },
+      "typeLabel": "Type",
+      "allTypes": "All types",
+      "emptyUnread": "You're all caught up",
+      "emptyAll": "No notifications yet",
+      "loadError": "Couldn't load your notifications.",
+      "popoverError": "Couldn't load notifications.",
+      "popoverEmpty": "Nothing needs your attention.",
+      "popoverEmptyRead": "No read notifications yet.",
+      "loadingMore": "Loading more notifications…",
+      "loadMoreError": "Couldn't load more notifications.",
+      "loadMore": "Load more",
+      "endOfList": "You've reached the end."
+    },
+    "auditLog": {
+      "groups": {
+        "catalog": "Catalog",
+        "sales": "Sales",
+        "merchandising": "Merchandising",
+        "people": "People",
+        "system": "System",
+        "other": "Other"
+      },
+      "outcome": {
+        "denied": "Denied",
+        "failed": "Failed"
+      },
+      "actor": {
+        "system": "System"
+      },
+      "changes": {
+        "count": "No recorded changes | 1 change | {count} changes"
+      },
+      "reason": "“{reason}”",
+      "feedLabel": "Audit events",
+      "empty": "No audit events yet.",
+      "loadError": "The audit log could not be loaded.",
+      "retry": "Try again",
+      "actions": {
+        "productCreate": "Product created",
+        "productUpdate": "Product updated",
+        "productPublish": "Product published",
+        "productArchive": "Product archived",
+        "productRestore": "Product restored",
+        "productAvailability": "Product availability changed",
+        "brandCreate": "Brand created",
+        "brandUpdate": "Brand updated",
+        "brandDelete": "Brand deleted",
+        "scentNoteCreate": "Scent note created",
+        "scentNoteUpdate": "Scent note updated",
+        "scentNoteDelete": "Scent note deleted",
+        "occasionCreate": "Occasion created",
+        "occasionUpdate": "Occasion updated",
+        "occasionDelete": "Occasion deleted",
+        "bottleSizeCreate": "Bottle size created",
+        "bottleSizeEnable": "Bottle size enabled",
+        "bottleSizeDisable": "Bottle size disabled",
+        "bottleSizeDelete": "Bottle size deleted",
+        "bottleSizePrices": "Bottle size prices changed",
+        "catalogImport": "Catalog imported",
+        "orderStartProcessing": "Order processing started",
+        "orderShip": "Order shipped",
+        "orderDeliver": "Order delivered",
+        "orderUpdateTracking": "Order tracking code updated",
+        "orderCorrectDelivery": "Order delivery details corrected",
+        "cancellationRequestApprove": "Cancellation request approved",
+        "cancellationRequestReject": "Cancellation request rejected",
+        "refundChooseBankTransfer": "Bank transfer chosen for a refund",
+        "refundWallet": "Refund sent to the wallet",
+        "refundSwitchToWallet": "Refund switched to the wallet",
+        "refundRecordTransfer": "Refund bank transfer recorded",
+        "refundDestinationReveal": "Refund destination viewed",
+        "reconciliationResolve": "Payment case resolved",
+        "reconciliationRequestReturnDetails": "Return details requested",
+        "walletAdjust": "Wallet balance adjusted",
+        "discountCreate": "Discount created",
+        "discountUpdate": "Discount updated",
+        "discountEnable": "Discount enabled",
+        "discountDisable": "Discount disabled",
+        "discountDelete": "Discount deleted",
+        "promotionCreate": "Promotion created",
+        "promotionUpdate": "Promotion updated",
+        "promotionEnable": "Promotion enabled",
+        "promotionDisable": "Promotion disabled",
+        "promotionDelete": "Promotion deleted",
+        "reviewVerify": "Review verified",
+        "reviewReject": "Review rejected",
+        "reviewHide": "Review hidden",
+        "shopAboutUpdate": "About page updated",
+        "shopContactUpdate": "Contact details updated",
+        "contactMessageMarkHandled": "Contact message handled",
+        "contactMessagePurge": "Contact messages purged",
+        "userCreate": "User created",
+        "userUpdate": "User details updated",
+        "userPromote": "User promoted to admin",
+        "userRoles": "User roles changed",
+        "userDisable": "Account disabled",
+        "userEnable": "Account re-enabled",
+        "userDemote": "Admin demoted",
+        "roleCreate": "Role created",
+        "roleUpdate": "Role updated",
+        "roleDelete": "Role deleted",
+        "shopSettingsUpdateDelivery": "Delivery settings changed",
+        "shopSettingsUpdateGiftWrap": "Gift-wrap settings changed",
+        "shopSettingsUpdateTracking": "Tracking link settings changed",
+        "adminNotificationPreferenceUpdate": "Notification settings changed",
+        "telegramBindingSubscribe": "Telegram alerts connected",
+        "telegramBindingRebind": "Telegram alerts reconnected",
+        "telegramBindingStop": "Telegram alerts stopped",
+        "telegramBindingInvalidate": "Telegram alerts disconnected"
+      },
+      "navLabel": "Previous and next audit events",
+      "previous": "Previous",
+      "next": "Next",
+      "details": {
+        "toggle": "Details",
+        "loading": "Loading details",
+        "error": "The details could not be loaded.",
+        "retry": "Try again",
+        "none": "No recorded changes.",
+        "showAll": "Show all {count} changes",
+        "key": "Action key",
+        "group": "Group",
+        "entity": "Entity",
+        "requestId": "Request ID",
+        "noRequestId": "No request ID",
+        "noId": "—",
+        "from": "{field}: {from} → {to}",
+        "value": "{field}: {value}",
+        "added": "Added: {value}",
+        "removed": "Removed: {value}",
+        "yes": "Yes",
+        "no": "No",
+        "empty": "—",
+        "open": {
+          "product": "Open product",
+          "order": "Open order",
+          "wallet": "Open wallet",
+          "user": "Open user",
+          "role": "Open role",
+          "case": "Open payment case",
+          "review": "Open review",
+          "settings": "Open Shop settings",
+          "prices": "Open bottle size prices"
+        }
+      },
+      "fields": {
+        "deliveryFeeToman": "Delivery fee",
+        "freeDeliveryThresholdToman": "Free-delivery threshold",
+        "giftWrapFeeToman": "Gift-wrap fee",
+        "trackingUrlPrefix": "Tracking URL prefix",
+        "amountToman": "Amount",
+        "balanceBeforeToman": "Balance before",
+        "balanceAfterToman": "Balance after",
+        "userId": "User",
+        "ledgerEntryId": "Ledger entry",
+        "orderId": "Order",
+        "trackingCode": "Tracking code",
+        "sizeMl": "Size"
+      },
+      "sentences": {
+        "walletAdjust": {
+          "credit": "{actor} credited {amount} to the wallet of {target}",
+          "debit": "{actor} debited {amount} from the wallet of {target}"
+        },
+        "refundDestinationReveal": {
+          "default": "{actor} viewed the refund destination of {target}"
+        },
+        "refundWallet": {
+          "default": "{actor} refunded {amount} for {target} to the customer's wallet"
+        },
+        "refundRecordTransfer": {
+          "default": "{actor} recorded a bank-transfer refund of {amount} for {target}"
+        },
+        "reconciliationResolve": {
+          "walletCredit": "{actor} resolved a payment case by crediting {amount} to the customer's wallet",
+          "manualReturn": "{actor} resolved a payment case by returning {amount} for {target}",
+          "noFundsReceived": "{actor} resolved a payment case for {target}: no money was received"
+        },
+        "orderShip": {
+          "withCode": "{actor} marked {target} as shipped, tracking code {tracking}",
+          "withoutCode": "{actor} marked {target} as shipped"
+        },
+        "orderUpdateTracking": {
+          "set": "{actor} set the tracking code of {target} to {tracking}",
+          "changed": "{actor} changed the tracking code of {target} from {from} to {tracking}",
+          "cleared": "{actor} removed the tracking code of {target}"
+        },
+        "shopSettingsUpdateDelivery": {
+          "fee": "{actor} changed the delivery fee from {from} to {to}",
+          "threshold": "{actor} changed the free-delivery threshold from {from} to {to}",
+          "both": "{actor} changed the delivery fee from {from} to {to} and the free-delivery threshold from {thresholdFrom} to {thresholdTo}"
+        },
+        "shopSettingsUpdateGiftWrap": {
+          "changed": "{actor} changed the gift-wrap fee from {from} to {to}",
+          "on": "{actor} turned on gift wrapping at {to}",
+          "off": "{actor} turned off gift wrapping (the fee was {from})"
+        },
+        "shopSettingsUpdateTracking": {
+          "set": "{actor} set the Iran Post tracking link",
+          "changed": "{actor} changed the Iran Post tracking link",
+          "cleared": "{actor} removed the Iran Post tracking link"
+        },
+        "userDisable": {
+          "default": "{actor} disabled the account of {target}"
+        },
+        "userEnable": {
+          "default": "{actor} re-enabled the account of {target}"
+        },
+        "userPromote": {
+          "default": "{actor} promoted {target} to admin"
+        },
+        "userDemote": {
+          "default": "{actor} removed admin access from {target}"
+        },
+        "roleUpdate": {
+          "default": "{actor} edited {target}: {added} permission added, {removed} removed | {actor} edited {target}: {added} permissions added, {removed} removed"
+        }
+      },
+      "targets": {
+        "user": "a user",
+        "order": "an order",
+        "orderNumbered": "order {number}",
+        "role": "a role",
+        "roleNamed": "the role {name}",
+        "walletTopup": "a wallet top-up",
+        "notSet": "not set"
+      },
+      "filters": {
+        "searchLabel": "Search by entity ID or request ID",
+        "searchPlaceholder": "Entity ID or request ID",
+        "groupLabel": "Action group",
+        "allGroups": "All groups",
+        "actorLabel": "Actor",
+        "allActors": "All actors",
+        "from": "From",
+        "to": "To",
+        "clearFrom": "Clear From day",
+        "clearTo": "Clear To day",
+        "clearFilters": "Clear filters",
+        "noMatch": "No events match these filters.",
+        "chip": {
+          "order": "History of order {name}",
+          "user": "History of {name}",
+          "role": "History of the role {name}",
+          "perfume": "History of {name}",
+          "raw": "History of {name}",
+          "remove": "Remove the history filter"
+        }
+      }
     }
   },
   "megaMenu": {
@@ -209,5 +4309,499 @@
     "retry": "Retry",
     "unavailable": "Unavailable",
     "fromPrice": "From {price} Toman"
+  },
+  "landing": {
+    "offers": {
+      "sectionLabel": "Offers",
+      "tickerLabel": "Current offers",
+      "tickerPause": "Pause offers ticker",
+      "tickerPlay": "Play offers ticker",
+      "bannersLabel": "Featured offers",
+      "slideLabel": "{index} of {total}",
+      "prev": "Previous offer",
+      "next": "Next offer",
+      "pause": "Pause offers autoplay",
+      "play": "Start offers autoplay",
+      "percent": "{percent}%"
+    },
+    "whyUs": {
+      "sectionLabel": "Why this house",
+      "eyebrow": "Why this house",
+      "title": "Made to be chosen slowly",
+      "sizes": {
+        "title": "Every size",
+        "body": "Ten millilitres through one hundred, and any size the house adds later. A bottle is never hidden for lack of stock."
+      },
+      "notes": {
+        "title": "Start from a note",
+        "body": "Lemon, rose, oud, mint. Pick the note that comes to mind, then open the perfumes that carry it."
+      },
+      "tracking": {
+        "title": "An order you can follow",
+        "body": "Pay in one step. Then watch it move from paid to delivered, and choose gift wrap before it leaves."
+      }
+    },
+    "hero": {
+      "badge": "The house edit",
+      "headline": "A quieter way to wear a memory",
+      "subline": "Browse by note, mood, and bottle size. Every scent is ready, in every size we pour.",
+      "cta": "Shop the edit",
+      "carouselLabel": "Popular perfumes",
+      "slideLabel": "{index} of {total}",
+      "prev": "Previous perfumes",
+      "next": "Next perfumes",
+      "pause": "Pause autoplay",
+      "play": "Start autoplay",
+      "fromPrice": "From {price} Toman",
+      "unavailable": "Unavailable",
+      "empty": "No perfumes to show yet.",
+      "error": "We couldn't load the perfumes.",
+      "retry": "Retry"
+    },
+    "notes": {
+      "title": "Choose a note",
+      "subline": "The impressions a perfume brings to mind"
+    },
+    "faq": {
+      "title": "Questions"
+    },
+    "popular": {
+      "eyebrow": "Most popular",
+      "title": "Scents people keep opening",
+      "tabsLabel": "Popular perfumes by category",
+      "women": "Women",
+      "men": "Men",
+      "cold": "Cold",
+      "warm": "Warm",
+      "viewAll": "View all popular",
+      "empty": "No popular perfumes here yet.",
+      "error": "We couldn't load these perfumes.",
+      "retry": "Retry",
+      "fromPrice": "From {price} Toman",
+      "unavailable": "Unavailable",
+      "favorite": "Favorite {name}",
+      "loading": "Loading perfumes",
+      "favoriteFailed": "We couldn't update your favorites. Please try again."
+    },
+    "search": {
+      "label": "Search perfumes, brands and notes",
+      "placeholder": "Search perfumes, brands, and notes",
+      "submit": "Search",
+      "perfumes": "Perfumes",
+      "brands": "Brands",
+      "notes": "Notes",
+      "seeAll": "See all results for “{query}”",
+      "noMatches": "No matches for “{query}”",
+      "loading": "Searching…",
+      "error": "We couldn't load suggestions.",
+      "retry": "Retry",
+      "resultCount": "{count} suggestions available",
+      "fromPrice": "From {price} Toman",
+      "unavailable": "Unavailable"
+    }
+  },
+  "profile": {
+    "nav": {
+      "label": "Profile sections"
+    },
+    "sections": {
+      "account": "Account",
+      "addresses": "Addresses",
+      "wallet": "Wallet",
+      "orders": "Orders",
+      "favorites": "Favorites"
+    },
+    "helper": {
+      "addresses": "Checkout selects one of these. One address is the default.",
+      "wallet": "The balance changes only after a payment is verified.",
+      "favorites": "A favorite is the perfume, not a bottle size.",
+      "orders": "Choose a state, or All. Open an order to see its payment."
+    },
+    "error": {
+      "message": "We couldn't load this section.",
+      "retry": "Try again"
+    },
+    "loading": "Loading",
+    "account": {
+      "givenName": {
+        "label": "Given name",
+        "placeholder": "Given name"
+      },
+      "familyName": {
+        "label": "Family name",
+        "placeholder": "Family name"
+      },
+      "phone": {
+        "label": "Phone",
+        "change": "Change",
+        "changeLabel": "Change phone number"
+      },
+      "save": "Save",
+      "saved": "Your name was saved.",
+      "saveFailed": "We couldn't save your changes. Please try again.",
+      "errors": {
+        "required": "This field is required.",
+        "tooLong": "Use at most 50 characters.",
+        "controlCharacters": "Remove characters that can't be shown.",
+        "invalid": "Enter a valid name."
+      },
+      "phoneChange": {
+        "title": "Change phone number",
+        "description": "We'll send a code to the new number. Your number changes only after you enter it.",
+        "codeTitle": "Enter the code",
+        "label": "New phone number",
+        "send": "Send code",
+        "current": "This is already your number",
+        "telegramNotice": "Changing your number disconnects your Telegram subscription until you verify it again.",
+        "verify": "Change number",
+        "otherDevices": "You stay signed in here. Other devices are signed out.",
+        "inUse": {
+          "title": "This number belongs to another account",
+          "body": "Use a different number."
+        },
+        "success": "Your phone number was changed.",
+        "close": "Close"
+      }
+    },
+    "addresses": {
+      "ariaList": "Saved addresses",
+      "add": "Add address",
+      "edit": "Edit",
+      "remove": "Remove",
+      "defaultBadge": "Default",
+      "editLabel": "Edit {title}",
+      "removeLabel": "Remove {title}",
+      "defaultSet": "Default address changed.",
+      "defaultFailed": "We couldn't change the default address. Please try again.",
+      "removed": "Address removed.",
+      "removeFailed": "We couldn't remove the address. Please try again.",
+      "saved": "Address saved.",
+      "removeConfirm": {
+        "title": "Remove this address?",
+        "body": "Orders you already placed keep their delivery details.",
+        "cancel": "Cancel",
+        "confirm": "Remove"
+      },
+      "empty": {
+        "title": "No addresses yet",
+        "description": "Add one and choose it at checkout."
+      },
+      "loading": "Loading your addresses",
+      "form": {
+        "titleNew": "New address",
+        "titleEdit": "Edit address",
+        "descriptionNew": "Add a delivery address in Iran.",
+        "descriptionEdit": "Change this saved address. Orders you already placed are not affected.",
+        "label": "Label (optional)",
+        "labelPlaceholder": "Home, Office",
+        "province": "Province",
+        "provincePlaceholder": "Choose a province",
+        "provinceEmpty": "No province matches",
+        "city": "City",
+        "cityPlaceholder": "City",
+        "postalCode": "Postal code",
+        "postalCodePlaceholder": "10 digits",
+        "addressText": "Address",
+        "addressTextPlaceholder": "Street, number, unit",
+        "recipientPhone": "Recipient phone",
+        "recipientPhoneHelper": "An Iranian mobile number, for the courier.",
+        "save": "Save address",
+        "close": "Close",
+        "limit": "You can keep up to 10 saved addresses. Remove one to add another.",
+        "missing": "This address was removed. Your list has been refreshed.",
+        "failed": "We couldn't save the address. Please try again."
+      },
+      "errors": {
+        "required": "This field is required.",
+        "tooLong": "This is too long.",
+        "controlCharacters": "Remove characters that can't be shown.",
+        "invalid": "Enter a valid value.",
+        "invalidPostalCode": "Enter exactly 10 digits.",
+        "invalidPhone": "Enter a valid Iranian mobile number."
+      }
+    },
+    "wallet": {
+      "spendable": "Spendable",
+      "balance": "Balance",
+      "onHold": "On hold",
+      "heldNote": "Funds on hold are released if the order is cancelled or expires.",
+      "addBalance": "Add balance",
+      "amount": "{amount} Toman",
+      "pending": {
+        "title": "Pending payments",
+        "waiting": "Waiting for payment",
+        "until": "until {time}",
+        "review": "Under review",
+        "reviewNote": "We are confirming this payment. Nothing is added until it is verified.",
+        "deadline": "Deadline {time}"
+      },
+      "transactions": {
+        "title": "Transactions",
+        "showMore": "Show more",
+        "loadingMore": "Loading",
+        "moreFailed": "We couldn't load more transactions.",
+        "emptyTitle": "{amount}",
+        "emptyDescription": "No transactions yet",
+        "order": "Order {number}",
+        "increase": "Increase",
+        "decrease": "Decrease"
+      },
+      "types": {
+        "topupCredit": "Wallet top-up",
+        "lateTopupCredit": "Top-up credited after review",
+        "orderDebit": "Order payment",
+        "refundCredit": "Order refund",
+        "adjustment": "Shop adjustment"
+      },
+      "errors": {
+        "balance": "We couldn't load your wallet.",
+        "history": "We couldn't load your transactions."
+      },
+      "loadingBalance": "Loading your balance",
+      "loadingHistory": "Loading your transactions",
+      "unit": "Toman",
+      "topup": {
+        "title": "Add balance",
+        "description": "Enter the amount to add. You pay on the bank's secure page, and your balance changes only after the payment is verified.",
+        "close": "Close",
+        "amountLabel": "Amount in Toman",
+        "amountPlaceholder": "500,000",
+        "helper": "From {min} to {max} Toman.",
+        "continue": "Continue to payment",
+        "redirecting": "Taking you to the bank",
+        "errors": {
+          "required": "Enter an amount.",
+          "tooSmall": "The smallest amount is {min} Toman.",
+          "tooLarge": "The largest amount is {max} Toman.",
+          "openLimit": "You already have {count} payments waiting. Finish one, or wait for it to expire, before adding more.",
+          "rateLimited": "Too many top-ups started. Try again in about {minutes} minutes.",
+          "startFailed": "Couldn't start the payment. Nothing was charged. Try again.",
+          "network": "We couldn't reach the server. Please try again.",
+          "failed": "Something went wrong. Please try again."
+        }
+      },
+      "continue": {
+        "action": "Continue payment",
+        "label": "Continue payment of {amount} Toman",
+        "starting": "Taking you to the bank",
+        "notOpen": "This payment can no longer be continued."
+      },
+      "result": {
+        "succeeded": "Payment received. {amount} Toman was added to your wallet.",
+        "notCompleted": "The payment wasn't completed. Nothing was added to your wallet.",
+        "underReview": "We couldn't confirm your payment yet. Nothing is added until it is verified; it is listed under Pending payments.",
+        "late": "Your payment reached us after the time limit. It wasn't added automatically; the shop will review it.",
+        "replaced": "That payment link was replaced by a newer one. If you were charged for it, the amount is returned to you automatically.",
+        "pending": "We're still waiting for the bank's answer. Check back in a few minutes.",
+        "unavailable": "We couldn't check the result of your payment. Your balance below shows what has been added.",
+        "dismiss": "Dismiss this message"
+      }
+    },
+    "favorites": {
+      "loading": "Loading your favorites",
+      "ariaList": "Your favorite perfumes",
+      "empty": {
+        "title": "No favorites yet",
+        "description": "Tap the heart on a perfume to keep it here."
+      },
+      "browse": "Browse the shop",
+      "remove": "Remove",
+      "removeLabel": "Remove {name} from favorites",
+      "noLongerListed": "No longer listed",
+      "removeFailed": "We couldn't remove that favorite. It's back in your list.",
+      "showMore": "Show more",
+      "moreFailed": "We couldn't load more favorites."
+    },
+    "orders": {
+      "filterLabel": "Filter orders by state",
+      "states": {
+        "all": "All",
+        "pendingPayment": "Pending payment",
+        "paid": "Paid",
+        "processing": "Processing",
+        "shipped": "Shipped",
+        "delivered": "Delivered",
+        "expired": "Expired",
+        "cancelled": "Cancelled",
+        "refunded": "Refunded"
+      },
+      "payment": {
+        "awaitingPayment": "Awaiting payment",
+        "underReview": "Under review",
+        "paid": "Paid",
+        "notPaid": "Not paid",
+        "refundPending": "Refund pending",
+        "refundDetailsNeeded": "Refund details needed",
+        "refunded": "Refunded"
+      },
+      "card": {
+        "order": "Order {number}",
+        "payBy": "Pay by {time}",
+        "moreItems": "+{count} more items",
+        "itemMeta": "{ml} ml · {count}",
+        "price": "{amount} Toman"
+      },
+      "ariaList": "Your orders",
+      "loading": "Loading your orders",
+      "loadFailed": "We couldn't load your orders.",
+      "moreFailed": "We couldn't load more orders.",
+      "showMore": "Show more",
+      "empty": {
+        "title": "No orders yet",
+        "description": "Orders you place will appear here.",
+        "browse": "Browse the shop"
+      },
+      "noMatch": {
+        "title": "No {state} orders",
+        "showAll": "Show all orders"
+      },
+      "dialog": {
+        "title": "Order {number}",
+        "titleLoading": "Order",
+        "close": "Close",
+        "loading": "Loading the order",
+        "notFound": {
+          "title": "Order not found",
+          "body": "This order doesn't exist or isn't yours.",
+          "back": "Back to orders"
+        },
+        "loadFailed": "We couldn't load this order.",
+        "retry": "Retry",
+        "items": "Items",
+        "imageUnavailable": "Image unavailable",
+        "yourDetails": "Your details",
+        "name": "Name",
+        "phone": "Phone",
+        "phoneNote": "Order updates are texted to this number",
+        "telephone": "Telephone",
+        "delivery": "Delivery",
+        "recipient": "Recipient",
+        "corrected": "Updated by the shop on {date}",
+        "giftWrap": "Gift wrap included",
+        "tracking": "Tracking",
+        "trackingCode": "Tracking code",
+        "copy": "Copy",
+        "copied": "Copied",
+        "track": "Track your parcel",
+        "summary": "Summary",
+        "merchandise": "Merchandise",
+        "discount": "Discount ({code})",
+        "giftWrapFee": "Gift wrap",
+        "deliveryFee": "Delivery",
+        "promotions": "Promotions",
+        "youSaved": "You saved {amount}",
+        "free": "Free",
+        "total": "Total",
+        "transactions": "Transactions",
+        "hold": "{amount} Toman is on hold from your wallet",
+        "bankPending": "Payment at the bank",
+        "paidWallet": "Paid from wallet",
+        "paidBank": "Paid at the bank",
+        "ref": "ref {reference}",
+        "refundWallet": "Refunded to wallet",
+        "refundBank": "Refunded by bank transfer",
+        "refundPending": "Refund pending",
+        "returned": "Returned by the shop",
+        "dates": "Status dates",
+        "dateKeys": {
+          "placed": "Placed",
+          "paid": "Paid",
+          "shipped": "Shipped",
+          "delivered": "Delivered",
+          "cancelled": "Cancelled",
+          "refunded": "Refunded",
+          "expired": "Expired"
+        },
+        "cancellation": {
+          "requested": "Cancellation requested on {date}. The shop is reviewing it.",
+          "rejected": "Your cancellation request was declined: {reason}"
+        },
+        "actions": {
+          "continuePayment": "Continue payment",
+          "cancelOrder": "Cancel order",
+          "cancelQuestion": "Cancel this order? Funds on hold go back to your wallet.",
+          "keepOrder": "Keep order",
+          "needHelp": "Need help with this order?",
+          "contact": "Contact the shop",
+          "ended": "Any charge is returned automatically.",
+          "requestCancellation": "Request cancellation",
+          "requestLimitNote": "You've sent the most requests allowed for this order.",
+          "requestLimit": "Contact the shop about this order",
+          "addRefundDetails": "Add refund details",
+          "changeRefundDetails": "Change refund details",
+          "addReturnDetails": "Add return details",
+          "changeReturnDetails": "Change return details"
+        },
+        "errors": {
+          "changed": "This order changed. Here's its current status.",
+          "failed": "That didn't work. Try again.",
+          "startFailed": "Couldn't start the payment. Nothing was charged.",
+          "inProgress": "We're confirming a payment for this order. Try again in a minute."
+        },
+        "cancellationForm": {
+          "title": "Request cancellation",
+          "reasonLegend": "Why do you want to cancel?",
+          "reasons": {
+            "changedMind": "Changed my mind",
+            "orderedByMistake": "Ordered by mistake",
+            "deliveryTooSlow": "Delivery is taking too long",
+            "wrongDetails": "Wrong address or details",
+            "other": "Other"
+          },
+          "noteOptional": "Note (optional)",
+          "noteRequired": "Note (required)",
+          "counter": "{count} / {max}",
+          "confirmNote": "Once sent, a request can't be withdrawn.",
+          "submit": "Send request",
+          "back": "Back",
+          "errors": {
+            "reasonRequired": "Choose a reason.",
+            "noteRequired": "Add a note so the shop understands.",
+            "tooLong": "That note is too long.",
+            "controlCharacters": "Remove special characters."
+          }
+        },
+        "refundDetails": {
+          "card": "Card number added on {date}",
+          "iban": "IBAN added on {date}"
+        },
+        "refundForm": {
+          "title": "Refund details",
+          "addTitle": "Add refund details",
+          "changeTitle": "Change refund details",
+          "intro": "The shop will send {amount} Toman back by bank transfer.",
+          "kindLegend": "Where should it go?",
+          "kinds": {
+            "card": "Card",
+            "iban": "IBAN (Sheba)"
+          },
+          "cardLabel": "Card number",
+          "cardHelper": "16 digits",
+          "ibanLabel": "IBAN number",
+          "ibanHelper": "IR followed by 24 digits. The IR may be left off.",
+          "holderLabel": "Account holder name",
+          "holderHelper": "The name on the card or account",
+          "safety": "The card or account should be in your name. We never ask for your PIN, CVV or expiry date.",
+          "submit": "Save refund details",
+          "back": "Back",
+          "errors": {
+            "required": "Required.",
+            "invalidCard": "Enter a valid 16-digit card number.",
+            "invalidIban": "Enter a valid IBAN: IR followed by 24 digits.",
+            "holderTooShort": "Enter at least 2 characters.",
+            "holderTooLong": "That name is too long.",
+            "controlCharacters": "Remove special characters.",
+            "invalidKind": "Choose card or IBAN."
+          }
+        },
+        "returnForm": {
+          "addTitle": "Add return details",
+          "changeTitle": "Change return details",
+          "intro": "The shop will send {amount} Toman back by bank transfer.",
+          "submit": "Save return details"
+        },
+        "returnNote": "The shop confirmed your bank payment of {amount} Toman for this order and will return it."
+      }
+    }
   }
 }

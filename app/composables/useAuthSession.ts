@@ -34,7 +34,12 @@ export function useAuthSession() {
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
-  if (import.meta.server && enabled) onServerPrefetch(() => query.suspense().then(() => undefined));
+  // Registered on the server AND the client (it never runs on the client): Vue's useId() adds a path
+  // segment to every component with a server-prefetch hook, so a server-only registration makes this
+  // component and its descendants generate different ids than the client (hydration id mismatches).
+  onServerPrefetch(async () => {
+    if (enabled) await query.suspense();
+  });
 
   const state = computed<SessionState>(() =>
     deriveSessionState({ data: query.data.value, isError: query.isError.value }),

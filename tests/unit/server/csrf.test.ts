@@ -150,3 +150,55 @@ describe("assertCsrf through the API error handler", () => {
     void createError;
   });
 });
+
+describe("the media upload route (binary body allowlist)", () => {
+  const upload = (over: Partial<Parameters<typeof evaluateCsrf>[0]> = {}) =>
+    evaluateCsrf({
+      method: "POST",
+      path: "/api/v1/admin/media?purpose=brand",
+      siteOrigin: "https://shop.example",
+      headers: { "sec-fetch-site": "same-origin", "content-type": "image/jpeg", "content-length": "1000" },
+      ...over,
+    });
+
+  it("accepts a same-origin binary body on exactly that route", () => {
+    expect(upload()).toBeNull();
+  });
+
+  it("keeps the origin check: a cross-site upload is 403", () => {
+    expect(upload({ headers: { "sec-fetch-site": "cross-site", "content-type": "image/jpeg", "content-length": "1000" } })).toEqual({ statusCode: 403, code: "csrf_rejected" });
+    expect(upload({ headers: { origin: "https://evil.example", "content-type": "image/jpeg", "content-length": "1000" } })).toEqual({ statusCode: 403, code: "csrf_rejected" });
+    expect(upload({ headers: { "content-type": "image/jpeg", "content-length": "1000" } })).toEqual({ statusCode: 403, code: "csrf_rejected" });
+  });
+
+  it("does not loosen any other route or method", () => {
+    const headers = { "sec-fetch-site": "same-origin", "content-type": "image/jpeg", "content-length": "1000" };
+    expect(upload({ path: "/api/v1/admin/brands", headers })).toEqual({ statusCode: 415, code: "unsupported_media_type" });
+    expect(upload({ path: "/api/v1/admin/media/123/file", headers })).toEqual({ statusCode: 415, code: "unsupported_media_type" });
+    expect(upload({ path: "/api/v1/admin/mediax", headers })).toEqual({ statusCode: 415, code: "unsupported_media_type" });
+    expect(upload({ method: "PUT", headers })).toEqual({ statusCode: 415, code: "unsupported_media_type" });
+  });
+});
+
+describe("the catalog import preview and commit routes (multipart allowlist)", () => {
+  const post = (over: Partial<Parameters<typeof evaluateCsrf>[0]> = {}) =>
+    evaluateCsrf({
+      method: "POST",
+      path: "/api/v1/admin/catalog-import/preview",
+      siteOrigin: "https://shop.example",
+      headers: { "sec-fetch-site": "same-origin", "content-type": "multipart/form-data; boundary=x", "content-length": "1000" },
+      ...over,
+    });
+
+  it("accepts a same-origin multipart body on exactly that route and method", () => {
+    expect(post()).toBeNull();
+    expect(post({ path: "/api/v1/admin/catalog-import/commit" })).toBeNull();
+    expect(post({ path: "/api/v1/admin/catalog-import/template" })).toEqual({ statusCode: 415, code: "unsupported_media_type" });
+    expect(post({ method: "PUT" })).toEqual({ statusCode: 415, code: "unsupported_media_type" });
+  });
+
+  it("keeps the origin check: a cross-site form post is 403 csrf_rejected", () => {
+    const headers = { "sec-fetch-site": "cross-site", "content-type": "multipart/form-data; boundary=x", "content-length": "1000" };
+    expect(post({ headers })).toEqual({ statusCode: 403, code: "csrf_rejected" });
+  });
+});

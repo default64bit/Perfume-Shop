@@ -1,8 +1,10 @@
 import { sql } from "drizzle-orm";
 import {
   bigint,
+  boolean,
   check,
   index,
+  integer,
   pgTable,
   primaryKey,
   smallint,
@@ -17,6 +19,7 @@ import {
   outboxStatusEnum,
   telegramBindingStatusEnum,
 } from "./enums";
+import { NOTIFICATION_CHANNEL_HEALTH_STATUSES } from "../../../shared/constants/database-enums";
 import { permissions, users } from "./identity";
 
 // One logical in-system admin notification per source event. Visible (and sent to Telegram) only to
@@ -32,12 +35,16 @@ export const notifications = pgTable(
       .references(() => permissions.key, { onDelete: "restrict" }),
     sourceEntityType: text().notNull(),
     sourceEntityId: text().notNull(),
+    // At most three non-personal values (order number, amount, case type, perfume names), stored raw: the
+    // inbox and the external channels format them for their reader's locale.
+    tokens: text().array(),
     dedupeKey: text().notNull(),
     createdAt: createdAt(),
     resolvedAt: timestamptz(),
   },
   (t) => [
     uniqueIndex("notifications_dedupe_key_unique").on(t.dedupeKey),
+    check("notifications_token_limit", sql`${t.tokens} IS NULL OR cardinality(${t.tokens}) <= 3`),
     index("notifications_unresolved_idx")
       .on(t.requiredPermission, t.createdAt.desc())
       .where(sql`${t.resolvedAt} IS NULL`),
@@ -81,8 +88,11 @@ export const notificationOutbox = pgTable(
     nextAttemptAt: timestamptz().notNull().defaultNow(),
     leasedUntil: timestamptz(),
     leasedBy: text(),
+    // Set only on admin-channel rows (customer SMS rows have none and are never skipped).
+    recipientUserId: uuid().references(() => users.id, { onDelete: "restrict" }),
     deliveredAt: timestamptz(),
     terminalFailedAt: timestamptz(),
+    skippedAt: timestamptz(),
     lastFailureCategory: text(),
     payloadPurgedAt: timestamptz(),
     createdAt: createdAt(),
@@ -92,7 +102,8 @@ export const notificationOutbox = pgTable(
     index("notification_outbox_due_idx")
       .on(t.nextAttemptAt)
       .where(sql`${t.status} IN ('queued', 'claimed')`),
-    index("notification_outbox_retention_idx").on(t.status, t.deliveredAt, t.terminalFailedAt),
+    index("notification_outbox_retention_idx").on(t.status, t.deliveredAt, t.terminalFailedAt, t.skippedAt),
+    index("notification_outbox_recipient_user_idx").on(t.recipientUserId),
     check("notification_outbox_attempts_range", sql`${t.attemptCount} BETWEEN 0 AND 5`),
     check(
       "notification_outbox_token_limit",
@@ -100,8 +111,10 @@ export const notificationOutbox = pgTable(
     ),
     check(
       "notification_outbox_status_timestamps",
+      // `::text` on the new value: it cannot be compared as an enum in the migration that adds it.
       sql`(${t.status} = 'delivered') = (${t.deliveredAt} IS NOT NULL)
-        AND (${t.status} = 'failed') = (${t.terminalFailedAt} IS NOT NULL)`,
+        AND (${t.status} = 'failed') = (${t.terminalFailedAt} IS NOT NULL)
+        AND (${t.status}::text = 'skipped') = (${t.skippedAt} IS NOT NULL)`,
     ),
   ],
 );
@@ -136,5 +149,46 @@ export const adminTelegramBindings = pgTable(
       "admin_telegram_bindings_end_matches_status",
       sql`(${t.status} = 'active') = (${t.endedAt} IS NULL)`,
     ),
+  ],
+);
+
+// An admin's choice per external channel. A missing row means on; the in-app inbox cannot be turned off.
+export const adminNotificationChannelPreferences = pgTable(
+  "admin_notification_channel_preferences",
+  {
+    adminUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    channel: notificationChannelEnum().notNull(),
+    enabled: boolean().notNull(),
+    updatedAt: timestamptz().notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.adminUserId, t.channel] })],
+);
+
+// An admin's own notification settings that are not per channel: the message language every external
+// channel uses. A missing row means the default (fa).
+export const adminNotificationSettings = pgTable("admin_notification_settings", {
+  adminUserId: uuid()
+    .primaryKey()
+    .references(() => users.id, { onDelete: "restrict" }),
+  messageLocale: localeEnum().notNull().default("fa"),
+  updatedAt: timestamptz().notNull().defaultNow(),
+});
+
+// Circuit-breaker state of an external admin channel; a missing row means operational.
+export const notificationChannelHealth = pgTable(
+  "notification_channel_health",
+  {
+    channel: notificationChannelEnum().primaryKey(),
+    status: text().notNull().default("operational"),
+    since: timestamptz().notNull().defaultNow(),
+    consecutiveFailures: integer().notNull().default(0),
+    lastFailureCategory: text(),
+    nextProbeAt: timestamptz(),
+  },
+  (t) => [
+    check("notification_channel_health_status", sql`${t.status} IN (${sql.join(NOTIFICATION_CHANNEL_HEALTH_STATUSES.map((status) => sql.raw(`'${status}'`)), sql`, `)})`),
+    check("notification_channel_health_failures_nonnegative", sql`${t.consecutiveFailures} >= 0`),
   ],
 );

@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ADMIN_NAV, ADMIN_NAV_GROUPS } from "~~/shared/constants/admin-nav";
+import { ADMIN_NAV, ADMIN_NAV_COUNT_KEYS, ADMIN_NAV_COUNT_PERMISSIONS, ADMIN_NAV_GROUPS } from "~~/shared/constants/admin-nav";
 import { PERMISSION_KEYS } from "~~/shared/constants/permissions";
 import { currentNavItem, navCrumbKeys, visibleNavGroups } from "~~/shared/utils/admin-nav";
 
@@ -11,9 +11,19 @@ const locale = (name: string) => JSON.parse(readFileSync(join(root, "i18n/locale
 const lookup = (tree: Record<string, unknown>, key: string) => key.split(".").reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], tree);
 
 describe("admin nav config", () => {
-  it("declares the Dashboard plus the 16 gated destinations", () => {
-    expect(ADMIN_NAV).toHaveLength(17);
+  it("declares the Dashboard plus the 18 gated destinations", () => {
+    expect(ADMIN_NAV).toHaveLength(19);
     expect(ADMIN_NAV.filter((item) => item.permission === null).map((item) => item.key)).toEqual(["dashboard"]);
+  });
+
+  it("registers each count key on exactly one item the count's permission opens; Reviews carries pendingReviews", () => {
+    expect(ADMIN_NAV.find((item) => item.key === "reviews")?.countKey).toBe("pendingReviews");
+    for (const key of ADMIN_NAV_COUNT_KEYS) {
+      const owners = ADMIN_NAV.filter((item) => item.countKey === key);
+      expect(owners, key).toHaveLength(1);
+      expect(owners[0]!.permission, key).toBe(ADMIN_NAV_COUNT_PERMISSIONS[key]);
+      for (const name of ["en", "fa"]) expect(lookup(locale(name), `admin.nav.counts.${key}`), `${name} ${key}`).toEqual(expect.any(String));
+    }
   });
 
   it("has unique keys, routes and paths", () => {
@@ -81,7 +91,7 @@ describe("visibleNavGroups", () => {
     const groups = visibleNavGroups(ADMIN_NAV, { permissions: [...PERMISSION_KEYS], availableRoutes: all });
     expect(groups.map((group) => group.group)).toEqual([...ADMIN_NAV_GROUPS]);
     expect(groups.find((group) => group.group === "catalog")!.items.map((item) => item.key)).toEqual([
-      "products", "brands", "scent-notes", "occasions", "bottle-sizes",
+      "products", "brands", "scent-notes", "occasions", "bottle-sizes", "import",
     ]);
   });
 });

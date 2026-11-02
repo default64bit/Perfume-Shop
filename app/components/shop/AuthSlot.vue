@@ -18,9 +18,9 @@ const dialog = useSignInDialog();
         />
       </template>
       <template #guest>
-        <ShopButton class="w-auto h-auto py-2" @click="dialog.open()">{{
-          t("nav.login")
-        }}</ShopButton>
+        <ShopButton class="w-auto h-auto py-2" @click="dialog.open()">
+          {{ t("nav.login") }}
+        </ShopButton>
       </template>
       <template #user="{ user, isAdmin }">
         <UserMenu :given-name="user?.givenName ?? null" :is-admin="isAdmin" />

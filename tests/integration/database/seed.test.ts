@@ -61,6 +61,8 @@ suite("seeds", () => {
     expect(sizes.every((s) => s.enabled)).toBe(true);
     expect(await count("permissions")).toBe(PERMISSION_KEYS.length);
     expect(await count("role_permissions")).toBe(PERMISSION_KEYS.length);
+    const importGrant = await pool.query("SELECT 1 FROM role_permissions rp JOIN roles r ON r.id = rp.role_id WHERE r.name = 'super' AND rp.permission_key = 'import-catalog'");
+    expect(importGrant.rowCount).toBe(1);
     const [adminUser] = await db.select().from(schema.users).where(eq(schema.users.isDefaultAdmin, true));
     expect(adminUser).toMatchObject({ phoneE164: "+989123456789", givenName: "Ada", status: "active" });
     const roles = await pool.query(
@@ -94,7 +96,11 @@ suite("seeds", () => {
   });
 
   it("grants a newly added permission to super without touching other role assignments", async () => {
+    // The state before the key existed: the super role's protection trigger is switched off only for this setup
+    // (it refuses removing a super permission), and is back on when the seed runs.
+    await pool.query("ALTER TABLE role_permissions DISABLE TRIGGER role_permissions_protect_super");
     await pool.query("DELETE FROM role_permissions WHERE permission_key = 'view-audit-log'");
+    await pool.query("ALTER TABLE role_permissions ENABLE TRIGGER role_permissions_protect_super");
     await pool.query("DELETE FROM permissions WHERE key = 'view-audit-log'");
     await pool.query("INSERT INTO role_permissions (role_id, permission_key) SELECT id, 'view-users' FROM roles WHERE name = 'support'");
     await runSeeds(db, {});

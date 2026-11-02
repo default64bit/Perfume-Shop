@@ -104,7 +104,11 @@ Use a spec-first workflow inspired by Matt Pocock's spec-driven practice; the re
 5. **Model.** Before database-backed work, specify entities, columns, relationships, indexes, uniqueness, nullability, money units, ownership, and transactional invariants. Define input/output schemas at API boundaries.
 6. **Plan.** Break work into small implementation tasks and tests. Include a constitution check and list assumptions/dependencies.
 7. **Implement.** Make only changes needed by the accepted spec. Reuse shared patterns; avoid speculative frameworks and unrelated refactors.
-8. **Verify.** Run relevant type checks, lint/tests available in the repo, and add tests for acceptance criteria. For payment changes, test concurrency and callback idempotency.
+8. **Verify.** Add tests for acceptance criteria. For payment changes, test concurrency and callback idempotency. Then check only what the change can affect:
+   - `pnpm typecheck`, and `pnpm exec eslint` on the changed files.
+   - Vitest: the test files you added or changed, plus `pnpm exec vitest related --run <changed source files>`.
+   - Playwright: only the specs for the touched pages or flows (`pnpm exec playwright test tests/e2e/<feature>*.spec.ts`), and only when UI or API behavior changed.
+   - Do not run the whole Vitest or Playwright suite for an ordinary task or slice; CI runs everything on every pull request. Run full suites only in an effort's final verification pass or when the change is cross-cutting (migrations or `server/database/`, auth/session, shared schemas or utilities, Nuxt/Vitest/Playwright config, dependencies). This overrides the vendored `implement` skill's "full test suite once at the end".
 9. **Report.** Summarize changed files, requirements satisfied, tests run/results, unresolved issues, Figma frames used, and any intentional deviation.
 
 ## Technical constraints
@@ -166,7 +170,7 @@ At the end of a task, report:
 
 ## Content and notifications
 
-- Read `.specs/shop-content/spec.md` and `.specs/notifications/spec.md` before changing public content or notification behavior.
+- Read `.specs/shop-content/spec.md` and `.specs/notifications/spec.md` before changing public content or notification behavior. The public Contact page, its message form and the stored contact messages are **in v1 scope** (the product owner approved the contact form on 2026-10-26); they are specified in `.specs/contact-page/spec.md`, `.specs/about-page/spec.md` and `.specs/admin-shop-content/spec.md`, and the Contact message must follow the rules there: no CAPTCHA or third-party service, no message text, name or phone in logs, audit records, notification payloads or Telegram, and retention purge of personal details.
 - The homepage's layout/section order is fixed. Do not build a general page builder. The product slider automatically lists newest published perfumes; no admin slider selection/order UI exists. Only the explicitly specified content and FAQ ordering are admin-controlled.
 - FAQ uses a non-paginated admin list/table with drag-and-drop ordering; new entries append to the end and become public immediately after a valid bilingual save. V1 has no FAQ draft/hidden/publish states. The FAQ list starts empty; database seed scripts MUST NOT create FAQ rows. Admins may add/edit/reorder/delete all entries. The app MUST NOT enforce mandatory topic coverage. If no entries exist, omit the public FAQ section entirely. About/policy bodies use sanitized constrained rich text; FAQ answers use plain/simple text.
 - Never render an unconfigured phone, email, physical address, business hour, messaging link, social link, postal tracking code, or tracking URL as a placeholder or invented value.

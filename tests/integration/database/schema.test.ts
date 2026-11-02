@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
@@ -109,7 +110,7 @@ async function newOrder(userId: string, overrides: Record<string, unknown> = {})
        merchandise_subtotal_toman, discount_toman, delivery_base_fee_toman, free_delivery_threshold_toman,
        qualifying_subtotal_toman, free_delivery_applied, delivery_charge_toman, gift_wrap_selected,
        gift_wrap_fee_toman, payable_total_toman, paid_at)
-     values ($1, $2, 'fa', 'A', 'B', '+989120000000', 'Tehran', 'Tehran', '1234567890', 'street', '+989120000001',
+     values ($1, $2, 'fa', 'A', 'B', '+989120000000', 'tehran', 'Tehran', '1234567890', 'street', '+989120000001',
        $3, $4, 50000, 5000000, $3, false, $5, $6, $7, $8, $9)
      returning id, order_number`,
     [userId, o.state, o.merchandise, o.discount, o.delivery, o.giftWrap > 0, o.giftWrap, o.payable, o.paidAt],
@@ -336,11 +337,84 @@ suite("database schema (real PostgreSQL)", () => {
     it("allows one default address per user and a 10-digit postal code", async () => {
       const user = await newUser();
       const insert = (postal: string, def: boolean) =>
-        q(`insert into addresses (user_id, province, city, postal_code, address_text, recipient_phone, is_default) values ($1, 'T', 'T', $2, 'a', '+989120000000', $3)`, [user, postal, def]);
+        q(`insert into addresses (user_id, province, city, postal_code, address_text, recipient_phone, is_default) values ($1, 'tehran', 'T', $2, 'a', '+989120000000', $3)`, [user, postal, def]);
       await insert("1234567890", true);
       expect(await violation(insert("1234567891", true))).toBe("addresses_one_default_per_user_unique");
       expect(await violation(insert("123", false))).toBe("addresses_postal_code_format");
       await insert("1234567892", false);
+    });
+  });
+
+  describe("province keys (migration 0022)", () => {
+    const CHECKS = [
+      ["addresses", "addresses_province_key"],
+      ["orders", "orders_delivery_province_key"],
+      ["order_delivery_corrections", "order_delivery_corrections_province_key"],
+    ] as const;
+    const mapping = () => readFileSync("server/database/migrations/0022_province-keys.sql", "utf8").split("--> statement-breakpoint")[0]!;
+
+    it("refuses anything but a province key in addresses, orders and delivery corrections", async () => {
+      const user = await newUser();
+      const address = (province: string) =>
+        q(`insert into addresses (user_id, province, city, postal_code, address_text, recipient_phone) values ($1, $2, 'T', '1234567890', 'a', '+989120000000')`, [user, province]);
+      expect(await violation(address("Tehran"))).toBe("addresses_province_key");
+      expect(await violation(address("تهران"))).toBe("addresses_province_key");
+      await address("tehran");
+      // newOrder predates the promotion snapshot columns, so this test inserts its own order.
+      const order = (
+        await q(
+          `insert into orders (user_id, state, checkout_locale, purchaser_given_name, purchaser_family_name, purchaser_phone_snapshot,
+             delivery_province, delivery_city, delivery_postal_code, delivery_address_text, recipient_phone, merchandise_subtotal_toman,
+             list_subtotal_toman, promotion_savings_toman, discount_toman, delivery_base_fee_toman, free_delivery_threshold_toman,
+             qualifying_subtotal_toman, free_delivery_applied, delivery_charge_toman, gift_wrap_selected, gift_wrap_fee_toman, payable_total_toman)
+           values ($1, 'pending_payment', 'fa', 'A', 'B', '+989120000000', 'tehran', 'T', '1234567890', 'a', '+989120000001',
+             1000000, 1000000, 0, 0, 50000, 5000000, 1000000, false, 50000, false, 0, 1050000)
+           returning id`,
+          [user],
+        )
+      ).rows[0] as { id: string };
+      expect(await violation(q(`update orders set delivery_province = 'Tehran' where id = $1`, [order.id]))).toBe("orders_delivery_province_key");
+      expect(await violation(q(`update orders set delivery_province = 'fars' where id = $1`, [order.id]))).toBe("NO_ERROR");
+      expect(
+        await violation(
+          q(`insert into order_delivery_corrections (order_id, corrected_by, reason, delivery_province, delivery_city, delivery_postal_code, delivery_address_text, recipient_phone) values ($1, $2, 'typo', 'Shiraz', 'C', '1234567890', 'a', '+989120000009')`, [order.id, user]),
+        ),
+      ).toBe("order_delivery_corrections_province_key");
+    });
+
+    it("maps free text in either language to keys, and stops listing every row it cannot match", async () => {
+      const client = await pool.connect();
+      try {
+        await client.query("begin");
+        for (const [table, name] of CHECKS) await client.query(`alter table ${table} drop constraint ${name}`);
+        const user = (await client.query(`insert into users (phone_e164) values ('+989120007777') returning id`)).rows[0].id as string;
+        const address = async (province: string, n: number) =>
+          (await client.query(`insert into addresses (user_id, province, city, postal_code, address_text, recipient_phone) values ($1, $2, 'T', $3, 'a', '+989120000000') returning id`, [user, province, `100000000${n}`])).rows[0].id as string;
+        const ids = [
+          await address("تهران", 1),
+          await address("  Fars ", 2),
+          await address("خراسان\u200cرضوی", 3),
+          await address("خراسان  شمالی", 4),
+          await address("يزد", 5),
+          await address("كرمان", 6),
+          await address("tehran", 7),
+        ];
+        await client.query("savepoint before_unmatched");
+        await client.query(mapping());
+        const keys = (await client.query(`select province from addresses where id = any($1) order by postal_code`, [ids])).rows.map((row) => row.province);
+        expect(keys).toEqual(["tehran", "fars", "razavi-khorasan", "north-khorasan", "yazd", "kerman", "tehran"]);
+
+        // A province it cannot match stops the migration, naming the row; nothing is converted.
+        await client.query("rollback to savepoint before_unmatched");
+        const stray = await address("Atlantis", 8);
+        const failure = await client.query(mapping()).then(() => null, (error: Error) => error.message);
+        expect(failure).toContain("Province migration stopped");
+        expect(failure).toContain(`addresses ${stray}: 'Atlantis'`);
+        expect(failure).not.toContain("Fars");
+      } finally {
+        await client.query("rollback");
+        client.release();
+      }
     });
   });
 
@@ -428,11 +502,25 @@ suite("database schema (real PostgreSQL)", () => {
   });
 
   describe("payments", () => {
+    it("records the shopper's locale on every payment intent: fa or en, never missing", async () => {
+      const user = await newUser();
+      const insert = (locale: string | null) =>
+        q(`insert into payment_intents (kind, user_id, amount_toman, locale, deadline_at) values ('wallet_topup', $1, 1000, $2, now()) returning id`, [user, locale]);
+      await expect(insert("fa")).resolves.toBeDefined();
+      await expect(insert("en")).resolves.toBeDefined();
+      await expect(insert(null)).rejects.toThrow(/null value in column "locale"/);
+      await expect(insert("de")).rejects.toThrow(/invalid input value for enum locale/);
+      const column = await one<{ is_nullable: string; column_default: string | null }>(
+        `select is_nullable, column_default from information_schema.columns where table_name = 'payment_intents' and column_name = 'locale'`,
+      );
+      expect(column).toEqual({ is_nullable: "NO", column_default: null });
+    });
+
     async function intent(userId: string, orderId: string | null = null) {
       return (
         await one<{ id: string }>(
-          `insert into payment_intents (kind, user_id, order_id, amount_toman, deadline_at)
-           values ($1, $2, $3, 1000, now() + interval '15 minutes') returning id`,
+          `insert into payment_intents (kind, user_id, order_id, amount_toman, locale, deadline_at)
+           values ($1, $2, $3, 1000, 'fa', now() + interval '15 minutes') returning id`,
           [orderId ? "order" : "wallet_topup", userId, orderId],
         )
       ).id;
@@ -449,7 +537,7 @@ suite("database schema (real PostgreSQL)", () => {
       const order = await newOrder(user);
       const id = await intent(user, order.id);
       expect(await violation(intent(user, order.id))).toBe("payment_intents_order_unique");
-      expect(await violation(q(`insert into payment_intents (kind, user_id, amount_toman, deadline_at) values ('order', $1, 1, now())`, [user]))).toBe(
+      expect(await violation(q(`insert into payment_intents (kind, user_id, amount_toman, locale, deadline_at) values ('order', $1, 1, 'fa', now())`, [user]))).toBe(
         "payment_intents_order_link_matches_kind",
       );
       expect(await violation(q(`update payment_intents set redirect_count = 4 where id = $1`, [id]))).toBe("payment_intents_redirect_cap");
@@ -631,7 +719,7 @@ suite("database schema (real PostgreSQL)", () => {
       const user = await newUser();
       const wallet = await newWallet(user);
       const intentId = (
-        await one(`insert into payment_intents (kind, user_id, amount_toman, deadline_at) values ('wallet_topup', $1, 1000, now()) returning id`, [user])
+        await one(`insert into payment_intents (kind, user_id, amount_toman, locale, deadline_at) values ('wallet_topup', $1, 1000, 'fa', now()) returning id`, [user])
       ).id;
       const credit = (type: string, key: string) =>
         q(

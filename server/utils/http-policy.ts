@@ -7,6 +7,7 @@ import { requestLogger } from "./logger";
 export interface HttpPolicyRules {
   apiCacheControlFor: (path: string) => string | null;
   isSharedCachedPagePath: (path: string) => boolean;
+  isPrivatePagePath: (path: string) => boolean;
 }
 
 function varyWithoutCookie(value: string): string | undefined {
@@ -38,7 +39,14 @@ export function applyHttpPolicy(event: H3Event, rules: HttpPolicyRules): void {
     return;
   }
 
-  // 3. A shared-cached page carries nothing per visitor.
+  // 3. A private page is never cacheable, whatever renders it: Nuxt's error renderer replaces the
+  //    route rule's header with `no-cache` (for example on the admin address's 404).
+  if (rules.isPrivatePagePath(event.path)) {
+    setResponseHeader(event, "cache-control", PRIVATE_CACHE_CONTROL);
+    return;
+  }
+
+  // 4. A shared-cached page carries nothing per visitor.
   if (rules.isSharedCachedPagePath(event.path)) {
     const log = requestLogger(event);
     if (getResponseHeader(event, "set-cookie")) {

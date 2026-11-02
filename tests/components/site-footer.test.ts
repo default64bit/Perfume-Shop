@@ -37,9 +37,9 @@ describe("site footer, header and mobile bar", () => {
     document.body.innerHTML = "";
   });
 
-  it("with nothing configured shows no Contact, Social or FAQ, but always the two switches", async () => {
+  it("with nothing configured shows no Social or FAQ, but always the Contact link and the two switches", async () => {
     const wrapper = await mount(SiteFooter);
-    expect(wrapper.find('[data-slot="footer-contact"]').exists()).toBe(false);
+    expect(wrapper.find('a[data-slot="footer-contact"]').attributes("href")).toBe("/contact");
     expect(wrapper.find('[data-slot="footer-social"]').exists()).toBe(false);
     expect(wrapper.find('a[href$="#faq"]').exists()).toBe(false);
     expect(wrapper.findAll('[data-slot="language-switch-trigger"]')).toHaveLength(1);
@@ -47,7 +47,7 @@ describe("site footer, header and mobile bar", () => {
     expect(wrapper.text()).not.toMatch(/undefined|null|placeholder/i);
   });
 
-  it("with data present shows FAQ, Contact (dialog with tel and mailto) and Social (safe links)", async () => {
+  it("with data present shows FAQ, Contact (a link to the page, not a dialog) and Social (safe links)", async () => {
     siteInfo = {
       contact: { phone: "02112345678", email: "hi@shop.test", hours: { fa: "ساعت", en: "9-5" } },
       links: { social: [{ platform: "Instagram", url: "https://instagram.com/shop" }] },
@@ -56,14 +56,20 @@ describe("site footer, header and mobile bar", () => {
     const wrapper = await mount(SiteFooter);
     expect(wrapper.find('a[href$="#faq"]').exists()).toBe(true);
 
-    await wrapper.find('[data-slot="footer-contact"]').trigger("click");
+    const contact = wrapper.find('a[data-slot="footer-contact"]');
+    expect(contact.attributes("href")).toBe("/contact");
+    await contact.trigger("click");
     await settle();
-    const dialog = document.querySelector('[role="dialog"]')!;
-    expect(dialog.querySelector('a[href="tel:02112345678"]')).not.toBeNull();
-    expect(dialog.querySelector('a[href="mailto:hi@shop.test"]')).not.toBeNull();
-    // The test app renders in Persian: its hours show and the English text is never substituted.
-    expect(dialog.textContent).toContain("ساعت");
-    expect(dialog.textContent).not.toContain("9-5");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+
+  it("orders the visit links Notes, FAQ (only when FAQs exist), Contact", async () => {
+    siteInfo = { hasFaqs: true };
+    const wrapper = await mount(SiteFooter);
+    const links = wrapper.findAll('nav[aria-label="Visit"] a, nav[aria-label="بازدید"] a').map((a) => a.attributes("href"));
+    expect(links).toHaveLength(3);
+    expect(links[1]).toMatch(/#faq$/);
+    expect(links[2]).toBe("/contact");
   });
 
   it("opens the social popover with noopener links in a new tab", async () => {
@@ -81,7 +87,7 @@ describe("site footer, header and mobile bar", () => {
     siteInfoStatus = 500;
     const wrapper = await mount(SiteFooter);
     expect(wrapper.find("footer").exists()).toBe(true);
-    expect(wrapper.find('[data-slot="footer-contact"]').exists()).toBe(false);
+    expect(wrapper.find('a[data-slot="footer-contact"]').exists()).toBe(true);
     expect(wrapper.find('a[href$="#faq"]').exists()).toBe(false);
     expect(wrapper.find('[data-slot="appearance-switch"]').exists()).toBe(true);
   });

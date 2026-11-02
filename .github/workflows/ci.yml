@@ -158,6 +158,9 @@ jobs:
         run: just playwright-install
       - if: steps.has_tests.outputs.present == 'true'
         run: just test-e2e
+      # The `@cross-browser` subset (product dialog open/close, focus return, Back/Forward) in Firefox and WebKit.
+      - if: steps.has_tests.outputs.present == 'true'
+        run: just test-e2e-cross-browser
       - if: steps.has_tests.outputs.present == 'true' && failure()
         uses: actions/upload-artifact@v4
         with:

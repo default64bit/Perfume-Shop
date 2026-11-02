@@ -11,6 +11,7 @@ const contact = (overrides: Partial<NonNullable<SiteInfoSource["contact"]>> = {}
   businessHoursEn: null,
   physicalAddressFa: null,
   physicalAddressEn: null,
+  mapsUrl: null,
   ...overrides,
 });
 
@@ -33,6 +34,18 @@ describe("toSiteInfo", () => {
   it("omits a locale that is missing and never substitutes the other one", () => {
     const info = toSiteInfo({ ...empty, contact: contact({ businessHoursEn: "9-5", physicalAddressFa: "تهران" }) });
     expect(info.contact).toEqual({ hours: { en: "9-5" }, address: { fa: "تهران" } });
+  });
+
+  it("serves the maps link only while an address exists", () => {
+    const maps = "https://maps.example/p/1";
+    expect(toSiteInfo({ ...empty, contact: contact({ mapsUrl: maps }) })).toEqual({ hasFaqs: false });
+    expect(toSiteInfo({ ...empty, contact: contact({ mapsUrl: maps, physicalAddressEn: "Tehran" }) }).contact).toEqual({ address: { en: "Tehran" }, mapsUrl: maps });
+    expect(toSiteInfo({ ...empty, contact: contact({ mapsUrl: maps, physicalAddressFa: "تهران" }) }).contact).toEqual({ address: { fa: "تهران" }, mapsUrl: maps });
+  });
+
+  it("drops a maps link that is not http(s), and keeps the rest", () => {
+    const info = toSiteInfo({ ...empty, contact: contact({ mapsUrl: "javascript:alert(1)", physicalAddressEn: "Tehran" }) });
+    expect(info.contact).toEqual({ address: { en: "Tehran" } });
   });
 
   it("groups links by position, drops empty groups and non-http(s) urls", () => {

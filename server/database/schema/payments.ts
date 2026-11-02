@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { createdAt, timestamptz, toman, updatedAt, uuidPk } from "./_helpers";
 import {
+  localeEnum,
   paymentAttemptStatusEnum,
   paymentIntentKindEnum,
   paymentIntentStatusEnum,
@@ -32,6 +33,9 @@ export const paymentIntents = pgTable(
       .references(() => users.id, { onDelete: "restrict" }),
     orderId: uuid().references(() => orders.id, { onDelete: "restrict" }),
     amountToman: toman().notNull(),
+    // The shopper's locale when the payment was started, so the gateway callback can send them back
+    // to the right language (`/en/...` or unprefixed Persian).
+    locale: localeEnum().notNull(),
     status: paymentIntentStatusEnum().notNull().default("open"),
     deadlineAt: timestamptz().notNull(),
     redirectCount: smallint().notNull().default(0),
@@ -95,6 +99,8 @@ export const paymentAttempts = pgTable(
     uniqueIndex("payment_attempts_provider_reference_unique")
       .on(t.provider, t.providerReference)
       .where(sql`${t.providerReference} IS NOT NULL`),
+    // Analytics dates a gateway attempt by the moment it was redirected.
+    index("payment_attempts_redirected_at_idx").on(t.redirectedAt, t.intentId, t.status, t.safeResponseCode, t.sequence, t.callbackReceivedAt),
     check("payment_attempts_sequence_range", sql`${t.sequence} BETWEEN 1 AND 3`),
     check("payment_attempts_amount_positive", sql`${t.amountToman} > 0`),
     check(

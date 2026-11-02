@@ -22,6 +22,174 @@
       "when": 1792235960582,
       "tag": "0002_immutability-and-singletons",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1792418433512,
+      "tag": "0003_brand-unique-name",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792419687698,
+      "tag": "0004_taxonomy-unique-names",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792420174826,
+      "tag": "0005_media-purpose-uploader",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1792480025914,
+      "tag": "0006_products-updated-index",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1792488321386,
+      "tag": "0007_admin-bottle-sizes",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1792755813559,
+      "tag": "0008_otp-send-events-user",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1792761176083,
+      "tag": "0009_addresses-recipient-phone-check",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1792770085148,
+      "tag": "0010_payment-intents-locale",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1792794843305,
+      "tag": "0011_admin-reviews-wallets",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1792833712711,
+      "tag": "0012_admin-discounts-users-roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1792878091786,
+      "tag": "0013_orders-foundations",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1792879031578,
+      "tag": "0014_notification-channels",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1792933731047,
+      "tag": "0015_refund-destinations-write-once",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1793019411081,
+      "tag": "0016_contact-maps-url",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1793020066245,
+      "tag": "0017_contact-messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1793025032036,
+      "tag": "0018_about-hero-highlights",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1793110534035,
+      "tag": "0019_promotions",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1793172199489,
+      "tag": "0020_promotion-targets",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1793430678570,
+      "tag": "0021_order-promotion-snapshots",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1793521885849,
+      "tag": "0022_province-keys",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1793522646150,
+      "tag": "0023_admin-dashboard-preferences",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1793525474472,
+      "tag": "0024_order-state-history-to-state-index",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1793527575658,
+      "tag": "0025_payment-attempts-redirected-at-index",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1793609669448,
+      "tag": "0026_analytics-report-indexes",
+      "breakpoints": true
     }
   ]
 }

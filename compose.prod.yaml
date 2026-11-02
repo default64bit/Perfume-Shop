@@ -7,6 +7,8 @@ services:
     image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/tools:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
   seed:
     image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/tools:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
+  media-gc:
+    image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/tools:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
   storage-init:
     image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/tools:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
   monitoring-db-init:

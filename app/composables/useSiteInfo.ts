@@ -25,12 +25,21 @@ export function useSiteInfo() {
     retry: false,
     refetchOnWindowFocus: false,
   });
-  if (import.meta.server && enabled) onServerPrefetch(() => query.suspense().then(() => undefined));
+  // Registered on the server AND the client (it never runs on the client): Vue's useId() adds a path
+  // segment to every component with a server-prefetch hook, so a server-only registration makes this
+  // component and its descendants generate different ids than the client (hydration id mismatches).
+  onServerPrefetch(async () => {
+    if (enabled) await query.suspense();
+  });
 
   const info = computed(() => query.data.value);
   return {
     info,
     isLoading: computed(() => query.isPending.value),
+    /** Settles when the read has (even when it failed): pages that must not shift await it, then render what arrived. */
+    settled: async () => {
+      if (enabled) await query.suspense().catch(() => undefined);
+    },
     visibility: computed(() => siteInfoVisibility(info.value)),
   };
 }
