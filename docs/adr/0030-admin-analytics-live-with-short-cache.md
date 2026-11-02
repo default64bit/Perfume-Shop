@@ -25,7 +25,7 @@ Comparisons with the previous period run "down to the same clock time", which ne
 2. **Two indexes** ship with the build: `order_state_history (to_state, created_at)` and `payment_attempts (redirected_at)`. More are added only when measurement asks for them.
 3. **A bounded in-process cache** is keyed by unit (module, report or strip) + range + bucket. Its entries live 60 s when the range includes today and 1 h when the range ended before today. Permission is checked **before** the cache is read, and entries are shared between admins because results depend on nothing else.
 4. **Now metrics are never cached.** These are the queue counts, orders in each status, money owed, perfume and account totals, and the other present-moment figures.
-5. **Each analytics query runs under `SET LOCAL statement_timeout = '5s'`.** A timeout fails only that unit.
+5. **Each analytics query runs under a 5 s statement timeout, and a unit's independent queries run in parallel.** Analytics reads use their own small pool (8 connections) opened with `statement_timeout = 5s`, so a unit costs about its slowest query instead of the sum of all of them. A timeout fails only that unit. (Amended 2026-11-02 from a single transaction with `SET LOCAL`, after the scale measurement in GitHub #380.) Parallel reads see no common snapshot, which is acceptable for figures that are already up to 60 s old. The Postgres container needs `shm_size: 256mb` (set in `compose.yaml`) because parallel hash joins use shared memory.
 6. **Budget:** each unit answers in ≤ 300 ms p95 on seeded data at the planned scale, checked with `EXPLAIN ANALYZE` in the effort's final verification pass.
 7. **The client** refetches on focus with a 60 s `staleTime`. There is no polling.
 

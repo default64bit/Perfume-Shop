@@ -273,7 +273,7 @@ The Now metrics are:
   | Now metrics | never cached |
 
   Writes don't invalidate the cache; only the TTL expires entries.
-- **Statement timeout:** every analytics query runs under `SET LOCAL statement_timeout = '5s'`. A timeout fails only that unit, which shows "Couldn't load" and Retry; the rest of the page renders.
+- **Statement timeout:** every analytics query runs under a 5 s statement timeout (a dedicated analytics connection pool opened with `statement_timeout = 5s`; a unit's independent queries run in parallel, ADR-0030). A timeout fails only that unit, which shows "Couldn't load" and Retry; the rest of the page renders.
 - **Response shape:** one GET per unit returns a fixed, Zod-validated response:
   - numbers;
   - buckets with their Tehran-day bounds and `partial` flag;

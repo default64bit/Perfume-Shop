@@ -41,10 +41,22 @@ const originalQuery = pg.Client.prototype.query as (...args: unknown[]) => unkno
   // node-postgres takes the bind values as the second argument, with a config object or a plain string alike.
   const values = (Array.isArray(args[1]) ? args[1] : (config as { values?: unknown[] })?.values) as unknown[] | undefined;
   const begun = performance.now();
+  const record = () => {
+    if (recording && text) statements.push({ text, values: Array.isArray(values) ? values : [], ms: performance.now() - begun });
+  };
+  // `pool.query` hands the client a callback; a checked-out client or a transaction gets a promise.
+  const last = args.at(-1);
+  if (typeof last === "function") {
+    args[args.length - 1] = (...done: unknown[]) => {
+      record();
+      return (last as (...a: unknown[]) => unknown)(...done);
+    };
+    return originalQuery.apply(this, args);
+  }
   const result = originalQuery.apply(this, args);
-  if (recording && text && result instanceof Promise) {
+  if (result instanceof Promise) {
     return result.then((value) => {
-      statements.push({ text, values: Array.isArray(values) ? values : [], ms: performance.now() - begun });
+      record();
       return value;
     });
   }

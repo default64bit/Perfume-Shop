@@ -10,14 +10,11 @@ const iso = (date: Date) => date.toISOString();
 /** Paid orders of the window and the paid orders cancelled in it, as two id lists the queries below join. */
 const orderSets = (window: { from: Date; to: Date }) => sql`
   paid AS (SELECT id FROM orders WHERE paid_at >= ${iso(window.from)}::timestamptz AND paid_at < ${iso(window.to)}::timestamptz),
-  reversed AS (
-    SELECT o.id
-    FROM orders o
-    WHERE o.paid_at IS NOT NULL AND EXISTS (
-      SELECT 1 FROM order_state_history h
-      WHERE h.order_id = o.id AND h.to_state = 'cancelled' AND h.created_at >= ${iso(window.from)}::timestamptz AND h.created_at < ${iso(window.to)}::timestamptz
-    )
-  )`;
+  cancelled AS MATERIALIZED (
+    SELECT DISTINCT order_id FROM order_state_history
+    WHERE to_state = 'cancelled' AND created_at >= ${iso(window.from)}::timestamptz AND created_at < ${iso(window.to)}::timestamptz
+  ),
+  reversed AS (SELECT o.id FROM cancelled c JOIN orders o ON o.id = c.order_id WHERE o.paid_at IS NOT NULL)`;
 
 export interface SalesSplitPart {
   merchandiseToman: number;
@@ -29,13 +26,16 @@ export interface SalesSplitPart {
 export async function salesSplit(db: Executor, window: { from: Date; to: Date }): Promise<{ paid: SalesSplitPart; reversals: SalesSplitPart }> {
   const result = await db.execute<Record<string, string>>(sql`
     WITH ${orderSets(window)}
-    SELECT
-      (SELECT coalesce(sum(o.merchandise_subtotal_toman - o.discount_toman), 0)::bigint FROM orders o JOIN paid ON paid.id = o.id) AS paid_merchandise,
-      (SELECT coalesce(sum(o.delivery_charge_toman), 0)::bigint FROM orders o JOIN paid ON paid.id = o.id) AS paid_delivery,
-      (SELECT coalesce(sum(o.gift_wrap_fee_toman), 0)::bigint FROM orders o JOIN paid ON paid.id = o.id) AS paid_gift,
-      (SELECT coalesce(sum(o.merchandise_subtotal_toman - o.discount_toman), 0)::bigint FROM orders o JOIN reversed ON reversed.id = o.id) AS rev_merchandise,
-      (SELECT coalesce(sum(o.delivery_charge_toman), 0)::bigint FROM orders o JOIN reversed ON reversed.id = o.id) AS rev_delivery,
-      (SELECT coalesce(sum(o.gift_wrap_fee_toman), 0)::bigint FROM orders o JOIN reversed ON reversed.id = o.id) AS rev_gift
+    SELECT p.merchandise AS paid_merchandise, p.delivery AS paid_delivery, p.gift AS paid_gift,
+      r.merchandise AS rev_merchandise, r.delivery AS rev_delivery, r.gift AS rev_gift
+    FROM (
+      SELECT coalesce(sum(o.merchandise_subtotal_toman - o.discount_toman), 0)::bigint AS merchandise, coalesce(sum(o.delivery_charge_toman), 0)::bigint AS delivery, coalesce(sum(o.gift_wrap_fee_toman), 0)::bigint AS gift
+      FROM orders o JOIN paid ON paid.id = o.id
+    ) p,
+    (
+      SELECT coalesce(sum(o.merchandise_subtotal_toman - o.discount_toman), 0)::bigint AS merchandise, coalesce(sum(o.delivery_charge_toman), 0)::bigint AS delivery, coalesce(sum(o.gift_wrap_fee_toman), 0)::bigint AS gift
+      FROM orders o JOIN reversed ON reversed.id = o.id
+    ) r
   `);
   const row = result.rows[0]!;
   return {

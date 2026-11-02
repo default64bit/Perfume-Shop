@@ -20,7 +20,8 @@ export interface ReportDeps {
   cache?: AnalyticsCache;
   now?: () => Date;
 }
-export type ReportTx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+/** What a report reads through: the analytics handle that `withAnalyticsTimeout` hands out. */
+export type ReportTx = Db;
 
 const first = (value: unknown): string | undefined => {
   const single = Array.isArray(value) ? value[0] : value;

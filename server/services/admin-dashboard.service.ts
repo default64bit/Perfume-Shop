@@ -1,4 +1,7 @@
 import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import pg from "pg";
+import * as schema from "../database/schema";
 import type { Db } from "../database/types";
 import { ORDER_STATES } from "../../shared/constants/database-enums";
 import { MODULE_RANGE_KEYS, type ModuleRangeKey } from "../../shared/constants/analytics";
@@ -116,15 +119,38 @@ const isStatementTimeout = (error: unknown): boolean => {
   return false;
 };
 
+/** Connections a unit's independent queries may use at once; a report runs up to ten statements. */
+const ANALYTICS_POOL_SIZE = 8;
+const analyticsPools = new WeakMap<object, Db>();
+
 /**
- * Runs an analytics read under `SET LOCAL statement_timeout = '5s'` (admin-analytics spec). A timeout fails only
- * the unit asking: `503 analytics_timeout`, which the module shows as "Couldn't load" with Retry.
+ * The analytics reads' own pool over the same server: every connection carries `statement_timeout = 5s`, so a unit's independent
+ * queries run in parallel on separate connections and each is cut off at 5 s (ADR-0030). Built once per database handle.
  */
-export async function withAnalyticsTimeout<T>(db: Db, run: (tx: Parameters<Parameters<Db["transaction"]>[0]>[0]) => Promise<T>): Promise<T> {
+function analyticsDb(db: Db): Db | null {
+  const client = (db as unknown as { $client?: pg.Pool }).$client;
+  if (!client || typeof client.connect !== "function" || !client.options) return null;
+  const cached = analyticsPools.get(client);
+  if (cached) return cached;
+  const pool = new pg.Pool({ ...client.options, max: ANALYTICS_POOL_SIZE, statement_timeout: 5000 });
+  pool.on("error", () => undefined);
+  const analytics = drizzle(pool, { schema, casing: "snake_case" });
+  analyticsPools.set(client, analytics);
+  return analytics;
+}
+
+/**
+ * Runs an analytics read under a 5 s statement timeout (admin-analytics spec). A timeout fails only the unit asking:
+ * `503 analytics_timeout`, which the module shows as "Couldn't load" with Retry. The queries of one unit may run in parallel
+ * (each on its own connection); a database handle that is not a pool falls back to one transaction with `SET LOCAL`.
+ */
+export async function withAnalyticsTimeout<T>(db: Db, run: (reads: Db) => Promise<T>): Promise<T> {
   try {
+    const reads = analyticsDb(db);
+    if (reads) return await run(reads);
     return await db.transaction(async (tx) => {
       await tx.execute(sql`SET LOCAL statement_timeout = '5s'`);
-      return run(tx);
+      return run(tx as unknown as Db);
     });
   } catch (error) {
     if (isStatementTimeout(error)) throw new DomainError(503, "Service Unavailable", "analytics_timeout");

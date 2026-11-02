@@ -218,6 +218,6 @@ dbSuite("order pipeline and payment health", () => {
 
   it("ships the index on payment attempts (redirected at)", async () => {
     const rows = await fx.q("SELECT indexdef FROM pg_indexes WHERE tablename = 'payment_attempts' AND indexname = 'payment_attempts_redirected_at_idx'");
-    expect(rows[0]?.indexdef).toContain("(redirected_at)");
+    expect(rows[0]?.indexdef).toContain("(redirected_at, ");
   });
 });
