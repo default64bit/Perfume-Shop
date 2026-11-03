@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { messageKey } from "~~/shared/utils/message-key";
 import { IconAlertTriangle, IconBan, IconCheck, IconChevronDown, IconCircleCheck, IconPencil, IconPlayerSkipForward, IconX } from "@tabler/icons-vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -163,7 +164,7 @@ const reasonKey = (reason: ImportReason, index: number) => `${reason.code}-${rea
                     <span v-else class="text-muted-foreground">—</span>
                   </TableCell>
                   <TableCell>
-                    <Badge :variant="statusVariant[perfume.outcome]" class="gap-1"><component :is="statusIcon[perfume.outcome]" class="size-3.5" aria-hidden="true" />{{ t(`admin.importCatalog.preview.status_${perfume.outcome}`) }}</Badge>
+                    <Badge :variant="statusVariant[perfume.outcome]" class="gap-1"><component :is="statusIcon[perfume.outcome]" class="size-3.5" aria-hidden="true" />{{ t(`admin.importCatalog.preview.${messageKey(`status_${perfume.outcome}`)}`) }}</Badge>
                   </TableCell>
                   <TableCell class="tabular-nums">{{ perfume.lowestPrice !== null ? money(perfume.lowestPrice) : t("admin.importCatalog.preview.noPrice") }}</TableCell>
                   <TableCell>
@@ -232,7 +233,7 @@ const reasonKey = (reason: ImportReason, index: number) => `${reason.code}-${rea
                   <p class="font-medium">{{ name(record) }}</p>
                   <p v-if="other(record)" class="text-muted-foreground text-xs"><bdi>{{ other(record) }}</bdi></p>
                 </TableCell>
-                <TableCell><Badge :variant="record.outcome === 'create' ? 'default' : 'outline'">{{ t(`admin.importCatalog.preview.status.${record.outcome}`) }}</Badge></TableCell>
+                <TableCell><Badge :variant="record.outcome === 'create' ? 'default' : 'outline'">{{ t(`admin.importCatalog.preview.status.${messageKey(record.outcome)}`) }}</Badge></TableCell>
                 <TableCell class="text-muted-foreground text-xs">
                   <p v-for="line in noteOf(record)" :key="line">{{ line }}</p>
                 </TableCell>
@@ -259,7 +260,7 @@ const reasonKey = (reason: ImportReason, index: number) => `${reason.code}-${rea
       <ul class="divide-y rounded-xl border">
         <li v-for="perfume in notImportedPerfumes" :key="perfume.path" class="grid gap-1 px-4 py-3 text-sm" :data-testid="`import-notimported-${perfume.path}`">
           <div class="flex items-center gap-2">
-            <Badge :variant="statusVariant[perfume.outcome]">{{ t(`admin.importCatalog.preview.status_${perfume.outcome}`) }}</Badge>
+            <Badge :variant="statusVariant[perfume.outcome]">{{ t(`admin.importCatalog.preview.${messageKey(`status_${perfume.outcome}`)}`) }}</Badge>
             <span class="font-medium">{{ perfumeName(perfume) }}</span>
           </div>
           <p v-for="(reason, index) in perfume.reasons" :key="reasonKey(reason, index)" class="text-muted-foreground">
@@ -269,7 +270,7 @@ const reasonKey = (reason: ImportReason, index: number) => `${reason.code}-${rea
         <template v-for="kind in (['brands', 'scentNotes', 'occasions'] as const)" :key="kind">
           <li v-for="record in leftOutOf(kind)" :key="record.path" class="grid gap-1 px-4 py-3 text-sm">
             <div class="flex items-center gap-2">
-              <Badge variant="destructive">{{ t("admin.importCatalog.preview.status.left_out") }}</Badge>
+              <Badge variant="destructive">{{ t("admin.importCatalog.preview.status.leftOut") }}</Badge>
               <span class="font-medium">{{ record.nameEn ?? t("admin.importCatalog.preview.unnamed") }}</span>
             </div>
             <p v-for="(reason, index) in record.reasons" :key="reasonKey(reason, index)" class="text-muted-foreground">

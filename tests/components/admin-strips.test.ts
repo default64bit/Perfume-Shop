@@ -96,7 +96,7 @@ describe.each(["en", "fa"] as const)("Orders strip (%s)", (locale) => {
     expect(figures.map((item) => item.dataset.figure)).toEqual(["netSales", "paidOrders", "awaitingProcessing", "medianHoursToShip"]);
     expect(figures.map((item) => item.querySelector("dt")!.textContent)).toEqual(["netSales", "paidOrders", "awaitingProcessing", "medianHoursToShip"].map(label));
     expect(figures.map((item) => item.querySelector('[data-slot="strip-window"]')!.textContent)).toEqual(
-      ["today", "today", "now", "last-30-days"].map((window) => i18n().t(`admin.strips.windows.${window}`)),
+      ["today", "today", "now", "last30Days"].map((window) => i18n().t(`admin.strips.windows.${window}`)),
     );
     expect(figure("netSales").querySelector('[data-slot="sales-summary-change"]')!.getAttribute("data-change")).toBe("up");
     expect(figure("awaitingProcessing").querySelector('[data-slot="sales-summary-change"]')).toBeNull();
