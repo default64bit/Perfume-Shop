@@ -71,11 +71,11 @@ dpkg-reconfigure -f noninteractive unattended-upgrades   # enables automatic sec
 reboot                                # if the upgrade installed a new kernel
 ```
 
-If `apt update` hangs or fails on `archive.ubuntu.com`, switch to Hostiran's official mirror, then rerun the
-commands above:
+If `apt update` hangs or fails on `archive.ubuntu.com`, switch to the IranServer mirror, then rerun the commands
+above. The probe found it reachable; Hostiran's own mirror timed out.
 
 ```bash
-sed -i 's|http://[a-z.]*archive.ubuntu.com/ubuntu|http://ubuntu.hostiran.ir/ubuntuarchive|; s|http://security.ubuntu.com/ubuntu|http://ubuntu.hostiran.ir/ubuntuarchive|' /etc/apt/sources.list.d/ubuntu.sources
+sed -i 's|http://[a-z.]*archive.ubuntu.com/ubuntu|https://mirror.iranserver.com/ubuntu|; s|http://security.ubuntu.com/ubuntu|https://mirror.iranserver.com/ubuntu|' /etc/apt/sources.list.d/ubuntu.sources
 ```
 
 **Verify:** `timedatectl` shows `Time zone: Etc/UTC` and `System clock synchronized: yes`.
@@ -116,17 +116,12 @@ root-equivalent, which is why `kasra` is **not** added to it.
 
 **Keep your current SSH session open** until the new login is proven in a second terminal.
 
+One line, no heredoc: heredocs pasted into a terminal can fail silently and leave the file unwritten. The file sorts
+before Hostiran's `50-cloud-init.conf`, and sshd keeps the first value it reads for each setting, so these win over
+the `PermitRootLogin yes`/`PasswordAuthentication yes` in Hostiran's main `sshd_config`:
+
 ```bash
-sudo tee /etc/ssh/sshd_config.d/00-hardening.conf >/dev/null <<'EOF'
-# Loaded before 50-cloud-init.conf: the first value sshd reads for a setting wins.
-PermitRootLogin no
-PasswordAuthentication no
-KbdInteractiveAuthentication no
-PubkeyAuthentication yes
-AllowUsers kasra
-MaxAuthTries 3
-EOF
-sudo sshd -t && sudo systemctl restart ssh
+printf '%s\n' 'PermitRootLogin no' 'PasswordAuthentication no' 'KbdInteractiveAuthentication no' 'PubkeyAuthentication yes' 'AllowUsers kasra' 'MaxAuthTries 3' | sudo tee /etc/ssh/sshd_config.d/00-hardening.conf && sudo sshd -t && sudo systemctl restart ssh
 ```
 
 `sshd -t` must print nothing. If it prints an error, fix the file before restarting.
