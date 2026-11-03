@@ -1216,7 +1216,7 @@ Tickets: GitHub #345 to #360.
   - the default widths of the three picker-only modules;
   - the confirmation when leaving Customize with an unsaved draft;
   - the order of breakdowns inside each report.
-- **Open hand-off.** The FAQ spec says only "drag-and-drop". ADR-0032 requires a Move menu next to every drag handle, so the FAQ spec needs the owner's sign-off to add it.
+- **Open hand-off (closed 2026-11-03).** The FAQ spec said only "drag-and-drop"; the owner approved the Move menu next to the FAQ drag handle (see "Shop content: FAQ tab").
 
 ## Dashboard: Order pipeline and Payment health (slice, 2026-11-01)
 
@@ -1326,3 +1326,10 @@ All twelve modules now exist. Top perfumes, Customers, Cancellations and Reviews
 - **Inferred (not drawn, owner may change):** the exact facts on each card (they mirror the table's columns), the darkened image overlay that keeps the white percentage legible on a Promotion picture, the section tint and icon when a record has no picture, the stat card's name in the admin's language first, the grid breakpoints (row cards 1–2 per row, stat cards 1–3, tiles 1–4) and the Roles card linking from the whole card. The strings are agent drafts (`i18n/unapproved.md`).
 - **API change:** the Promotions list rows now carry the Promotion's image (`AdminPromotionListItem.image`), joined from `media_objects` in the same query; no new endpoint and no schema migration.
 - **Pre-existing, not changed here:** axe reports a colour-contrast failure on the first breadcrumb item of admin pages (seen in `fa` light mode on Brands, the first case scanned; other combinations were not scanned for it); the new e2e spec, like the Roles spec, leaves page-wide contrast out and checks contrast on the switch and the cards only.
+
+## Shop content: FAQ tab (2026-11-03)
+
+- **Requested by the owner:** FAQ management is a new **FAQ** tab on the Shop content page (`tab=faq`), where admins create, edit, delete and reorder questions and answers. Specified in `.specs/admin-shop-content/spec.md` "FAQ tab". `.specs/shop-content/spec.md` is updated to match.
+- **Confirmed by the owner (2026-11-03):** every move (drag or Move menu) saves the complete order **at once**, with no separate Save order button and no reorder mode. A **Move menu** (Move to start, Earlier, Later, To end) sits beside every drag grip (closes the ADR-0032 hand-off). Limits are **question 1–200** (one line) and **answer 1–2,000** (line breaks kept) characters per language. The tab offers the **Table | Cards** switch (`.specs/admin-shell/spec.md`), and reordering works in both views. As the spec requires, there is still no pagination, search or draft state.
+- **Inferred (owner may change):** the tab's place between Contact and Messages; one dialog for add and edit, with Persian fields first and English beside them; the stale check on edit (`409 stale_content`, the same pattern as About and Contact); a stale reorder answering `409 stale_order` with the current list; the delete confirmation and its copy; the row card in one column (position in the tile, two-line answer excerpt); the audit keys `faq.create|update|delete|reorder` and their text-free summaries, with no Open link; serialized creates so each new entry takes its own last place; and every string (`i18n/unapproved.md`).
+- **Schema:** none. The `faqs` table (position, the four texts, the not-blank check) already exists. The length limits are enforced by the shared Zod schema at the API boundary, not by a new database constraint.

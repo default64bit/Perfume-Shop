@@ -43,9 +43,9 @@ dbSuite("admin audit log list", () => {
   it("counts a 14-entry price map as 14 changes and reads an unknown key as it is", async () => {
     const prices = Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`p${i}`, { from: i, to: i + 1 }]));
     await insert("bottle-size.prices", "2026-10-24T08:00:00Z", { summary: { prices } });
-    await insert("faq.reorder", "2026-10-24T09:00:00Z", { summary: null });
+    await insert("policy_page.update", "2026-10-24T09:00:00Z", { summary: null });
     const { items } = await listAuditLog({ db: fx.db });
-    expect(items.map((item) => [item.action, item.changeCount])).toEqual([["faq.reorder", 0], ["bottle-size.prices", 14]]);
+    expect(items.map((item) => [item.action, item.changeCount])).toEqual([["policy_page.update", 0], ["bottle-size.prices", 14]]);
   });
 
   it("writes no audit event when the log is read", async () => {
@@ -203,9 +203,9 @@ dbSuite("admin audit log list", () => {
     });
 
     it("includes an unknown action key only when no group is chosen", async () => {
-      await insert("faq.reorder", "2026-10-24T08:00:01Z");
+      await insert("policy_page.update", "2026-10-24T08:00:01Z");
       await insert("discount.update", "2026-10-24T08:00:02Z");
-      expect(await actions({})).toEqual(["discount.update", "faq.reorder"]);
+      expect(await actions({})).toEqual(["discount.update", "policy_page.update"]);
       expect(await actions({ group: "merchandising" })).toEqual(["discount.update"]);
     });
 

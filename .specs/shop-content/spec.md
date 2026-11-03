@@ -19,7 +19,7 @@ The homepage layout and section order (hero carousel, search, Popular, Why us, N
 #### Scenario: Admin opens content management
 
 - **WHEN** an authorized admin opens shop-content management
-- **THEN** the admin sees the supported content forms (About, Contact and the Messages list; the FAQ list and policy forms arrive with their own effort), not a general page builder
+- **THEN** the admin sees the supported content forms (About, Contact, the FAQ list and the Messages list; the policy forms arrive with their own effort), not a general page builder
 
 ### Requirement: Bilingual About content
 
@@ -91,7 +91,7 @@ An admin with `manage-shop-content` MUST be able to manage Persian and English A
 
 The landing page MUST show saved FAQ entries in the saved admin-defined order. If no FAQ entries exist, the FAQ section MUST be omitted entirely. FAQ topic coverage is editorial and MUST NOT be enforced by the application. FAQ questions and answers MUST have Persian and English versions. FAQ copy uses a simple text/textarea editor rather than the rich-text editor; line breaks MAY be preserved, and unsafe markup MUST be rendered as text rather than executed.
 
-An admin with `manage-shop-content` MUST be able to view all FAQ entries in one table/list with **no pagination**, create an entry through a form, edit an entry, delete an entry, and reorder entries by drag and drop. A newly created entry MUST be appended to the end of the current order. Reordering MUST persist only after the server accepts the new complete order and MUST remain stable after refresh.
+An admin with `manage-shop-content` MUST be able to view all FAQ entries in one table/list with **no pagination**, create an entry through a form, edit an entry, delete an entry, and reorder entries by drag and drop, with a Move menu beside every drag grip as the keyboard and single-pointer path (ADR-0032; owner-confirmed 2026-11-03). Every move saves the complete order at once. Each question is one line of 1 to 200 characters and each answer 1 to 2,000 characters, per language (owner-confirmed 2026-11-03). The admin screen is specified in `.specs/admin-shop-content/spec.md` "FAQ tab". A newly created entry MUST be appended to the end of the current order. Reordering MUST persist only after the server accepts the new complete order and MUST remain stable after refresh.
 
 All saved FAQ entries are immediately public after server-side validation. V1 MUST NOT introduce FAQ draft, hidden, or publish states or a separate publish action. FAQ questions and answers MUST have Persian and English versions before they can be saved. The initial FAQ list MUST be empty. Database seed scripts MUST NEVER create FAQ rows, including on first installation. Admins may delete every FAQ entry. If the list is empty, the public landing page MUST omit the FAQ section and its heading/spacing rather than showing an empty section or placeholder. There is no mandatory topic coverage; FAQ content is entirely admin-managed.
 
@@ -255,7 +255,7 @@ A guest or signed-in shopper MUST be able to send the shop a **Contact message**
 
 ### Requirement: Content authorization, audit, and locale integrity
 
-All content changes MUST be server-authorized using `manage-shop-content`; hiding an admin UI control is not sufficient. Create/edit/delete/reorder operations MUST be validated server-side. Content mutations MUST produce an audit event with actor, entity, action, timestamp, outcome, and safe changed-field summary. The Shop content keys are `shop_about.update`, `shop_contact.update`, `contact_message.mark_handled` and `contact_message.purge` (their summaries are specified in `.specs/admin-shop-content/spec.md`); submitting a message and listing or opening messages are not audited. No audit summary or log line ever holds About text, contact message text, names or phones. Raw HTML and script payloads MUST NOT reach public rendering unsanitized. FAQ entries become public immediately on successful save; About and policy content continue to follow their own bilingual completeness/approval rules.
+All content changes MUST be server-authorized using `manage-shop-content`; hiding an admin UI control is not sufficient. Create/edit/delete/reorder operations MUST be validated server-side. Content mutations MUST produce an audit event with actor, entity, action, timestamp, outcome, and safe changed-field summary. The Shop content keys are `shop_about.update`, `shop_contact.update`, `contact_message.mark_handled`, `contact_message.purge`, `faq.create`, `faq.update`, `faq.delete` and `faq.reorder` (their summaries are specified in `.specs/admin-shop-content/spec.md`); submitting a message and listing or opening messages are not audited. No audit summary or log line ever holds About text, FAQ text, contact message text, names or phones. Raw HTML and script payloads MUST NOT reach public rendering unsanitized. FAQ entries become public immediately on successful save; About and policy content continue to follow their own bilingual completeness/approval rules.
 
 #### Scenario: Unauthorized content mutation
 

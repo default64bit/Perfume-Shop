@@ -349,6 +349,7 @@ The Brands, Scent notes, Occasions, Bottle sizes, Discounts (Codes and Promotion
 | Discount codes | Row card | percentage in the media tile, code (monospace, left to right), status badge, window, usage (with pending), minimum, actions |
 | Promotions | Tile card | the Promotion's image filling the top area behind the percentage (darkened for legibility; the section tint without an image), actions in the top corner, title, status badge, target, window |
 | Roles | Stat card | name (the whole card links to the role), "Super admin" badge, "N of M" permissions as the headline, members, "Updated" footer |
+| FAQ (Shop content, added 2026-11-03) | Row card, one column | drag grip, the position in the media tile, the question, a two-line answer excerpt, updated date, Move menu and actions. The FAQ list is never paginated, so it has no footer in either view (`.specs/admin-shop-content/spec.md` "FAQ tab") |
 
 - RTL/LTR, digits, dates and both colour schemes follow the table; cards fit a 390 px screen without horizontal scrolling.
 

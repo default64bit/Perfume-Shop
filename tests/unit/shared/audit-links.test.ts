@@ -27,7 +27,7 @@ describe("Open links", () => {
   });
 
   it("gives no link for a delete, a list-only page, Telegram, discounts, notification settings or an unknown key", () => {
-    for (const action of ["brand.create", "brand.update", "scent-note.update", "occasion.create", "bottle-size.enable", "discount.update", "discount.create", "promotion.create", "promotion.update", "promotion.delete", "telegram-binding.stop", "admin_notification_preference.update", "faq.reorder"]) {
+    for (const action of ["brand.create", "brand.update", "scent-note.update", "occasion.create", "bottle-size.enable", "discount.update", "discount.create", "promotion.create", "promotion.update", "promotion.delete", "telegram-binding.stop", "admin_notification_preference.update", "faq.create", "faq.update", "faq.reorder", "policy_page.update"]) {
       expect(auditOpenLinkOf(action, "x", ID, {}), action).toBeNull();
     }
     for (const action of Object.keys(AUDIT_ACTIONS).filter((key) => key.endsWith(".delete"))) expect(auditOpenLinkOf(action, "x", ID, {}), action).toBeNull();

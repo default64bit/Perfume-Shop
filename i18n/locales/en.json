@@ -3072,6 +3072,7 @@
         "label": "Shop content sections",
         "about": "About",
         "contact": "Contact",
+        "faq": "FAQ",
         "messages": "Messages"
       },
       "unsaved": "Unsaved changes",
@@ -3162,6 +3163,64 @@
         "social": {
           "title": "Social links",
           "description": "Social profiles (at most 8). The label is shown as the link text."
+        }
+      },
+      "faq": {
+        "title": "Questions and answers",
+        "description": "Shown on the home page in this order. A saved question is public at once.",
+        "count": "{count} question | {count} questions",
+        "loadError": "The questions could not be loaded.",
+        "add": "Add question",
+        "empty": {
+          "title": "No questions yet",
+          "description": "The home page hides its FAQ section until you add a question."
+        },
+        "columns": {
+          "grip": "Drag to reorder",
+          "position": "#",
+          "question": "Question",
+          "answer": "Answer",
+          "updated": "Updated",
+          "actions": "Actions"
+        },
+        "grip": "Drag “{question}” to reorder",
+        "move": {
+          "label": "Move “{question}”",
+          "start": "Move to start",
+          "earlier": "Move earlier",
+          "later": "Move later",
+          "end": "Move to end",
+          "moved": "“{question}” moved to position {position} of {total}"
+        },
+        "actions": {
+          "open": "Actions for “{question}”",
+          "edit": "Edit",
+          "delete": "Delete"
+        },
+        "counter": "{count} / {max}",
+        "dialog": {
+          "createTitle": "Add question",
+          "editTitle": "Edit question",
+          "description": "Both languages are required. A saved question is public on the home page at once.",
+          "question": "Question",
+          "answer": "Answer",
+          "cancel": "Cancel",
+          "create": "Add question"
+        },
+        "deleteDialog": {
+          "title": "Delete this question?",
+          "description": "“{question}” is removed from the home page at once. This can't be undone.",
+          "cancel": "Cancel",
+          "confirm": "Delete"
+        },
+        "toast": {
+          "created": "Question added",
+          "saved": "Question saved",
+          "deleted": "Question deleted",
+          "deleteFailed": "The question could not be deleted. Try again.",
+          "goneMeanwhile": "This question was deleted by someone else.",
+          "staleOrder": "The list changed in the meantime. It now shows the latest order.",
+          "reorderFailed": "The new order could not be saved. Try again."
         }
       },
       "messages": {
@@ -4141,6 +4200,10 @@
         "shopContactUpdate": "Contact details updated",
         "contactMessageMarkHandled": "Contact message handled",
         "contactMessagePurge": "Contact messages purged",
+        "faqCreate": "FAQ question added",
+        "faqUpdate": "FAQ question updated",
+        "faqDelete": "FAQ question deleted",
+        "faqReorder": "FAQ reordered",
         "userCreate": "User created",
         "userUpdate": "User details updated",
         "userPromote": "User promoted to admin",

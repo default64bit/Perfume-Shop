@@ -163,3 +163,5 @@ export const giftWrapUnavailable = () => new DomainError(422, "Unprocessable Ent
 export const gatewayAmountTooLarge = () => new DomainError(422, "Unprocessable Entity", "gateway_amount_too_large");
 export const orderAmountTooSmall = () => new DomainError(422, "Unprocessable Entity", "order_amount_too_small");
 export const quoteNotFound = () => new DomainError(404, "Not Found", "quote_not_found");
+/** A reorder whose ids are not exactly the current entries (one was added or deleted meanwhile). */
+export const staleOrder = (current: Record<string, unknown>) => new DomainError(409, "Conflict", "stale_order", { current });

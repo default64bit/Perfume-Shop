@@ -8,12 +8,14 @@ import { useAdminNav } from "~/composables/admin/useAdminNav";
 // records as the table, one card per record from the default slot, the table's "no results" content from
 // `#empty`, and the same Previous/Next footer. `layout` only sets the grid: `rows` for wide one-line cards,
 // `stats` for medium cards, `tiles` for narrow cards with a picture on top. The section's hue is set here so
-// every card's tinted media tile matches the page icon.
+// every card's tinted media tile matches the page icon. `list` is one column of row cards; `unpaged` drops the footer
+// for the one list that is never paginated (FAQ, ADR-0032 drag and drop in one column).
 const props = defineProps<{
   items: TItem[];
   total: number;
   pageSize: number;
-  layout: "rows" | "stats" | "tiles";
+  layout: "rows" | "stats" | "tiles" | "list";
+  unpaged?: boolean;
   /** Accessible name of the list, usually the page title. */
   label: string;
 }>();
@@ -29,6 +31,7 @@ const grid = {
   rows: "grid-cols-1 gap-2 xl:grid-cols-2",
   stats: "grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3",
   tiles: "grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4",
+  list: "grid-cols-1 gap-3",
 };
 </script>
 
@@ -40,7 +43,7 @@ const grid = {
         <slot :item="item" />
       </li>
     </ul>
-    <div v-if="total > 0" class="overflow-hidden rounded-md border [&>nav]:border-t-0">
+    <div v-if="total > 0 && !unpaged" class="overflow-hidden rounded-md border [&>nav]:border-t-0">
       <DataTablePagination
         :from="range.from"
         :to="range.to"

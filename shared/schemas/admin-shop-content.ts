@@ -255,3 +255,50 @@ export interface PublicAbout {
   highlights?: { title: { fa: string; en: string }; line: { fa: string; en: string } }[];
   hero?: { url: string; width: number; height: number; alt: { fa: string; en: string } };
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// FAQ (.specs/shop-content/spec.md "FAQ entries and ordering", .specs/admin-shop-content/spec.md "FAQ tab").
+// Plain text in both languages; every saved entry is public at once. Limits are per language.
+
+export const FAQ_QUESTION_MAX = 200;
+export const FAQ_ANSWER_MAX = 2000;
+
+const faqTexts = {
+  questionFa: requiredText(1, FAQ_QUESTION_MAX),
+  questionEn: requiredText(1, FAQ_QUESTION_MAX),
+  answerFa: requiredText(1, FAQ_ANSWER_MAX, { multiline: true }),
+  answerEn: requiredText(1, FAQ_ANSWER_MAX, { multiline: true }),
+};
+
+/** `POST faqs`: a new entry, appended to the end. */
+export const faqCreateSchema = z.object(faqTexts);
+export type FaqCreateBody = z.output<typeof faqCreateSchema>;
+
+/** `PUT faqs/{id}`: the four texts with the version the admin loaded (`409 stale_content` when it moved on). */
+export const faqUpdateSchema = z.object({ ...faqTexts, expectedUpdatedAt });
+export type FaqUpdateBody = z.output<typeof faqUpdateSchema>;
+
+/** `PUT faqs/order`: every current entry exactly once, in the new order (`409 stale_order` otherwise). */
+export const faqOrderSchema = z.object({
+  ids: z
+    .array(z.string(invalid).uuid("invalid"), { required_error: "required", invalid_type_error: "invalid" })
+    .refine((ids) => new Set(ids).size === ids.length, "duplicate"),
+});
+export type FaqOrderBody = z.output<typeof faqOrderSchema>;
+
+/** One FAQ entry as the admin sees it; `position` is 1-based in public order. */
+export interface AdminFaq {
+  id: string;
+  position: number;
+  questionFa: string;
+  questionEn: string;
+  answerFa: string;
+  answerEn: string;
+  /** ISO instant; send it back as `expectedUpdatedAt`. */
+  updatedAt: string;
+}
+
+/** `GET faqs` and `PUT faqs/order`: every entry in public order (there is no pagination). */
+export interface AdminFaqList {
+  items: AdminFaq[];
+}
