@@ -123,7 +123,7 @@ dbSuite("admin scent notes and occasions", () => {
       expect((await service.options({ db: fx.db }, { limit: 2 })).items).toHaveLength(2);
       const byIds = await service.options({ db: fx.db }, { ids: [ids[0]!], limit: 50 });
       expect(byIds.items.map((r) => r.id)).toEqual([ids[0]]);
-      expect(Object.keys(byIds.items[0]!).sort()).toEqual(["id", "nameEn", "nameFa"]);
+      expect(Object.keys(byIds.items[0]!).sort()).toEqual(["id", "imageUrl", "nameEn", "nameFa"]);
     });
   });
 

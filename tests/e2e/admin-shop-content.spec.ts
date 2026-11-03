@@ -37,6 +37,8 @@ test.beforeAll(async () => {
   editor = await createAdminAccount("+989125550411", { permissions: ["manage-shop-content"] });
   outsider = await createAdminAccount("+989125550412", { permissions: ["view-orders"] });
   pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  // A kept account (audit events reference it) may still carry a name from another spec; "Last changed by" shows the phone only without one.
+  await pool.query("UPDATE users SET given_name = NULL, family_name = NULL WHERE phone_e164 = $1", [editor.phone]);
   original = {
     contact: (await pool.query("SELECT * FROM shop_contact WHERE id = 1")).rows[0],
     links: (await pool.query('SELECT "group", platform, url, position FROM shop_contact_links ORDER BY "group", position')).rows,

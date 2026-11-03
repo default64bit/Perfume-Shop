@@ -149,7 +149,7 @@ dbSuite("admin brands", () => {
       expect((await brandOptions({ db: fx.db }, { limit: 2 })).items).toHaveLength(2);
       const byIds = await brandOptions({ db: fx.db }, { ids: [ids[0]!], limit: 50 });
       expect(byIds.items.map((b) => b.id)).toEqual([ids[0]]);
-      expect(Object.keys(byIds.items[0]!).sort()).toEqual(["id", "nameEn", "nameFa"]);
+      expect(Object.keys(byIds.items[0]!).sort()).toEqual(["id", "imageUrl", "nameEn", "nameFa"]);
     });
   });
 

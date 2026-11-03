@@ -151,6 +151,8 @@ const ENDPOINTS: Endpoint[] = [
   { file: "reviews/[id]/hide.post.ts", method: "POST", url: `/reviews/${ID}/hide`, allowed: ["moderate-reviews"] },
   { file: "account/dashboard.get.ts", method: "GET", url: "/account/dashboard", allowed: [], anyAdmin: true },
   { file: "analytics/modules/[moduleKey].get.ts", method: "GET", url: "/analytics/modules/sales-summary", allowed: ["view-orders"] },
+  // A strip needs only its page's key (STRIP_PERMISSIONS); the Users strip stands for all of them.
+  { file: "analytics/strips/[stripKey].get.ts", method: "GET", url: "/analytics/strips/users", allowed: ["view-users"] },
   // A report needs view-analytics and its own key, so no single permission qualifies (see admin-reports.spec.ts).
   { file: "analytics/reports/[reportKey].get.ts", method: "GET", url: "/analytics/reports/sales", allowed: [] },
   { file: "account/dashboard/arrangement.put.ts", method: "PUT", url: "/account/dashboard/arrangement", allowed: [], anyAdmin: true },
