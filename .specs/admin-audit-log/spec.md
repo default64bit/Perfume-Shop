@@ -161,19 +161,28 @@ Counts: Catalog 21, Sales 15, Merchandising 8, People 10, System 8 = 62. `catalo
 | Merchandising | `contact_message.mark_handled` | Contact message handled | پیام تماس رسیدگی‌شده ثبت شد |
 | Merchandising | `contact_message.purge` | Contact message details removed | اطلاعات شخصی پیام‌های تماس حذف شد |
 
-Their entities are `shop_about` (id `1`), `shop_contact` (id `1`) and `contact_message`; the purge is written by the system actor with counts only. Their safe summaries never contain text (see the Shop content spec); the Open link of a `contact_message.mark_handled` event goes to the Messages tab with `message=<id>`, and About and Contact events link to their tab. **Promotion keys.** Creating an all-products Promotion (`.specs/admin-promotions/spec.md`) adds `promotion.create` under Merchandising, so the registry holds 66 keys and Merchandising holds 13. The card label is "Promotion created" / "پیشنهاد ایجاد شد". It has no Open link. The other four Promotion keys join when edit, enable, disable and delete are built. **Future keys.** FAQ and policy keys (`.specs/shop-content/spec.md`) are not named by any spec and not written by any code yet; the future effort that builds them adds its keys to the registry under **Merchandising** with `en` and `fa` labels; until then they show as Other.
+Their entities are `shop_about` (id `1`), `shop_contact` (id `1`) and `contact_message`; the purge is written by the system actor with counts only. Their safe summaries never contain text (see the Shop content spec); the Open link of a `contact_message.mark_handled` event goes to the Messages tab with `message=<id>`, and About and Contact events link to their tab. **Promotion keys.** Creating an all-products Promotion (`.specs/admin-promotions/spec.md`) adds `promotion.create` under Merchandising, so the registry holds 66 keys and Merchandising holds 13. The card label is "Promotion created" / "پیشنهاد ایجاد شد". It has no Open link. The other four Promotion keys join when edit, enable, disable and delete are built. **FAQ keys** (added 2026-11-03 with the Shop content FAQ tab, `.specs/admin-shop-content/spec.md`): four keys under **Merchandising**, entity `faq`, with no Open link. Their summaries never hold question or answer text.
+
+| Group | Key | `en` label | `fa` label (drafted, unapproved) |
+| --- | --- | --- | --- |
+| Merchandising | `faq.create` | FAQ question added | پرسش متداول افزوده شد |
+| Merchandising | `faq.update` | FAQ question updated | پرسش متداول ویرایش شد |
+| Merchandising | `faq.delete` | FAQ question deleted | پرسش متداول حذف شد |
+| Merchandising | `faq.reorder` | FAQ reordered | ترتیب پرسش‌های متداول تغییر کرد |
+
+**Future keys.** Policy keys (`.specs/shop-content/spec.md`) are not named by any spec and not written by any code yet; the future effort that builds them adds its keys to the registry under **Merchandising** with `en` and `fa` labels; until then they show as Other.
 
 **Registry test.** A unit test fails if any entry lacks a group among the five, or a non-empty label in `en.json` or `fa.json`; it also fails if the key set no longer contains the 62 keys above (the four Shop content keys are additional). The Action group filter is derived from the registry (a group selects its exact keys); no key list is duplicated elsewhere.
 
 #### Scenario: Unknown key
 
-- **GIVEN** an event with the action `faq.reorder`, which the registry does not know
+- **GIVEN** an event with the action `policy_page.update`, which the registry does not know
 - **WHEN** no Action group filter is chosen
-- **THEN** its card shows `faq.reorder` in monospace, the actor and its change count, and its Details panel shows the group as "Other"
+- **THEN** its card shows `policy_page.update` in monospace, the actor and its change count, and its Details panel shows the group as "Other"
 
 #### Scenario: Group filter and unknown keys
 
-- **GIVEN** an event with the unknown key `faq.reorder` and one with `discount.update`
+- **GIVEN** an event with the unknown key `policy_page.update` and one with `discount.update`
 - **WHEN** the admin chooses Action group → Merchandising
 - **THEN** only the `discount.update` event is listed
 
@@ -551,5 +560,5 @@ Promoted to v1 only when the owner says so.
 ## Open items and hand-offs
 
 - **Recording `denied` and `failed` events** (`.specs/audit-log/spec.md`, "Failed attempts are recorded safely"): implemented; the page shows them with the red dot and the outcome badge. Its outcome filter is still a Later item.
-- **Shop content keys:** the four About, Contact and contact-message keys above join the registry when the Shop content effort is built (`.specs/admin-shop-content/spec.md`); the FAQ and policy keys are added by the later effort that builds those pages.
+- **Shop content keys:** the four About, Contact and contact-message keys above join the registry when the Shop content effort is built (`.specs/admin-shop-content/spec.md`); the FAQ keys joined with the FAQ tab (2026-11-03); the policy keys are added by the later effort that builds those pages.
 - Owner copy approval for the new `admin.auditLog.*` strings.

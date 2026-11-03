@@ -22,7 +22,7 @@ Let admins build roles from the seeded permissions without creating useless comb
 
 ### Requirement: Roles list
 
-`/admin/roles` MUST render, for an admin holding `view-roles` (others get the admin 404), an `AdminPageHeader` titled "Roles" with a **New role** button (only with `manage-roles`), a search box (debounced, contains-match on the name) and a server-driven table with Previous/Next pagination (20 rows). Columns: Name (the super role with a "Super admin" badge), Permissions ("12 of 39"; the super role always "39 of 39"), Members (count), Last updated. Order: the super role first, then names alphabetically (case-insensitive), then `id`. A row click opens the role page. States as for other admin lists.
+`/admin/roles` MUST render, for an admin holding `view-roles` (others get the admin 404), an `AdminPageHeader` titled "Roles" with a **New role** button (only with `manage-roles`), a search box (debounced, contains-match on the name) and a server-driven table with Previous/Next pagination (20 rows). Columns: Name (the super role with a "Super admin" badge), Permissions ("12 of 39"; the super role always "39 of 39"), Members (count), Last updated. Order: the super role first, then names alphabetically (case-insensitive), then `id`. A row click opens the role page. States as for other admin lists. *(2026-11-03)* The toolbar ends with the Table | Cards switch of `admin-shell` "Table and card views"; each role is a stat card whose name links to the role page and covers the whole card, with the Super admin badge, "N of M" permissions as the headline, the member count and the updated date.
 
 ### Requirement: Role page
 

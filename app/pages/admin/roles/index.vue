@@ -9,6 +9,10 @@ import { DataTable, DataTableEmpty, type DataTableFeatures } from "@/components/
 import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
+import AdminCardList from "~/components/admin/AdminCardList.vue";
+import AdminStatCard from "~/components/admin/AdminStatCard.vue";
+import AdminViewSwitch from "~/components/admin/AdminViewSwitch.vue";
+import type { AdminListView } from "~/components/admin/admin-list-view";
 import { useAdminRolesList } from "~/composables/admin/useAdminRoles";
 import { PERMISSION_KEYS } from "~~/shared/constants/permissions";
 import { ADMIN_PAGE_SIZE } from "~~/shared/schemas/admin-list";
@@ -54,20 +58,26 @@ watch(
 
 const NuxtLink = resolveComponent("NuxtLink");
 const detailPath = (role: AdminRoleRow) => localePath(`/admin/roles/${role.id}`);
+const permissionsOf = (role: AdminRoleRow) => t("admin.roles.editor.countOf", { on: num(role.isSuper ? PERMISSION_KEYS.length : role.permissionCount), total: num(PERMISSION_KEYS.length) });
+const nameOf = (role: AdminRoleRow) => (role.isSuper ? t("admin.roles.superName") : role.name);
+// The card view (admin-shell spec "Table and card views"): a stat card per role whose name opens the role,
+// as a table row does. Not saved; tables first.
+const view = ref<AdminListView>("table");
+
 const columns = computed<ColumnDef<DataTableFeatures, AdminRoleRow>[]>(() => [
   {
     id: "name",
     header: t("admin.roles.columns.name"),
     cell: ({ row }) =>
       h("div", { class: "flex flex-wrap items-center gap-2" }, [
-        h(NuxtLink, { to: detailPath(row.original), class: "font-medium hover:underline", onClick: (event: Event) => event.stopPropagation() }, () => (row.original.isSuper ? t("admin.roles.superName") : row.original.name)),
+        h(NuxtLink, { to: detailPath(row.original), class: "font-medium hover:underline", onClick: (event: Event) => event.stopPropagation() }, () => nameOf(row.original)),
         row.original.isSuper ? h(Badge, { variant: "secondary" }, () => t("admin.roles.superBadge")) : null,
       ]),
   },
   {
     id: "permissions",
     header: t("admin.roles.columns.permissions"),
-    cell: ({ row }) => h("span", { class: "tabular-nums whitespace-nowrap" }, t("admin.roles.editor.countOf", { on: num(row.original.isSuper ? PERMISSION_KEYS.length : row.original.permissionCount), total: num(PERMISSION_KEYS.length) })),
+    cell: ({ row }) => h("span", { class: "tabular-nums whitespace-nowrap" }, permissionsOf(row.original)),
   },
   { id: "members", header: t("admin.roles.columns.members"), cell: ({ row }) => h("span", { class: "tabular-nums" }, num(row.original.memberCount)) },
   { id: "updated", header: t("admin.roles.columns.updated"), cell: ({ row }) => formatDate(row.original.updatedAt, digits.value) },
@@ -84,6 +94,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminRoleRow>[]>(() => [
         <div class="flex w-full flex-wrap items-center gap-2" role="search">
           <AdminSearchInput v-model="searchText" class="max-w-xs min-w-48 flex-1" :aria-label="t('admin.roles.searchLabel')" :placeholder="t('admin.roles.searchPlaceholder')" />
           <Button v-if="hasFilters" type="button" variant="ghost" @click="router.replace({ query: {} })">{{ t("admin.roles.clearFilters") }}</Button>
+          <AdminViewSwitch v-model="view" />
         </div>
       </template>
     </AdminPageHeader>
@@ -96,7 +107,37 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminRoleRow>[]>(() => [
       <Skeleton v-for="n in 5" :key="n" class="h-14 w-full" />
     </div>
     <div v-else class="overflow-x-auto" :class="list.isPlaceholderData.value ? 'opacity-60' : undefined">
+      <AdminCardList
+        v-if="view === 'cards'"
+        layout="stats"
+        :label="t('admin.nav.items.roles')"
+        :items="list.data.value?.items ?? []"
+        :total="total"
+        :page-size="ADMIN_PAGE_SIZE"
+        :page="state.page"
+        @update:page="(next: number) => router.replace({ query: buildRoleListUrlQuery({ ...state, page: next }) })"
+      >
+        <template #default="{ item }">
+          <AdminStatCard
+            :title="nameOf(item)"
+            :to="detailPath(item)"
+            :metric="{ value: permissionsOf(item), label: t('admin.roles.columns.permissions') }"
+            :facts="[{ label: t('admin.roles.columns.members'), value: num(item.memberCount) }]"
+            :footer="`${t('admin.roles.columns.updated')} · ${formatDate(item.updatedAt, digits)}`"
+          >
+            <template v-if="item.isSuper" #badges>
+              <Badge variant="secondary">{{ t("admin.roles.superBadge") }}</Badge>
+            </template>
+          </AdminStatCard>
+        </template>
+        <template #empty>
+          <DataTableEmpty :title="t('admin.roles.noResults.title')" :description="t('admin.roles.noResults.description')">
+            <Button type="button" variant="outline" @click="router.replace({ query: {} })">{{ t("admin.roles.clearFilters") }}</Button>
+          </DataTableEmpty>
+        </template>
+      </AdminCardList>
       <DataTable
+        v-else
         :columns="columns"
         :data="list.data.value?.items ?? []"
         :row-count="total"

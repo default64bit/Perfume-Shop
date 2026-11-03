@@ -50,6 +50,7 @@ The server MUST derive each code's status in this order, using the current time 
 - **URL state:** `q`, `status`, `page`, updated with `replace`; a filter change resets the page; invalid values are dropped.
 - **States:** skeleton rows on first load; dimmed rows while refetching; "No discount codes yet" with the New code button when there are none; "No codes match" with Clear filters; inline error with Retry. On phones the table scrolls horizontally with Code first.
 - **Row actions** (a labelled "Actions" dropdown): Edit; Disable or Enable; Delete (only for a code that is not used).
+- **Card view** *(2026-11-03)*: the toolbar ends with the Table | Cards switch of `admin-shell` "Table and card views"; codes are row cards (percentage, code, status, window, usage, minimum, Actions). One choice covers the Codes and Promotions tabs.
 
 #### Scenario: Filter by status
 

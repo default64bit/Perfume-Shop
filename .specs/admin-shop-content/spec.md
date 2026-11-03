@@ -4,7 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-Covers the admin **Shop content** destination (`/admin/shop-content`, `/en/admin/shop-content`; nav key `shop-content`, group Merchandising, page permission `manage-shop-content`): its three tabs **About**, **Contact** and **Messages**, their forms, the admin APIs under `/api/v1/admin/shop-content/**`, the nav count badge, the inbox integration of contact messages, and the audit events. The data rules (limits, the rich-text contract, the message model, retention) are owned by `.specs/shop-content/spec.md`; the public pages are `.specs/about-page/spec.md` and `.specs/contact-page/spec.md`. The FAQ tab and the policy-page forms belong to a later effort; this page leaves room for more tabs and shows no placeholder tab for them.
+Covers the admin **Shop content** destination (`/admin/shop-content`, `/en/admin/shop-content`; nav key `shop-content`, group Merchandising, page permission `manage-shop-content`): its four tabs **About**, **Contact**, **FAQ** and **Messages**, their forms and the FAQ list, the admin APIs under `/api/v1/admin/shop-content/**`, the nav count badge, the inbox integration of contact messages, and the audit events. The data rules (limits, the rich-text contract, the message model, retention) are owned by `.specs/shop-content/spec.md`; the public pages are `.specs/about-page/spec.md` and `.specs/contact-page/spec.md`. The policy-page forms belong to a later effort; this page leaves room for more tabs and shows no placeholder tab for them. The FAQ tab was added on 2026-11-03 (owner request; see "FAQ tab" below and `.specs/decision-log.md`, "Shop content: FAQ tab").
 
 Source decisions: the closed wayfinder map "admin Shop content manager, About page and Contact page" (GitHub #273) and its tickets; the decision record is `.specs/decision-log.md` ("Shop content: About, Contact and contact messages"). The admin has no Figma frames: the page uses default shadcn primitives from `components/ui/` and compositions in `components/admin/` (ADR-0012, ADR-0024). The nearest existing pattern is the Reviews moderation page.
 
@@ -16,7 +16,7 @@ Let admins manage everything the public sees about the shop's identity and conta
 
 ### Requirement: Page, tabs and unsaved edits
 
-The page has an `AdminPageHeader` titled "Shop content" and the tabs **About**, **Contact** and **Messages** (default About). The active tab is in the URL (`tab=about|contact|messages`, `replace`). Tab panels stay mounted so unsaved edits survive a tab switch; a tab with unsaved edits shows a small dot on its trigger. Leaving the page, switching language or reloading with unsaved edits shows the existing discard confirmation and the browser unload warning. Each tab loads its own data, with a skeleton while loading and an error block with Retry on failure. Tabs keep the Reka keyboard behaviour; on phones everything is one column and the tab list scrolls horizontally. Admin screens are always shown in the admin's own language and direction, while the Persian and English fields inside a form carry their own explicit direction (`dir`) regardless.
+The page has an `AdminPageHeader` titled "Shop content" and the tabs **About**, **Contact**, **FAQ** and **Messages** (default About). The active tab is in the URL (`tab=about|contact|faq|messages`, `replace`). Tab panels stay mounted so unsaved edits survive a tab switch; a tab with unsaved edits shows a small dot on its trigger. Leaving the page, switching language or reloading with unsaved edits shows the existing discard confirmation and the browser unload warning. Each tab loads its own data, with a skeleton while loading and an error block with Retry on failure. Tabs keep the Reka keyboard behaviour; on phones everything is one column and the tab list scrolls horizontally. Admin screens are always shown in the admin's own language and direction, while the Persian and English fields inside a form carry their own explicit direction (`dir`) regardless.
 
 A user without `manage-shop-content` gets the admin gate's 404 for the page and `403 forbidden` from every API below; a guest gets `401 unauthenticated`. There is no view-only mode: `manage-shop-content` is the only key.
 
@@ -129,6 +129,83 @@ The cards mirror the public stack: **Email and phone** (email syntax-checked, at
 - **WHEN** an admin saves values equal to the stored ones (the form was edited and reverted)
 - **THEN** the save succeeds without writing an audit event
 
+### Requirement: FAQ tab
+
+*(Added 2026-11-03 at the owner's request. The owner confirmed: every move saves at once, a Move menu beside the drag grip (ADR-0032), question at most 200 and answer at most 2,000 characters per language, and the Table | Cards switch with reordering in both views.)*
+
+The **FAQ** tab (`tab=faq`, between Contact and Messages) lists every FAQ entry in its public order in one list: **no pagination**, no search, no filters, no sortable headers and no bulk actions (`.specs/shop-content/spec.md` "FAQ entries and ordering"). Under the tab title a line reads "Shown on the home page in this order. A saved question is public at once." with the count "N questions". The toolbar row holds **Add question** and, at its end, the **Table | Cards** switch (`.specs/admin-shell/spec.md` "Table and card views": page memory only, table first, switching sends no request).
+
+- **Table** columns: the drag grip; **#** (the position, 1-based, in the active digits); **Question** (in the admin's language, the other language beneath in muted text, each with its own `dir`); **Answer** (a two-line excerpt in the admin's language, rendered as text); **Updated** (date in the active calendar); **Actions** (the Move menu, then the actions menu with **Edit** and **Delete**).
+- **Cards:** one row card per entry in a single column: the grip at the start, the position in the tinted tile, the question as the title, the two-line answer excerpt, the Updated date, then the Move menu and the actions menu.
+- **States:** skeleton rows while loading; an error block with Retry on failure; when no entry exists, an empty state "No questions yet" with "The home page hides its FAQ section until you add a question." and **Add question** (the toolbar is hidden, as on other lists). Text is always rendered as text, never as HTML.
+
+#### Reordering
+
+- **Drag** by the grip (ADR-0032, `useSortableItem` with the vertical axis, in both views); a bar on the landing side shows where the drop goes. **Move menu** on every entry, separate from the grip: Move to start, Earlier, Later, To end, each disabled where it would change nothing. The Move menu is the keyboard and single-pointer path.
+- **Every move saves at once:** the list shows the new order immediately and sends the complete order; the grips and Move menus are disabled until the server answers. A move that changes nothing sends nothing. On failure the previous order returns with an error toast. If the list changed meanwhile (another admin added, deleted or reordered), the server answers `409 stale_order`, the list shows the server's current order and a toast says "The list changed in the meantime. It now shows the latest order."
+- **Announcements:** a drag move is announced through the drag-and-drop live region and a Move-menu move through the tab's status line ("“{question}” moved to position 2 of 5"), never both.
+
+#### Add and edit
+
+**Add question** and **Edit** open one dialog ("Add question" / "Edit question"). Persian fields first, English beside them (stacked on phones), each with its explicit `dir`: **Question** (one line, 1 to 200 characters) and **Answer** (multi-line, line breaks kept, 1 to 2,000 characters), each with a live character counter. All four are required; values are trimmed; control characters and a line break in a question are rejected. The client runs the same Zod schema first; server field errors map to each field; focus moves to the first invalid field. Saving disables the fields and shows "Saving…"; success closes the dialog with a toast. In Edit, Save is disabled until a field differs from what was loaded. While the dialog holds changes, the FAQ trigger shows the unsaved dot and leaving the page asks first (the page's discard guard); Cancel and Escape close the dialog and discard its changes.
+
+A new entry is appended to the end. Edit sends the last-updated value it loaded: if another admin saved the entry first the server answers `409 stale_content` and changes nothing; the dialog shows "Someone else changed this" with **Reload**, keeps the typed text until Reload, and keeps Save disabled while stale. If the entry was deleted meanwhile the server answers `404`; the dialog closes, a toast says "This question was deleted by someone else." and the list reloads.
+
+#### Delete
+
+**Delete** asks first: "Delete this question?" / "“{question}” is removed from the home page at once. This can't be undone." Confirming removes it; the remaining entries keep their order. An entry already deleted by someone else counts as deleted (the list reloads). Deleting the last entry leaves the empty state, and the home page then omits its FAQ section.
+
+#### API
+
+- `GET /api/v1/admin/shop-content/faqs` returns `{ items: [{ id, position, questionFa, questionEn, answerFa, answerEn, updatedAt }] }` in public order (`position`, then `id`), with `position` 1-based as shown.
+- `POST /api/v1/admin/shop-content/faqs` creates an entry at the end (concurrent creates are serialized so each takes its own last place) and answers `201` with the entry.
+- `PUT /api/v1/admin/shop-content/faqs/{id}` replaces the four texts with `expectedUpdatedAt`; `409 stale_content` (with `current`), `404 not_found`. A save equal to the stored texts succeeds without writing or auditing.
+- `DELETE /api/v1/admin/shop-content/faqs/{id}` answers `204`, or `404 not_found`.
+- `PUT /api/v1/admin/shop-content/faqs/order` with `{ ids }` rewrites every position in one transaction and answers `{ items }`. `ids` must name every current entry exactly once; otherwise the server answers `409 stale_order` with `current` (the list as it is now) and changes nothing. The same order writes and audits nothing.
+- Invalid bodies answer `400 validation_failed` with field errors (`too_long`, `required`, `invalid`). Every route needs `manage-shop-content`.
+
+Saved changes reach the public landing within about one minute (its shared cache, `.specs/landing/spec.md`), and `hasFaqs` in site-info follows whether any entry exists.
+
+#### Scenario: Add a question
+
+- **GIVEN** two FAQ entries
+- **WHEN** an admin adds a question with both languages filled
+- **THEN** it is listed third, a toast confirms the save, and one `faq.create` event is written
+
+#### Scenario: Missing English answer
+
+- **WHEN** an admin saves the dialog with the English answer empty
+- **THEN** the English answer shows "This field is required.", focus moves to it and nothing is saved
+
+#### Scenario: Reorder with the Move menu
+
+- **GIVEN** three entries A, B, C
+- **WHEN** an admin chooses Move menu → To end on A
+- **THEN** the list reads B, C, A at once, the status line announces the new position, the order is saved, and after a reload it is still B, C, A in both locales on the landing
+
+#### Scenario: Reorder after another admin deleted an entry
+
+- **GIVEN** admin A's list shows A, B, C and admin B deleted C
+- **WHEN** admin A drags A after B
+- **THEN** the server answers `409 stale_order`, the list shows the current order without C, and a toast explains it
+
+#### Scenario: Stale edit keeps typed text
+
+- **GIVEN** two admins opened Edit on the same entry and one saved
+- **WHEN** the other saves
+- **THEN** the server answers `409 stale_content`, the typed text stays, "Someone else changed this" shows with Reload, and Save is disabled until Reload
+
+#### Scenario: Delete the last question
+
+- **GIVEN** one FAQ entry
+- **WHEN** an admin confirms Delete
+- **THEN** the tab shows "No questions yet", one `faq.delete` event is written, and the landing and site-info no longer show an FAQ section or link
+
+#### Scenario: Markup in a question
+
+- **WHEN** a question reads `<img src=x onerror=alert(1)>`
+- **THEN** the table, the cards and the landing show it as literal text
+
 ### Requirement: Messages tab
 
 A data table like the Reviews moderation page: 20 rows per page, explicit Previous/Next, no page-size selector, no sortable headers and no bulk actions. Columns: **Sender** (the full name; the phone in local form, always left-to-right; a "Signed-in customer" badge when linked), **Message** (a two-line excerpt), **Received** (date and time in the active calendar), and on Handled also the handler's name and the handling time. A purged row shows "Personal details removed". Order: New oldest first (first in, first out), Handled most recently handled first.
@@ -212,7 +289,7 @@ The Shop content nav item shows a badge counting messages that are `new` and not
 
 ### Requirement: Audit events
 
-Four action keys, written in the same transaction as the change (the registry entries are in `.specs/admin-audit-log/spec.md`): `shop_about.update` (entity About, id `1`; the safe summary lists only the areas that changed: excerpt, body, hero as set, replaced or removed, highlights with the new count, and whether it was the first publish; never any text); `shop_contact.update` (old to new for phone, email and maps link, and only "changed" flags, counts and platform names for hours, address and the link lists; a save that changes nothing writes no audit event); `contact_message.mark_handled` (admin actor; the summary is status `new` to `handled` only); and `contact_message.purge` (system actor; counts only). Submitting a message and listing or opening messages are not audited.
+Eight action keys, written in the same transaction as the change (the registry entries are in `.specs/admin-audit-log/spec.md`): `shop_about.update` (entity About, id `1`; the safe summary lists only the areas that changed: excerpt, body, hero as set, replaced or removed, highlights with the new count, and whether it was the first publish; never any text); `shop_contact.update` (old to new for phone, email and maps link, and only "changed" flags, counts and platform names for hours, address and the link lists; a save that changes nothing writes no audit event); `contact_message.mark_handled` (admin actor; the summary is status `new` to `handled` only); `contact_message.purge` (system actor; counts only); and the FAQ keys `faq.create` (entity `faq`, its id; summary `position` and `total`), `faq.update` (the `changed` field names among `questionFa`, `questionEn`, `answerFa` and `answerEn`; a save that changes nothing writes no event), `faq.delete` (its former `position` and the remaining `total`) and `faq.reorder` (entity `faq`, no id; `count` and `moved`: the id with old and new position of every entry whose position changed). FAQ summaries never contain question or answer text, and FAQ events have no Open link. Submitting a message and listing or opening messages are not audited.
 
 #### Scenario: Summaries never hold text
 
@@ -225,12 +302,12 @@ Every icon-only button has an accessible name; errors are announced through a li
 
 ## Out of scope
 
-The FAQ tab and policy forms; in-app replies, attachments and sender confirmations; reopening, editing, deleting, assigning or exporting messages; bulk actions; a date-range filter (all "Later"); more than one address; drag-and-drop highlight ordering; a view-only mode.
+Policy forms; FAQ search, filters, pagination, draft/hidden states and bulk actions; in-app replies, attachments and sender confirmations; reopening, editing, deleting, assigning or exporting messages; bulk actions; a date-range filter (all "Later"); more than one address; drag-and-drop highlight ordering (FAQ entries are the only drag-and-drop list here); a view-only mode.
 
 ## Verification and acceptance
 
-Per `.specs/shop-content/spec.md` (Testing decisions are in the parent spec GitHub #282): real-PostgreSQL service tests for save, stale, sanitize, list, search, handle, nav count and audit; one Playwright spec for this page (tabs, URL state, dirty dot and discard guard, stale notice with kept text, editor and link policy, highlights, hero and arch preview, Contact link lists, Messages list/search/Sheet/confirmation/purged view/deep link, nav badge and inbox item, a guard matrix, axe).
+Per `.specs/shop-content/spec.md` (Testing decisions are in the parent spec GitHub #282): real-PostgreSQL service tests for save, stale, sanitize, list, search, handle, nav count and audit; one Playwright spec for this page (tabs, URL state, dirty dot and discard guard, stale notice with kept text, editor and link policy, highlights, hero and arch preview, Contact link lists, FAQ add/edit/delete/Move menu/drag/stale order/card view, Messages list/search/Sheet/confirmation/purged view/deep link, nav badge and inbox item, a guard matrix, axe).
 
 ## Assumptions and open items
 
-All copy is draft and unapproved in both languages (`i18n/unapproved.md`). The audit labels, the "Signed-in customer" wording and the Sheet note are drafted. No product question remains open for this spec.
+All copy is draft and unapproved in both languages (`i18n/unapproved.md`). The audit labels, the "Signed-in customer" wording and the Sheet note are drafted. FAQ details inferred by the agent (owner may change): the tab's place between Contact and Messages, the dialog (not a Sheet) for add and edit, the stale check on edit, the delete confirmation copy, the audit summaries, and the card contents. No product question remains open for this spec.

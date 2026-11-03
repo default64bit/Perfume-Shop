@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeNextTo, placementFromEdge } from "~~/shared/utils/sortable";
+import { placeNextTo, placementFromEdge, moveItem } from "~~/shared/utils/sortable";
 
 const items = ["a", "b", "c", "d"].map((key) => ({ key }));
 const keys = (list: Array<{ key: string }>) => list.map((item) => item.key).join("");
@@ -37,5 +37,24 @@ describe("placeNextTo", () => {
   it("keeps a locked first item first with a floor", () => {
     expect(keys(placeNextTo(items, "c", "a", "before", 1)!.items)).toBe("acbd");
     expect(placeNextTo(items, "b", "a", "before", 1)).toBeNull();
+  });
+});
+
+describe("moveItem (the Move menu)", () => {
+  const moved = (result: ReturnType<typeof moveItem<{ key: string }>>) => result && [keys(result.items), result.position];
+
+  it("moves one step or to an end and reports the 1-based position", () => {
+    expect(moved(moveItem(items, "c", "start"))).toEqual(["cabd", 1]);
+    expect(moved(moveItem(items, "c", "earlier"))).toEqual(["acbd", 2]);
+    expect(moved(moveItem(items, "b", "later"))).toEqual(["acbd", 3]);
+    expect(moved(moveItem(items, "a", "end"))).toEqual(["bcda", 4]);
+  });
+
+  it("returns null when nothing changes or the key is unknown", () => {
+    expect(moveItem(items, "a", "start")).toBeNull();
+    expect(moveItem(items, "a", "earlier")).toBeNull();
+    expect(moveItem(items, "d", "later")).toBeNull();
+    expect(moveItem(items, "d", "end")).toBeNull();
+    expect(moveItem(items, "x", "end")).toBeNull();
   });
 });

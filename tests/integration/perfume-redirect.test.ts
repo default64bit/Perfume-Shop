@@ -37,6 +37,9 @@ suite("perfume page redirect and sitemap source", () => {
     const url = new URL(adminUrl!);
     url.pathname = `/${DB_NAME}`;
     pool = new pg.Pool({ connectionString: url.toString() });
+    // The forced DROP DATABASE in teardown can terminate a connection that is still closing (57P01); without a
+    // listener that error is unhandled and fails the whole run.
+    pool.on("error", () => {});
     db = drizzle(pool, { schema, casing: "snake_case" });
     await migrate(db, { migrationsFolder: "server/database/migrations" });
   }, 60_000);

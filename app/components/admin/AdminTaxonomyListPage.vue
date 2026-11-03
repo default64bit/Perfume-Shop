@@ -24,6 +24,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
 import AdminEmptyState from "~/components/admin/AdminEmptyState.vue";
+import AdminCardList from "~/components/admin/AdminCardList.vue";
+import AdminStatCard from "~/components/admin/AdminStatCard.vue";
+import AdminViewSwitch from "~/components/admin/AdminViewSwitch.vue";
+import type { AdminListView } from "~/components/admin/admin-list-view";
 import TaxonomyFormDialog from "~/components/admin/TaxonomyFormDialog.vue";
 import TaxonomyRowActions from "~/components/admin/TaxonomyRowActions.vue";
 import {
@@ -175,6 +179,12 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminTaxonomyRow>[]>(
   ],
 );
 
+// The card view (admin-shell spec "Table and card views"): one stat card per record, its name in the
+// admin's language first, the perfume count as the headline. Not saved; tables first.
+const view = ref<AdminListView>("table");
+const nameOf = (record: AdminTaxonomyRow) => (locale.value === "en" ? record.nameEn : record.nameFa);
+const otherNameOf = (record: AdminTaxonomyRow) => (locale.value === "en" ? record.nameFa : record.nameEn);
+
 // Create / edit dialog and delete confirmation.
 const formOpen = ref(false);
 const editing = ref<AdminTaxonomyRow | null>(null);
@@ -222,6 +232,7 @@ async function confirmDelete() {
           :aria-label="t(`${ns}.searchLabel`)"
           :placeholder="t(`${ns}.searchPlaceholder`)"
         />
+        <AdminViewSwitch v-model="view" />
       </template>
     </AdminPageHeader>
 
@@ -263,7 +274,46 @@ async function confirmDelete() {
       v-else
       :class="list.isPlaceholderData.value ? 'opacity-60' : undefined"
     >
+      <AdminCardList
+        v-if="view === 'cards'"
+        layout="stats"
+        :label="title"
+        :items="list.data.value?.items ?? []"
+        :total="total"
+        :page-size="ADMIN_PAGE_SIZE"
+        :page="page"
+        @update:page="(next: number) => setQuery({ page: next })"
+      >
+        <template #default="{ item }">
+          <AdminStatCard
+            :title="nameOf(item)"
+            :subtitle="otherNameOf(item)"
+            :metric="{ value: toLocaleDigits(String(item.perfumeCount), digitLocale), label: t(`${ns}.columns.perfumes`) }"
+            :footer="`${t(`${ns}.columns.updated`)} · ${formatDate(item.updatedAt, digitLocale)}`"
+          >
+            <template v-if="ui.imagePurpose" #media>
+              <img
+                v-if="item.image"
+                :src="item.image.url"
+                :alt="locale === 'en' ? item.image.altEn : item.image.altFa"
+                loading="lazy"
+                class="bg-muted size-10 shrink-0 rounded-md object-contain"
+              >
+              <div v-else class="bg-muted size-10 shrink-0 rounded-md" aria-hidden="true" />
+            </template>
+            <template #actions>
+              <TaxonomyRowActions :kind="kind" :record="item" @edit="openForm(item)" @delete="askDelete(item)" />
+            </template>
+          </AdminStatCard>
+        </template>
+        <template #empty>
+          <DataTableEmpty :title="t(`${ns}.noResults.title`)" :description="t(`${ns}.noResults.description`)">
+            <Button type="button" variant="outline" @click="setQuery({ q: '', page: 1 })">{{ t(`${ns}.clearSearch`) }}</Button>
+          </DataTableEmpty>
+        </template>
+      </AdminCardList>
       <DataTable
+        v-else
         :columns="columns"
         :data="list.data.value?.items ?? []"
         :row-count="total"

@@ -402,3 +402,23 @@ describe("Bottle sizes page (fa)", () => {
     expect(wrapper.text()).toContain("نمایش ۱–۱ از ۱");
   });
 });
+
+describe("Bottle sizes page card view", () => {
+  it("shows each size as a row card with its status badge, coverage and the drafts line", async () => {
+    rows = [
+      size({ pricedCount: 12 }),
+      size({ id: "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a62", sizeMl: 75, enabled: false, coverage: { publishedTotal: 5, publishedPriced: 2, draftMissing: 1, archivedMissing: 1 } }),
+    ];
+    const wrapper = await mount(BottleSizesPage);
+    expect(wrapper.find("table").exists()).toBe(true);
+    byText("[data-slot=view-switch] button", "Cards")!.click();
+    await settle();
+    const cards = wrapper.findAll("[data-slot=row-card]");
+    expect(cards.map((card) => card.find("h2").text())).toEqual(["50 ml", "75 ml"]);
+    expect(cards[0]!.text()).toContain("Enabled");
+    expect(cards[0]!.text()).toContain("Priced on 12 perfumes");
+    expect(cards[1]!.text()).toContain("Disabled");
+    expect(cards[1]!.text()).toContain("2 of 5 published perfumes priced");
+    expect(cards[1]!.text()).toContain("2 draft or archived perfumes have no price yet");
+  });
+});

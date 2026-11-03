@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { messageKey } from "~~/shared/utils/message-key";
 import { Button } from "@/components/ui/button";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import CatalogImportPreview from "~/components/admin/CatalogImportPreview.vue";
@@ -72,9 +73,9 @@ function worded(error: unknown): string {
   if (error.network) return t("admin.importCatalog.errors.network");
   const { code, cap, limit, actual } = error.data;
   if (code === "import_over_cap" && cap && limit !== undefined && actual !== undefined) return capText(cap, limit, actual);
-  if (code && te(`admin.importCatalog.errors.${code}`)) {
-    const detail = error.data.issues?.map((issue) => `${te(`admin.importCatalog.errors.issues.${issue.code}`) ? t(`admin.importCatalog.errors.issues.${issue.code}`) : issue.code}${issue.path ? ` (${issue.path})` : ""}`);
-    return [t(`admin.importCatalog.errors.${code}`), ...(detail ?? [])].join(" ");
+  if (code && te(`admin.importCatalog.errors.${messageKey(code)}`)) {
+    const detail = error.data.issues?.map((issue) => `${te(`admin.importCatalog.errors.issues.${messageKey(issue.code)}`) ? t(`admin.importCatalog.errors.issues.${messageKey(issue.code)}`) : issue.code}${issue.path ? ` (${issue.path})` : ""}`);
+    return [t(`admin.importCatalog.errors.${messageKey(code)}`), ...(detail ?? [])].join(" ");
   }
   return t("admin.importCatalog.errors.generic");
 }

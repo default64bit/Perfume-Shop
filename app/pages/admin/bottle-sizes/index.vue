@@ -10,6 +10,10 @@ import { DataTable, type DataTableFeatures } from "@/components/ui/data-table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import AdminEmptyState from "~/components/admin/AdminEmptyState.vue";
+import AdminCardList from "~/components/admin/AdminCardList.vue";
+import AdminRowCard from "~/components/admin/AdminRowCard.vue";
+import AdminViewSwitch from "~/components/admin/AdminViewSwitch.vue";
+import type { AdminCardFact, AdminListView } from "~/components/admin/admin-list-view";
 import BottleSizeFormDialog from "~/components/admin/BottleSizeFormDialog.vue";
 import BottleSizeRowActions from "~/components/admin/BottleSizeRowActions.vue";
 import { useAdminBottleSizesList, useBottleSizeMutations } from "~/composables/admin/useAdminBottleSizes";
@@ -52,14 +56,19 @@ watch(
   },
 );
 
-const coverageCell = (size: AdminBottleSizeRow) => {
-  if (size.enabled) return h("span", null, t("admin.bottleSizes.coverage.enabled", { count: digits(size.pricedCount) }, size.pricedCount));
+/** The coverage line, and for a disabled size the muted drafts/archived line beneath it. */
+const coverageOf = (size: AdminBottleSizeRow): { value: string; hint?: string } => {
+  if (size.enabled) return { value: t("admin.bottleSizes.coverage.enabled", { count: digits(size.pricedCount) }, size.pricedCount) };
   const { publishedTotal, publishedPriced, draftMissing, archivedMissing } = size.coverage;
   const others = draftMissing + archivedMissing;
-  return h("div", { class: "grid" }, [
-    h("span", null, publishedTotal === 0 ? t("admin.bottleSizes.coverage.noPublished") : t("admin.bottleSizes.coverage.disabled", { priced: digits(publishedPriced), total: digits(publishedTotal) })),
-    others > 0 ? h("span", { class: "text-muted-foreground text-xs" }, t("admin.bottleSizes.coverage.otherMissing", { count: digits(others) }, others)) : null,
-  ]);
+  return {
+    value: publishedTotal === 0 ? t("admin.bottleSizes.coverage.noPublished") : t("admin.bottleSizes.coverage.disabled", { priced: digits(publishedPriced), total: digits(publishedTotal) }),
+    hint: others > 0 ? t("admin.bottleSizes.coverage.otherMissing", { count: digits(others) }, others) : undefined,
+  };
+};
+const coverageCell = (size: AdminBottleSizeRow) => {
+  const { value, hint } = coverageOf(size);
+  return h("div", { class: "grid" }, [h("span", null, value), hint ? h("span", { class: "text-muted-foreground text-xs" }, hint) : null]);
 };
 
 const columns = computed<ColumnDef<DataTableFeatures, AdminBottleSizeRow>[]>(() => [
@@ -83,6 +92,13 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminBottleSizeRow>[]>(() 
 ]);
 
 const formOpen = ref(false);
+
+// The card view (admin-shell spec "Table and card views"): the same rows as one-line cards. Not saved; tables first.
+const view = ref<AdminListView>("table");
+const sizeFacts = (size: AdminBottleSizeRow): AdminCardFact[] => [
+  { label: t("admin.bottleSizes.columns.coverage"), ...coverageOf(size) },
+  { label: t("admin.bottleSizes.columns.updated"), value: formatDate(size.updatedAt, digitLocale.value) },
+];
 
 const { enable, disable, remove } = useBottleSizeMutations();
 const sizeName = (size: AdminBottleSizeRow) => t("admin.bottleSizes.sizeLabel", { ml: digits(size.sizeMl) });
@@ -153,6 +169,9 @@ async function confirmDisable() {
       <template v-if="!isEmpty" #actions>
         <Button type="button" @click="formOpen = true"><IconPlus aria-hidden="true" />{{ t("admin.bottleSizes.newButton") }}</Button>
       </template>
+      <template v-if="!isEmpty" #toolbar>
+        <AdminViewSwitch v-model="view" />
+      </template>
     </AdminPageHeader>
 
     <div v-if="list.isError.value && !list.data.value" role="alert" class="flex flex-col items-start gap-3 rounded-lg border p-4">
@@ -168,7 +187,32 @@ async function confirmDisable() {
       </template>
     </AdminEmptyState>
     <div v-else :class="list.isPlaceholderData.value ? 'opacity-60' : undefined">
+      <AdminCardList
+        v-if="view === 'cards'"
+        layout="rows"
+        :label="t('admin.nav.items.bottleSizes')"
+        :items="list.data.value?.items ?? []"
+        :total="total"
+        :page-size="ADMIN_PAGE_SIZE"
+        :page="page"
+        @update:page="(next: number) => setPage(next)"
+      >
+        <template #default="{ item }">
+          <AdminRowCard :title="sizeName(item)" :facts="sizeFacts(item)">
+            <template #media>
+              <component :is="ADMIN_NAV_ICONS['bottle-sizes']" class="text-muted-foreground size-5" aria-hidden="true" />
+            </template>
+            <template #badges>
+              <Badge :variant="item.enabled ? 'default' : 'secondary'">{{ t(`admin.bottleSizes.status.${item.enabled ? "enabled" : "disabled"}`) }}</Badge>
+            </template>
+            <template #actions>
+              <BottleSizeRowActions :size="item" :can-set-prices="canSetPrices" @enable="enableSize(item)" @disable="askDisable(item)" @delete="askDelete(item)" />
+            </template>
+          </AdminRowCard>
+        </template>
+      </AdminCardList>
       <DataTable
+        v-else
         :columns="columns"
         :data="list.data.value?.items ?? []"
         :row-count="total"

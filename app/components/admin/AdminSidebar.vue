@@ -34,8 +34,6 @@ const nameFor = (item: AdminNavItem) => {
     ),
   });
 };
-const localePath = useLocalePath();
-const dashboardHref = computed(() => localePath("/admin"));
 </script>
 
 <template>

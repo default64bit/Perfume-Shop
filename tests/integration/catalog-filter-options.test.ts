@@ -96,6 +96,9 @@ suite("shop filter options read model", () => {
     await admin.connect();
     await admin.query(`CREATE DATABASE "${DB_NAME}"`);
     pool = new pg.Pool({ connectionString: urlFor(DB_NAME) });
+    // The forced DROP DATABASE in teardown can terminate a connection that is still closing (57P01); without a
+    // listener that error is unhandled and fails the whole run.
+    pool.on("error", () => {});
     db = drizzle(pool, { schema, casing: "snake_case" });
     await migrate(db, { migrationsFolder: "server/database/migrations" });
   }, 60_000);

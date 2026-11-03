@@ -92,6 +92,11 @@ const ENDPOINTS: Endpoint[] = [
   { file: "shop-content/about.put.ts", method: "PUT", url: "/shop-content/about", allowed: ["manage-shop-content"] },
   { file: "shop-content/contact.get.ts", method: "GET", url: "/shop-content/contact", allowed: ["manage-shop-content"] },
   { file: "shop-content/contact.put.ts", method: "PUT", url: "/shop-content/contact", allowed: ["manage-shop-content"] },
+  { file: "shop-content/faqs/index.get.ts", method: "GET", url: "/shop-content/faqs", allowed: ["manage-shop-content"] },
+  { file: "shop-content/faqs/index.post.ts", method: "POST", url: "/shop-content/faqs", allowed: ["manage-shop-content"] },
+  { file: "shop-content/faqs/order.put.ts", method: "PUT", url: "/shop-content/faqs/order", allowed: ["manage-shop-content"] },
+  { file: "shop-content/faqs/[id].put.ts", method: "PUT", url: `/shop-content/faqs/${ID}`, allowed: ["manage-shop-content"] },
+  { file: "shop-content/faqs/[id].delete.ts", method: "DELETE", url: `/shop-content/faqs/${ID}`, allowed: ["manage-shop-content"] },
   { file: "shop-content/messages/index.get.ts", method: "GET", url: "/shop-content/messages", allowed: ["manage-shop-content"] },
   { file: "shop-content/messages/[id].get.ts", method: "GET", url: `/shop-content/messages/${ID}`, allowed: ["manage-shop-content"] },
   { file: "shop-content/messages/[id]/handle.post.ts", method: "POST", url: `/shop-content/messages/${ID}/handle`, allowed: ["manage-shop-content"] },
@@ -146,6 +151,8 @@ const ENDPOINTS: Endpoint[] = [
   { file: "reviews/[id]/hide.post.ts", method: "POST", url: `/reviews/${ID}/hide`, allowed: ["moderate-reviews"] },
   { file: "account/dashboard.get.ts", method: "GET", url: "/account/dashboard", allowed: [], anyAdmin: true },
   { file: "analytics/modules/[moduleKey].get.ts", method: "GET", url: "/analytics/modules/sales-summary", allowed: ["view-orders"] },
+  // A strip needs only its page's key (STRIP_PERMISSIONS); the Users strip stands for all of them.
+  { file: "analytics/strips/[stripKey].get.ts", method: "GET", url: "/analytics/strips/users", allowed: ["view-users"] },
   // A report needs view-analytics and its own key, so no single permission qualifies (see admin-reports.spec.ts).
   { file: "analytics/reports/[reportKey].get.ts", method: "GET", url: "/analytics/reports/sales", allowed: [] },
   { file: "account/dashboard/arrangement.put.ts", method: "PUT", url: "/account/dashboard/arrangement", allowed: [], anyAdmin: true },

@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import { createPromotion } from "../../server/services/admin-promotions.service";
 import { listPerfumes } from "../../server/services/catalog-list.service";
 import { promotionCreateSchema } from "../../shared/schemas/admin-promotions";

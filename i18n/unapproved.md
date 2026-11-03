@@ -265,3 +265,11 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Analytics strips on the other nine pages
 
 - `admin.strips.{products,product,reviews,cancellationRequests,paymentReconciliation,wallets,discounts,discount,promotion}.*` and `admin.strips.windows.{last-90-days,all-time,since-created,since-started}`: the spec quotes figure names in English only (and «Total balance», «Total on hold» for Wallets). Every other English string and all Persian strings are agent drafts awaiting owner approval, including «ناموجود», «علاقه‌مندی‌ها», «دلیل پرتکرار», «لغو پس از پرداخت», the two manual-return labels and the four new window labels. The oldest-age line and the review count under a figure reuse `admin.dashboard.needsAttention.*` and `admin.dashboard.reviews.count`.
+
+## Admin list card view
+
+- `admin.listView.{label,table,cards}`: the owner approved the labelled "Table | Cards" switch (prototype variant B) but not its wording. The English strings and the Persian «نمایش», «جدول», «کارت‌ها» are agent drafts awaiting owner approval.
+
+## Shop content: FAQ tab (2026-11-03, spec `admin-shop-content` "FAQ tab")
+
+- `admin.shopContent.tabs.faq` and every key under `admin.shopContent.faq` (title, description, the question count, the empty state, column names, grip, Move menu and its announcement, actions, counter, the add/edit dialog, the delete confirmation and the toasts), and the four audit labels `admin.auditLog.actions.{faqCreate,faqUpdate,faqDelete,faqReorder}`. Every English string and all Persian strings are agent drafts awaiting owner approval.

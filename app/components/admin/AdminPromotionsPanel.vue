@@ -17,20 +17,25 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DataTable, DataTableEmpty, type DataTableFeatures } from "@/components/ui/data-table";
 import { Skeleton } from "@/components/ui/skeleton";
+import AdminCardList from "~/components/admin/AdminCardList.vue";
 import AdminEmptyState from "~/components/admin/AdminEmptyState.vue";
+import AdminTileCard from "~/components/admin/AdminTileCard.vue";
+import type { AdminCardFact, AdminListView } from "~/components/admin/admin-list-view";
 import PromotionFormDialog from "~/components/admin/PromotionFormDialog.vue";
 import PromotionRowActions from "~/components/admin/PromotionRowActions.vue";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import { useAdminPromotionsList, usePromotionDetailLoader, usePromotionMutations } from "~/composables/admin/useAdminPromotions";
 import { ADMIN_PAGE_SIZE } from "~~/shared/schemas/admin-list";
-import type { AdminPromotionDetail, AdminPromotionRow } from "~~/shared/schemas/admin-promotions";
+import type { AdminPromotionDetail, AdminPromotionListItem, AdminPromotionRow } from "~~/shared/schemas/admin-promotions";
 import { parseApiError } from "~~/shared/utils/api-error-client";
 import { formatDateTime } from "~~/shared/utils/format-date";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { buildPromotionListUrlQuery, parsePromotionListUrl } from "~~/shared/utils/promotion-list-url";
 
-// The Promotions list. The page header owns New promotion, search and the status filter.
+// The Promotions list. The page header owns New promotion, search, the status filter and the Table/Cards
+// switch; in the card view each Promotion is a tile with its image behind the percentage.
 const createOpen = defineModel<boolean>("createOpen", { default: false });
+defineProps<{ view: AdminListView }>();
 const route = useRoute();
 const router = useRouter();
 const { t, locale } = useI18n();
@@ -117,6 +122,21 @@ async function confirmAction() {
   }
 }
 
+const targetOf = (target: AdminPromotionRow["target"]) => {
+  if (target.kind === "all") return t("admin.promotions.target.all");
+  if (target.kind === "gender" || target.kind === "temperature") return t(`admin.promotions.target.${target.kind}.${target.value}`);
+  return t(`admin.promotions.target.${target.kind}`, target.count);
+};
+const promotionFacts = (row: AdminPromotionListItem): AdminCardFact[] => [
+  { label: t("admin.promotions.columns.target"), value: targetOf(row.target) },
+  {
+    label: t("admin.promotions.columns.window"),
+    value: t("admin.promotions.windowFrom", { time: formatDateTime(row.startsAt, digits.value) }),
+    hint: t("admin.promotions.windowTo", { time: formatDateTime(row.endsAt, digits.value) }),
+  },
+];
+const imageOf = (row: AdminPromotionListItem) => (row.image ? { url: row.image.url, alt: locale.value === "en" ? row.image.altEn : row.image.altFa } : null);
+
 const columns = computed<ColumnDef<DataTableFeatures, AdminPromotionRow>[]>(() => [
   {
     id: "title",
@@ -131,12 +151,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminPromotionRow>[]>(() =
   {
     id: "target",
     header: t("admin.promotions.columns.target"),
-    cell: ({ row }) => {
-      const target = row.original.target;
-      if (target.kind === "all") return t("admin.promotions.target.all");
-      if (target.kind === "gender" || target.kind === "temperature") return t(`admin.promotions.target.${target.kind}.${target.value}`);
-      return t(`admin.promotions.target.${target.kind}`, target.count);
-    },
+    cell: ({ row }) => targetOf(row.original.target),
   },
   {
     id: "window",
@@ -181,7 +196,39 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminPromotionRow>[]>(() =
       </template>
     </AdminEmptyState>
     <div v-else class="overflow-x-auto" :class="list.isPlaceholderData.value ? 'opacity-60' : undefined">
-      <DataTable :columns="columns" :data="list.data.value?.items ?? []" :row-count="total" :page-size="ADMIN_PAGE_SIZE" :page="state.page" @update:page="setPage">
+      <AdminCardList
+        v-if="view === 'cards'"
+        layout="tiles"
+        :label="t('admin.promotions.tab')"
+        :items="list.data.value?.items ?? []"
+        :total="total"
+        :page-size="ADMIN_PAGE_SIZE"
+        :page="state.page"
+        @update:page="setPage"
+      >
+        <template #default="{ item }">
+          <AdminTileCard :title="titleOf(item)" :headline="t('admin.promotions.percent', { value: num(item.percentage) })" :image="imageOf(item)" :facts="promotionFacts(item)">
+            <template #badges>
+              <Badge :variant="statusVariant[item.status]">{{ t(`admin.promotions.status.${item.status}`) }}</Badge>
+            </template>
+            <template #actions>
+              <PromotionRowActions
+                :promotion="item"
+                @edit="openEdit(item)"
+                @enable="enable(item)"
+                @disable="ask('disable', item)"
+                @delete="ask('delete', item)"
+              />
+            </template>
+          </AdminTileCard>
+        </template>
+        <template #empty>
+          <DataTableEmpty :title="t('admin.promotions.noResults.title')" :description="t('admin.promotions.noResults.description')">
+            <Button type="button" variant="outline" @click="clearFilters">{{ t("admin.promotions.clearFilters") }}</Button>
+          </DataTableEmpty>
+        </template>
+      </AdminCardList>
+      <DataTable v-else :columns="columns" :data="list.data.value?.items ?? []" :row-count="total" :page-size="ADMIN_PAGE_SIZE" :page="state.page" @update:page="setPage">
         <template #empty>
           <DataTableEmpty :title="t('admin.promotions.noResults.title')" :description="t('admin.promotions.noResults.description')">
             <Button type="button" variant="outline" @click="clearFilters">{{ t("admin.promotions.clearFilters") }}</Button>

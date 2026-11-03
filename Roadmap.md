@@ -1,4 +1,4 @@
-- [] Card view for catalogs in admin panel tables.
+- [] Kavenegar SMS adaptor.
 
 - [] FAQ section in admin panel.
 - [] PWA and Web Push Notifications for admins.

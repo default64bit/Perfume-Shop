@@ -8,7 +8,7 @@ Audience: the owner, setting up the production VPS for the first time. Tracked b
 | VPS | Hostiran, Mashhad, `213.176.28.179` |
 | Admin account | `kasra` (SSH key + `sudo` with password) |
 | Deploy account | `deploy` (system user, no login, owns `/srv/perfume-shop`) |
-| Domain | `peydaperfume.com` (DNS at Hostiran: `ns1.hostiran.net`, `ns2.hostiran.net`) |
+| Domain | `peydaperfume.com` (registered via Hostiran; DNS served by ArvanCloud; CDN proxy on `media` only) |
 | Hostnames | `peydaperfume.com`, `www.peydaperfume.com`, `media.peydaperfume.com`, `errors.peydaperfume.com` |
 
 Each step ends with a **Verify** line. Everything is re-checked at the end by two scripts:
@@ -71,11 +71,11 @@ dpkg-reconfigure -f noninteractive unattended-upgrades   # enables automatic sec
 reboot                                # if the upgrade installed a new kernel
 ```
 
-If `apt update` hangs or fails on `archive.ubuntu.com`, switch to Hostiran's official mirror, then rerun the
-commands above:
+If `apt update` hangs or fails on `archive.ubuntu.com`, switch to the IranServer mirror, then rerun the commands
+above. The probe found it reachable; Hostiran's own mirror timed out.
 
 ```bash
-sed -i 's|http://[a-z.]*archive.ubuntu.com/ubuntu|http://ubuntu.hostiran.ir/ubuntuarchive|; s|http://security.ubuntu.com/ubuntu|http://ubuntu.hostiran.ir/ubuntuarchive|' /etc/apt/sources.list.d/ubuntu.sources
+sed -i 's|http://[a-z.]*archive.ubuntu.com/ubuntu|https://mirror.iranserver.com/ubuntu|; s|http://security.ubuntu.com/ubuntu|https://mirror.iranserver.com/ubuntu|' /etc/apt/sources.list.d/ubuntu.sources
 ```
 
 **Verify:** `timedatectl` shows `Time zone: Etc/UTC` and `System clock synchronized: yes`.
@@ -116,17 +116,12 @@ root-equivalent, which is why `kasra` is **not** added to it.
 
 **Keep your current SSH session open** until the new login is proven in a second terminal.
 
+One line, no heredoc: heredocs pasted into a terminal can fail silently and leave the file unwritten. The file sorts
+before Hostiran's `50-cloud-init.conf`, and sshd keeps the first value it reads for each setting, so these win over
+the `PermitRootLogin yes`/`PasswordAuthentication yes` in Hostiran's main `sshd_config`:
+
 ```bash
-sudo tee /etc/ssh/sshd_config.d/00-hardening.conf >/dev/null <<'EOF'
-# Loaded before 50-cloud-init.conf: the first value sshd reads for a setting wins.
-PermitRootLogin no
-PasswordAuthentication no
-KbdInteractiveAuthentication no
-PubkeyAuthentication yes
-AllowUsers kasra
-MaxAuthTries 3
-EOF
-sudo sshd -t && sudo systemctl restart ssh
+printf '%s\n' 'PermitRootLogin no' 'PasswordAuthentication no' 'KbdInteractiveAuthentication no' 'PubkeyAuthentication yes' 'AllowUsers kasra' 'MaxAuthTries 3' | sudo tee /etc/ssh/sshd_config.d/00-hardening.conf && sudo sshd -t && sudo systemctl restart ssh
 ```
 
 `sshd -t` must print nothing. If it prints an error, fix the file before restarting.
@@ -158,28 +153,36 @@ allow the same four rules there.
 **Verify:** `sudo ufw status verbose` shows `Status: active`, `Default: deny (incoming)` and exactly the four ALLOW
 rules (plus their v6 twins). `sudo fail2ban-client status sshd` shows the jail.
 
-## 7. DNS zone at Hostiran
+## 7. DNS at ArvanCloud
 
-Right now `peydaperfume.com` is delegated to Hostiran's name servers, but those servers have **no zone** for it:
-they refuse every query, so nothing resolves.
+The domain is registered through Hostiran, but Hostiran's name servers (`ns1/ns2.hostiran.net`) host no zone for it.
+DNS is served by **ArvanCloud** instead. Arvan answers from inside Iran, so the shop keeps resolving for Iranian
+customers during international shutdowns, and from servers abroad, which Let's Encrypt validation needs.
 
-1. In the Hostiran panel, open DNS management (often "مدیریت DNS" or under the domain's settings) and **create the
-   zone** for `peydaperfume.com`.
-2. Add four **A** records, each with TTL 300 (raise it to 3600 once everything works):
+1. In the Arvan panel, add the domain `peydaperfume.com` and use its **DNS** service.
+2. Add four **A** records, each with TTL 300 (raise it to 3600 once everything works). Set the **cloud/CDN
+   proxy** per hostname as below. A proxied name resolves to Arvan's CDN addresses (`185.143.232.0/22`) instead of
+   the VPS. Only the public media host is proxied: it serves public images, which is what a CDN is good at. The
+   shop, `www` and `errors` carry sign-in codes, sessions and personal data, so they go straight to the VPS. The
+   final per-hostname proxy mode, and how Caddy gets certificates for it, are settled in "Which certificate issuers
+   and challenge does Caddy use?" (#387).
 
-   | Name | Type | Value |
-   | --- | --- | --- |
-   | `@` (apex) | A | `213.176.28.179` |
-   | `www` | A | `213.176.28.179` |
-   | `media` | A | `213.176.28.179` |
-   | `errors` | A | `213.176.28.179` |
+   | Name | Type | Value | Proxy |
+   | --- | --- | --- | --- |
+   | `@` (apex) | A | `213.176.28.179` | off |
+   | `www` | A | `213.176.28.179` | off |
+   | `media` | A | `213.176.28.179` | on (CDN) |
+   | `errors` | A | `213.176.28.179` | off |
 
-3. Do **not** add AAAA records unless the server has a working public IPv6 address: a dead AAAA record makes Let's
+3. Arvan shows two name servers for the domain. In the Hostiran client area, open the domain's name-server settings
+   and replace `ns1.hostiran.net`/`ns2.hostiran.net` with Arvan's two.
+4. Do **not** add AAAA records unless the server has a working public IPv6 address: a dead AAAA record makes Let's
    Encrypt validation fail. Do not add a CAA record yet, because the certificate authority is not final.
 
-**Verify (on your computer):** `dig +short peydaperfume.com @ns1.hostiran.net` prints `213.176.28.179`, and so does
-the same command for `www`, `media` and `errors`. Public resolvers can lag by a few minutes; the check script asks
-Google and Cloudflare.
+**Verify (on your computer):** `dig +short NS peydaperfume.com @a.gtld-servers.net` lists Arvan's two name servers,
+and `dig +short peydaperfume.com @1.1.1.1` prints exactly `213.176.28.179` (and the same for `www` and `errors`).
+An answer starting with `185.143.` means the proxy is on: expected for `media`, a mistake for the others. Public resolvers can lag by a few
+minutes; the check script asks Google and Cloudflare.
 
 ## 8. Run the verification scripts
 

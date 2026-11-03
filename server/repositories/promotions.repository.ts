@@ -78,15 +78,41 @@ function statusCondition(status: PromotionStatus, now: Date): SQL {
   }
 }
 
+/** A list row also carries its image (the card view shows it); the detail adds the rest of the dialog's fields. */
+export interface PromotionListRecord extends PromotionRecord {
+  imageMediaObjectId: string | null;
+  imageAltFa: string | null;
+  imageAltEn: string | null;
+  imageObjectKey: string | null;
+  imageWidth: number | null;
+  imageHeight: number | null;
+}
+
+const imageColumns = {
+  imageMediaObjectId: promotions.imageMediaObjectId,
+  imageAltFa: promotions.imageAltFa,
+  imageAltEn: promotions.imageAltEn,
+  imageObjectKey: mediaObjects.objectKey,
+  imageWidth: mediaObjects.width,
+  imageHeight: mediaObjects.height,
+};
+
 /** Newest first, then id, so two Promotions saved in one step stay in a stable order. */
-export async function listPromotions(db: Executor, filters: PromotionListFilters, page: { offset: number; limit: number }, now: Date) {
+export async function listPromotions(db: Executor, filters: PromotionListFilters, page: { offset: number; limit: number }, now: Date): Promise<{ rows: PromotionListRecord[]; total: number }> {
   const conditions = [
     filters.pattern ? or(ilike(promotions.titleFa, filters.pattern), ilike(promotions.titleEn, filters.pattern)) : undefined,
     filters.status ? statusCondition(filters.status, now) : undefined,
   ].filter((condition): condition is SQL => condition !== undefined);
   const where = conditions.length ? and(...conditions) : undefined;
   const [rows, [counted]] = await Promise.all([
-    db.select(columns).from(promotions).where(where).orderBy(desc(promotions.createdAt), desc(promotions.id)).limit(page.limit).offset(page.offset),
+    db
+      .select({ ...columns, ...imageColumns })
+      .from(promotions)
+      .leftJoin(mediaObjects, eq(promotions.imageMediaObjectId, mediaObjects.id))
+      .where(where)
+      .orderBy(desc(promotions.createdAt), desc(promotions.id))
+      .limit(page.limit)
+      .offset(page.offset),
     db.select({ total: sql<number>`count(*)::int` }).from(promotions).where(where),
   ]);
   return { rows, total: counted?.total ?? 0 };
@@ -183,17 +209,11 @@ export async function targetsExist(db: Executor, target: PromotionTarget): Promi
 
 
 /** Everything the dialog edits, with the image's object key so the caller can build its public URL. */
-export interface PromotionDetailRecord extends PromotionRecord {
+export interface PromotionDetailRecord extends PromotionListRecord {
   subtitleFa: string | null;
   subtitleEn: string | null;
   showInMarquee: boolean;
   showAsBanner: boolean;
-  imageMediaObjectId: string | null;
-  imageAltFa: string | null;
-  imageAltEn: string | null;
-  imageObjectKey: string | null;
-  imageWidth: number | null;
-  imageHeight: number | null;
 }
 
 const detailColumns = {
@@ -202,12 +222,7 @@ const detailColumns = {
   subtitleEn: promotions.subtitleEn,
   showInMarquee: promotions.showInMarquee,
   showAsBanner: promotions.showAsBanner,
-  imageMediaObjectId: promotions.imageMediaObjectId,
-  imageAltFa: promotions.imageAltFa,
-  imageAltEn: promotions.imageAltEn,
-  imageObjectKey: mediaObjects.objectKey,
-  imageWidth: mediaObjects.width,
-  imageHeight: mediaObjects.height,
+  ...imageColumns,
 };
 
 export async function findPromotionDetail(db: Executor, id: string): Promise<PromotionDetailRecord | undefined> {

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
 import type { DashboardWidth } from "~~/shared/constants/dashboard-modules";
-import type { MoveDirection } from "~~/shared/utils/dashboard-layout";
+import type { MoveDirection } from "~~/shared/utils/sortable";
 
 // A module's edit toolbar in Customize mode (admin-dashboard spec "Customize mode"), above its title and in this order:
 // the grip slot (the drag grip button, set by the grid; Needs attention shows a lock instead), the Move menu, the size

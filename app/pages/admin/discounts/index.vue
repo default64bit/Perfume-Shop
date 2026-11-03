@@ -32,6 +32,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import AdminEmptyState from "~/components/admin/AdminEmptyState.vue";
 import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
+import AdminCardList from "~/components/admin/AdminCardList.vue";
+import AdminRowCard from "~/components/admin/AdminRowCard.vue";
+import AdminViewSwitch from "~/components/admin/AdminViewSwitch.vue";
+import type { AdminCardFact, AdminListView } from "~/components/admin/admin-list-view";
 import AdminAnalyticsStrip from "~/components/admin/AdminAnalyticsStrip.vue";
 import DiscountFormDialog from "~/components/admin/DiscountFormDialog.vue";
 import DiscountRowActions from "~/components/admin/DiscountRowActions.vue";
@@ -244,6 +248,28 @@ async function confirmAction() {
   }
 }
 
+// --- the card view (admin-shell spec "Table and card views") -----------------------------------
+// One choice for both tabs; not saved, so the page opens on the tables. Codes are one-line cards with the
+// percentage in the media tile; the Promotions panel draws its own tiles.
+const view = ref<AdminListView>("table");
+const usageOf = (item: AdminDiscountRow) => {
+  const used = item.usage.paid + item.usage.pending;
+  return item.maxRedemptions === null ? num(used) : `${num(used)} / ${num(item.maxRedemptions)}`;
+};
+const codeFacts = (item: AdminDiscountRow): AdminCardFact[] => [
+  {
+    label: t("admin.discounts.columns.window"),
+    value: t("admin.discounts.windowFrom", { time: formatDateTime(item.startsAt, digits.value) }),
+    hint: t("admin.discounts.windowTo", { time: formatDateTime(item.endsAt, digits.value) }),
+  },
+  {
+    label: t("admin.discounts.columns.usage"),
+    value: usageOf(item),
+    hint: item.usage.pending > 0 ? t("admin.discounts.pendingCount", { count: num(item.usage.pending) }) : undefined,
+  },
+  { label: t("admin.discounts.columns.minimum"), value: item.minSubtotalToman ? money(item.minSubtotalToman) : "—" },
+];
+
 // --- the table ---------------------------------------------------------------------------------
 const money = (amount: number) =>
   t("admin.discounts.amount", { amount: formatToman(amount, digits.value) });
@@ -306,15 +332,8 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminDiscountRow>[]>(
       header: t("admin.discounts.columns.usage"),
       cell: ({ row }) => {
         const item = row.original;
-        const used = item.usage.paid + item.usage.pending;
         return h("div", { class: "grid gap-0.5" }, [
-          h(
-            "span",
-            { class: "tabular-nums" },
-            item.maxRedemptions === null
-              ? num(used)
-              : `${num(used)} / ${num(item.maxRedemptions)}`,
-          ),
+          h("span", { class: "tabular-nums" }, usageOf(item)),
           item.usage.pending > 0
             ? h(
                 "span",
@@ -420,6 +439,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminDiscountRow>[]>(
             @click="clearFilters"
             >{{ t("admin.discounts.clearFilters") }}</Button
           >
+          <AdminViewSwitch v-model="view" />
         </div>
         <div v-else class="flex w-full flex-wrap items-center gap-2" role="search">
           <AdminSearchInput
@@ -455,6 +475,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminDiscountRow>[]>(
           <Button v-if="promoHasFilters" type="button" variant="ghost" @click="clearPromoFilters">{{
             t("admin.promotions.clearFilters")
           }}</Button>
+          <AdminViewSwitch v-model="view" />
         </div>
     </template>
 
@@ -501,7 +522,53 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminDiscountRow>[]>(
       class="overflow-x-auto"
       :class="list.isPlaceholderData.value ? 'opacity-60' : undefined"
     >
+      <AdminCardList
+        v-if="view === 'cards'"
+        layout="rows"
+        :label="t('admin.discounts.tab')"
+        :items="list.data.value?.items ?? []"
+        :total="total"
+        :page-size="ADMIN_PAGE_SIZE"
+        :page="state.page"
+        @update:page="
+          (next: number) =>
+            router.replace({
+              query: buildDiscountListUrlQuery({ ...state, page: next }),
+            })
+        "
+      >
+        <template #default="{ item }">
+          <AdminRowCard :title="item.code" code :facts="codeFacts(item)">
+            <template #media>
+              <span class="text-sm font-semibold tabular-nums">{{ t("admin.discounts.percent", { value: num(item.percentage) }) }}</span>
+            </template>
+            <template #badges>
+              <Badge :variant="statusVariant[item.status]">{{ t(`admin.discounts.status.${camel(item.status)}`) }}</Badge>
+            </template>
+            <template #actions>
+              <DiscountRowActions
+                :discount="item"
+                @edit="openEdit(item)"
+                @enable="enable(item)"
+                @disable="ask('disable', item)"
+                @delete="ask('delete', item)"
+              />
+            </template>
+          </AdminRowCard>
+        </template>
+        <template #empty>
+          <DataTableEmpty
+            :title="t('admin.discounts.noResults.title')"
+            :description="t('admin.discounts.noResults.description')"
+          >
+            <Button type="button" variant="outline" @click="clearFilters">{{
+              t("admin.discounts.clearFilters")
+            }}</Button>
+          </DataTableEmpty>
+        </template>
+      </AdminCardList>
       <DataTable
+        v-else
         :columns="columns"
         :data="list.data.value?.items ?? []"
         :row-count="total"
@@ -570,7 +637,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminDiscountRow>[]>(
       </AlertDialog>
       </TabsContent>
       <TabsContent value="promotions">
-        <AdminPromotionsPanel v-if="tab === 'promotions'" v-model:create-open="promotionDialog" />
+        <AdminPromotionsPanel v-if="tab === 'promotions'" v-model:create-open="promotionDialog" :view="view" />
       </TabsContent>
     </Tabs>
 </template>

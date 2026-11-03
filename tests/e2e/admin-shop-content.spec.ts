@@ -11,7 +11,7 @@ import { expect, test } from "./support/test";
 // field and both link lists, duplicate labels, client validation, the dirty dot and discard guard, a stale save that
 // keeps the typed text, the load states, and axe in both locales, both colour schemes and two screen sizes. The
 // contact record is one shared row, so each test starts from an empty record and the run restores the original.
-// The Contact tab is covered here; the About and Messages tabs have their own specs. Colour contrast
+// The Contact tab is covered here; the About, FAQ and Messages tabs have their own specs. Colour contrast
 // is left out of the scans like the other admin specs (the admin surface keeps the stock shadcn tokens).
 dotenv.config({ quiet: true });
 test.describe.configure({ mode: "serial", timeout: 90_000 });
@@ -37,6 +37,8 @@ test.beforeAll(async () => {
   editor = await createAdminAccount("+989125550411", { permissions: ["manage-shop-content"] });
   outsider = await createAdminAccount("+989125550412", { permissions: ["view-orders"] });
   pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+  // A kept account (audit events reference it) may still carry a name from another spec; "Last changed by" shows the phone only without one.
+  await pool.query("UPDATE users SET given_name = NULL, family_name = NULL WHERE phone_e164 = $1", [editor.phone]);
   original = {
     contact: (await pool.query("SELECT * FROM shop_contact WHERE id = 1")).rows[0],
     links: (await pool.query('SELECT "group", platform, url, position FROM shop_contact_links ORDER BY "group", position')).rows,
@@ -97,17 +99,18 @@ test.describe("guard", () => {
 });
 
 test.describe("page and tabs", () => {
-  test("shows the Shop content title and the About, Contact and Messages tabs, in the URL, with no placeholder tabs", async ({ page }) => {
+  test("shows the Shop content title and the About, Contact, FAQ and Messages tabs, in the URL, with no placeholder tabs", async ({ page }) => {
     await editor.signIn(page);
     await open(page);
     await expect(page.locator("h1")).toHaveText("Shop content");
     const tabs = page.getByRole("tab");
-    await expect(tabs).toHaveCount(3);
+    await expect(tabs).toHaveCount(4);
     await expect(tabs.first()).toHaveText("About");
     await expect(tabs.nth(1)).toHaveText("Contact");
     await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
-    await expect(tabs.nth(2)).toHaveText("Messages");
-    await expect(page.getByRole("tab", { name: /FAQ|Policies/ })).toHaveCount(0);
+    await expect(tabs.nth(2)).toHaveText("FAQ");
+    await expect(tabs.nth(3)).toHaveText("Messages");
+    await expect(page.getByRole("tab", { name: /Policies/ })).toHaveCount(0);
   });
 
   test("an unknown tab in the URL, and a bare URL, open About, the first tab", async ({ page }) => {

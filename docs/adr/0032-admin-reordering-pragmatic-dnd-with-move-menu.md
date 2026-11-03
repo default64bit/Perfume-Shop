@@ -33,4 +33,4 @@ WCAG 2.2 SC 2.5.7 requires a single-pointer alternative to dragging. Reka UI's m
   - there is no keyboard dragging; the Move menu is the keyboard path;
   - touch uses the browser's long-press;
   - versions are pinned because the entry paths changed across majors.
-- **Follow-up:** the FAQ spec gains a Move menu next to its drag handle. This needs the owner's sign-off, since that spec says only "drag-and-drop".
+- **Follow-up (done 2026-11-03):** the owner signed off the Move menu next to the FAQ drag handle; the FAQ spec (`.specs/shop-content/spec.md`, `.specs/admin-shop-content/spec.md` "FAQ tab") now names it.

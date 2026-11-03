@@ -391,3 +391,72 @@ describe("Brands page thumbnails", () => {
     expect(images[0]!.attributes("src")).toBe("https://media.test/images/a.webp");
   });
 });
+
+describe("Brands page card view", () => {
+  const cardsButton = () => byText("[data-slot=view-switch] button", "Cards")!;
+
+  it("opens as a table and switches to one card per brand with the same facts, then back", async () => {
+    rows = [brand({ perfumeCount: 3 }), brand({ id: "other", nameEn: "Chanel", nameFa: null })];
+    const wrapper = await mount(BrandsPage);
+    expect(wrapper.find("table").exists()).toBe(true);
+    expect(wrapper.find("[data-slot=card-list]").exists()).toBe(false);
+
+    cardsButton().click();
+    await settle();
+    expect(wrapper.find("table").exists()).toBe(false);
+    const cards = wrapper.findAll("[data-slot=row-card]");
+    expect(cards).toHaveLength(2);
+    expect(cards[0]!.find("h2").text()).toBe("Dior");
+    expect(cards[0]!.text()).toContain("دیور");
+    expect(cards[0]!.text()).toContain("Perfumes");
+    expect(cards[0]!.text()).toContain("3");
+    expect(cards[0]!.text()).toContain("20 Oct 2026");
+    expect(cards[1]!.text()).toContain("No Persian alias");
+    expect(wrapper.text()).toContain("Showing 1–2 of 2");
+    // Only the presentation changed: no new request, and the list query is the same.
+    expect(requests.filter((r) => r.method === "GET")).toHaveLength(1);
+
+    byText("[data-slot=view-switch] button", "Table")!.click();
+    await settle();
+    expect(wrapper.find("table").exists()).toBe(true);
+  });
+
+  it("keeps each card's actions: Edit opens the dialog prefilled", async () => {
+    rows = [brand()];
+    const wrapper = await mount(BrandsPage);
+    cardsButton().click();
+    await settle();
+    await wrapper.find("[data-slot=row-card] button[aria-haspopup=menu]").trigger("keydown", { key: "Enter" });
+    await settle();
+    byText('[role="menuitem"]', "Edit")!.click();
+    await settle();
+    expect(dialog()?.querySelector<HTMLInputElement>("input")?.value).toBe("Dior");
+  });
+
+  it("stays on cards when a search matches nothing, with Clear search", async () => {
+    rows = [brand()];
+    const wrapper = await mount(BrandsPage);
+    cardsButton().click();
+    await settle();
+    await type('input[type="search"]', "zzz");
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await settle();
+    expect(wrapper.find("[data-slot=card-list]").exists()).toBe(true);
+    expect(document.body.textContent).toContain("No brands match");
+    expect(byText("button", "Clear search")).toBeDefined();
+  });
+
+  it("shows each brand's logo with its localized alt text in the card", async () => {
+    rows = [brand({ image: { mediaObjectId: "m", url: "https://media.test/images/dior.webp", width: 80, height: 80, altFa: "لوگو", altEn: "Dior logo" } })];
+    const wrapper = await mount(BrandsPage);
+    cardsButton().click();
+    await settle();
+    expect(wrapper.find("[data-slot=row-card] img").attributes("alt")).toBe("Dior logo");
+  });
+
+  it("has no switch on the empty state", async () => {
+    const wrapper = await mount(BrandsPage);
+    expect(wrapper.text()).toContain("No brands yet");
+    expect(wrapper.find("[data-slot=view-switch]").exists()).toBe(false);
+  });
+});

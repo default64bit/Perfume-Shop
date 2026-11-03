@@ -1,5 +1,6 @@
 import { DASHBOARD_MODULES, DASHBOARD_MODULE_LIMIT, DASHBOARD_WIDTHS, NEEDS_ATTENTION_KEY, NEEDS_ATTENTION_ROWS, dashboardModule, needsAttentionRowPermission, type DashboardWidth } from "../constants/dashboard-modules";
 import type { PermissionKey } from "../constants/permissions";
+import type { MoveDirection } from "./sortable";
 
 /** One module of a layout: where it sits is its place in the list. */
 export interface DashboardLayoutEntry {
@@ -131,8 +132,6 @@ export function layoutSpans(entries: readonly Pick<DashboardLayoutEntry, "width"
   if (entries.length > 0) closeRow(entries.length);
   return spans;
 }
-
-export type MoveDirection = "start" | "earlier" | "later" | "end";
 
 /**
  * Moves one entry; Needs attention is locked at the front, so nothing moves before it and it cannot move. Returns

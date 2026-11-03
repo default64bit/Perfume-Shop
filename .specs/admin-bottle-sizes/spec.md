@@ -37,6 +37,7 @@ Columns: **size** ("50 ml" / «۵۰ میلی‌لیتر», digits per locale), *
 - **Disable confirm dialog:** states that shoppers can no longer add this size or check it out, that browser carts keep the line with a warning until removed, that pending-payment orders and all order history are unchanged, and that the size can be enabled again. If it is the **last enabled size**, the dialog says that shoppers will be unable to buy anything until a size is enabled again. Disabling the last enabled size is allowed.
 - **Empty state** (no sizes at all): the page shows only its title and one **Card** in place of everything else, as in `admin-taxonomy`: the menu icon, "No bottle sizes yet", one line saying shoppers cannot buy until a size is enabled, and the **New size** button. No table, no header button.
 - Loading (skeleton rows; previous rows dimmed while paging), error (inline alert with Retry; a 401 uses the shell's session-ended dialog) and RTL/LTR behavior follow `admin-products`.
+- **Card view** *(2026-11-03)*: a toolbar row holds only the Table | Cards switch of `admin-shell` "Table and card views"; the cards are row cards with the size, status badge, coverage, updated date and the same Actions.
 
 #### Scenario: Seeded list on a fresh database
 

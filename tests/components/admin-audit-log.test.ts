@@ -141,14 +141,14 @@ describe("Audit log page", () => {
   });
 
   it("marks denied and failed rows with a red dot and a badge, and shows an unknown key raw in monospace", async () => {
-    state.items = [event({ outcome: "denied" }), event({ outcome: "failed" }), event({ action: "faq.reorder" })];
+    state.items = [event({ outcome: "denied" }), event({ outcome: "failed" }), event({ action: "policy_page.update" })];
     await mount();
     const [denied, failed, unknown] = cards();
     expect(text(denied!.querySelector('[data-slot="outcome-badge"]'))).toBe("Denied");
     expect(text(failed!.querySelector('[data-slot="outcome-badge"]'))).toBe("Failed");
     expect(denied!.querySelector('[data-slot="audit-dot"]')!.className).toContain("bg-destructive");
     expect(unknown!.querySelector('[data-slot="audit-dot"]')!.className).not.toContain("bg-destructive");
-    expect(text(unknown!.querySelector('[data-slot="raw-action"]'))).toBe("faq.reorder");
+    expect(text(unknown!.querySelector('[data-slot="raw-action"]'))).toBe("policy_page.update");
     expect(unknown!.querySelector('[data-slot="raw-action"]')!.className).toContain("font-mono");
   });
 
@@ -174,7 +174,7 @@ describe("Audit log page", () => {
   });
 
   it("has no axe violations with events", async () => {
-    state.items = [event({ reason: "Fixed" }), event({ outcome: "denied", action: "faq.reorder", actor: null })];
+    state.items = [event({ reason: "Fixed" }), event({ outcome: "denied", action: "policy_page.update", actor: null })];
     await mount();
     expect(await axeViolations(document.body)).toEqual([]);
   });
@@ -272,7 +272,7 @@ describe("Audit log Details panel", () => {
   });
 
   it("shows Other for an unknown key, a dash for a null entity id and No request ID when absent", async () => {
-    state.detail = detail({ action: "faq.reorder", entityId: null, correlationId: null, summary: null });
+    state.detail = detail({ action: "policy_page.update", entityId: null, correlationId: null, summary: null });
     await mount();
     await click(toggle());
     expect(text(panel().querySelector('[data-slot="detail-group"]'))).toBe("Other");

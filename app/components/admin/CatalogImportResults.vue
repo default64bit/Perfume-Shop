@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { messageKey } from "~~/shared/utils/message-key";
 import { IconAlertTriangle, IconBan, IconCircleCheck, IconCopy, IconPlayerSkipForward, IconRefresh } from "@tabler/icons-vue";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,7 @@ function openLink(entry: ImportResultEntry): string {
   return `${localePath(`/admin/${list}`)}?q=${encodeURIComponent(entry.nameEn ?? "")}`;
 }
 const reasonOf = (entry: ImportResultEntry) =>
-  entry.reason?.code === "not_attempted" ? t(`admin.importCatalog.results.notAttempted_${entry.reason.params.reason}`) : entry.reason ? reasonText(entry.reason) : "";
+  entry.reason?.code === "not_attempted" ? t(`admin.importCatalog.results.${messageKey(`notAttempted_${entry.reason.params.reason}`)}`) : entry.reason ? reasonText(entry.reason) : "";
 </script>
 
 <template>
@@ -59,7 +60,7 @@ const reasonOf = (entry: ImportResultEntry) =>
       <ul class="divide-y rounded-xl border">
         <li v-for="entry in problems" :key="entry.path" class="grid gap-1 px-4 py-3 text-sm">
           <div class="flex flex-wrap items-center gap-2">
-            <Badge variant="destructive">{{ t(`admin.importCatalog.results.status_${entry.outcome}`) }}</Badge>
+            <Badge variant="destructive">{{ t(`admin.importCatalog.results.${messageKey(`status_${entry.outcome}`)}`) }}</Badge>
             <span class="font-medium">{{ entry.nameEn ?? t("admin.importCatalog.preview.unnamed") }}</span>
             <code class="text-muted-foreground text-xs" dir="ltr">{{ entry.path }}</code>
           </div>
@@ -78,9 +79,9 @@ const reasonOf = (entry: ImportResultEntry) =>
       <ul v-else class="divide-y rounded-xl border">
         <li v-for="entry in created" :key="entry.path" class="flex flex-wrap items-center gap-2 px-4 py-3 text-sm" :data-testid="`import-created-${entry.path}`">
           <IconCircleCheck class="size-4 text-emerald-600" aria-hidden="true" />
-          <Badge variant="outline">{{ t(`admin.importCatalog.kinds.${entry.kind}`) }}</Badge>
+          <Badge variant="outline">{{ t(`admin.importCatalog.kinds.${messageKey(entry.kind)}`) }}</Badge>
           <span class="font-medium">{{ entry.nameEn }}</span>
-          <Badge v-if="entry.status" variant="secondary">{{ t(`admin.importCatalog.preview.status_${entry.status}`) }}</Badge>
+          <Badge v-if="entry.status" variant="secondary">{{ t(`admin.importCatalog.preview.${messageKey(`status_${entry.status}`)}`) }}</Badge>
           <NuxtLink :to="openLink(entry)" class="ms-auto underline-offset-4 hover:underline">{{ t("admin.importCatalog.results.open") }}</NuxtLink>
         </li>
       </ul>

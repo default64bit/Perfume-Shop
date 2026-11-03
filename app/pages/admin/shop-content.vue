@@ -4,10 +4,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import ShopContentAboutTab from "~/components/admin/ShopContentAboutTab.vue";
 import ShopContentContactTab from "~/components/admin/ShopContentContactTab.vue";
+import ShopContentFaqTab from "~/components/admin/ShopContentFaqTab.vue";
 import ShopContentMessagesTab from "~/components/admin/ShopContentMessagesTab.vue";
 import { useUnsavedGuard } from "~/composables/admin/useUnsavedGuard";
 
-// Shop content (admin-shop-content spec): the public pages' content and the contact details, one tab per
+// Shop content (admin-shop-content spec): the public pages' content, the contact details and the FAQ, one tab per
 // feature that exists, never as placeholders (About first, the default). The active
 // tab is in the URL (`tab`, replace); panels stay mounted so unsaved edits survive a tab switch, and a tab
 // with unsaved edits shows a dot. Leaving the page with unsaved edits asks first.
@@ -18,7 +19,7 @@ useHead({ title: () => t("admin.nav.items.shopContent") });
 const route = useRoute();
 const router = useRouter();
 
-const TABS = ["about", "contact", "messages"] as const;
+const TABS = ["about", "contact", "faq", "messages"] as const;
 type TabKey = (typeof TABS)[number];
 const active = computed<TabKey>({
   get: () => TABS.find((key) => key === route.query.tab) ?? TABS[0],
@@ -28,7 +29,7 @@ const active = computed<TabKey>({
   },
 });
 
-const dirtyTabs = reactive<Record<TabKey, boolean>>({ about: false, contact: false, messages: false });
+const dirtyTabs = reactive<Record<TabKey, boolean>>({ about: false, contact: false, faq: false, messages: false });
 const dirty = computed(() => Object.values(dirtyTabs).some(Boolean));
 const guard = useUnsavedGuard(dirty);
 </script>
@@ -48,6 +49,9 @@ const guard = useUnsavedGuard(dirty);
       </TabsContent>
       <TabsContent value="contact" force-mount class="data-[state=inactive]:hidden">
         <ShopContentContactTab @dirty="dirtyTabs.contact = $event" />
+      </TabsContent>
+      <TabsContent value="faq" force-mount class="data-[state=inactive]:hidden">
+        <ShopContentFaqTab @dirty="dirtyTabs.faq = $event" />
       </TabsContent>
       <TabsContent value="messages" force-mount class="data-[state=inactive]:hidden">
         <ShopContentMessagesTab :active="active === 'messages'" />

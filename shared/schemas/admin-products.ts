@@ -14,6 +14,8 @@ const enumOrNull = <T extends readonly [string, ...string[]]>(values: T) => z.en
 
 export const MAX_PRODUCT_IMAGES = 10;
 export const MAX_DETAIL_ROWS = 30;
+/** Notes and occasions per perfume, the same cap as the catalog import. */
+export const MAX_TAXONOMY_LINKS = 100;
 
 const detailRowSchema = z.object({
   labelFa: requiredText(200),
@@ -33,8 +35,8 @@ const documentShape = {
   // Format is checked per field, so a bad slug is reported together with every other field error.
   slug: optionalText(120).refine((slug) => !slug || isValidSlug(slug), "invalid"),
   brandId: uuid.nullish(),
-  noteIds: z.array(uuid).default([]),
-  occasionIds: z.array(uuid).default([]),
+  noteIds: z.array(uuid).max(MAX_TAXONOMY_LINKS, "too_many").default([]),
+  occasionIds: z.array(uuid).max(MAX_TAXONOMY_LINKS, "too_many").default([]),
   gender: enumOrNull(PERFUME_GENDERS),
   temperature: enumOrNull(PERFUME_TEMPERATURES),
   detailRows: z.array(detailRowSchema).max(MAX_DETAIL_ROWS, "too_many").default([]),
