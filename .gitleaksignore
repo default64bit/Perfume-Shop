@@ -1,0 +1,3 @@
+# Reviewed false positives only, one fingerprint per line (commit:file:rule:line). Never list a real secret: rotate it.
+# 2026-11-03: prose "keyset cursor, Newest/Oldest/..." in an old shop-page plan table matched generic-api-key.
+86d93b046887ed628b56675feba6f0df8e83a4e8:.specs/shop-page/plan.md:generic-api-key:22
