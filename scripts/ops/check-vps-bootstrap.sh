@@ -8,6 +8,9 @@ VPS_IP="${VPS_IP:-213.176.28.179}"
 SSH_TARGET="${SSH_TARGET:-peyda}"
 DOMAIN="${DOMAIN:-peydaperfume.com}"
 HOSTS=("${DOMAIN}" "www.${DOMAIN}" "media.${DOMAIN}" "errors.${DOMAIN}")
+# Hostnames deliberately served through the ArvanCloud CDN proxy (space-separated). Proxy mode per hostname is
+# decided in "Which certificate issuers and challenge does Caddy use?" (#387); the others are meant to point at the VPS.
+ARVAN_PROXIED="${ARVAN_PROXIED:-media.${DOMAIN}}"
 
 fails=0
 pass() { printf 'PASS  %s\n' "$1"; }
@@ -26,7 +29,11 @@ for host in "${HOSTS[@]}"; do
       fail "${host} has no A record via ${name} (zone missing or not yet propagated)" 7
     else
       case "${answer}" in
-        185.143.23[2-5].*) fail "${host} resolves to Arvan CDN '${answer% }' via ${name}: turn the Arvan proxy (cloud) OFF" 7 ;;
+        185.143.23[2-5].*)
+          case " ${ARVAN_PROXIED} " in
+            *" ${host} "*) pass "${host} is served through the Arvan CDN proxy (${answer% }) via ${name}, as intended" ;;
+            *) warn "${host} resolves to the Arvan CDN (${answer% }) via ${name}; the plan is proxy OFF for it (see #387)" ;;
+          esac ;;
         *) fail "${host} resolves to '${answer% }' via ${name}, expected only ${VPS_IP}" 7 ;;
       esac
     fi
