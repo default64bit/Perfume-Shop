@@ -129,6 +129,15 @@ test-integration:
 test-e2e:
     corepack pnpm test:e2e
 
+# Throwaway stack for E2E in CI: PostgreSQL and RustFS in Compose, then the database, seed and buckets prepared
+# with host Node, so no dev image is built. Reads the environment, e.g. a copy of .env.example.
+e2e-prepare:
+    just services-up
+    corepack pnpm db:ensure
+    corepack pnpm db:migrate
+    corepack pnpm db:seed
+    corepack pnpm storage:init
+
 playwright-install:
     corepack pnpm exec playwright install chromium
 

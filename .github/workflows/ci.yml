@@ -154,6 +154,15 @@ jobs:
           cache: pnpm
       - if: steps.has_tests.outputs.present == 'true'
         run: just ci-install
+      # The app and the specs need PostgreSQL and RustFS. .env.example holds only placeholders, which is what a
+      # disposable CI stack needs; just loads it for every recipe below. The refund-destination key must be real
+      # base64 of 32 bytes, so each run generates a throwaway one.
+      - if: steps.has_tests.outputs.present == 'true'
+        run: |
+          cp .env.example .env
+          echo "NUXT_REFUND_DESTINATION_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> .env
+      - if: steps.has_tests.outputs.present == 'true'
+        run: just e2e-prepare
       - if: steps.has_tests.outputs.present == 'true'
         run: just playwright-install
       - if: steps.has_tests.outputs.present == 'true'
