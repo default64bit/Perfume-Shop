@@ -173,6 +173,12 @@ export default defineNuxtConfig({
     componentDir: "@/components/ui",
   },
 
+  // Open Graph tags are the only social metadata. unhead flags `twitter:*` as deprecated, and the inferred
+  // `twitter:card` made every dev page log that warning, which the hydration/console e2e checks reject.
+  seo: {
+    automaticTwitterTags: false,
+  },
+
   // Perfume pages are dynamic: the source lists every published perfume's current slug (both locales).
   sitemap: {
     sources: ["/api/__sitemap__/urls"],

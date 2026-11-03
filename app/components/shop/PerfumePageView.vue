@@ -292,7 +292,7 @@ const facts = computed(() =>
             <bdi
               dir="ltr"
               data-slot="promotion-pill"
-              class="bg-shop-tint-rose text-shop-destructive rounded-shop-pill inline-block px-2.5 py-1 leading-4 font-extrabold"
+              class="bg-shop-tint-rose text-shop-destructive rounded-shop-pill inline-block rotate-12 px-2.5 py-1 leading-4 font-extrabold"
               >-{{ num(detail.promotion!.percentage) }}%</bdi
             >
             <span

@@ -29,6 +29,8 @@ useSeoMeta({
   ogTitle: title,
   ogDescription: () => (about.value ? aboutDescription(about.value.excerpt) : undefined),
   ogImage: () => (about.value?.hero ? absoluteUrl(about.value.hero.url, site.url ?? "") : undefined),
+  ogImageWidth: () => about.value?.hero?.width,
+  ogImageHeight: () => about.value?.hero?.height,
   robots: () => (unpublished.value ? "noindex" : undefined),
 });
 useHead({ link: () => aboutAlternates(site.url ?? "").map(({ hreflang, href }) => ({ rel: "alternate", hreflang, href })) });

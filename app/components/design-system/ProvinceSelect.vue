@@ -5,7 +5,9 @@
 // Typing filters by the Persian and English names, ignoring ي/ی, ك/ک, the half-space and spaces, so
 // «خراسان» finds all three Khorasans; options sort alphabetically in the viewer's language; arrow keys
 // and Enter work as in any combobox; empty shows the "Choose a province" placeholder. Opening the
-// list always shows every province until the person types.
+// list always shows every province until the person types. A click opens the list; focus alone does not,
+// so a form that moves focus here to flag an error does not pop the list open over the dialog (Escape
+// would then close the list before the dialog); typing and ArrowDown open it from the keyboard.
 import { IconCheck, IconChevronDown } from "@tabler/icons-vue";
 import { ComboboxAnchor, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxItemIndicator, ComboboxPortal, ComboboxRoot, ComboboxTrigger, ComboboxViewport } from "reka-ui";
 import type { HTMLAttributes } from "vue";
@@ -75,7 +77,7 @@ const controlClass =
           dir="auto"
           class="placeholder:text-shop-muted h-full min-w-0 flex-1 bg-transparent text-base outline-none md:text-sm"
           @input="query = ($event.target as HTMLInputElement).value"
-          @focus="open = true"
+          @click="open = true"
           @blur="emit('blur')"
         />
         <ComboboxTrigger :aria-label="label" tabindex="-1" class="text-shop-muted -me-1 flex size-8 shrink-0 items-center justify-center">

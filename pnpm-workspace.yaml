@@ -7,11 +7,18 @@ allowBuilds:
   unrs-resolver: true
   vue-demi: true
 # Advisories with NO patched version as of 2026-10-17, reachable only through nuxt/nitropack build tooling
-# (node-forge via listhen, braces via micromatch). Re-check on every dependency update and remove when fixed.
+# (braces via micromatch). Re-check on every dependency update and remove when fixed.
+#
+# GHSA-mrhx-c7xc-m3w5 (zod < 4.6.6, memory exhaustion on an UNBOUNDED array schema), reviewed 2026-11-03: Zod 3 has
+# no fix. Every request-input array is length-capped (the admin product noteIds/occasionIds since this review); the
+# uncapped arrays are response schemas that never parse client input. Remove when the Zod 4 migration lands.
 auditConfig:
   ignoreGhsas:
-    - GHSA-86w9-cpqp-85rv
     - GHSA-vfj7-8cjw-p6xm
+    - GHSA-mrhx-c7xc-m3w5
+# node-forge is only reachable through nitropack's dev-server tooling (listhen); 1.4.1+ fixes its 2026 advisories.
+overrides:
+  node-forge: ^1.4.2
 permissions:
   '@tanstack/table-core':
     skills: true

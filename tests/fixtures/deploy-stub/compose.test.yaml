@@ -8,7 +8,6 @@ x-infra: &infra
   image: perfume-shop-stub:infra
   pull_policy: never
   command: !override [sleep, infinity]
-  ports: !reset []
 
 services:
   app:
@@ -26,11 +25,17 @@ services:
   storage-init: *release
   monitoring-db-init: *release
   db-ensure: *release
+  # `!reset` does not survive a YAML merge key, so each infra service resets its host ports itself: a dry-run must
+  # never bind 5432/9000/9001/8000 on the host (CI's integration job already has PostgreSQL on 5432).
   postgres:
     <<: *infra
+    ports: !reset []
     volumes: !reset []
     healthcheck:
       test: !override [CMD, "true"]
   rustfs:
     <<: *infra
-  glitchtip: *infra
+    ports: !reset []
+  glitchtip:
+    <<: *infra
+    ports: !reset []

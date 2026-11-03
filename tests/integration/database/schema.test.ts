@@ -107,11 +107,11 @@ async function newOrder(userId: string, overrides: Record<string, unknown> = {})
   const row = await one<{ id: string; order_number: string }>(
     `insert into orders (user_id, state, checkout_locale, purchaser_given_name, purchaser_family_name,
        purchaser_phone_snapshot, delivery_province, delivery_city, delivery_postal_code, delivery_address_text, recipient_phone,
-       merchandise_subtotal_toman, discount_toman, delivery_base_fee_toman, free_delivery_threshold_toman,
+       merchandise_subtotal_toman, list_subtotal_toman, discount_toman, delivery_base_fee_toman, free_delivery_threshold_toman,
        qualifying_subtotal_toman, free_delivery_applied, delivery_charge_toman, gift_wrap_selected,
        gift_wrap_fee_toman, payable_total_toman, paid_at)
      values ($1, $2, 'fa', 'A', 'B', '+989120000000', 'tehran', 'Tehran', '1234567890', 'street', '+989120000001',
-       $3, $4, 50000, 5000000, $3, false, $5, $6, $7, $8, $9)
+       $3, $3, $4, 50000, 5000000, $3, false, $5, $6, $7, $8, $9)
      returning id, order_number`,
     [userId, o.state, o.merchandise, o.discount, o.delivery, o.giftWrap > 0, o.giftWrap, o.payable, o.paidAt],
   );
@@ -125,6 +125,9 @@ suite("database schema (real PostgreSQL)", () => {
     await admin.query(`create role ${APP_ROLE} login password 'apppw'`);
     await admin.query(`create database ${DB_NAME} owner ${APP_ROLE}`);
     pool = new pg.Pool({ connectionString: urlFor(DB_NAME, APP_ROLE, "apppw") });
+    // The forced DROP DATABASE in teardown can terminate a connection that is still closing (57P01); without a
+    // listener that error is unhandled and fails the whole run.
+    pool.on("error", () => {});
     await migrate(drizzle(pool), { migrationsFolder: "server/database/migrations" });
   }, 60_000);
 
@@ -447,8 +450,8 @@ suite("database schema (real PostgreSQL)", () => {
       const insert = (qty: number, subtotal: number) =>
         q(
           `insert into order_items (order_id, perfume_id, bottle_size_id, perfume_slug, perfume_name_fa, perfume_name_en,
-             size_ml, unit_price_toman, quantity, line_subtotal_toman, image_media_object_id, image_object_key)
-           values ($1, $2, $3, 'line-perfume', 'ن', 'N', 30, 100, $4, $5, $6, 'k')`,
+             size_ml, unit_price_toman, list_unit_price_toman, quantity, line_subtotal_toman, image_media_object_id, image_object_key)
+           values ($1, $2, $3, 'line-perfume', 'ن', 'N', 30, 100, 100, $4, $5, $6, 'k')`,
           [order.id, perfume, size, qty, subtotal, media],
         );
       expect(await violation(insert(6, 600))).toBe("order_items_quantity_range");

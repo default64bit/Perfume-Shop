@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { messageKey } from "~~/shared/utils/message-key";
 import SalesSummaryFigure from "~/components/admin/dashboard/SalesSummaryFigure.vue";
 import AccountsSparkline from "~/components/admin/dashboard/AccountsSparkline.vue";
 import { useAdminOrderFormat } from "~/composables/admin/useAdminOrderFormat";
@@ -13,7 +14,7 @@ const emit = defineEmits<{ select: [] }>();
 const { t, te, num, money, decimal } = useAdminOrderFormat();
 const camel = (key: string) => key.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
 const label = computed(() => t(`admin.strips.${camel(props.stripKey)}.${props.figure.key}`));
-const windowLabel = computed(() => t(`admin.strips.windows.${props.figure.window}`));
+const windowLabel = computed(() => t(`admin.strips.windows.${messageKey(props.figure.window)}`));
 // A figure shows its change only over a window that has a period before it; a rate, an average and a reason are shown as they are.
 const compared = computed(() => ["today", "last-30-days"].includes(props.figure.window) && ["money", "count", "hours"].includes(props.figure.kind));
 const plainText = computed(() => {

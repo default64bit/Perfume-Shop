@@ -47,7 +47,10 @@ export default defineConfig({
         // The sign-in flow is tested end to end with the mock SMS adapter (test mode fills the code). The
         // site URL is this server's own origin, which the request-origin (CSRF) guard compares against.
         // A placeholder bot makes the Telegram admin channel "operational" for the settings page; nothing here calls Telegram (no worker runs).
-        env: { NUXT_SMS_PROVIDER: "mock", E2E_BUILD_DIR: e2eBuildDir, NUXT_PUBLIC_SITE_URL: baseURL, NUXT_TELEGRAM_BOT_TOKEN: "e2e-placeholder-token", NUXT_TELEGRAM_BOT_USERNAME: "perfume_e2e_bot" },
+        // `@nuxt/a11y` logs contrast "violations" to the console while a reveal transition is mid-fade (a scan at that
+        // instant sees half-transparent text), which the "no console warnings" checks would count. Real violations are
+        // asserted by the axe specs, so the dev-time console logging is off for the e2e server.
+        env: { NUXT_PUBLIC_A11Y_LOG_ISSUES: "false", NUXT_SMS_PROVIDER: "mock", E2E_BUILD_DIR: e2eBuildDir, NUXT_PUBLIC_SITE_URL: baseURL, NUXT_TELEGRAM_BOT_TOKEN: "e2e-placeholder-token", NUXT_TELEGRAM_BOT_USERNAME: "perfume_e2e_bot" },
         reuseExistingServer: !process.env.CI,
         timeout: 120_000,
       },

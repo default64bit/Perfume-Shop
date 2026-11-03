@@ -46,6 +46,8 @@ useSeoMeta({
   title: () => pageName.value,
   description: () => (detail.value ? (detail.value.description[lang.value] || detail.value.description.fa).replace(/\s+/g, " ").slice(0, 160) : undefined),
   ogImage: () => detail.value?.images[0]?.url,
+  ogImageWidth: () => detail.value?.images[0]?.width,
+  ogImageHeight: () => detail.value?.images[0]?.height,
 });
 useHead({
   link: () => (detail.value ? perfumeAlternates(detail.value.slug, site.url ?? "").map(({ hreflang, href }) => ({ rel: "alternate", hreflang, href })) : []),

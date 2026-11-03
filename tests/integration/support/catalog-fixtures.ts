@@ -51,6 +51,9 @@ export function useCatalogFixtures() {
     await admin.connect();
     await admin.query(`CREATE DATABASE "${dbName}"`);
     pool = new pg.Pool({ connectionString: urlFor(dbName) });
+    // The forced DROP DATABASE in teardown can terminate a connection that is still closing (57P01); without a
+    // listener that error is unhandled and fails the whole run.
+    pool.on("error", () => {});
     // Dropping the database at the end terminates any connection the pool is still closing; that is
     // expected, so it must not surface as an unhandled error (it did after concurrency tests).
     pool.on("error", () => undefined);

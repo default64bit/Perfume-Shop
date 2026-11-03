@@ -32,6 +32,9 @@ export function useShopHeading(state: MaybeRefOrGetter<ShopState>, options: Mayb
         gender: genders.length > 0 ? t("shop.catalog.page.sentence.forGender", { list: list(genders) }) : "",
       }),
     ];
+    // Only the bare lead noun means every active filter is an id that matches no known entity (the shop
+    // ignores those, catalog-browsing) or whose name has not loaded yet: that is still "all perfumes".
+    const leadHasSlots = s.temperature.length > 0 || s.gender.length > 0;
     const clause = (key: string, values: string[]) => {
       if (values.length > 0) parts.push(t(`shop.catalog.page.sentence.${key}`, { list: list(values) }));
     };
@@ -43,6 +46,8 @@ export function useShopHeading(state: MaybeRefOrGetter<ShopState>, options: Mayb
     else if (s.priceMin !== undefined) parts.push(t("shop.catalog.page.sentence.priceFrom", { min: toman(s.priceMin) }));
     else if (s.priceMax !== undefined) parts.push(t("shop.catalog.page.sentence.priceUpTo", { max: toman(s.priceMax) }));
     if (s.available) parts.push(t("shop.catalog.page.sentence.available"));
+
+    if (parts.length === 1 && !leadHasSlots) return t("shop.catalog.page.heading");
 
     const sentence = parts.join(" ").replace(/\s+/g, " ").trim();
     return sentence.charAt(0).toLocaleUpperCase(lang) + sentence.slice(1);
