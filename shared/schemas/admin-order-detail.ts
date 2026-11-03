@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid, typeError } from "./issue-messages";
 import type { OrderState } from "../constants/database-enums";
 import type { AdminOrderRefund } from "./admin-refunds";
 import { parseTrackingCode } from "../utils/tracking-code";
@@ -15,11 +16,11 @@ export type FulfillmentTarget = (typeof FULFILLMENT_TARGETS)[number];
 
 /** A tracking code as the API takes it: trimmed text, blank meaning none; a malformed one is `invalid_tracking_code`. */
 const trackingCodeField = z
-  .string({ invalid_type_error: "invalid" })
+  .string(typeError({ invalid: "invalid" }))
   .transform((value, ctx) => {
     const parsed = parseTrackingCode(value);
     if (!parsed.ok) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: parsed.error });
+      ctx.addIssue({ code: "custom", message: parsed.error });
       return z.NEVER;
     }
     return parsed.code;
@@ -34,7 +35,7 @@ export const orderTransitionBodySchema = z
   })
   .strict()
   .superRefine((body, ctx) => {
-    if (body.to !== "shipped" && body.trackingCode) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["trackingCode"], message: "only_when_shipping" });
+    if (body.to !== "shipped" && body.trackingCode) ctx.addIssue({ code: "custom", path: ["trackingCode"], message: "only_when_shipping" });
   });
 export type OrderTransitionBody = z.output<typeof orderTransitionBodySchema>;
 
@@ -52,7 +53,7 @@ export const deliveryCorrectionBodySchema = z
     recipientFamilyName: personNameSchema,
     ...addressFieldSchemas,
     reason: z
-      .string({ required_error: "required", invalid_type_error: "invalid" })
+      .string(requiredOrInvalid)
       .trim()
       .min(CORRECTION_REASON_MIN, "too_short")
       .max(CORRECTION_REASON_MAX, "too_long"),

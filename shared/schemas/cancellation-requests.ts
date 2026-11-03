@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid, typeError } from "./issue-messages";
 import type { OrderState } from "../constants/database-enums";
 import { adminListQuerySchema } from "./admin-list";
 
@@ -33,18 +34,18 @@ export function cleanMultiline(value: string): string {
 /** `POST /api/v1/me/orders/{id}/cancellation-request`: a reason code and a note of up to 500 characters, required for `other`. */
 export const cancellationRequestBodySchema = z
   .object({
-    reason: z.enum(CANCELLATION_REASONS, { required_error: "required", invalid_type_error: "invalid" }),
+    reason: z.enum(CANCELLATION_REASONS, requiredOrInvalid),
     note: z
-      .string({ invalid_type_error: "invalid" })
+      .string(typeError({ invalid: "invalid" }))
       .nullish()
       .transform((value, ctx) => {
         const cleaned = cleanMultiline(value ?? "");
         if (CONTROL_EXCEPT_NEWLINE.test(cleaned)) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, message: "control_characters" });
+          ctx.addIssue({ code: "custom", message: "control_characters" });
           return z.NEVER;
         }
         if ([...cleaned].length > CANCELLATION_NOTE_MAX) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, message: "too_long" });
+          ctx.addIssue({ code: "custom", message: "too_long" });
           return z.NEVER;
         }
         return cleaned === "" ? null : cleaned;
@@ -52,7 +53,7 @@ export const cancellationRequestBodySchema = z
   })
   .strict()
   .superRefine((body, ctx) => {
-    if (body.reason === "other" && !body.note) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["note"], message: "required" });
+    if (body.reason === "other" && !body.note) ctx.addIssue({ code: "custom", path: ["note"], message: "required" });
   });
 export type CancellationRequestBody = z.output<typeof cancellationRequestBodySchema>;
 
@@ -60,20 +61,20 @@ export type CancellationRequestBody = z.output<typeof cancellationRequestBodySch
 export const rejectBodySchema = z
   .object({
     reason: z
-      .string({ required_error: "required", invalid_type_error: "invalid" })
+      .string(requiredOrInvalid)
       .transform((value, ctx) => {
         const cleaned = cleanMultiline(value);
         if (CONTROL_EXCEPT_NEWLINE.test(cleaned)) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, message: "control_characters" });
+          ctx.addIssue({ code: "custom", message: "control_characters" });
           return z.NEVER;
         }
         const length = [...cleaned].length;
         if (length < REJECTION_REASON_MIN) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, message: "too_short" });
+          ctx.addIssue({ code: "custom", message: "too_short" });
           return z.NEVER;
         }
         if (length > REJECTION_REASON_MAX) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, message: "too_long" });
+          ctx.addIssue({ code: "custom", message: "too_long" });
           return z.NEVER;
         }
         return cleaned;

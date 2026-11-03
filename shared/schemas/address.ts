@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid, typeError } from "./issue-messages";
 import { isProvinceKey } from "../utils/provinces";
 import { normalizeDigits } from "../utils/phone";
 import { phoneSchema } from "./auth";
@@ -19,19 +20,19 @@ const CONTROL_EXCEPT_NEWLINE = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/;
 /** Trimmed free text, 1 to `max` characters (counted as characters, not UTF-16 units), any script. */
 function text(max: number, multiline = false) {
   return z
-    .string({ required_error: "required", invalid_type_error: "invalid" })
+    .string(requiredOrInvalid)
     .transform((value, ctx) => {
       const cleaned = (multiline ? value.replace(/\r\n?/g, "\n") : value).trim();
       if ((multiline ? CONTROL_EXCEPT_NEWLINE : CONTROL).test(cleaned)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "control_characters" });
+        ctx.addIssue({ code: "custom", message: "control_characters" });
         return z.NEVER;
       }
       if (cleaned === "") {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "required" });
+        ctx.addIssue({ code: "custom", message: "required" });
         return z.NEVER;
       }
       if ([...cleaned].length > max) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "too_long" });
+        ctx.addIssue({ code: "custom", message: "too_long" });
         return z.NEVER;
       }
       return cleaned;
@@ -40,15 +41,15 @@ function text(max: number, multiline = false) {
 
 /** One of the 31 province keys of `shared/constants/provinces.ts`; empty is `required`, anything else that is not a key is `invalid`. */
 const province = z
-  .string({ required_error: "required", invalid_type_error: "invalid" })
+  .string(requiredOrInvalid)
   .transform((value, ctx) => {
     const cleaned = value.trim();
     if (cleaned === "") {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "required" });
+      ctx.addIssue({ code: "custom", message: "required" });
       return z.NEVER;
     }
     if (!isProvinceKey(cleaned)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid" });
+      ctx.addIssue({ code: "custom", message: "invalid" });
       return z.NEVER;
     }
     return cleaned;
@@ -56,16 +57,16 @@ const province = z
 
 /** The optional label: a blank value or `null` means no label. */
 const label = z
-  .union([z.string({ invalid_type_error: "invalid" }), z.null()])
+  .union([z.string(typeError({ invalid: "invalid" })), z.null()])
   .transform((value, ctx) => {
     const cleaned = (value ?? "").trim();
     if (cleaned === "") return null;
     if (CONTROL.test(cleaned)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "control_characters" });
+      ctx.addIssue({ code: "custom", message: "control_characters" });
       return z.NEVER;
     }
     if ([...cleaned].length > ADDRESS_LABEL_MAX) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "too_long" });
+      ctx.addIssue({ code: "custom", message: "too_long" });
       return z.NEVER;
     }
     return cleaned;
@@ -73,11 +74,11 @@ const label = z
 
 /** Exactly ten digits; Persian and Arabic-Indic digits are accepted, spaces and dashes are ignored. */
 const postalCode = z
-  .string({ required_error: "required", invalid_type_error: "invalid" })
+  .string(requiredOrInvalid)
   .transform((value, ctx) => {
     const digits = normalizeDigits(value).replace(/[\s-]/g, "");
     if (!/^\d{10}$/.test(digits)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid_postal_code" });
+      ctx.addIssue({ code: "custom", message: "invalid_postal_code" });
       return z.NEVER;
     }
     return digits;

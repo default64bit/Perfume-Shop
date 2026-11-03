@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid } from "./issue-messages";
 import { USER_STATUSES } from "../constants/database-enums";
 import { normalizeIranianMobile } from "../utils/phone";
 import { accountUpdateSchema, personNameSchema } from "./account";
@@ -68,7 +69,7 @@ export const USER_REASON_MAX = 500;
 /** Body of disable and enable: the admin's internal reason, trimmed plain text of 3 to 500 characters, never shown to the person. */
 export const userReasonBodySchema = z.object({
   reason: z
-    .string({ required_error: "required", invalid_type_error: "invalid" })
+    .string(requiredOrInvalid)
     .trim()
     .min(USER_REASON_MIN, "too_short")
     .max(USER_REASON_MAX, "too_long"),
@@ -76,7 +77,7 @@ export const userReasonBodySchema = z.object({
 export type UserReasonBody = z.output<typeof userReasonBodySchema>;
 
 const roleIds = z
-  .array(z.string({ required_error: "required", invalid_type_error: "invalid" }).uuid("invalid"), { required_error: "required", invalid_type_error: "invalid" })
+  .array(z.string(requiredOrInvalid).uuid("invalid"), requiredOrInvalid)
   .max(50, "too_many")
   .transform((ids) => [...new Set(ids)]);
 
@@ -87,10 +88,10 @@ const roleIds = z
 export const userCreateSchema = z
   .object({
     phone: z
-      .string({ required_error: "required", invalid_type_error: "invalid" })
+      .string(requiredOrInvalid)
       .transform((value, ctx) => {
         const normalized = normalizeIranianMobile(value);
-        if (!normalized) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid" });
+        if (!normalized) ctx.addIssue({ code: "custom", message: "invalid" });
         return normalized ?? z.NEVER;
       }),
     givenName: personNameSchema.optional(),
@@ -100,8 +101,8 @@ export const userCreateSchema = z
   .strict()
   .superRefine((body, ctx) => {
     // Both names or neither: the missing one is the one the form must fill.
-    if (body.givenName !== undefined && body.familyName === undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["familyName"], message: "required" });
-    if (body.familyName !== undefined && body.givenName === undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["givenName"], message: "required" });
+    if (body.givenName !== undefined && body.familyName === undefined) ctx.addIssue({ code: "custom", path: ["familyName"], message: "required" });
+    if (body.familyName !== undefined && body.givenName === undefined) ctx.addIssue({ code: "custom", path: ["givenName"], message: "required" });
   });
 export type UserCreateBody = z.output<typeof userCreateSchema>;
 

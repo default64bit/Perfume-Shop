@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid, typeError } from "./issue-messages";
 import { ownerImageShape, withOwnerImageRule, type OwnerImage } from "./owner-image";
 
 /**
@@ -7,9 +8,9 @@ import { ownerImageShape, withOwnerImageRule, type OwnerImage } from "./owner-im
  */
 export const brandInputSchema = withOwnerImageRule(
   z.object({
-    nameEn: z.string({ required_error: "required", invalid_type_error: "invalid" }).trim().min(1, "required").max(200, "too_long"),
+    nameEn: z.string(requiredOrInvalid).trim().min(1, "required").max(200, "too_long"),
     nameFa: z
-      .string({ invalid_type_error: "invalid" })
+      .string(typeError({ invalid: "invalid" }))
       .trim()
       .max(200, "too_long")
       .nullish()
@@ -18,6 +19,8 @@ export const brandInputSchema = withOwnerImageRule(
   }),
 );
 export type BrandInput = z.output<typeof brandInputSchema>;
+/** What the admin client sends; the server works on the parsed `BrandInput`. */
+export type BrandRequest = z.input<typeof brandInputSchema>;
 
 export type BrandImage = OwnerImage;
 

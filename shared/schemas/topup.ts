@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid } from "./issue-messages";
 
 /**
  * `POST /api/v1/me/wallet/topups`: the amount in integer Toman (the adapter's limits are enforced by
@@ -7,7 +8,7 @@ import { z } from "zod";
  */
 export const topupCreateSchema = z
   .object({
-    amountToman: z.number({ required_error: "required", invalid_type_error: "invalid" }).int("invalid").positive("invalid").safe("invalid"),
+    amountToman: z.number(requiredOrInvalid).int("invalid").positive("invalid").safe("invalid"),
     locale: z.enum(["fa", "en"]).default("fa"),
   })
   .strict();

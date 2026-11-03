@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid } from "./issue-messages";
 import { RECONCILIATION_REASONS, type RECONCILIATION_RESOLUTIONS } from "../constants/database-enums";
 import { adminListQuerySchema } from "./admin-list";
 import { cleanMultiline } from "./cancellation-requests";
@@ -119,28 +120,28 @@ export interface ReconciliationCaseDetail {
 }
 
 const evidence = z
-  .string({ required_error: "required", invalid_type_error: "invalid" })
+  .string(requiredOrInvalid)
   .transform((value) => value.replace(/\s+/g, " ").trim())
   .pipe(z.string().min(1, "required").max(EVIDENCE_MAX, "too_long"));
 
 const longText = (min: number, max: number) =>
   z
-    .string({ required_error: "required", invalid_type_error: "invalid" })
+    .string(requiredOrInvalid)
     .transform((value) => cleanMultiline(value))
     .pipe(z.string().min(min, "too_short").max(max, "too_long"));
 
 const isoDay = z
-  .string({ required_error: "required", invalid_type_error: "invalid" })
+  .string(requiredOrInvalid)
   .regex(/^\d{4}-\d{2}-\d{2}$/, "invalid")
   .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value), "invalid");
 
 const transferReference = z
-  .string({ required_error: "required", invalid_type_error: "invalid" })
+  .string(requiredOrInvalid)
   .transform((value) => value.replace(/\s+/g, " ").trim())
   .pipe(z.string().min(1, "required").max(TRANSFER_REFERENCE_MAX, "too_long"));
 
 const amount = z
-  .number({ required_error: "required", invalid_type_error: "invalid" })
+  .number(requiredOrInvalid)
   .int("invalid")
   .min(CONFIRMED_AMOUNT_MIN, "too_small")
   .max(CONFIRMED_AMOUNT_MAX, "too_large");
@@ -153,7 +154,7 @@ const amount = z
  */
 export const resolveBodySchema = z
   .object({
-    resolution: z.enum(["wallet_credit", "manual_return", "no_funds_received"], { required_error: "required", invalid_type_error: "invalid" }),
+    resolution: z.enum(["wallet_credit", "manual_return", "no_funds_received"], requiredOrInvalid),
     evidenceReference: evidence,
     reason: longText(RESOLUTION_REASON_MIN, RESOLUTION_REASON_MAX),
     confirmedAmountToman: amount.optional(),
@@ -164,10 +165,10 @@ export const resolveBodySchema = z
   .strict()
   .superRefine((body, ctx) => {
     const need = (field: keyof typeof body) => {
-      if (body[field] === undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: "required" });
+      if (body[field] === undefined) ctx.addIssue({ code: "custom", path: [field], message: "required" });
     };
     const refuse = (field: keyof typeof body) => {
-      if (body[field] !== undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message: "not_allowed" });
+      if (body[field] !== undefined) ctx.addIssue({ code: "custom", path: [field], message: "not_allowed" });
     };
     if (body.resolution === "no_funds_received") {
       for (const field of ["confirmedAmountToman", "amountMismatchReason", "externalReference", "transferredOn"] as const) refuse(field);
@@ -187,7 +188,7 @@ export type ResolveBody = z.output<typeof resolveBodySchema>;
 /** `POST .../bulk-no-funds`: up to 20 low-risk cases, one evidence note and one reason applied to each. */
 export const bulkNoFundsBodySchema = z
   .object({
-    caseIds: z.array(z.string().uuid("invalid"), { required_error: "required", invalid_type_error: "invalid" }).min(1, "required").max(BULK_CASE_LIMIT, "too_many"),
+    caseIds: z.array(z.string().uuid("invalid"), requiredOrInvalid).min(1, "required").max(BULK_CASE_LIMIT, "too_many"),
     evidenceReference: evidence,
     reason: longText(RESOLUTION_REASON_MIN, RESOLUTION_REASON_MAX),
   })

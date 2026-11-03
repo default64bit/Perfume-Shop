@@ -1,4 +1,4 @@
-import type { ZodIssue } from "zod";
+import type { z } from "zod";
 import { IMPORT_CAPS, IMPORT_EXAMPLE_KEY, IMPORT_FORMAT, IMPORT_VERSION, type ImportCapName } from "../../constants/catalog-import";
 import {
   importBrandEntrySchema,
@@ -45,10 +45,10 @@ export interface ParsedCatalog {
 
 const TOP_LEVEL_KEYS = new Set(["format", "version", "brands", "scentNotes", "occasions", "perfumes"]);
 
-const joinPath = (base: string, segments: (string | number)[]) =>
-  segments.reduce<string>((path, segment) => (typeof segment === "number" ? `${path}[${segment}]` : path ? `${path}.${segment}` : String(segment)), base);
+const joinPath = (base: string, segments: PropertyKey[]) =>
+  segments.reduce<string>((path, segment) => (typeof segment === "number" ? `${path}[${segment}]` : path ? `${path}.${String(segment)}` : String(segment)), base);
 
-export function reasonsOf(issues: ZodIssue[], base: string): ImportReason[] {
+export function reasonsOf(issues: z.core.$ZodIssue[], base: string): ImportReason[] {
   const reasons: ImportReason[] = [];
   for (const issue of issues) {
     if (issue.code === "unrecognized_keys") {
@@ -56,7 +56,7 @@ export function reasonsOf(issues: ZodIssue[], base: string): ImportReason[] {
       continue;
     }
     const schemaCode =
-      issue.code === "too_big" && issue.type === "string" ? "too_long" : ["required", "too_long", "too_many"].includes(issue.message) ? issue.message : issue.code === "too_big" && issue.type === "array" ? "too_many" : "invalid";
+      issue.code === "too_big" && issue.origin === "string" ? "too_long" : ["required", "too_long", "too_many"].includes(issue.message) ? issue.message : issue.code === "too_big" && issue.origin === "array" ? "too_many" : "invalid";
     // A price is keyed by its size, so its field is `prices`; everything else names its own key.
     const field = issue.path[0] === "prices" ? "prices" : String(issue.path[issue.path.length - 1] ?? "");
     reasons.push({ code: "invalid_value", path: joinPath(base, issue.path), params: { field, schemaCode } });

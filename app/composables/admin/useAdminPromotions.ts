@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import type { AdminPromotionDetail, AdminPromotionList, AdminPromotionRow, PromotionCreateBody, PromotionSaveBody } from "~~/shared/schemas/admin-promotions";
+import type { AdminPromotionDetail, AdminPromotionList, AdminPromotionRow, PromotionCreateRequest, PromotionSaveRequest } from "~~/shared/schemas/admin-promotions";
 
 export const ADMIN_PROMOTIONS_KEY = ["admin", "promotions"] as const;
 
@@ -24,11 +24,11 @@ export function usePromotionMutations() {
   const refresh = () => queryClient.invalidateQueries({ queryKey: ADMIN_PROMOTIONS_KEY });
   return {
     create: useMutation({
-      mutationFn: (body: PromotionCreateBody) => request(BASE, { method: "POST", body }) as Promise<AdminPromotionRow>,
+      mutationFn: (body: PromotionCreateRequest) => request(BASE, { method: "POST", body }) as Promise<AdminPromotionRow>,
       onSuccess: refresh,
     }),
     save: useMutation({
-      mutationFn: ({ id, body }: { id: string; body: PromotionSaveBody }) => request(`${BASE}/${id}`, { method: "PUT", body }) as Promise<AdminPromotionRow>,
+      mutationFn: ({ id, body }: { id: string; body: PromotionSaveRequest }) => request(`${BASE}/${id}`, { method: "PUT", body }) as Promise<AdminPromotionRow>,
       onSuccess: refresh,
     }),
     setEnabled: useMutation({

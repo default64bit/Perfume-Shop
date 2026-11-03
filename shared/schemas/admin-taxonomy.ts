@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { requiredOrInvalid } from "./issue-messages";
 import { ownerImageShape, withOwnerImageRule, type OwnerImage } from "./owner-image";
 
 /** Scent note and occasion create/update body (admin-taxonomy spec): Persian and English names, both required and trimmed. */
 const name = () =>
-  z.string({ required_error: "required", invalid_type_error: "invalid" }).trim().min(1, "required").max(200, "too_long");
+  z.string(requiredOrInvalid).trim().min(1, "required").max(200, "too_long");
 export const taxonomyInputSchema = z.object({ nameFa: name(), nameEn: name() });
 export type TaxonomyInput = z.output<typeof taxonomyInputSchema>;
 

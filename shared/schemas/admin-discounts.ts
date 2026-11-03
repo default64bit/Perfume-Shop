@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid, typeError } from "./issue-messages";
 import { adminListQuerySchema } from "./admin-list";
 import { DISCOUNT_STATUSES, type DiscountStatus } from "../utils/discount-status";
 
@@ -9,22 +10,23 @@ export const DISCOUNT_CODE_MAX = 32;
 export const DISCOUNT_PERCENTAGE_MIN = 1;
 export const DISCOUNT_PERCENTAGE_MAX = 99;
 
-const instant = z.string({ required_error: "required", invalid_type_error: "invalid" }).datetime({ offset: true, message: "invalid" });
+const instant = z.string(requiredOrInvalid).datetime({ offset: true, message: "invalid" });
 const optionalPositiveInt = z
-  .union([z.number({ invalid_type_error: "invalid" }).int("invalid").positive("out_of_range"), z.null()])
+  // Zod 4's `.int()` fails the number branch outright, so the union itself names a non-integer number `invalid`.
+  .union([z.number(typeError({ invalid: "invalid" })).int("invalid").positive("out_of_range"), z.null()], { error: (issue) => (typeof issue.input === "number" ? "invalid" : undefined) })
   .optional()
   .transform((value) => value ?? null);
 
 /** The editable fields of a code: create body, and the body of a save (plus its version). */
 const discountFields = {
   code: z
-    .string({ required_error: "required", invalid_type_error: "invalid" })
+    .string(requiredOrInvalid)
     .trim()
     .min(DISCOUNT_CODE_MIN, "too_short")
     .max(DISCOUNT_CODE_MAX, "too_long")
     .regex(/^[A-Za-z0-9_-]+$/, "invalid"),
   percentage: z
-    .number({ required_error: "required", invalid_type_error: "invalid" })
+    .number(requiredOrInvalid)
     .int("invalid")
     .min(DISCOUNT_PERCENTAGE_MIN, "out_of_range")
     .max(DISCOUNT_PERCENTAGE_MAX, "out_of_range"),
@@ -32,19 +34,19 @@ const discountFields = {
   endsAt: instant,
   minSubtotalToman: optionalPositiveInt,
   maxRedemptions: optionalPositiveInt,
-  enabled: z.boolean({ invalid_type_error: "invalid" }),
+  enabled: z.boolean(typeError({ invalid: "invalid" })),
 };
 
 /** The window must run forward: the end after the start (reported on the end field). */
-function withWindowRule<Out extends { startsAt: string; endsAt: string }, In>(schema: z.ZodType<Out, z.ZodTypeDef, In>) {
+function withWindowRule<Out extends { startsAt: string; endsAt: string }, In>(schema: z.ZodType<Out, In>) {
   return schema.superRefine((value, ctx) => {
-    if (new Date(value.endsAt).getTime() <= new Date(value.startsAt).getTime()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["endsAt"], message: "window_order" });
+    if (new Date(value.endsAt).getTime() <= new Date(value.startsAt).getTime()) ctx.addIssue({ code: "custom", path: ["endsAt"], message: "window_order" });
   });
 }
 
 /** `POST`: Enabled defaults to on. */
 export const discountCreateSchema = withWindowRule(z.object({ ...discountFields, enabled: discountFields.enabled.default(true) }));
-const version = z.string({ required_error: "required", invalid_type_error: "invalid" }).datetime({ offset: true, message: "invalid" });
+const version = z.string(requiredOrInvalid).datetime({ offset: true, message: "invalid" });
 /** `PUT`: the whole code plus the version it was loaded at (`409 stale_version` when it moved on). */
 export const discountSaveSchema = withWindowRule(z.object({ ...discountFields, expectedUpdatedAt: version }));
 /** `POST …/enable | disable`. */

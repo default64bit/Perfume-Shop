@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { recordKeyError, requiredOrInvalid, typeError } from "./issue-messages";
 import { PERFUME_AVAILABILITIES, PERFUME_GENDERS, PERFUME_STATUSES, PERFUME_TEMPERATURES } from "../constants/database-enums";
 import { isValidSlug } from "../utils/slug";
 import { adminListQuerySchema } from "./admin-list";
@@ -8,9 +9,9 @@ import { adminListQuerySchema } from "./admin-list";
 const uuid = z.string().uuid("invalid");
 const blankToNull = (value: string | null | undefined) => (value === undefined ? undefined : value ? value : null);
 const optionalText = (max: number) =>
-  z.string({ invalid_type_error: "invalid" }).trim().max(max, "too_long").nullish().transform(blankToNull);
-const requiredText = (max: number) => z.string({ required_error: "required", invalid_type_error: "invalid" }).trim().min(1, "required").max(max, "too_long");
-const enumOrNull = <T extends readonly [string, ...string[]]>(values: T) => z.enum(values, { errorMap: () => ({ message: "invalid" }) }).nullish();
+  z.string(typeError({ invalid: "invalid" })).trim().max(max, "too_long").nullish().transform(blankToNull);
+const requiredText = (max: number) => z.string(requiredOrInvalid).trim().min(1, "required").max(max, "too_long");
+const enumOrNull = <T extends readonly [string, ...string[]]>(values: T) => z.enum(values, { error: "invalid" }).nullish();
 
 export const MAX_PRODUCT_IMAGES = 10;
 export const MAX_DETAIL_ROWS = 30;
@@ -41,7 +42,7 @@ const documentShape = {
   temperature: enumOrNull(PERFUME_TEMPERATURES),
   detailRows: z.array(detailRowSchema).max(MAX_DETAIL_ROWS, "too_many").default([]),
   /** Whole Toman by bottle-size id. */
-  prices: z.record(uuid, z.number({ invalid_type_error: "invalid" }).int("invalid").positive("invalid")).default({}),
+  prices: z.record(uuid, z.number(typeError({ invalid: "invalid" })).int("invalid").positive("invalid"), recordKeyError).default({}),
   images: z.array(imageSchema).max(MAX_PRODUCT_IMAGES, "too_many").default([]),
   primaryMediaObjectId: uuid.nullish(),
 };
@@ -50,9 +51,9 @@ type DocumentFields = { noteIds: string[]; occasionIds: string[]; images: { medi
 
 /** Rules that look across fields: no repeated ids, and the primary image being one of the images. */
 // Generic over the parsed output (not the schema type) so the full output type survives `superRefine`.
-function withDocumentRules<Out extends DocumentFields, In>(schema: z.ZodType<Out, z.ZodTypeDef, In>) {
+function withDocumentRules<Out extends DocumentFields, In>(schema: z.ZodType<Out, In>) {
   return schema.superRefine((document, ctx) => {
-    const issue = (path: string, message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: [path], message });
+    const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
     if (new Set(document.noteIds).size !== document.noteIds.length) issue("noteIds", "duplicate");
     if (new Set(document.occasionIds).size !== document.occasionIds.length) issue("occasionIds", "duplicate");
     const imageIds = document.images.map((image) => image.mediaObjectId);
@@ -62,7 +63,7 @@ function withDocumentRules<Out extends DocumentFields, In>(schema: z.ZodType<Out
 }
 
 const documentObject = z.object(documentShape);
-const version = z.string({ required_error: "required" }).datetime({ offset: true, message: "invalid" });
+const version = z.string(typeError({ required: "required" })).datetime({ offset: true, message: "invalid" });
 
 /** Create body, and the document part of a save. */
 export const productDocumentSchema = withDocumentRules(documentObject);
@@ -71,7 +72,7 @@ export const productSaveSchema = withDocumentRules(documentObject.extend({ expec
 /** `POST …/publish | archive | restore`. */
 export const productStateBodySchema = z.object({ expectedUpdatedAt: version });
 /** `POST …/availability`. */
-export const productAvailabilityBodySchema = z.object({ available: z.boolean({ required_error: "required", invalid_type_error: "invalid" }), expectedUpdatedAt: version });
+export const productAvailabilityBodySchema = z.object({ available: z.boolean(requiredOrInvalid), expectedUpdatedAt: version });
 
 /** `GET` list: the shared `q` and `page`, plus one value per filter (`brand=none` selects perfumes without a brand). */
 export const productListQuerySchema = adminListQuerySchema.extend({

@@ -1,13 +1,14 @@
 import { z } from "zod";
+import { requiredOrInvalid } from "./issue-messages";
 import { normalizeDigits, normalizeIranianMobile } from "../utils/phone";
 
 /** A phone typed in any supported format, normalized to `+989XXXXXXXXX` (client and server alike). */
 export const phoneSchema = z
-  .string({ required_error: "required", invalid_type_error: "invalid" })
+  .string(requiredOrInvalid)
   .transform((value, ctx) => {
     const normalized = normalizeIranianMobile(value);
     if (!normalized) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid_phone" });
+      ctx.addIssue({ code: "custom", message: "invalid_phone" });
       return z.NEVER;
     }
     return normalized;
@@ -15,11 +16,11 @@ export const phoneSchema = z
 
 /** Five digits in any script, spaces and dashes allowed; yields ASCII digits. */
 export const otpCodeSchema = z
-  .string({ required_error: "required", invalid_type_error: "invalid" })
+  .string(requiredOrInvalid)
   .transform((value, ctx) => {
     const digits = normalizeDigits(value).replace(/[\s-]/g, "");
     if (!/^\d{5}$/.test(digits)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid_code" });
+      ctx.addIssue({ code: "custom", message: "invalid_code" });
       return z.NEVER;
     }
     return digits;

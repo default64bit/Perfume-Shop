@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid } from "./issue-messages";
 import { PERMISSION_KEYS, type PermissionKey } from "../constants/permissions";
 import { adminListQuerySchema } from "./admin-list";
 
@@ -12,16 +13,18 @@ export const roleListQuerySchema = adminListQuerySchema;
 export type RoleListQuery = z.output<typeof roleListQuerySchema>;
 
 const name = z
-  .string({ required_error: "required", invalid_type_error: "invalid" })
+  .string(requiredOrInvalid)
   .trim()
   .min(ROLE_NAME_MIN, "too_short")
   .max(ROLE_NAME_MAX, "too_long");
 const permissions = z
-  .array(z.enum(PERMISSION_KEYS, { errorMap: () => ({ message: "unknown" }) }), { required_error: "required", invalid_type_error: "invalid" })
+  .array(z.enum(PERMISSION_KEYS, { error: "unknown" }), requiredOrInvalid)
+  // A valid list names each key at most once, so it can never be longer than the catalog.
+  .max(PERMISSION_KEYS.length, "too_many")
   .superRefine((keys, ctx) => {
-    if (new Set(keys).size !== keys.length) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "duplicate" });
+    if (new Set(keys).size !== keys.length) ctx.addIssue({ code: "custom", message: "duplicate" });
   });
-const version = z.string({ required_error: "required", invalid_type_error: "invalid" }).datetime({ offset: true, message: "invalid" });
+const version = z.string(requiredOrInvalid).datetime({ offset: true, message: "invalid" });
 
 /** `POST`: the name and the permission keys (the prerequisites must already be among them). */
 export const roleCreateSchema = z.object({ name, permissions });

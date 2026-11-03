@@ -67,7 +67,7 @@ const queryTextSchema = z
 const stringValues = (raw: unknown): string[] => (Array.isArray(raw) ? raw : [raw]).filter((value): value is string => typeof value === "string");
 
 /** A single-value parameter: the first value that is valid (an invalid one is dropped, never an error). */
-function firstValid<T>(schema: z.ZodType<T, z.ZodTypeDef, string>, raw: unknown): T | undefined {
+function firstValid<T>(schema: z.ZodType<T, string>, raw: unknown): T | undefined {
   for (const value of stringValues(raw)) {
     const parsed = schema.safeParse(value);
     if (parsed.success) return parsed.data;
@@ -76,7 +76,7 @@ function firstValid<T>(schema: z.ZodType<T, z.ZodTypeDef, string>, raw: unknown)
 }
 
 /** A multi-value parameter: every valid value, deduplicated, in request order. */
-function allValid<T>(schema: z.ZodType<T, z.ZodTypeDef, string>, raw: unknown): T[] {
+function allValid<T>(schema: z.ZodType<T, string>, raw: unknown): T[] {
   const seen = new Set<T>();
   for (const value of stringValues(raw)) {
     const parsed = schema.safeParse(value);

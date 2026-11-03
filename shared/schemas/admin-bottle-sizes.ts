@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid, typeError } from "./issue-messages";
 import { adminListQuerySchema } from "./admin-list";
 import { normalizeDigits } from "../utils/phone";
 
@@ -16,7 +17,7 @@ export type BottleSizeListQuery = z.output<typeof bottleSizeListQuerySchema>;
 export const bottleSizeInputSchema = z.object({
   sizeMl: z.unknown().transform((value, ctx): number => {
     const fail = (message: string) => {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+      ctx.addIssue({ code: "custom", message });
       return z.NEVER;
     };
     if (value === undefined || value === null) return fail("required");
@@ -83,7 +84,7 @@ export type BottleSizePricesQuery = z.output<typeof bottleSizePricesQuerySchema>
 /** Save body: whole positive Toman by perfume id, the same price rule as the product document. */
 export const bottleSizePricesBodySchema = z.object({
   prices: z
-    .record(z.string().uuid("invalid"), z.number({ invalid_type_error: "invalid" }).int("invalid").positive("invalid"), { required_error: "required", invalid_type_error: "invalid" })
+    .record(z.string().uuid("invalid"), z.number(typeError({ invalid: "invalid" })).int("invalid").positive("invalid"), requiredOrInvalid)
     .refine((prices) => Object.keys(prices).length <= MAX_BOTTLE_SIZE_PRICES_PER_SAVE, "too_many"),
 });
 export type BottleSizePricesBody = z.output<typeof bottleSizePricesBodySchema>;
