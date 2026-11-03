@@ -281,6 +281,8 @@ Confirmed by the product owner while specifying `.specs/deployment/spec.md` (Git
 3. **Automatic revert on failed verification:** a failed post-deploy verification reverts web and worker to the previous release automatically; `just rollback <sha>` is the manual path. The database is never rolled back (expand/contract).
 4. **Single test seam:** the `justfile` command surface, tested via `compose-check` and a deploy/rollback dry-run against a disposable Compose project.
 
+**Amended 2026-11-03:** deployment is now automatic and pull-based, not a manual operator step; see "Deployment automation and the Iran VPS" at the end of this log.
+
 Unconfirmed assumptions (owner may change): GHCR is the registry; one production environment on one VPS (no staging in v1); a brief app restart during the switch is acceptable; the release branch is `master`; release tags are `vX.Y.Z`.
 
 ### Round 20 — storefront shell decisions (resolved 2026-10-17; spec: `.specs/storefront-shell/spec.md`)
@@ -367,7 +369,7 @@ Only entries in the “Confirmed decisions” section are binding, and MUST NOT 
 
 ### Intentionally deferred decisions
 
-- **SMS provider selection:** explicitly deferred until the owner selects a vendor. The adapter contract and provider-independent application flows can be implemented now; production release is blocked until a provider is configured and verified.
+- **SMS provider selection:** explicitly deferred until the owner selects a vendor. The adapter contract and provider-independent application flows can be implemented now; production release is blocked until a provider is configured and verified. **Resolved 2026-11-03: Kavenegar** (see "Deployment automation and the Iran VPS" below).
 - **External backup destination:** pgBackRest/S3-compatible off-host backup support is an approved operational direction, but the endpoint/bucket/provider credentials are intentionally not selected yet. Missing backup destination configuration MUST produce a visible non-blocking warning and MUST NOT fail CI, `docker compose up`, `just predeploy-check`, or application deployment. Until configured and verified, the documentation/UI must not claim off-host backup coverage, RPO, or RTO is active.
 - **Production domains/secrets:** actual shop/media/error-tracking domains, ACME notification email, Telegram bot credentials, DB passwords, RustFS credentials, S3 app identity, GlitchTip secrets/DSNs, and encryption key are per-environment deployment values, not product-policy decisions. Production requires a real shop domain with DNS and public ports 80/443 reachable for Caddy/Let’s Encrypt. `.env.example` placeholders are not valid production secrets.
 
@@ -1333,3 +1335,41 @@ All twelve modules now exist. Top perfumes, Customers, Cancellations and Reviews
 - **Confirmed by the owner (2026-11-03):** every move (drag or Move menu) saves the complete order **at once**, with no separate Save order button and no reorder mode. A **Move menu** (Move to start, Earlier, Later, To end) sits beside every drag grip (closes the ADR-0032 hand-off). Limits are **question 1–200** (one line) and **answer 1–2,000** (line breaks kept) characters per language. The tab offers the **Table | Cards** switch (`.specs/admin-shell/spec.md`), and reordering works in both views. As the spec requires, there is still no pagination, search or draft state.
 - **Inferred (owner may change):** the tab's place between Contact and Messages; one dialog for add and edit, with Persian fields first and English beside them; the stale check on edit (`409 stale_content`, the same pattern as About and Contact); a stale reorder answering `409 stale_order` with the current list; the delete confirmation and its copy; the row card in one column (position in the tile, two-line answer excerpt); the audit keys `faq.create|update|delete|reorder` and their text-free summaries, with no Open link; serialized creates so each new entry takes its own last place; and every string (`i18n/unapproved.md`).
 - **Schema:** none. The `faqs` table (position, the four texts, the not-blank check) already exists. The length limits are enforced by the shared Zod schema at the API boundary, not by a new database constraint.
+
+## Deployment automation and the Iran VPS (wayfinder map GitHub #381; confirmed by the owner 2026-11-02 to 2026-11-03)
+
+Reverses Round 19's "deployment is manual" and resolves the deferred SMS vendor. The full answers live in the map's tickets (#382 to #387); this entry records what binds the build. Specified in `.specs/deployment/spec.md` ("Automatic deployment", "Registry and images", "Edge: Caddy, certificates and the CDN") and `.specs/notifications/spec.md` ("Production SMS provider: Kavenegar"); build work is filed under #1.
+
+- **Fully automatic, pull-based deploy (#381, #386).**
+  - **Trigger:** every `master` push whose CI and image publish succeed is deployed with no human approval. GitHub never holds a credential to the VPS.
+  - **Release pointer and approval:** the release workflow's last job creates a `queued` GitHub Deployment (environment `production`, master pushes only). A systemd timer on the VPS (`deploy` user, every 2 min) takes the newest one created by `github-actions[bot]`, marks older queued ones `inactive`, and runs `just deploy <sha>` with `DEPLOY_APPROVED=YES`. The Deployment record is the approval.
+  - **Outcome:** reported back as Deployment statuses.
+  - **Release flow:** `develop` → PR into `master` (CI required) → merge = release.
+- **Failure policy (#386).**
+  - **Transient** (nothing touched: GitHub, pull, lock, bundle extraction): retried on the next tick.
+  - **From `migrate` on:** `failure`, never retried.
+  - **Guard failure:** `error`, and retried once `.env` is fixed.
+  - **Manual rollback:** writes the rolled-back SHA to a local attempted list, so only a newer release rolls forward.
+  - **Manual commands:** `just deploy`/`rollback` never talk to GitHub.
+  - **Pause:** `just autodeploy-pause`/`resume`.
+  - **First deploy:** automatic. Enabling the timer is the last bootstrap step.
+- **The image is the release (#386).** The poller extracts `justfile`, Compose files, `Caddyfile` and `scripts/` from `tools:<sha>` into `/srv/perfume-shop/releases/<sha>/` (shared `.env` and state dir, `current` symlink moved on success). There is no git on the host. The automatic revert runs from the previous release's directory. `just deploy` writes a machine-readable result file.
+- **Credentials on the VPS only (#385, #386).**
+  - A classic `read:packages` token, used only for pulls.
+  - A fine-grained token for this repository with Deployments read/write, used for discovery and status, kept in its own mode-600 file and not in `.env`.
+  - An Arvan API key, scoped to the domain's DNS, passed only to Caddy.
+  - The Kavenegar API key, in `.env`.
+  - Tokens expire after one year and are warned about 30 days ahead. Repository and packages stay private.
+- **Registry and host (#385).**
+  - **Release images:** pulled straight from GHCR.
+  - **Base images:** the four base images are copied to `ghcr.io/default64bit/perfume-shop/base/…` and pinned by digest in the shared Compose file. ArvanCloud's registry is the Docker Hub mirror.
+  - **Docker:** Docker comes from Ubuntu's `docker.io`/`docker-compose-v2` with `live-restore`.
+  - **Host tools:** no Node on the host (smoke check and backup status run in the tools image). Host tools are Docker, `flock`, `curl`, `jq` and `just` 1.43.0.
+- **Edge (#387).**
+  - **Proxy mode:** each hostname (`peydaperfume.com`, `www` → 308 to the apex, `media`, `errors`) works with the ArvanCloud CDN proxy on or off, with no config change. Today only `media` is proxied.
+  - **Certificates:** DNS-01 through Arvan's DNS API, using a pinned, patched `caddy-dns/arvancloud` in a CI-built `caddy:<sha>` release image. Let's Encrypt first, then ZeroSSL ACME as fallback. Staging first. Renewal at half of the lifetime. Warnings when a certificate has fewer than 14 days left.
+  - **Client IP:** Caddy trusts only Arvan's committed edge ranges (`trusted_proxies_strict`) and overwrites `X-Forwarded-For` with the client IP, so the app's leftmost-IP read can't be spoofed.
+  - **Arvan settings:** cache bypassed for everything except `media`; HTTPS to the origin; the WAF body limit lifted for the shop. The origin isn't firewalled to Arvan. Unconfirmed Arvan behaviour is live-checked before a shop hostname is first proxied.
+- **SMS vendor: Kavenegar (#384).** Resolves "Intentionally deferred decisions → SMS provider selection" above. It uses `verify/lookup` templates only, with our own `fetch` adapter and no SDK. The key never appears in logs. Production requires only the `fa` template slots (`en` falls back to `fa`). "Sent" means Kavenegar accepted it. Account-level errors are retried and logged at error level, and OTP is never retried. The VPS IP is allowlisted, and there is a one-time smoke test on the VPS. Production stays fail-closed until the adapter is built and the smoke test passes.
+- **Network facts measured on the VPS (#383).** Reachable: Docker Hub, GHCR, the GitHub API, npm and all ACME directories. Telegram's API is DNS-poisoned, so Telegram is never on the deploy path. Inbound 80/443 can only be proven by an ACME staging issuance.
+- **Open, raised for the owner (not decided here):** `api.telegram.org` is blocked from the VPS, so the opt-in Telegram admin-alert channel (ADR-0022) cannot deliver from production as designed. The in-app inbox is unaffected, because Telegram failures degrade only that channel.

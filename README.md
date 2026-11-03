@@ -83,7 +83,7 @@ Create `.env` on the server from `.env.example` with **real, unique secrets** an
 - Real values for `SITE_DOMAIN`, `MEDIA_DOMAIN`, `ERRORS_DOMAIN`, `ACME_EMAIL`, and matching URLs: `NUXT_PUBLIC_SITE_URL=https://<SITE_DOMAIN>` and `NUXT_PUBLIC_MEDIA_BASE_URL=https://<MEDIA_DOMAIN>/<public bucket>`. Placeholder domains/emails make `deploy` refuse to run.
 - Strong database, RustFS root and application S3 credentials. RustFS root credentials are used only by RustFS and the storage-init job, never by the app; storage-init also creates the app identity from `NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY` (these must differ from the root pair).
 - `DEFAULT_ADMIN_PHONE` for the first super admin (created once by the seed; later changes never modify it).
-- A real SMS provider. Production refuses a disabled or mock SMS adapter, and the vendor is still undecided, so a customer-facing release is blocked on that decision.
+- A real SMS provider. Production refuses a disabled or mock SMS adapter, and the chosen vendor (Kavenegar) has no adapter yet, so a customer-facing release is blocked until it is built and smoke-tested.
 - Optional: `BACKUP_S3_*` for off-host backups. Blank values only print a warning.
 
 ### 4. Registry access (only if the packages are private)

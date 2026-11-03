@@ -2,6 +2,8 @@
 
 Audience: the operator of the single production VPS. Design background: ADR-0020 and `local-development-deployment.md`. Images are built by CI and pulled from GHCR; nothing is built on the server.
 
+> **Being replaced (2026-11-03):** automatic pull-based deployment, per-release directories, the GHCR-only image topology, Caddy DNS-01 behind the ArvanCloud CDN and Kavenegar SMS are specified in `.specs/deployment/spec.md` and `.specs/notifications/spec.md` but not built yet. This runbook describes the current manual flow; each build slice under GitHub issue #1 updates it as it lands. For the host's current setup state, follow `vps-bootstrap-checklist.md`.
+
 ## 0. GitHub setup (once, before the first release)
 
 1. Push `master`. The `CI` workflow runs on pull requests; `Release images` runs CI again on every push to `master` and on `vX.Y.Z` tags, then pushes `ghcr.io/<owner>/perfume-shop/{app,tools}:<full-sha>`. Watch the first run end to end: it has not been exercised on GitHub yet.
@@ -26,7 +28,7 @@ Point `SITE_DOMAIN`, `MEDIA_DOMAIN` and `ERRORS_DOMAIN` (three A records) at the
 
 1. Clone the repository on the server and check out the commit/tag you will deploy (the checkout supplies the justfile, Compose files, Caddyfile and scripts; the application itself comes from the registry image).
 2. Create `.env` from `.env.example` with **production values**. Never commit it. Required at minimum: `APP_ENV=production`, database passwords and URLs (`POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `DATABASE_URL_DOCKER`, `DATABASE_ADMIN_URL_DOCKER`), `NUXT_SESSION_PASSWORD`, `NUXT_IP_HASH_SECRET`, `NUXT_REFUND_DESTINATION_ENCRYPTION_KEY` (base64 32 bytes; its version in `NUXT_REFUND_DESTINATION_ENCRYPTION_KEY_VERSION`, and after a rotation the old keys as `version:base64` in `NUXT_REFUND_DESTINATION_PREVIOUS_KEYS`; never lose a key that still protects stored refund details), RustFS root keys (`RUSTFS_ACCESS_KEY`/`RUSTFS_SECRET_KEY`), the separate least-privilege app S3 identity (`NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY`), the three domains, `ACME_EMAIL`, `NUXT_PUBLIC_SITE_URL=https://<SITE_DOMAIN>`, `NUXT_PUBLIC_MEDIA_BASE_URL=https://<MEDIA_DOMAIN>/<public bucket>`, and `APP_HEALTH_URL`/`APP_READY_URL` (default loopback URLs are correct). Restrict the file (`chmod 600`).
-3. Production refuses placeholder domains/emails and a production SMS provider that is disabled or mock. The SMS vendor is still undecided (see the decision log), so a real production release remains blocked on that decision.
+3. Production refuses placeholder domains/emails and a production SMS provider that is disabled or mock. The vendor is Kavenegar (`.specs/notifications/spec.md`); a real production release stays blocked until its adapter is built and the VPS smoke test passes.
 4. Optional: `BACKUP_S3_*` for off-host backups. Leaving them blank only produces a warning.
 
 ## 4. Registry access
@@ -71,4 +73,4 @@ These can only be proven on the real server and have not been exercised:
 - GlitchTip initialization and DSN wiring.
 - Backups: no off-host destination is configured or restore-tested, so no RPO/RTO is claimed.
 - The deploy dry-run uses stub images. Seed idempotency and the notification outbox are covered by the PostgreSQL integration tests instead (`seed.test.ts`, `notification-outbox.test.ts`); a real deploy has not been run.
-- Provisioning the least-privilege RustFS application identity is still manual and unsolved (see section 5). Until it exists `/api/health/ready` returns 503, the app container is unhealthy, and `just deploy` fails its health wait.
+- The least-privilege RustFS application identity is provisioned by `storage-init` (section 5) but has not yet been exercised on the VPS.

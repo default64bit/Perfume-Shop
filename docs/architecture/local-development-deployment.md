@@ -63,7 +63,7 @@ A private bucket stores pending/draft assets. A public bucket stores only approv
 
 ## Production release order
 
-1. CI builds the immutable app/tooling images once from the commit and the committed `pnpm-lock.yaml` and pushes them to GHCR tagged with the commit SHA; the VPS only pulls them.
+1. CI builds the immutable app/tooling images once from the commit and the committed `pnpm-lock.yaml` and pushes them to GHCR tagged with the commit SHA; the VPS only pulls them. Specified, not built yet: on `master` CI then queues a GitHub Deployment, and a timer on the VPS deploys the newest one automatically and reports the outcome (`.specs/deployment/spec.md`, "Automatic deployment").
 2. Run lint, typecheck, unit/component tests, PostgreSQL integration tests, `drizzle-kit check`, build, dependency/security scanning, and critical Playwright/A11y flows.
 3. Run `just backup-status`. If the external destination is not configured, emit a non-blocking warning and continue; do not state that off-host backup/RPO/RTO targets are active. If configured, verify the latest PostgreSQL/RustFS backup and restore status.
 4. Run the one-shot migration container against the production database. Do not start a new app version if migration fails.
@@ -77,7 +77,7 @@ A missing off-host backup destination is deliberately non-blocking. CI, pre-depl
 
 ## HTTPS / monitoring bootstrap
 
-Set `SITE_DOMAIN`, `MEDIA_DOMAIN`, `ERRORS_DOMAIN`, `ACME_EMAIL`, and matching public URL values in deployment secrets. DNS for all three domains must point to the VPS, and TCP ports 80/443 must be reachable for Let’s Encrypt issuance and renewal. `just deploy` enables the Caddy `edge` profile. After the GlitchTip database is provisioned, follow the one-time GlitchTip admin bootstrap, disable registrations, set up the application project, and configure client/server DSNs. Do not expose the GlitchTip direct port to the internet.
+Set `SITE_DOMAIN`, `MEDIA_DOMAIN`, `ERRORS_DOMAIN`, `ACME_EMAIL`, and matching public URL values in deployment secrets. DNS for all three domains must point to the VPS, and TCP ports 80/443 must be reachable for Let’s Encrypt issuance and renewal. Specified, not built yet: DNS-01 through ArvanCloud's DNS API, so issuance no longer depends on inbound ports or the CDN proxy mode, plus a `www` redirect host (`.specs/deployment/spec.md`, "Edge: Caddy, certificates and the CDN"). `just deploy` enables the Caddy `edge` profile. After the GlitchTip database is provisioned, follow the one-time GlitchTip admin bootstrap, disable registrations, set up the application project, and configure client/server DSNs. Do not expose the GlitchTip direct port to the internet.
 
 ## Payment expiry tick and pre-launch payment checklist
 

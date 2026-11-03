@@ -47,9 +47,9 @@ All customer order SMS MUST be sent to the purchaser's verified account/sign-in 
 
 ### Requirement: SMS uses a provider-agnostic interface and semantic events
 
-The application MUST expose a stable `SmsProvider` interface. Authentication and notification services submit a semantic event key, locale (`fa`/`en`), recipient, and typed variables; application/business services MUST NOT call vendor SDKs directly. The chosen provider implementation is selected through server-only configuration. The real provider selection remains intentionally deferred; production MUST fail configuration validation until a real adapter and required event/locale configuration are supplied.
+The application MUST expose a stable `SmsProvider` interface. Authentication and notification services submit a semantic event key, locale (`fa`/`en`), recipient, and typed variables; application/business services MUST NOT call vendor SDKs directly. The chosen provider implementation is selected through server-only configuration. The production provider is Kavenegar (see "Requirement: Production SMS provider: Kavenegar"); production MUST fail configuration validation until the real adapter and its required event/locale configuration are supplied.
 
-For an external provider that uses provider-managed templates, the adapter maps event+locale to the provider template name/ID and supplies no more than three token values in the provider-required order. Template identifiers and mappings are code/deployment configuration, not editable through the shop admin panel. A future in-house SMS adapter may render approved localized message content itself behind the same interface, using the same event keys and typed variables; switching to it MUST NOT require changes to order/auth domain services or notification events. Required semantic events cover OTP and the eight order templates above for both `fa` and `en` (new env mappings `NUXT_SMS_TEMPLATE_ORDER_SHIPPED_UNTRACKED_{FA,EN}` and `NUXT_SMS_TEMPLATE_REFUND_DETAILS_NEEDED_{FA,EN}`). OTP codes MUST never be written to the notification outbox, logs, audit records, telemetry, or durable notification records.
+For an external provider that uses provider-managed templates, the adapter maps event+locale to the provider template name/ID and supplies no more than three token values in the provider-required order. Template identifiers and mappings are code/deployment configuration, not editable through the shop admin panel. A future in-house SMS adapter may render approved localized message content itself behind the same interface, using the same event keys and typed variables; switching to it MUST NOT require changes to order/auth domain services or notification events. Required semantic events cover OTP and the eight order templates above for `fa`; each also has an `en` slot, and an empty `en` slot falls back to the `fa` template with a startup warning (decided for Kavenegar, 2026-11-03) (new env mappings `NUXT_SMS_TEMPLATE_ORDER_SHIPPED_UNTRACKED_{FA,EN}` and `NUXT_SMS_TEMPLATE_REFUND_DETAILS_NEEDED_{FA,EN}`). OTP codes MUST never be written to the notification outbox, logs, audit records, telemetry, or durable notification records.
 
 #### Scenario: Localized template is selected
 
@@ -58,9 +58,9 @@ For an external provider that uses provider-managed templates, the adapter maps 
 
 #### Scenario: Required mapping is missing
 
-- **GIVEN** production SMS is enabled but a required event/locale template mapping is missing or invalid
+- **GIVEN** production SMS is enabled but a required `fa` event template mapping is missing or invalid
 - **WHEN** production configuration is validated
-- **THEN** validation fails rather than sending an arbitrary body or silently using a different locale/event mapping
+- **THEN** validation fails rather than sending an arbitrary body or a different event's template (an empty `en` slot is the one allowed, warned fallback to the same event's `fa` template)
 
 #### Scenario: Provider template transport fails
 
@@ -205,6 +205,30 @@ Notification records MUST capture event type, source entity/transition, destinat
 - External transport-attempt retention MUST NOT purge the authoritative order, payment, refund, audit event, or in-system admin notification. The in-system inbox is separate from transport-attempt history and MUST NOT be implicitly purged by this cleanup. In v1, `notifications` and `admin_notification_reads` rows are never purged.
 - `skipped` outbox rows are purged like delivered ones (90 days after `skipped_at`). The existing hourly purge in the worker performs the cleanup.
 - Cleanup MUST be idempotent, observable, and safe to rerun. A missing optional monitoring/backup destination MUST NOT block cleanup of local operational records or application readiness.
+
+### Requirement: Production SMS provider: Kavenegar
+
+Confirmed by the owner 2026-11-03 (wayfinder map #381, ticket #384). Production uses Kavenegar's `verify/lookup` template API through our own small `fetch` adapter (no SDK dependency).
+
+- **Request:** `POST https://api.kavenegar.com/v1/{API-KEY}/verify/lookup.json`, form-encoded `receptor`, `template`, `token`, `token2`, `token3`. The key sits in the URL path, so the adapter MUST NOT put the request URL in any log, error, or GlitchTip event. The adapter checks both the HTTP status and `return.status`.
+- **Templates only:** all nine events (OTP plus the eight order events) go through provider-approved templates; no free text, no sender-line setting, no voice fallback. The 18 `NUXT_SMS_TEMPLATE_<EVENT>_<FA|EN>` slots hold Kavenegar template names (English letters, no spaces or `_`, e.g. `peydaOrderPaidFa`); their texts are `SMS_TEMPLATES` in `shared/constants/notification-catalog.ts` with `{1}`/`{2}` written as `%token`/`%token2`. Production validation requires every `fa` slot; an empty `en` slot sends that event with the `fa` template and logs one startup warning.
+- **Configuration:** `NUXT_SMS_PROVIDER=kavenegar`; `NUXT_KAVENEGAR_API_KEY` (secret, required in production, never logged); `NUXT_KAVENEGAR_TIMEOUT_MS` (default 10000, range 1000–60000, no retry inside the call). Values live only in the VPS `.env`, filled from the committed placeholder-only production env template.
+- **Sent means accepted:** a message counts as sent when Kavenegar accepts it. No delivery-report polling or webhook in v1.
+- **Error classes:** permanent (that message fails): 400, 404, 405, 406, 411, 413, 414, 422, 428, 431, 432. Transient (the worker's existing backoff): network errors, timeouts, 5xx, 402, 409, 451, and the owner-fixable account-level codes 401, 403, 407, 416, 418, 424, 426, 427, 429, 501, which are also logged at error level with the category only so they reach GlitchTip. OTP is never retried: the shopper gets `sms_unavailable` and can resend. Low credit is left to Kavenegar's own panel alert.
+- **Tokens:** at most 100 characters, no spaces, `_`, line breaks or separators. The shipped token is the tracking code with whitespace removed; if anything but letters and digits remains, the shipped-without-tracking template is sent instead. Money tokens keep the order locale's digits and grouping unless the VPS smoke test returns 431 (then ungrouped digits, then Western digits in the token).
+- **Account:** the advanced (verification) service is enabled and past the demo stage; only the VPS address is allowlisted in Kavenegar's security settings.
+
+#### Scenario: Provider key never leaks
+- **WHEN** a Kavenegar call fails with a network error, timeout, or error status
+- **THEN** the logged error, the outbox row's safe provider result and any GlitchTip event name the error class and code but never the request URL or API key
+
+#### Scenario: English template missing
+- **GIVEN** production with every `fa` slot set and `NUXT_SMS_TEMPLATE_ORDER_PAID_EN` empty
+- **WHEN** an `en` order becomes paid
+- **THEN** the `order.paid` SMS is sent with the `fa` template, and startup logged one warning naming the empty slot
+
+#### Scenario: Verification
+- Contract tests use recorded Kavenegar responses; CI makes no live calls. Before go-live a one-time manual smoke test on the VPS sends the OTP and `order.paid` templates in both locales to the owner's phone, and a call from a non-allowlisted machine fails with 416 or 429.
 
 ## Resolved SMS and retention policies
 
