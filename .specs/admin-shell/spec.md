@@ -329,6 +329,49 @@ The top-bar breadcrumb MUST default to `Group › Item` from the nav config (the
 - **WHEN** an unexpected server error occurs while rendering an admin page
 - **THEN** the storefront `error.vue` is shown with status 500, with no admin-specific detail
 
+### Requirement: Table and card views
+
+*(Added 2026-11-03, owner-approved after the card view prototype, branch `prototype/admin-card-view`; ADR-0033.)*
+
+The Brands, Scent notes, Occasions, Bottle sizes, Discounts (Codes and Promotions tabs) and Roles lists MUST offer two views of the same list: the **table** and **cards**. Only the presentation changes:
+
+- **Switch:** a labelled single-choice toggle group "Table | Cards" («جدول | کارت‌ها», group name "View" / «نمایش») at the end of the list's toolbar row, the chosen item filled with the primary colour. It is a `ui/toggle-group` (keyboard: Tab to the group, arrow keys between the two buttons; each button reports its pressed state). Choosing the view that is already chosen keeps it. It is shown wherever the toolbar is, so it is hidden with everything else on a list's page-wide empty state.
+- **Default and memory:** every list opens as a table. The choice is held in the page's memory only: it lasts while the admin searches, filters, pages or (on Discounts) moves between the Codes and Promotions tabs, and is forgotten on a reload or on leaving the page. It is never written to the URL, to browser storage or to the server.
+- **Same data and behaviour:** the cards show the same page of the same request (same search, filter, order, 20 per page, URL state) as the table, with the same "Showing from–to of total" text and Previous/Next controls below them, the same "no results" message with its Clear control, the same loading skeleton, error alert and dimmed refetch, and the same row actions menu on each card (or, on Roles, the card opens the role as the row does). Switching sends no request.
+- **Cards per list** (one card per record, in a responsive grid):
+
+| List | Card | Contents |
+| --- | --- | --- |
+| Brands | Row card | logo (section icon without one), English name, Persian alias or "No Persian alias", perfume count, updated date, actions |
+| Scent notes | Stat card | image (empty box without one), name in the admin's language with the other language beneath, the perfume count as the headline, "Updated" footer, actions |
+| Occasions | Stat card | as Scent notes, without an image |
+| Bottle sizes | Row card | section icon, size, status badge, coverage (with the drafts/archived line when there is one), updated date, actions |
+| Discount codes | Row card | percentage in the media tile, code (monospace, left to right), status badge, window, usage (with pending), minimum, actions |
+| Promotions | Tile card | the Promotion's image filling the top area behind the percentage (darkened for legibility; the section tint without an image), actions in the top corner, title, status badge, target, window |
+| Roles | Stat card | name (the whole card links to the role), "Super admin" badge, "N of M" permissions as the headline, members, "Updated" footer |
+
+- RTL/LTR, digits, dates and both colour schemes follow the table; cards fit a 390 px screen without horizontal scrolling.
+
+#### Scenario: Switch to cards and back
+
+- **GIVEN** an admin on `/en/admin/brands?q=dior&page=2`
+- **WHEN** they choose Cards
+- **THEN** the same brands as the table's second page are shown as cards with the same Actions menus and the same Previous/Next footer, the URL is unchanged and no request is sent
+- **WHEN** they choose Table
+- **THEN** the table is shown again
+
+#### Scenario: The choice is not kept
+
+- **GIVEN** an admin who chose Cards on Discounts and then searched and opened the Promotions tab (both still shown as cards)
+- **WHEN** they reload the page, or open Roles
+- **THEN** that page opens as a table
+
+#### Scenario: Nothing matches
+
+- **GIVEN** an admin viewing Scent notes as cards
+- **WHEN** their search matches nothing
+- **THEN** the cards are replaced by "No scent notes match" with Clear search, and the view stays Cards
+
 ### Requirement: Dashboard
 
 `/admin` and `/en/admin` MUST render the Dashboard specified in `.specs/admin-dashboard/spec.md`: modules, the Needs attention counts, Customize and the Chart style picker. It is visible to every admin and needs no permission. *(Amended 2026-11-01, wayfinder map GitHub #344.)*

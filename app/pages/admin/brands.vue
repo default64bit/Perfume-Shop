@@ -24,6 +24,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
 import AdminEmptyState from "~/components/admin/AdminEmptyState.vue";
+import AdminCardList from "~/components/admin/AdminCardList.vue";
+import AdminRowCard from "~/components/admin/AdminRowCard.vue";
+import AdminViewSwitch from "~/components/admin/AdminViewSwitch.vue";
+import type { AdminCardFact, AdminListView } from "~/components/admin/admin-list-view";
 import BrandFormDialog from "~/components/admin/BrandFormDialog.vue";
 import BrandRowActions from "~/components/admin/BrandRowActions.vue";
 import {
@@ -144,6 +148,13 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminBrandRow>[]>(() => [
   },
 ]);
 
+// The card view (admin-shell spec "Table and card views"): the same rows as one-line cards. Not saved; tables first.
+const view = ref<AdminListView>("table");
+const brandFacts = (brand: AdminBrandRow): AdminCardFact[] => [
+  { label: t("admin.brands.columns.perfumes"), value: toLocaleDigits(String(brand.perfumeCount), digitLocale.value) },
+  { label: t("admin.brands.columns.updated"), value: formatDate(brand.updatedAt, digitLocale.value) },
+];
+
 // Create / edit dialog and delete confirmation.
 const formOpen = ref(false);
 const editing = ref<AdminBrandRow | null>(null);
@@ -196,6 +207,7 @@ async function confirmDelete() {
           :aria-label="t('admin.brands.searchLabel')"
           :placeholder="t('admin.brands.searchPlaceholder')"
         />
+        <AdminViewSwitch v-model="view" />
       </template>
     </AdminPageHeader>
 
@@ -239,7 +251,44 @@ async function confirmDelete() {
       v-else
       :class="list.isPlaceholderData.value ? 'opacity-60' : undefined"
     >
+      <AdminCardList
+        v-if="view === 'cards'"
+        layout="rows"
+        :label="t('admin.nav.items.brands')"
+        :items="list.data.value?.items ?? []"
+        :total="total"
+        :page-size="ADMIN_PAGE_SIZE"
+        :page="page"
+        @update:page="(next: number) => setQuery({ page: next })"
+      >
+        <template #default="{ item }">
+          <AdminRowCard :title="item.nameEn" :subtitle="item.nameFa ?? t('admin.brands.noAlias')" :facts="brandFacts(item)">
+            <template #media>
+              <img
+                v-if="item.image"
+                :src="item.image.url"
+                :alt="locale === 'en' ? item.image.altEn : item.image.altFa"
+                loading="lazy"
+                class="size-10 object-contain"
+              >
+              <component :is="ADMIN_NAV_ICONS.brands" v-else class="text-muted-foreground size-5" aria-hidden="true" />
+            </template>
+            <template #actions>
+              <BrandRowActions :brand="item" @edit="openForm(item)" @delete="askDelete(item)" />
+            </template>
+          </AdminRowCard>
+        </template>
+        <template #empty>
+          <DataTableEmpty
+            :title="t('admin.brands.noResults.title')"
+            :description="t('admin.brands.noResults.description')"
+          >
+            <Button type="button" variant="outline" @click="setQuery({ q: '', page: 1 })">{{ t("admin.brands.clearSearch") }}</Button>
+          </DataTableEmpty>
+        </template>
+      </AdminCardList>
       <DataTable
+        v-else
         :columns="columns"
         :data="list.data.value?.items ?? []"
         :row-count="total"

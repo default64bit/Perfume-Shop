@@ -18,7 +18,7 @@ Use `CONTEXT.md`: **Promotion**, **Promoted price**, **List price**. Status is d
 
 ### Requirement: Promotions tab
 
-The Discounts page has a Promotions tab beside codes. The tab control sits on the same row as the Discounts title. New promotion sits in the page header, in the same place as New code, and in the empty state when the list has no rows. The list uses the shared admin table: muted header, "showing from–to of total" footer, Previous/Next, 20 rows. Columns are title, percentage, target summary, window, and derived status. Search and a status filter work like the discount-code list and are kept in the URL. Search matches either title. The overflow menu offers Edit, Enable or Disable, and Delete only when no order line references the Promotion. Empty, no-results, and load-error states match the discount-code table.
+The Discounts page has a Promotions tab beside codes. The tab control sits on the same row as the Discounts title. New promotion sits in the page header, in the same place as New code, and in the empty state when the list has no rows. The list uses the shared admin table: muted header, "showing from–to of total" footer, Previous/Next, 20 rows. Columns are title, percentage, target summary, window, and derived status. Search and a status filter work like the discount-code list and are kept in the URL. Search matches either title. The overflow menu offers Edit, Enable or Disable, and Delete only when no order line references the Promotion. Empty, no-results, and load-error states match the discount-code table. *(2026-11-03)* The toolbar ends with the Table | Cards switch of `admin-shell` "Table and card views", shared with the Codes tab; in the card view each Promotion is a tile card with its image filling the top area behind the percentage (the section tint when it has none), its title, status, target, window and the same overflow menu. The list rows therefore carry the image (see the API contract).
 
 #### Scenario: Used promotion
 
@@ -82,7 +82,7 @@ All handlers require `manage-discounts`, send `cache-control: private, no-store`
 
 | Endpoint | Purpose |
 | --- | --- |
-| `GET /api/v1/admin/promotions` | List, 20 per page, optional `q` and `status` |
+| `GET /api/v1/admin/promotions` | List, 20 per page, optional `q` and `status`; each row carries its `image` (`{ mediaObjectId, url, width, height, altFa, altEn }` or `null`, a public URL and never a storage key) for the card view |
 | `POST /api/v1/admin/promotions` | Create |
 | `GET /api/v1/admin/promotions/{id}` | One Promotion with subtitles, switches, image, and the chosen values by both names, read fresh for the edit dialog |
 | `PUT /api/v1/admin/promotions/{id}` | Save, with the expected update timestamp |

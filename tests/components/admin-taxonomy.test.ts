@@ -394,3 +394,42 @@ describe("list thumbnails", () => {
     expect(wrapper.findAll("tbody img")).toHaveLength(0);
   });
 });
+
+describe("card view", () => {
+  const showCards = async () => {
+    byText("[data-slot=view-switch] button", "Cards")!.click();
+    await settle();
+  };
+
+  it("shows a scent note as a stat card: its English name first in en, the perfume count as the headline, its image", async () => {
+    server["scent-note"].rows = [row({ perfumeCount: 4, image: { mediaObjectId: "m", url: "https://media.test/images/a.webp", width: 80, height: 80, altFa: "گل", altEn: "Petals" } })];
+    const wrapper = await mount(ScentNotesPage, "/en/admin/scent-notes");
+    await showCards();
+    const card = wrapper.find("[data-slot=stat-card]");
+    expect(card.find("h2").text()).toBe("Rose");
+    expect(card.text()).toContain("گل رز");
+    expect(card.find("[data-slot=card-metric]").text()).toContain("4");
+    expect(card.find("img").attributes("alt")).toBe("Petals");
+    expect(card.text()).toContain("20 Oct 2026");
+  });
+
+  it("puts the Persian name first and uses Persian digits in fa; an occasion card has no picture", async () => {
+    server.occasion.rows = [row({ perfumeCount: 12 })];
+    const wrapper = await mount(OccasionsPage, "/admin/occasions");
+    byText("[data-slot=view-switch] button", "کارت‌ها")!.click();
+    await settle();
+    const card = wrapper.find("[data-slot=stat-card]");
+    expect(card.find("h2").text()).toBe("گل رز");
+    expect(card.find("[data-slot=card-metric]").text()).toContain("۱۲");
+    expect(card.find("img").exists()).toBe(false);
+  });
+
+  it("keeps Delete disabled from a card for a record in use", async () => {
+    server["scent-note"].rows = [row({ perfumeCount: 3 })];
+    const wrapper = await mount(ScentNotesPage, "/en/admin/scent-notes");
+    await showCards();
+    await wrapper.find("[data-slot=stat-card] button[aria-haspopup=menu]").trigger("keydown", { key: "Enter" });
+    await settle();
+    expect(byText('[role="menuitem"]', "Delete")!.getAttribute("data-disabled")).not.toBeNull();
+  });
+});

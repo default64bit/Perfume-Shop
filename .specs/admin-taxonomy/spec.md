@@ -30,6 +30,7 @@ Columns: image thumbnail (brands and scent notes), names (brand: English name an
 - **Delete:** enabled only while the perfume count is 0 (opens a confirm dialog); otherwise disabled with a tooltip "Used by N perfumes". The server still rejects a delete of a referenced record with `409 in_use` (covers races); the database also restricts it.
 - **Empty state** (no records at all, no search active): the page shows only its title and one **Card** in place of everything else: no table, no search bar and no header button. The Card holds the section's menu icon (large), "No <things> yet", one line of explanation, an optional requirements list, and the primary create button below. With a search that matches nothing the table and search bar stay, with "No results" and a Clear search control.
 - Loading, error (inline alert with Retry) and RTL/LTR behavior follow `admin-products`.
+- **Card view** *(2026-11-03)*: each page also offers the Table | Cards switch of `admin-shell` "Table and card views": Brands as row cards, Scent notes and Occasions as stat cards, with the same columns, actions and pagination.
 
 #### Scenario: Delete an unreferenced brand
 

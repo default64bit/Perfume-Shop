@@ -1,6 +1,6 @@
 import type { Db } from "../database/types";
 import { ADMIN_PAGE_SIZE, pageOffset } from "../../shared/schemas/admin-list";
-import type { AdminPromotionDetail, AdminPromotionList, AdminPromotionRow, PromotionCreateBody, PromotionListQuery, PromotionPreviewBody, PromotionSaveBody, PromotionTarget } from "../../shared/schemas/admin-promotions";
+import type { AdminPromotionDetail, AdminPromotionList, AdminPromotionRow, PromotionImage, PromotionCreateBody, PromotionListQuery, PromotionPreviewBody, PromotionSaveBody, PromotionTarget } from "../../shared/schemas/admin-promotions";
 import { derivePromotionStatus } from "../../shared/utils/promotion-status";
 import { normalizeSearchText } from "../../shared/utils/search-normalize";
 import * as repository from "../repositories/promotions.repository";
@@ -56,8 +56,14 @@ function toRow(record: repository.PromotionRecord, now: Date): AdminPromotionRow
   };
 }
 
-/** The Promotions list: newest first, 20 per page, status derived at server time. Search matches either title. */
-export async function listAdminPromotions({ db, now = () => new Date() }: PromotionDeps, query: PromotionListQuery): Promise<AdminPromotionList> {
+function imageOf(record: repository.PromotionListRecord, mediaBaseUrl: string): PromotionImage | null {
+  return record.imageMediaObjectId && record.imageObjectKey && record.imageWidth && record.imageHeight
+    ? { mediaObjectId: record.imageMediaObjectId, url: publicMediaUrl(mediaBaseUrl, record.imageObjectKey), width: record.imageWidth, height: record.imageHeight, altFa: record.imageAltFa ?? "", altEn: record.imageAltEn ?? "" }
+    : null;
+}
+
+/** The Promotions list: newest first, 20 per page, status derived at server time. Search matches either title. Each row carries its image for the card view. */
+export async function listAdminPromotions({ db, now = () => new Date(), mediaBaseUrl = "" }: PromotionDeps, query: PromotionListQuery): Promise<AdminPromotionList> {
   const at = now();
   const normalized = query.q ? normalizeSearchText(query.q) : "";
   const { rows, total } = await repository.listPromotions(
@@ -66,7 +72,7 @@ export async function listAdminPromotions({ db, now = () => new Date() }: Promot
     { offset: pageOffset(query.page), limit: ADMIN_PAGE_SIZE },
     at,
   );
-  return { items: rows.map((row) => toRow(row, at)), total, page: query.page, pageSize: ADMIN_PAGE_SIZE };
+  return { items: rows.map((row) => ({ ...toRow(row, at), image: imageOf(row, mediaBaseUrl) })), total, page: query.page, pageSize: ADMIN_PAGE_SIZE };
 }
 
 /** How many published perfumes a target would cover. It writes nothing. */
@@ -153,10 +159,7 @@ export async function getPromotionDetail({ db, now = () => new Date(), mediaBase
     subtitle: { fa: record.subtitleFa ?? "", en: record.subtitleEn ?? "" },
     showInMarquee: record.showInMarquee,
     showAsBanner: record.showAsBanner,
-    image:
-      record.imageMediaObjectId && record.imageObjectKey && record.imageWidth && record.imageHeight
-        ? { mediaObjectId: record.imageMediaObjectId, url: publicMediaUrl(mediaBaseUrl, record.imageObjectKey), width: record.imageWidth, height: record.imageHeight, altFa: record.imageAltFa ?? "", altEn: record.imageAltEn ?? "" }
-        : null,
+    image: imageOf(record, mediaBaseUrl),
     choices: choices.map(({ objectKey, ...choice }) => ({ ...choice, imageUrl: objectKey ? publicMediaUrl(mediaBaseUrl, objectKey) : null })),
   };
 }

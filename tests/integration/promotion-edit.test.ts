@@ -128,6 +128,19 @@ dbSuite("editing a promotion", () => {
       expect((await getPromotionDetail(deps(), created.id)).image).toMatchObject({ mediaObjectId: mediaId, altEn: "A" });
     });
 
+    it("lists each row with its image, or null, for the card view", async () => {
+      const plain = await create({ titleEn: "Plain", titleFa: "ساده" });
+      const pictured = await create({ titleEn: "Pictured", titleFa: "با تصویر" });
+      const mediaId = (await uploadStagedImage({ db: fx.db, storage }, { userId: actorId }, { purpose: "promotion", body: await sharp({ create: { width: 900, height: 500, channels: 3, background: "teal" } }).png().toBuffer() })).id;
+      await savePromotion(deps(), ctx(), pictured.id, body(pictured.updatedAt, { titleEn: "Pictured", titleFa: "با تصویر", imageMediaObjectId: mediaId, imageAltFa: "بنر", imageAltEn: "Banner" }));
+      const { items } = await listAdminPromotions(deps(), { page: 1 });
+      expect(items.find((row) => row.id === plain.id)?.image).toBeNull();
+      const image = items.find((row) => row.id === pictured.id)?.image;
+      expect(image).toMatchObject({ mediaObjectId: mediaId, width: 900, height: 500, altFa: "بنر", altEn: "Banner" });
+      expect(image?.url.startsWith(MEDIA_BASE)).toBe(true);
+      expect(JSON.stringify(items)).not.toMatch(/objectKey|object_key/);
+    });
+
     it("rolls the change back when its audit event cannot be written", async () => {
       const created = await create();
       await fx.q("ALTER TABLE admin_audit_events ADD CONSTRAINT e2e_block_update CHECK (action <> 'promotion.update') NOT VALID");

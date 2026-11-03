@@ -106,8 +106,23 @@ export interface AdminPromotionRow {
   updatedAt: string;
 }
 
+/** A Promotion's image as the admin API returns it (the public URL, never a storage key). */
+export interface PromotionImage {
+  mediaObjectId: string;
+  url: string;
+  width: number;
+  height: number;
+  altFa: string;
+  altEn: string;
+}
+
+/** A list row: the row plus its image, which the card view shows. */
+export interface AdminPromotionListItem extends AdminPromotionRow {
+  image: PromotionImage | null;
+}
+
 export interface AdminPromotionList {
-  items: AdminPromotionRow[];
+  items: AdminPromotionListItem[];
   total: number;
   page: number;
   pageSize: number;
@@ -127,6 +142,6 @@ export interface AdminPromotionDetail extends AdminPromotionRow {
   subtitle: { fa: string; en: string };
   showInMarquee: boolean;
   showAsBanner: boolean;
-  image: { mediaObjectId: string; url: string; width: number; height: number; altFa: string; altEn: string } | null;
+  image: PromotionImage | null;
   choices: AdminPromotionChoice[];
 }

@@ -1255,6 +1255,11 @@
       "forbiddenTitle": "You no longer have access to this.",
       "forbiddenBody": "Your permissions changed. The menu has been refreshed."
     },
+    "listView": {
+      "label": "View",
+      "table": "Table",
+      "cards": "Cards"
+    },
     "table": {
       "previous": "Previous",
       "next": "Next",
