@@ -125,6 +125,9 @@ suite("database schema (real PostgreSQL)", () => {
     await admin.query(`create role ${APP_ROLE} login password 'apppw'`);
     await admin.query(`create database ${DB_NAME} owner ${APP_ROLE}`);
     pool = new pg.Pool({ connectionString: urlFor(DB_NAME, APP_ROLE, "apppw") });
+    // The forced DROP DATABASE in teardown can terminate a connection that is still closing (57P01); without a
+    // listener that error is unhandled and fails the whole run.
+    pool.on("error", () => {});
     await migrate(drizzle(pool), { migrationsFolder: "server/database/migrations" });
   }, 60_000);
 

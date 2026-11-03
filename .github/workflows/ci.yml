@@ -14,13 +14,16 @@ concurrency:
 
 env:
   CI: "true"
-  # Placeholder for tooling that only needs a syntactically valid URL (e.g. drizzle-kit check); no database is used.
-  DATABASE_URL: postgres://check:check@localhost:5432/check
+  # No workflow-wide DATABASE_URL: `just db-check` supplies its own placeholder, and a global one would override the
+  # E2E job's .env (just never replaces variables that are already set).
 
 jobs:
   checks:
     name: Lint, typecheck, unit tests, build
     runs-on: ubuntu-24.04
+    env:
+      # nuxt typecheck runs out of memory with Node's default heap on the 7 GB private-repo runner.
+      NODE_OPTIONS: --max-old-space-size=5120
     steps:
       - uses: actions/checkout@v4
       - uses: extractions/setup-just@v2
