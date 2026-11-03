@@ -223,7 +223,7 @@ for (const locale of ["fa", "en"] as const) {
         if (size === "1440") {
           const popover = await openPopover(page);
           await expect(popover.locator("[data-slot='inbox-item']")).toHaveCount(1);
-          await page.waitForFunction(() => document.getAnimations().length === 0);
+          await page.waitForFunction(() => document.getAnimations().every((a) => a.playState === "finished"));
           expect((await new AxeBuilder({ page }).exclude(excluded).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
           await page.keyboard.press("Escape");
         } else {
@@ -232,7 +232,7 @@ for (const locale of ["fa", "en"] as const) {
         await gotoHydrated(page, inbox(prefix) + "?tab=all");
         await expect(page.locator("[data-slot='inbox-item']")).toHaveCount(2);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
-        await page.waitForFunction(() => document.getAnimations().length === 0);
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState === "finished"));
         const violations = (await new AxeBuilder({ page }).exclude(excluded).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`);
         expect(violations).toEqual([]);
       });
