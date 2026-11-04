@@ -34,6 +34,33 @@ describe("resolvePaymentProvider", () => {
     expect(() => resolvePaymentProvider(" MOCK ", "production")).toThrow(/mock.*production/i);
   });
 
+  describe("the owner's mock-payment opt-in", () => {
+    const on = { payment: { allowMockInProduction: true } };
+
+    it("gives production an inert adapter that cannot start or settle a payment", async () => {
+      for (const flag of [true, "true", " TRUE "]) {
+        const provider = resolvePaymentProvider("mock", "production", { payment: { allowMockInProduction: flag } });
+        expect(provider.name).toBe("mock");
+        expect(await provider.initiate({ intentId: "i", attemptId: "a", amountToman: 50_000, callbackUrl: "https://shop.test/cb" })).toMatchObject({ ok: false });
+        expect(provider.parseCallback({ Authority: "MOCK-000001-abc", Status: "OK" })).toBeNull();
+        expect(await provider.verify({ intentId: "i", attemptId: "a", authority: "MOCK-000001-abc", amountToman: 50_000 })).toMatchObject({ status: "unknown", providerReference: null, amountToman: null });
+      }
+    });
+
+    it.each([false, "", "false", "1", undefined])("keeps refusing mock in production when the flag is %j", (flag) => {
+      expect(() => resolvePaymentProvider("mock", "production", { payment: { allowMockInProduction: flag } })).toThrow(/mock.*production/i);
+    });
+
+    it("never turns a blank or unknown provider into mock", () => {
+      expect(() => resolvePaymentProvider("", "production", on)).toThrow(/NUXT_ZARINPAL_MERCHANT_ID/);
+      expect(() => resolvePaymentProvider("stripe", "production", on)).toThrow(/Unknown NUXT_PAYMENT_PROVIDER/);
+    });
+
+    it("does not change the scripted adapter outside production", () => {
+      expect(resolvePaymentProvider("mock", "local", on)).toHaveProperty("state");
+    });
+  });
+
   it("refuses an unknown provider by name", () => {
     expect(() => resolvePaymentProvider("stripe", "local")).toThrow(/Unknown NUXT_PAYMENT_PROVIDER "stripe"/);
   });

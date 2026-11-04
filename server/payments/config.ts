@@ -28,6 +28,18 @@ export function isSandboxFlag(value: unknown): boolean {
   return typeof value === "string" && ["true", "1", "yes", "on"].includes(value.trim().toLowerCase());
 }
 
+/**
+ * `NUXT_PAYMENT_ALLOW_MOCK_IN_PRODUCTION`: the owner's explicit, temporary opt-in to start production without a
+ * gateway (decision log, "Mock payments in production"). Only the literal `true` (boolean or string) turns it on.
+ */
+export function allowMockPaymentInProduction(value: unknown): boolean {
+  return value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+}
+
+/** The loud startup line for the opt-in: the adapter is inert, so no payment can start or settle. */
+export const MOCK_PAYMENT_PRODUCTION_WARNING =
+  "NUXT_PAYMENT_ALLOW_MOCK_IN_PRODUCTION is on: no payment gateway is configured in production. Every payment start is refused, so shoppers cannot pay and wallets cannot be topped up. Set NUXT_PAYMENT_PROVIDER=zarinpal with a merchant id and remove the flag before launch.";
+
 /** The timeout in milliseconds, or null when it is not a whole number inside the allowed range. */
 export function parseZarinpalTimeout(value: unknown): number | null {
   const parsed = typeof value === "number" ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : Number.NaN;

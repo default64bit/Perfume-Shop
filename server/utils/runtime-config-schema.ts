@@ -3,7 +3,7 @@ import { SMS_TEMPLATE_CONFIG_KEYS } from "../../shared/constants/notification-ca
 import { parseKavenegarTimeout } from "../notifications/kavenegar";
 import { allowMockSmsInProduction } from "../notifications/providers";
 import { parseFieldKeys } from "./field-encryption";
-import { effectivePaymentProvider, isSandboxFlag, MERCHANT_ID_PATTERN, parseZarinpalTimeout } from "../payments/config";
+import { allowMockPaymentInProduction, effectivePaymentProvider, isSandboxFlag, MERCHANT_ID_PATTERN, parseZarinpalTimeout } from "../payments/config";
 
 // Startup validation of server runtime configuration (ADR-0014). Pure and side-effect free so it can
 // be unit tested; `server/plugins/validate-env.ts` decides whether issues are fatal. Issue messages
@@ -140,7 +140,7 @@ function validateSmsTemplates(config: unknown): RuntimeConfigIssue[] {
  */
 function validatePaymentConfig(config: unknown, appEnv: unknown): RuntimeConfigIssue[] {
   const issues: RuntimeConfigIssue[] = [];
-  const { payment, zarinpal } = (config ?? {}) as { payment?: { provider?: unknown }; zarinpal?: { merchantId?: unknown; sandbox?: unknown; timeoutMs?: unknown } };
+  const { payment, zarinpal } = (config ?? {}) as { payment?: { provider?: unknown; allowMockInProduction?: unknown }; zarinpal?: { merchantId?: unknown; sandbox?: unknown; timeoutMs?: unknown } };
 
   if (zarinpal && zarinpal.timeoutMs !== undefined && zarinpal.timeoutMs !== "" && parseZarinpalTimeout(zarinpal.timeoutMs) === null) {
     issues.push({ path: "zarinpal.timeoutMs", message: "must be a whole number of milliseconds between 1000 and 60000" });
@@ -148,6 +148,12 @@ function validatePaymentConfig(config: unknown, appEnv: unknown): RuntimeConfigI
   if (appEnv !== "production") return issues;
 
   const provider = effectivePaymentProvider(typeof payment?.provider === "string" ? payment.provider : "", "production");
+  // The owner's opt-in (`payment.allowMockInProduction`) accepts an explicit `mock`; it needs no merchant id. A blank
+  // provider is `zarinpal` here and an unknown name stays refused.
+  if (provider === "mock" && allowMockPaymentInProduction(payment?.allowMockInProduction)) {
+    if (isSandboxFlag(zarinpal?.sandbox)) issues.push({ path: "zarinpal.sandbox", message: "the Zarinpal sandbox is refused in production" });
+    return issues;
+  }
   if (provider === "mock") issues.push({ path: "payment.provider", message: "the mock payment adapter is refused in production" });
   else if (provider !== "zarinpal") issues.push({ path: "payment.provider", message: "must be a supported payment provider (zarinpal)" });
   if (isSandboxFlag(zarinpal?.sandbox)) issues.push({ path: "zarinpal.sandbox", message: "the Zarinpal sandbox is refused in production" });
