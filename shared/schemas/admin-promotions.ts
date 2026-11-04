@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid, typeError } from "./issue-messages";
 import { PERFUME_GENDERS, PERFUME_TEMPERATURES, type PROMOTION_TARGET_KINDS } from "../constants/database-enums";
 import { adminListQuerySchema } from "./admin-list";
 import { ownerImageShape, withOwnerImageRule } from "./owner-image";
@@ -10,14 +11,14 @@ export const PROMOTION_TARGET_MAX = 50;
 export const PROMOTION_PERCENTAGE_MIN = 1;
 export const PROMOTION_PERCENTAGE_MAX = 99;
 
-const instant = z.string({ required_error: "required", invalid_type_error: "invalid" }).datetime({ offset: true, message: "invalid" });
+const instant = z.string(requiredOrInvalid).datetime({ offset: true, message: "invalid" });
 const title = z
-  .string({ required_error: "required", invalid_type_error: "invalid" })
+  .string(requiredOrInvalid)
   .trim()
   .min(1, "required")
   .max(PROMOTION_TITLE_MAX, "too_long");
 const subtitle = z
-  .string({ invalid_type_error: "invalid" })
+  .string(typeError({ invalid: "invalid" }))
   .trim()
   .max(PROMOTION_SUBTITLE_MAX, "too_long")
   .optional()
@@ -43,25 +44,25 @@ const promotionFields = {
   subtitleFa: subtitle,
   subtitleEn: subtitle,
   percentage: z
-    .number({ required_error: "required", invalid_type_error: "invalid" })
+    .number(requiredOrInvalid)
     .int("invalid")
     .min(PROMOTION_PERCENTAGE_MIN, "out_of_range")
     .max(PROMOTION_PERCENTAGE_MAX, "out_of_range"),
   startsAt: instant,
   endsAt: instant,
-  enabled: z.boolean({ invalid_type_error: "invalid" }),
-  showInMarquee: z.boolean({ invalid_type_error: "invalid" }).default(false),
-  showAsBanner: z.boolean({ invalid_type_error: "invalid" }).default(false),
+  enabled: z.boolean(typeError({ invalid: "invalid" })),
+  showInMarquee: z.boolean(typeError({ invalid: "invalid" })).default(false),
+  showAsBanner: z.boolean(typeError({ invalid: "invalid" })).default(false),
   target: promotionTargetSchema.default({ kind: "all" }),
   ...ownerImageShape,
 };
 
 /** The rules both writes share: the window runs forward and the two subtitles are both filled or both empty. */
 function windowAndSubtitleRules(value: { startsAt: string; endsAt: string; subtitleFa: string; subtitleEn: string }, ctx: z.RefinementCtx) {
-  if (new Date(value.endsAt).getTime() <= new Date(value.startsAt).getTime()) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["endsAt"], message: "window_order" });
+  if (new Date(value.endsAt).getTime() <= new Date(value.startsAt).getTime()) ctx.addIssue({ code: "custom", path: ["endsAt"], message: "window_order" });
   const fa = value.subtitleFa.trim();
   const en = value.subtitleEn.trim();
-  if ((fa.length === 0) !== (en.length === 0)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["subtitleEn"], message: "subtitle_pair" });
+  if ((fa.length === 0) !== (en.length === 0)) ctx.addIssue({ code: "custom", path: ["subtitleEn"], message: "subtitle_pair" });
 }
 
 /** `POST`: one Promotion. Enabled defaults to on, the Offers switches to off, and the target to all products. */
@@ -81,6 +82,9 @@ export const promotionListQuerySchema = adminListQuerySchema.extend({ status: z.
 
 export type PromotionCreateBody = z.output<typeof promotionCreateSchema>;
 export type PromotionSaveBody = z.output<typeof promotionSaveSchema>;
+/** What the admin client sends; the server works on the parsed `...Body` types. */
+export type PromotionCreateRequest = z.input<typeof promotionCreateSchema>;
+export type PromotionSaveRequest = z.input<typeof promotionSaveSchema>;
 export type PromotionPreviewBody = z.output<typeof promotionPreviewSchema>;
 export type PromotionListQuery = z.output<typeof promotionListQuerySchema>;
 

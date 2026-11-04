@@ -293,7 +293,7 @@ _Avoid_: OTP notification
 - Anonymous Popular events use random visitor IDs (no fingerprinting), daily deduplication per visitor/product/event kind, 35-day retention, bot filtering, no full IP retention, and must be disclosed in the privacy policy.
 - Notification delivery uses a PostgreSQL transactional outbox and a separate worker container. SMS/Telegram transport gets bounded five-attempt backoff; external delivery may rarely duplicate if a provider accepts a message but its response is lost. Payment verification remains one request per callback/attempt, without retries or polling.
 - Operational target: self-hosted monitoring, encrypted PostgreSQL backups off the VPS, PostgreSQL point-in-time recovery target ≤1 hour, 7 daily / 4 weekly / 12 monthly backup retention, monthly restore drill, RTO ≤4 hours. SEO targets: LCP ≤2.5 s, INP ≤200 ms, CLS ≤0.1 at p75; Lighthouse mobile baselines ≥85 performance, ≥95 accessibility, ≥95 SEO on critical routes.
-- SMS provider selection is intentionally deferred; provider-agnostic SMS adapter and tests may be implemented but production cannot be launched with the disabled/mock adapter.
+- The production SMS provider is Kavenegar behind the provider-agnostic SMS adapter; production cannot be launched with the disabled/mock adapter.
 
 ## Current operations and deployment decisions
 
@@ -308,7 +308,7 @@ _Avoid_: OTP notification
 
 ## Round 15 clarifications
 
-- **SMS provider interface**: application/auth/notification code calls a stable provider-agnostic interface with semantic event, locale, recipient and typed variables. An external provider adapter may map event+locale to provider-managed templates with at most three tokens; a future in-house adapter may render approved localized message text itself. Provider selection remains deferred and is not managed through the shop admin UI.
+- **SMS provider interface**: application/auth/notification code calls a stable provider-agnostic interface with semantic event, locale, recipient and typed variables. An external provider adapter may map event+locale to provider-managed templates with at most three tokens; a future in-house adapter may render approved localized message text itself. The production provider is Kavenegar; provider configuration is not managed through the shop admin UI.
 - **Admin notification read state**: each admin has their own read/unread state for shared actionable inbox notifications. Marking a notification read does not resolve its task or change another admin's unread count.
 - **Product descriptions**: bilingual plain text with preserved line breaks; no rich text/HTML in v1.
 - **Iran Post tracking**: one global configurable URL prefix/template (example `https://tracking.post.ir/q=`); append the URL-encoded per-order tracking code to form the link. No postal API or outbound TLS/availability checks in v1.
@@ -318,7 +318,7 @@ _Avoid_: OTP notification
 
 The **dev adapter** (`NUXT_SMS_PROVIDER=mock`) is the default in `local` and `test`: it sends nothing and, only there, lets `otp/request` return the **test code** so the sign-in form fills the boxes. An unset or blank `NUXT_SMS_PROVIDER` means the dev adapter in `local`/`test` and `disabled` elsewhere; an explicit value always wins. "In-house adapter" below means the future *production* renderer of localized message text, not the dev adapter.
 
-The SMS contract is provider-agnostic. For an external provider with provider-managed templates, configure locale/event template names or IDs through provider-specific server-only environment settings (the current `.env.example` placeholders are illustrative and may be revised when a vendor is selected); send at most three scalar token values per provider-template request. A future in-house adapter may render approved bilingual message content itself behind the same `SmsProvider` interface, without changing authentication/notification services. Do not add an admin UI for template text. The SMS vendor remains intentionally deferred; production must reject a disabled/mock adapter and validate the selected adapter’s required locale/event configuration.
+The SMS contract is provider-agnostic. For an external provider with provider-managed templates, configure locale/event template names or IDs through provider-specific server-only environment settings (for Kavenegar, the template names); send at most three scalar token values per provider-template request. A future in-house adapter may render approved bilingual message content itself behind the same `SmsProvider` interface, without changing authentication/notification services. Do not add an admin UI for template text. The SMS vendor remains intentionally deferred; production must reject a disabled/mock adapter and validate the selected adapter’s required locale/event configuration.
 
 ## Storefront shell
 

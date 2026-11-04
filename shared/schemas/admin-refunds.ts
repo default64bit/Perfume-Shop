@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid } from "./issue-messages";
 import { ORDER_STATES, type OrderState } from "../constants/database-enums";
 
 // The admin Refund panel (refunds spec): the method an admin chooses on a refund-pending order and the
@@ -57,11 +58,11 @@ export const EXTERNAL_REFERENCE_MAX = 100;
 export const recordTransferBodySchema = z
   .object({
     externalReference: z
-      .string({ required_error: "required", invalid_type_error: "invalid" })
+      .string(requiredOrInvalid)
       .transform((value) => value.replace(/\s+/g, " ").trim())
       .pipe(z.string().min(1, "required").max(EXTERNAL_REFERENCE_MAX, "too_long")),
     transferredOn: z
-      .string({ required_error: "required", invalid_type_error: "invalid" })
+      .string(requiredOrInvalid)
       .regex(/^\d{4}-\d{2}-\d{2}$/, "invalid")
       .refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value), "invalid"),
   })

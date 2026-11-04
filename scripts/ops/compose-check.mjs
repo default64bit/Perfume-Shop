@@ -6,6 +6,8 @@ const envFile = process.env.COMPOSE_CHECK_ENV_FILE || ".env";
 const publicServices = new Set(["caddy"]);
 const loopbackOnly = ["postgres", "rustfs", "glitchtip", "app"];
 const rustfsRootServices = new Set(["rustfs", "storage-init"]);
+const GHCR_PREFIX = "ghcr.io/default64bit/perfume-shop/";
+const DIGEST = /@sha256:[0-9a-f]{64}$/;
 const stacks = {
   dev: ["compose.yaml", "compose.dev.yaml"],
   prod: ["compose.yaml", "compose.prod.yaml"],
@@ -23,10 +25,23 @@ function inspect(stack, config) {
   const services = config.services ?? {};
   const rustfsEnv = services.rustfs?.environment ?? {};
   const rootValues = [rustfsEnv.RUSTFS_ACCESS_KEY, rustfsEnv.RUSTFS_SECRET_KEY].filter(Boolean);
+  const arvanKey = services.caddy?.environment?.ARVAN_API_KEY;
   for (const [name, service] of Object.entries(services)) {
     const tag = (service.image ?? "").split("@")[0].split("/").pop().split(":")[1];
     if (!service.image && !service.build) errors.push(`[${stack}] ${name}: has neither image nor build`);
     if (service.image && (!tag || tag === "latest")) errors.push(`[${stack}] ${name}: image "${service.image}" must use a pinned tag, not latest/untagged`);
+    if (service.image && stack === "dev" && !service.image.startsWith("perfume-shop-dev:") && !DIGEST.test(service.image)) {
+      errors.push(`[${stack}] ${name}: base image "${service.image}" must be pinned by digest (name:tag@sha256:...)`);
+    }
+    if (service.image && stack === "prod") {
+      if (!service.image.startsWith(GHCR_PREFIX)) errors.push(`[${stack}] ${name}: image "${service.image}" must be pulled from ${GHCR_PREFIX}`);
+      else if (service.image.startsWith(`${GHCR_PREFIX}base/`) && !DIGEST.test(service.image)) {
+        errors.push(`[${stack}] ${name}: base image "${service.image}" must be pinned by digest (name:tag@sha256:...)`);
+      }
+    }
+    if (stack === "prod" && name === "caddy" && !new RegExp(`^${GHCR_PREFIX}caddy:[^/@]+$`).test(service.image ?? "")) {
+      errors.push(`[${stack}] caddy: image "${service.image}" must be the CI-built release image ${GHCR_PREFIX}caddy:<tag>`);
+    }
     if (stack === "prod" && service.build) errors.push(`[${stack}] ${name}: has a build section; production images come from the registry`);
     const logging = service.logging;
     if (logging?.driver !== "json-file" || !logging.options?.["max-size"] || !logging.options?.["max-file"]) {
@@ -35,6 +50,11 @@ function inspect(stack, config) {
     if (!publicServices.has(name)) {
       for (const port of service.ports ?? []) {
         if (port.host_ip !== "127.0.0.1") errors.push(`[${stack}] ${name}: port ${port.published}->${port.target} is not bound to 127.0.0.1`);
+      }
+    }
+    if (name !== "caddy") {
+      for (const [key, value] of Object.entries(service.environment ?? {})) {
+        if (key === "ARVAN_API_KEY" || (arvanKey && value === arvanKey)) errors.push(`[${stack}] ${name}: receives the Arvan DNS API key via ${key}; only caddy may`);
       }
     }
     if (!rustfsRootServices.has(name)) {
@@ -49,11 +69,30 @@ function inspect(stack, config) {
   return errors;
 }
 
+// The prod overlay mirrors each digest-pinned base image of the shared file under ghcr.io/default64bit/perfume-shop/base/
+// with the same tag and digest (CI copies them unchanged), so a version bump is one tag-plus-digest edit.
+function compareBaseImages(dev, prod) {
+  const errors = [];
+  for (const [name, service] of Object.entries(dev.services ?? {})) {
+    const match = /^(?:.*\/)?([^/:@]+):([^@]+)(@sha256:[0-9a-f]{64})$/.exec(service.image ?? "");
+    if (!match || !prod.services?.[name]) continue;
+    const expected = `${GHCR_PREFIX}base/${match[1]}:${match[2]}${match[3]}`;
+    const actual = prod.services[name].image ?? "";
+    if (!actual.endsWith(`/base/${match[1]}:${match[2]}${match[3]}`) && actual.startsWith(GHCR_PREFIX)) {
+      errors.push(`[prod] ${name}: image "${actual}" does not match the base file pin; expected "${expected}"`);
+    }
+  }
+  return errors;
+}
+
 const errors = [];
+const resolved = {};
 for (const [stack, files] of Object.entries(stacks)) {
   const { config, errors: resolveErrors } = resolve(stack, files);
+  resolved[stack] = config;
   errors.push(...resolveErrors, ...(config ? inspect(stack, config) : []));
 }
+if (resolved.dev && resolved.prod) errors.push(...compareBaseImages(resolved.dev, resolved.prod));
 if (errors.length) {
   console.error(errors.join("\n"));
   console.error(`\ncompose-check FAILED (${errors.length} problem${errors.length === 1 ? "" : "s"}).`);

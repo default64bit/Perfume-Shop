@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
-import type { AdminBrandList, AdminBrandRow, BrandInput } from "~~/shared/schemas/admin-brands";
+import type { AdminBrandList, AdminBrandRow, BrandRequest } from "~~/shared/schemas/admin-brands";
 
 export const ADMIN_BRANDS_KEY = ["admin", "brands"] as const;
 
@@ -25,9 +25,9 @@ export function useBrandMutations() {
   const queryClient = useQueryClient();
   const refresh = () => queryClient.invalidateQueries({ queryKey: ADMIN_BRANDS_KEY });
   return {
-    create: useMutation({ mutationFn: (input: BrandInput) => request(BASE, { method: "POST", body: input }) as Promise<AdminBrandRow>, onSuccess: refresh }),
+    create: useMutation({ mutationFn: (input: BrandRequest) => request(BASE, { method: "POST", body: input }) as Promise<AdminBrandRow>, onSuccess: refresh }),
     update: useMutation({
-      mutationFn: ({ id, input }: { id: string; input: BrandInput }) => request(`${BASE}/${id}`, { method: "PATCH", body: input }) as Promise<AdminBrandRow>,
+      mutationFn: ({ id, input }: { id: string; input: BrandRequest }) => request(`${BASE}/${id}`, { method: "PATCH", body: input }) as Promise<AdminBrandRow>,
       onSuccess: refresh,
     }),
     remove: useMutation({ mutationFn: (id: string) => request(`${BASE}/${id}`, { method: "DELETE" }), onSuccess: refresh }),

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid } from "./issue-messages";
 import { adminListQuerySchema } from "./admin-list";
 
 // Shared by the admin wallets API (Zod at the boundary) and the Wallets pages (admin-wallets spec).
@@ -126,18 +127,18 @@ export const ADJUSTMENT_REASON_MAX = 200;
 
 /** `POST .../adjustments`: one direction, a whole positive amount, the customer-facing reason and the dialog's request id. */
 export const walletAdjustmentBodySchema = z.object({
-  direction: z.enum(["credit", "debit"], { errorMap: () => ({ message: "invalid" }) }),
+  direction: z.enum(["credit", "debit"], { error: "invalid" }),
   amountToman: z
-    .number({ required_error: "required", invalid_type_error: "invalid" })
+    .number(requiredOrInvalid)
     .int("invalid")
     .min(ADJUSTMENT_MIN_TOMAN, "out_of_range")
     .max(ADJUSTMENT_MAX_TOMAN, "out_of_range"),
   reason: z
-    .string({ required_error: "required", invalid_type_error: "invalid" })
+    .string(requiredOrInvalid)
     .trim()
     .min(ADJUSTMENT_REASON_MIN, "too_short")
     .max(ADJUSTMENT_REASON_MAX, "too_long"),
-  requestId: z.string({ required_error: "required", invalid_type_error: "invalid" }).uuid("invalid"),
+  requestId: z.string(requiredOrInvalid).uuid("invalid"),
 });
 export type WalletAdjustmentBody = z.output<typeof walletAdjustmentBodySchema>;
 

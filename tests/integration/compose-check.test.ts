@@ -48,6 +48,24 @@ describe.skipIf(!hasDocker)("compose-check", () => {
     expect(output).toMatch(/postgres.*latest/);
   });
 
+  it("fails on a base image without a digest pin", () => {
+    const { status, output } = withOverlay("compose.yaml", (t) => t.replace(/(image: postgres:[^@\n]+)@sha256:[0-9a-f]{64}/, "$1"));
+    expect(status).not.toBe(0);
+    expect(output).toMatch(/postgres.*digest/);
+  });
+
+  it("fails on a prod-overlay image outside the project GHCR namespace", () => {
+    const { status, output } = withOverlay("compose.prod.yaml", (t) => t.replace(/image: \$\{APP_IMAGE_REPO:-ghcr\.io\/default64bit\/perfume-shop\}\/base\/postgres:/, "image: postgres:"));
+    expect(status).not.toBe(0);
+    expect(output).toMatch(/postgres.*ghcr\.io\/default64bit\/perfume-shop\//);
+  });
+
+  it("fails when the prod overlay drifts from the digest pinned in the shared base file", () => {
+    const { status, output } = withOverlay("compose.prod.yaml", (t) => t.replace(/(base\/rustfs:[^@\n]+@sha256:)[0-9a-f]{64}/, "$1" + "0".repeat(64)));
+    expect(status).not.toBe(0);
+    expect(output).toMatch(/rustfs.*does not match/);
+  });
+
   it("fails on a publicly bound database port", () => {
     const { status, output } = withOverlay("compose.yaml", (t) => t.replace("127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432", "${POSTGRES_HOST_PORT:-5432}:5432"));
     expect(status).not.toBe(0);
@@ -70,5 +88,33 @@ describe.skipIf(!hasDocker)("compose-check", () => {
     const { status, output } = withOverlay("compose.yaml", (t) => t.replace(/ {4}logging:\n {6}driver: json-file\n {6}options:\n {8}max-size: 10m\n {8}max-file: '5'\n/, ""));
     expect(status).not.toBe(0);
     expect(output).toMatch(/log rotation/);
+  });
+  it("fails when the Arvan DNS API key reaches a service other than caddy", () => {
+    const { status, output } = withOverlay("compose.yaml", (t) => t.replace("  app:\n    restart: unless-stopped\n    environment:\n", "  app:\n    restart: unless-stopped\n    environment:\n      ARVAN_API_KEY: ${ARVAN_API_KEY:-}\n"));
+    expect(status).not.toBe(0);
+    expect(output).toMatch(/app: receives the Arvan DNS API key/);
+  });
+
+  it("fails when the Arvan DNS API key value leaks through another variable name", () => {
+    const { status, output } = withOverlay("compose.yaml", (t) => t.replace("  app:\n    restart: unless-stopped\n    environment:\n", "  app:\n    restart: unless-stopped\n    environment:\n      SOMETHING_ELSE: ${ARVAN_API_KEY:-}\n"));
+    expect(status).not.toBe(0);
+    expect(output).toMatch(/app: receives the Arvan DNS API key via SOMETHING_ELSE/);
+  });
+
+  it("passes the Arvan DNS API key to caddy only in the resolved production config", () => {
+    const result = spawnSync("docker", ["compose", "--env-file", "tests/fixtures/compose-check.env", "-f", "compose.yaml", "-f", "compose.prod.yaml", "--profile", "*", "config", "--format", "json"], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH, COMPOSE_FILE: "", APP_IMAGE_TAG: "compose-check" },
+    });
+    const services = JSON.parse(result.stdout).services as Record<string, { environment?: Record<string, string> }>;
+    const holders = Object.entries(services).filter(([, service]) => "ARVAN_API_KEY" in (service.environment ?? {}));
+    expect(holders.map(([name]) => name)).toEqual(["caddy"]);
+    expect(holders[0]![1].environment!.ARVAN_API_KEY).toBe("0a1b2c3d-0a1b-0a1b-0a1b-0a1b2c3d4e5f");
+  });
+
+  it("fails when the production caddy service is not the custom release image", () => {
+    const { status, output } = withOverlay("compose.prod.yaml", (t) => t.replace(/(\n {2}caddy:\n(?: {4}#[^\n]*\n)* {4}image: )[^\n]+/, "$1${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/base/caddy:2.10.2@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb"));
+    expect(status).not.toBe(0);
+    expect(output).toMatch(/caddy: image .* must be the CI-built release image/);
   });
 });

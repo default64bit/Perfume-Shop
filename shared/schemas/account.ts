@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid } from "./issue-messages";
 
 // Any control character (C0, DEL, C1; this includes tab and newline) is refused before whitespace is
 // collapsed. Format characters such as the Persian zero-width non-joiner are not control characters
@@ -13,19 +14,19 @@ export const PERSON_NAME_MAX_LENGTH = 50;
  * characters, no script restriction. Failure messages are stable keys the client maps to copy.
  */
 export const personNameSchema = z
-  .string({ required_error: "required", invalid_type_error: "invalid" })
+  .string(requiredOrInvalid)
   .transform((value, ctx) => {
     if (CONTROL.test(value)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "control_characters" });
+      ctx.addIssue({ code: "custom", message: "control_characters" });
       return z.NEVER;
     }
     const cleaned = value.replace(/\s+/g, " ").trim();
     if (cleaned === "") {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "required" });
+      ctx.addIssue({ code: "custom", message: "required" });
       return z.NEVER;
     }
     if ([...cleaned].length > PERSON_NAME_MAX_LENGTH) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "too_long" });
+      ctx.addIssue({ code: "custom", message: "too_long" });
       return z.NEVER;
     }
     return cleaned;

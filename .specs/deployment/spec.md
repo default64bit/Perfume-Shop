@@ -17,8 +17,9 @@ The repository already has a Dockerfile, `compose.yaml`, a Caddyfile and a first
 One Docker-based workflow for both environments, driven only by `just` recipes:
 
 - **Development:** `just dev` brings up the whole stack in Docker (Postgres, RustFS, notification worker and an `app` container running the Nuxt dev server with source bind-mounted and HMR), after idempotently preparing the database and storage. No host Node/pnpm is needed beyond `just` and Docker.
-- **CI:** a GitHub Actions workflow runs the same `just` quality gates, then builds the app and tools images once per commit and pushes them to GitHub Container Registry (GHCR), tagged by commit SHA.
+- **CI:** a GitHub Actions workflow runs the same `just` quality gates, then builds the app, tools and Caddy images once per commit and pushes them to GitHub Container Registry (GHCR), tagged by commit SHA. On `master` it then queues a GitHub Deployment for that SHA.
 - **Production:** `just deploy <sha>` on the VPS pulls the already-built SHA-tagged images (no build on the VPS), runs migrations, seeds and storage initialization as one-shot jobs, switches app, worker and Caddy to the new tag, verifies the release, and automatically reverts app and worker to the previous tag if verification fails. `just rollback <sha>` does the same manually.
+- **Automatic deployment (pull-based):** a systemd timer on the VPS discovers the newest queued GitHub Deployment, extracts that release's deploy files from its tools image, runs `just deploy <sha>`, and reports the outcome back as a Deployment status. Merging into `master` is the release; GitHub never holds a credential to the VPS.
 - Dev and prod are separate Compose definitions layered on a shared base, each validated by `just compose-check`.
 
 ## User Stories
@@ -71,6 +72,16 @@ One Docker-based workflow for both environments, driven only by `just` recipes:
 46. As a maintainer, I want deployment documentation to describe the exact first-time VPS bootstrap (Docker install, firewall, DNS, `.env`, registry login, first deploy), so that a new server can be stood up from the repo alone.
 47. As a maintainer, I want one automated test that exercises `deploy` and `rollback` against a disposable local Compose project, so that ordering, abort-on-failure and revert behaviour are proven before touching production.
 48. As a maintainer, I want existing specs, ADR-0020 and the architecture doc updated to match the new flow, so that documentation does not contradict the automation.
+49. As the owner, I want every `master` push whose CI and image publish succeed to be deployed to production without a human step, so that merging is releasing.
+50. As the owner, I want the VPS to pull releases rather than GitHub pushing to it, so that no CI system holds a credential to the production server.
+51. As the owner, I want each release's outcome (deploying, deployed, failed and reverted, revert failed) shown on its commit in GitHub, so that I can see production state without SSH.
+52. As an operator, I want a release that failed from the migration step onward never to be retried automatically, while network or registry hiccups only delay a deploy, so that a bad release cannot loop and an outage cannot lose one.
+53. As an operator, I want only the newest waiting release deployed when several land at once, so that intermediate releases are not rolled through one by one.
+54. As an operator, I want a manual rollback to stop the automation from redeploying the release I rolled back from, and a pause switch for incidents, so that automation never fights a human.
+55. As an operator, I want the deploy files on the server (justfile, Compose files, Caddyfile, scripts) taken from the release's own image, so that infrastructure files always match the image they deploy.
+56. As an operator, I want every hostname to keep HTTPS working whether or not its ArvanCloud CDN proxy is switched on, so that flipping the proxy is a panel change only.
+57. As a security reviewer, I want the app to see the real visitor IP in both proxy modes and never a client-supplied `X-Forwarded-For`, so that OTP and contact rate limits cannot be bypassed or shared by everyone behind the CDN.
+58. As an operator, I want certificates renewed early and warnings when one nears expiry, so that renewals survive Iran's international-link outages.
 
 ## Implementation Decisions
 
@@ -85,9 +96,9 @@ One Docker-based workflow for both environments, driven only by `just` recipes:
 - `tools` target stays the image for migrate, seed, storage-init, monitoring-db-init and the notification worker; in production it is pulled from the registry, not built on the host.
 
 ### CI (GitHub Actions)
-- On pull requests: install with frozen lockfile, run the same `just` quality gates (`lint`, `typecheck`, `test`, `test-integration` against a Postgres service container including migrate-from-scratch, `db-check`, `build`, `test-e2e` for UI/API changes), `compose-check`, the deployment dry-run test, dependency audit and secret scanning. Missing backup-destination configuration must not fail CI.
-- On the release branch (and version tags): after the gates pass, build `runtime` and `tools` images once and push them to GHCR tagged with the full commit SHA; version tags add a `vX.Y.Z` alias to the same digest. Cached layers and a cached pnpm store are used.
-- Deployment itself is not triggered by CI in v1; the operator runs `just deploy <sha>` on the VPS (the explicit `DEPLOY_APPROVED=YES` gate is retained as the human approval point).
+- On pull requests: install with frozen lockfile, run the same `just` quality gates (`lint`, `typecheck`, `test`, `test-integration` against a Postgres service container including migrate-from-scratch, `db-check`, `build`, `test-e2e` for UI/API changes — currently omitted, see decision log "E2E out of CI"), `compose-check`, the deployment dry-run test, dependency audit and secret scanning. Missing backup-destination configuration must not fail CI.
+- On the release branch (and version tags): after the gates pass, copy the pinned base images into GHCR (see "Registry and images"), build `runtime`, `tools` and `caddy` images once and push them to GHCR tagged with the full commit SHA; version tags add a `vX.Y.Z` alias to the same digests. Cached layers and a cached pnpm store are used.
+- As the workflow's last job, and only for `master` pushes (never for a `vX.Y.Z` tag run), create the GitHub Deployment that releases the SHA (see "Automatic deployment"). CI never contacts the VPS. The `DEPLOY_APPROVED=YES` guard stays; the automation sets it only for a SHA taken from that Deployment.
 
 ### Production deploy recipe (`just deploy <sha>`)
 Ordered, fail-fast steps; the failing step is named in the error:
@@ -98,13 +109,50 @@ Ordered, fail-fast steps; the failing step is named in the error:
 5. Update `app` and `notification-worker` to the target tag; wait for the app health check; then bring up/update Caddy (`edge` profile).
 6. Best-effort monitoring DB init and GlitchTip start (warning-only).
 7. Run the deployment smoke verification (liveness, readiness with database and private-bucket access, public storefront).
-8. On success write the new current/previous SHAs to the release-state file and release the lock. On any failure from step 5 onward, **automatically revert app and worker to the previous SHA**, re-run verification, report the outcome (reverted ok / revert also failed), and exit non-zero. Caddy and data services are not changed by a revert.
+8. On success write the new current/previous SHAs to the release-state file and release the lock. On any failure from step 5 onward, **automatically revert app and worker to the previous SHA**, using the previous release's own directory (`releases/<previous-sha>/`) when it exists and the current files otherwise, re-run verification, report the outcome (reverted ok / revert also failed), and exit non-zero. Caddy and data services are not changed by a revert.
+9. Always write a machine-readable result file `<state dir>/last-result.env` with `SHA`, `OUTCOME` (`success` | `guard` | `aborted-before-switch` | `reverted` | `revert-failed` | `revert-impossible`) and `STEP`, so wrapper automation never parses output text.
 
 ### Rollback, status and housekeeping
-- `just rollback <sha>`: guarded like deploy (production + approval), switches app and worker to the given SHA without running migrations/seeds, re-verifies, updates the release-state file.
+- `just rollback <sha>`: guarded like deploy (production + approval), switches app and worker to the given SHA without running migrations/seeds, re-verifies, updates the release-state file, and adds the SHA it leaves to the automation's attempted list.
 - `just release-status`: current/previous SHA, container health, backup and monitoring warnings.
-- `just prune-images`: removes unused images, always retaining the current and previous release SHAs.
+- `just prune-images`: removes unused images and release directories, always retaining the current and previous release SHAs.
+- `just release-status` also shows each hostname's certificate expiry (warning under 14 days), a pending/paused automation state, token expiry within 30 days, a staging ACME override, and installed systemd units that differ from the current release's copies.
 - Release state is a small host-local file under the deployment directory; it is not committed and is not a source of truth for schema state.
+
+### Registry and images
+- Release images `app`, `tools` and `caddy` come straight from `ghcr.io/default64bit/perfume-shop/…:<full-sha>`, pulled by the `deploy` user with a classic `read:packages`-only token (1-year expiry, `/srv/perfume-shop/.docker/config.json`, mode 600). Packages stay private. Contingency, not built: if GHCR becomes unreachable from the VPS, CI also pushes each release to a private Iranian registry and `APP_IMAGE_REPO` switches to it.
+- The base images (`postgres`, `rustfs`, `glitchtip`, and the Caddy builder's base) are copied unchanged by CI to `ghcr.io/default64bit/perfume-shop/base/<name>:<tag>` and pinned by digest (`name:tag@sha256:…`) in the **shared** base Compose file; the prod overlay pulls only from GHCR, the dev overlay keeps Docker Hub names. A version bump is one tag-plus-digest edit.
+- The VPS Docker daemon sets `"registry-mirrors": ["https://docker.arvancloud.ir"]` and `"live-restore": true`. Docker Engine and Compose come from Ubuntu's `docker.io` and `docker-compose-v2` packages, patched by unattended-upgrades.
+- The host needs Docker + Compose, `flock`, `curl`, `jq` and `just` 1.43.0 (release binary, SHA-256 verified). No Node and no git: `verify-deployment.mjs` and `backup-status.mjs` run in the tools image via `docker compose run --rm`.
+- Acceptance: on the VPS, `deploy` pulls `app:<sha>`, `tools:<sha>` and `caddy:<sha>` from GHCR with the read token (proven by the first real release).
+
+### Automatic deployment
+- **Release pointer.** The release workflow's last job (after CI, the base-image copy and all three pushes succeed; `deployments: write`) creates a GitHub Deployment: environment `production`, `ref` = full SHA, `required_contexts: []`, `auto_merge: false`, first status `queued`. Only `master` push runs do this.
+- **Poller.** `scripts/ops/autodeploy.sh` (bash, `curl`, `jq`), installed as `/srv/perfume-shop/bin/autodeploy` (owned by `deploy`), run by `perfume-autodeploy.service` (`Type=oneshot`, `User=deploy`, `TimeoutStartSec=30min`, `SyslogIdentifier=perfume-autodeploy`) from `perfume-autodeploy.timer` (`OnBootSec=2min`, `OnUnitActiveSec=2min`). The unit files live in `ops/systemd/` and are installed with sudo by the admin account; after each successful deploy the poller replaces its own installed copy with the new release's. Each tick:
+  1. Exit quietly if the pause flag is set (log "paused" once) or nothing is new. Retry posting any recorded outcome GitHub has not yet accepted.
+  2. List `production` Deployments newest first. A candidate has `queued` as its latest status, was created by `github-actions[bot]`, and is not on the local attempted list. Take the newest; mark older queued ones `inactive` ("superseded by <short sha>").
+  3. Pull `tools:<sha>` and extract the deploy bundle (`justfile`, `compose*.yaml`, `Caddyfile`, `scripts/`, `ops/`) with `docker create`/`docker cp` into `/srv/perfume-shop/releases/<sha>/`; link `.env` to `/srv/perfume-shop/shared/.env`; use `DEPLOY_STATE_DIR=/srv/perfume-shop/shared/.deploy`. Compose's project name is pinned (`perfume-shop`), so volumes do not depend on the directory.
+  4. Post `in_progress`, then run `APP_ENV=production DEPLOY_APPROVED=YES just deploy <sha>` from the release directory.
+  5. Read `last-result.env`, record the outcome locally first, then post it. On success move the `current` symlink, refresh the installed poller, and run `just prune-images`.
+- **Outcome mapping.**
+  - Transient, retried next tick, nothing marked: GitHub unreachable, pull or image verification failed, deploy lock busy, bundle extraction failed (`aborted-before-switch` before `migrate`).
+  - `failure`, SHA added to the attempted list and never retried: any failure from `migrate` onward (`aborted-before-switch` at migrate/seed/storage-init, `reverted`, `revert-failed`, `revert-impossible`). Descriptions such as "migrate failed; previous release still serving", "smoke check failed; reverted to <short sha>", "REVERT FAILED, shop may be down", "failed, no previous release".
+  - `error`, not marked attempted: `guard` ("host configuration invalid: <guard message>").
+  - `success`: `environment_url` is `https://<SITE_DOMAIN>`.
+  - Descriptions are at most 140 characters and never contain secrets.
+- **Manual paths.** `just deploy` and `just rollback` run by hand never call GitHub and need no token; `just release-status` on the host is the source of truth for what is live. `just autodeploy-pause` and `just autodeploy-resume` toggle the pause flag.
+- **Credential.** One fine-grained personal access token restricted to this repository with Deployments read/write (plus the mandatory Metadata read), in `/srv/perfume-shop/shared/github-deployments.token` (mode 600, owner `deploy`), never in `.env` and never on a command line. The poller and `release-status` warn within 30 days of its expiry (GitHub's `github-authentication-token-expiration` response header).
+- **First deploy and readiness.** The first release deploys automatically; a failure reports "failed, no previous release". Enabling the timer is the last bootstrap step, after `.env`, both tokens, the Arvan key and DNS are in place.
+- **Daily checks.** Once a day the poller logs warnings for: a certificate with less than 14 days left, a difference between `ops/caddy/arvan-ips.txt` and `https://www.arvancloud.ir/en/ips.txt`, and token expiry.
+- **Logging.** journald only. A tick with nothing new logs nothing; otherwise one line per event (candidate, superseded, transient failure and step, deploy start and result, report posted or pending), plus the full `just deploy` output. Deploy output contains no secrets or personal data: no token, no `.env` values, no admin phone from the seed.
+
+### Edge: Caddy, certificates and the CDN
+- Hostnames: `SITE_DOMAIN` (`peydaperfume.com`), `www.{$SITE_DOMAIN}` (derived; its own certificate; `redir ... 308`, not `permanent`, which is 301, to `https://{$SITE_DOMAIN}{uri}`; `SITE_DOMAIN` must not itself start with `www.`), `MEDIA_DOMAIN`, `ERRORS_DOMAIN`. DNS is on ArvanCloud. Every hostname MUST work with the Arvan CDN proxy on or off without a code or config change; the current mode of each is recorded in the bootstrap checklist (today only `media` is proxied).
+- **Certificates.** DNS-01 through Arvan's DNS API for every hostname. Caddy is built with `xcaddy` (Caddy 2.10.2 + `libdns/arvancloud` pinned by upstream commit + `caddy-dns/arvancloud` with the fix that keeps the API key out of error messages, carried in `ops/caddy/arvancloud/` until a fork under our account exists and upstream merges the fix; then the `--with` line in `ops/caddy/Dockerfile` points at the fork commit) and shipped as the `caddy:<sha>` release image. Issuers in order: Let's Encrypt, then ZeroSSL's ACME endpoint (EAB generated from `ACME_EMAIL`). Renewal timing: the Caddyfile in Caddy 2.10.2 has no `renewal_window_ratio` option (verified: it is JSON-only), so Caddy's default of one third of the lifetime remaining applies (about day 60 of 90) and ARI cannot postpone it (certmagic 0.24.0 renews when either the ARI-selected time or the ratio window is reached); renewing at half of the lifetime would need a JSON config or a small adapter wrapper and is an open owner question in the decision log. `CADDY_ACME_CA` in `.env` selects Let's Encrypt staging (and only it) for the first issuance; it is removed once staging succeeds.
+- **Arvan key.** `ARVAN_API_KEY` in `.env`, passed only to the `caddy` service, required by the production guards; an Arvan machine user whose policy covers only this domain with the DNS/Domain roles the plugin needs.
+- **Client IP.** The global `servers` block imports the committed `ops/caddy/arvan-ips.txt` (mounted at `/etc/caddy/arvan-ips.txt`), which is the `trusted_proxies static` directive with Arvan's ranges from `https://www.arvancloud.ir/en/ips.txt`, one per line joined by `\` continuation because a Caddyfile directive cannot span lines otherwise (a comparison with upstream strips the header and the trailing ` \`); the block also sets `client_ip_headers X-Forwarded-For` and `trusted_proxies_strict`; every `reverse_proxy` sets `header_up X-Forwarded-For {client_ip}`. The app's leftmost-`X-Forwarded-For` read is then the real visitor in both modes.
+- **Arvan domain settings** (configured before any flip): cache bypass for `SITE_DOMAIN`, `www` and `ERRORS_DOMAIN`; caching for `MEDIA_DOMAIN` only; HTTPS to the origin for every record; the WAF request-body limit raised or disabled for the shop hostname (uploads up to 10 MB, larger catalog imports). The origin firewall is not narrowed to Arvan's ranges, and proxied traffic is visible to Arvan decrypted; both are accepted.
+- **Live checks before a shop hostname is first proxied** (operational acceptance, not automated tests): whether Arvan forwards HTTP-01, verifies the origin certificate, appends to or replaces `X-Forwarded-For`, caches HTML on the current plan; the origin timeout; the plan and pricing.
 
 ### Development recipes
 - `just dev`: idempotent `db-prepare`, `storage-ensure`, then start the dev stack including the containerized `app`, with best-effort monitoring start. `just dev-down` stops; `just dev-reset` is the only volume-destroying command, local-only with confirmation. `just logs`, `just shell` are convenience wrappers.
@@ -123,9 +171,10 @@ Ordered, fail-fast steps; the failing step is named in the error:
 - Development runs the app inside Docker with HMR (no host-pnpm path required).
 - Production images are built in CI and pulled from a registry; no builds on the VPS.
 - A failed post-deploy verification triggers an automatic revert of app and worker images, plus a manual `just rollback`.
+- Deployment is automatic and pull-based, every hostname works in either CDN proxy mode, and the SMS vendor is Kavenegar (wayfinder map #381, confirmed 2026-11-02 to 2026-11-03; see the decision log).
 
 ### Assumptions (unconfirmed; owner may change)
-- Registry is GHCR (matches the GitHub-hosted repo); one production environment on a single VPS; a separate staging environment is not built in v1 but the overlay structure must not prevent adding one.
+- Registry is GHCR (now confirmed); one production environment on a single VPS (Hostiran, Mashhad); a separate staging environment is not built in v1 but the overlay structure must not prevent adding one.
 - Brief app restart during the container switch is acceptable (no blue/green zero-downtime in v1).
 - The release branch is the repository's main branch (`master`); release tags use `vX.Y.Z`.
 
@@ -136,15 +185,18 @@ Ordered, fail-fast steps; the failing step is named in the error:
   1. `just compose-check` resolves dev and prod configurations and fails on missing required variables, floating `latest` tags, public publishing of PostgreSQL/RustFS ports, or `build:` sections in the prod overlay.
   2. A scripted dry-run of `deploy` and `rollback` against a disposable local Compose project (unique project name, fake domains, no Caddy/ACME, locally built images standing in for registry pulls) asserting: guard failures leave nothing started; a failing migration aborts and the old release keeps serving; a failing smoke check triggers auto-revert to the previous tag and a non-zero exit; a successful deploy updates the release-state file; a second concurrent deploy is refused; seeds do not recreate a deleted FAQ on redeploy; rollback switches tags without running migrations.
   3. The existing deployment smoke script (liveness, readiness, public storefront) remains the verification primitive and is exercised by the dry-run.
+  4. The dry-run asserts the `last-result.env` outcome for each path (guard, aborted before switch, reverted, revert impossible, success) and that the revert uses the previous release directory.
+  5. The poller is tested against a stub GitHub API and a stub `just deploy`: candidate selection (newest queued, creator check, attempted list, superseded marked inactive), the outcome-to-status mapping, the transient/permanent split, report retry after a GitHub outage, pause, and that the token never appears in output.
+  6. A Caddy test proves a client-supplied `X-Forwarded-For` never reaches the app, with and without a trusted proxy in front.
 - Prior art: the existing deployment smoke script, the real-PostgreSQL integration tests gated by a disposable `TEST_DATABASE_ADMIN_URL`, and the Vitest integration setup. The dry-run lives with integration tests and is skipped (reported as skipped, not passed) when Docker is unavailable.
 - CI runs the same `compose-check` and dry-run on every PR. Real-VPS items (DNS, Let's Encrypt issuance/renewal, firewall exposure, registry pull from the VPS) are operational verification tasks, not automated tests, and must be reported as unverified until performed on the target host.
 
 ## Out of Scope
 
-- Choosing or configuring an SMS provider (production release remains blocked on that decision per ADR-0020; this spec does not change it).
+- SMS behaviour (the Kavenegar adapter is specified in `.specs/notifications/spec.md`; its env slots and VPS smoke test are part of the production bootstrap).
 - Off-host backup implementation (pgBackRest/PITR, restore drills); only the existing non-blocking `backup-status` warning is retained.
 - A separate staging environment, per-PR preview environments, blue/green or rolling zero-downtime deploys, Kubernetes, multi-host orchestration.
-- Automatic deploy triggered by CI, ChatOps, or self-hosted runners; GitOps tooling.
+- Push-based deploys (CI or a self-hosted runner reaching the VPS), ChatOps, GitOps tooling; Telegram on the deploy path.
 - Database rollback or down-migrations (rollback is application-image only; schema changes follow expand/contract).
 - GlitchTip project/DSN bootstrap inside the automation (remains a documented one-time manual step).
 - Changing application business behaviour, payments, or notification logic.
@@ -152,7 +204,7 @@ Ordered, fail-fast steps; the failing step is named in the error:
 
 ## Further Notes
 
-- `gh` (GitHub CLI) was not installed in the authoring environment, so this spec was saved as a file rather than created as a GitHub issue. To publish: `gh issue create --title "Docker dev + production deployment automation with just" --label ready-for-agent --body-file .specs/deployment/spec.md`.
+- Published as GitHub issue #1; its build slices are its sub-issues. The 2026-11-03 additions (automatic deployment, registry and images, edge) come from wayfinder map #381.
 - This spec changes ADR-0020's "build" step (builds happen in CI, not on the VPS) and the `docs/architecture/local-development-deployment.md` "just deploy builds selected commit images" statement; both must be edited as part of the work. Per AGENTS.md precedence, record the change in `.specs/decision-log.md`.
 - Existing compose has `app` publishing `127.0.0.1:3000`, loopback `postgres`/`rustfs` ports, and Caddy on 80/443/UDP 443; keep these exposure rules.
 - Verification honesty: Compose validation, image builds, registry push/pull, dry-run and VPS steps must only be reported as passed when actually executed.

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid, typeError } from "./issue-messages";
 
 // Shared by the admin Shop content API (Zod at the boundary) and, later, its page
 // (.specs/shop-content/spec.md "Optional public contact information", .specs/admin-shop-content/spec.md).
@@ -16,10 +17,9 @@ export const CONTACT_LINK_URL_MAX = 500;
 export const CONTACT_MESSAGING_LINKS_MAX = 6;
 export const CONTACT_SOCIAL_LINKS_MAX = 8;
 
-const invalid = { required_error: "required", invalid_type_error: "invalid" } as const;
 
 /** The version of the contact record the admin loaded; a changed record answers `409 stale_content`. */
-export const expectedUpdatedAt = z.string(invalid).datetime({ offset: true, message: "invalid" });
+export const expectedUpdatedAt = z.string(requiredOrInvalid).datetime({ offset: true, message: "invalid" });
 
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/;
@@ -27,7 +27,7 @@ const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/;
 /** A single-line value: trimmed, no control characters; blank (or `null`) becomes `null`. */
 function optionalText(max: number, { multiline = false }: { multiline?: boolean } = {}) {
   return z
-    .union([z.string(), z.null()], { errorMap: () => ({ message: "invalid" }) })
+    .union([z.string(), z.null()], { error: "invalid" })
     .optional()
     .transform((value) => {
       const text = (value ?? "").replace(/\r\n?/g, "\n").trim();
@@ -35,8 +35,8 @@ function optionalText(max: number, { multiline = false }: { multiline?: boolean 
     })
     .superRefine((value, ctx) => {
       if (value === null) return;
-      if (value.length > max) return ctx.addIssue({ code: z.ZodIssueCode.custom, message: "too_long" });
-      if (CONTROL.test(value) || (!multiline && value.includes("\n"))) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid" });
+      if (value.length > max) return ctx.addIssue({ code: "custom", message: "too_long" });
+      if (CONTROL.test(value) || (!multiline && value.includes("\n"))) ctx.addIssue({ code: "custom", message: "invalid" });
     });
 }
 
@@ -52,50 +52,50 @@ export function isHttpUrl(value: string): boolean {
 
 const url = (max: number) =>
   optionalText(max).superRefine((value, ctx) => {
-    if (value !== null && value.length <= max && !isHttpUrl(value)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid" });
+    if (value !== null && value.length <= max && !isHttpUrl(value)) ctx.addIssue({ code: "custom", message: "invalid" });
   });
 
 const email = optionalText(CONTACT_EMAIL_MAX).superRefine((value, ctx) => {
-  if (value !== null && value.length <= CONTACT_EMAIL_MAX && !z.string().email().safeParse(value).success) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid" });
+  if (value !== null && value.length <= CONTACT_EMAIL_MAX && !z.string().email().safeParse(value).success) ctx.addIssue({ code: "custom", message: "invalid" });
 });
 
 /** Shown exactly as typed: digits in any script, spaces, plus, hyphen and parentheses, at least three digits. */
 const phone = optionalText(CONTACT_PHONE_MAX).superRefine((value, ctx) => {
   if (value === null || value.length > CONTACT_PHONE_MAX) return;
   const digits = value.match(/\p{Nd}/gu)?.length ?? 0;
-  if (value.length < CONTACT_PHONE_MIN) return ctx.addIssue({ code: z.ZodIssueCode.custom, message: "too_short" });
-  if (!/^[\p{Nd}\s+\-()]+$/u.test(value) || digits < CONTACT_PHONE_MIN_DIGITS) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid" });
+  if (value.length < CONTACT_PHONE_MIN) return ctx.addIssue({ code: "custom", message: "too_short" });
+  if (!/^[\p{Nd}\s+\-()]+$/u.test(value) || digits < CONTACT_PHONE_MIN_DIGITS) ctx.addIssue({ code: "custom", message: "invalid" });
 });
 
 const linkRow = z.object({
   platform: z
-    .string(invalid)
+    .string(requiredOrInvalid)
     .transform((value) => value.trim())
     .superRefine((value, ctx) => {
-      if (value === "") return ctx.addIssue({ code: z.ZodIssueCode.custom, message: "required" });
-      if (value.length > CONTACT_LINK_PLATFORM_MAX) return ctx.addIssue({ code: z.ZodIssueCode.custom, message: "too_long" });
-      if (CONTROL.test(value) || value.includes("\n")) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid" });
+      if (value === "") return ctx.addIssue({ code: "custom", message: "required" });
+      if (value.length > CONTACT_LINK_PLATFORM_MAX) return ctx.addIssue({ code: "custom", message: "too_long" });
+      if (CONTROL.test(value) || value.includes("\n")) ctx.addIssue({ code: "custom", message: "invalid" });
     }),
   url: z
-    .string(invalid)
+    .string(requiredOrInvalid)
     .transform((value) => value.trim())
     .superRefine((value, ctx) => {
-      if (value === "") return ctx.addIssue({ code: z.ZodIssueCode.custom, message: "required" });
-      if (value.length > CONTACT_LINK_URL_MAX) return ctx.addIssue({ code: z.ZodIssueCode.custom, message: "too_long" });
-      if (!isHttpUrl(value)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid" });
+      if (value === "") return ctx.addIssue({ code: "custom", message: "required" });
+      if (value.length > CONTACT_LINK_URL_MAX) return ctx.addIssue({ code: "custom", message: "too_long" });
+      if (!isHttpUrl(value)) ctx.addIssue({ code: "custom", message: "invalid" });
     }),
 });
 
 /** Platform labels are unique within a group, compared without regard to case; the later row carries the error. */
 function linkList(max: number) {
   return z
-    .array(linkRow, { required_error: "required", invalid_type_error: "invalid" })
+    .array(linkRow, requiredOrInvalid)
     .max(max, "too_many")
     .superRefine((rows, ctx) => {
       const seen = new Set<string>();
       rows.forEach((row, index) => {
         const key = row.platform.toLowerCase();
-        if (key !== "" && seen.has(key)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "duplicate", path: [index, "platform"] });
+        if (key !== "" && seen.has(key)) ctx.addIssue({ code: "custom", message: "duplicate", path: [index, "platform"] });
         seen.add(key);
       });
     });
@@ -161,24 +161,24 @@ export const ABOUT_ALT_MAX = 150;
 /** A required text: trimmed, line breaks kept when `multiline`, control characters rejected. */
 function requiredText(min: number, max: number, { multiline = false }: { multiline?: boolean } = {}) {
   return z
-    .string({ required_error: "required", invalid_type_error: "invalid" })
+    .string(requiredOrInvalid)
     .transform((value) => value.replace(/\r\n?/g, "\n").trim())
     .superRefine((value, ctx) => {
-      if (value === "") return ctx.addIssue({ code: z.ZodIssueCode.custom, message: "required" });
-      if (value.length < min) return ctx.addIssue({ code: z.ZodIssueCode.custom, message: "too_short" });
-      if (value.length > max) return ctx.addIssue({ code: z.ZodIssueCode.custom, message: "too_long" });
-      if (CONTROL.test(value) || (!multiline && value.includes("\n"))) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid" });
+      if (value === "") return ctx.addIssue({ code: "custom", message: "required" });
+      if (value.length < min) return ctx.addIssue({ code: "custom", message: "too_short" });
+      if (value.length > max) return ctx.addIssue({ code: "custom", message: "too_long" });
+      if (CONTROL.test(value) || (!multiline && value.includes("\n"))) ctx.addIssue({ code: "custom", message: "invalid" });
     });
 }
 
 const bodyHtml = z
-  .string({ required_error: "required", invalid_type_error: "invalid" })
+  .string(requiredOrInvalid)
   .transform((value) => value.trim())
   .superRefine((value, ctx) => {
-    if (value === "") return ctx.addIssue({ code: z.ZodIssueCode.custom, message: "required" });
+    if (value === "") return ctx.addIssue({ code: "custom", message: "required" });
     // Tabs and line breaks are ordinary whitespace inside markup; any other control character is not.
-    if (value.length > ABOUT_BODY_INPUT_MAX) return ctx.addIssue({ code: z.ZodIssueCode.custom, message: "too_long" });
-    if (CONTROL.test(value)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid" });
+    if (value.length > ABOUT_BODY_INPUT_MAX) return ctx.addIssue({ code: "custom", message: "too_long" });
+    if (CONTROL.test(value)) ctx.addIssue({ code: "custom", message: "invalid" });
   });
 
 const highlight = z.object({
@@ -200,19 +200,19 @@ export const aboutSaveSchema = z
     excerptEn: requiredText(ABOUT_EXCERPT_MIN, ABOUT_EXCERPT_MAX, { multiline: true }),
     bodyHtmlFa: bodyHtml,
     bodyHtmlEn: bodyHtml,
-    highlights: z.array(highlight, { required_error: "required", invalid_type_error: "invalid" }).max(ABOUT_HIGHLIGHTS_MAX, "too_many").default([]),
+    highlights: z.array(highlight, requiredOrInvalid).max(ABOUT_HIGHLIGHTS_MAX, "too_many").default([]),
     imageMediaObjectId: z.string().uuid("invalid").nullish(),
-    imageAltFa: z.string({ invalid_type_error: "invalid" }).nullish(),
-    imageAltEn: z.string({ invalid_type_error: "invalid" }).nullish(),
+    imageAltFa: z.string(typeError({ invalid: "invalid" })).nullish(),
+    imageAltEn: z.string(typeError({ invalid: "invalid" })).nullish(),
     expectedUpdatedAt,
   })
   .superRefine((input, ctx) => {
     if (!input.imageMediaObjectId) return;
     for (const key of ["imageAltFa", "imageAltEn"] as const) {
       const alt = (input[key] ?? "").trim();
-      if (alt === "") ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: "required" });
-      else if (alt.length > ABOUT_ALT_MAX) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: "too_long" });
-      else if (CONTROL.test(alt) || alt.includes("\n")) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message: "invalid" });
+      if (alt === "") ctx.addIssue({ code: "custom", path: [key], message: "required" });
+      else if (alt.length > ABOUT_ALT_MAX) ctx.addIssue({ code: "custom", path: [key], message: "too_long" });
+      else if (CONTROL.test(alt) || alt.includes("\n")) ctx.addIssue({ code: "custom", path: [key], message: "invalid" });
     }
   })
   .transform((input) => ({
@@ -281,7 +281,7 @@ export type FaqUpdateBody = z.output<typeof faqUpdateSchema>;
 /** `PUT faqs/order`: every current entry exactly once, in the new order (`409 stale_order` otherwise). */
 export const faqOrderSchema = z.object({
   ids: z
-    .array(z.string(invalid).uuid("invalid"), { required_error: "required", invalid_type_error: "invalid" })
+    .array(z.string(requiredOrInvalid).uuid("invalid"), requiredOrInvalid)
     .refine((ids) => new Set(ids).size === ids.length, "duplicate"),
 });
 export type FaqOrderBody = z.output<typeof faqOrderSchema>;

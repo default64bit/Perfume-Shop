@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SMS_TEMPLATE_CONFIG_KEYS } from "../../shared/constants/notification-catalog";
-import { LOCALES } from "../../shared/constants/database-enums";
+import { parseKavenegarTimeout } from "../notifications/kavenegar";
 import { parseFieldKeys } from "./field-encryption";
 import { effectivePaymentProvider, isSandboxFlag, MERCHANT_ID_PATTERN, parseZarinpalTimeout } from "../payments/config";
 
@@ -59,11 +59,20 @@ export function validateRuntimeConfig(config: unknown): RuntimeConfigIssue[] {
   const appEnv = (config as { appEnv?: unknown } | null)?.appEnv;
   issues.push(...validateFieldKeys(config));
   issues.push(...validatePaymentConfig(config, appEnv));
+  const kavenegarTimeout = (config as { kavenegar?: { timeoutMs?: unknown } } | null)?.kavenegar?.timeoutMs;
+  if (kavenegarTimeout !== undefined && kavenegarTimeout !== "" && parseKavenegarTimeout(kavenegarTimeout) === null) {
+    issues.push({ path: "kavenegar.timeoutMs", message: "must be a whole number of milliseconds between 1000 and 60000" });
+  }
   if (appEnv === "production") {
     // OTP and order SMS are required in production, so the disabled and mock adapters are refused.
     const provider = String((config as { sms?: { provider?: unknown } }).sms?.provider || "disabled").trim() || "disabled";
     if (provider === "disabled" || provider === "mock") {
       issues.push({ path: "sms.provider", message: "a real SMS provider is required in production" });
+    } else if (provider !== "kavenegar") {
+      issues.push({ path: "sms.provider", message: "must be a supported SMS provider (kavenegar)" });
+    } else {
+      const apiKey = (config as { kavenegar?: { apiKey?: unknown } }).kavenegar?.apiKey;
+      if (typeof apiKey !== "string" || !apiKey.trim()) issues.push({ path: "kavenegar.apiKey", message: "is required in production" });
     }
     issues.push(...validateSmsTemplates(config));
     for (const leaf of stringLeaves(config)) {
@@ -101,18 +110,17 @@ function validateFieldKeys(config: unknown): RuntimeConfigIssue[] {
 }
 
 /**
- * Production sends OTP and every order SMS, so each event needs its provider template in both locales
- * (`NUXT_SMS_TEMPLATE_<EVENT>_<LOCALE>`); a missing or blank one is reported by key, never sending a
- * different locale or event in its place. Messages name the key only.
+ * Production sends OTP and every order SMS, so each event needs its `fa` provider template
+ * (`NUXT_SMS_TEMPLATE_<EVENT>_FA`); a missing or blank one is reported by key, never sending a different event's
+ * template in its place. An empty `en` slot is the one allowed fallback (to the same event's `fa` template) and is
+ * warned about at startup, not rejected. Messages name the key only.
  */
 function validateSmsTemplates(config: unknown): RuntimeConfigIssue[] {
   const templates = ((config ?? {}) as { sms?: { template?: Record<string, Record<string, unknown> | undefined> } }).sms?.template ?? {};
   const issues: RuntimeConfigIssue[] = [];
   for (const key of SMS_TEMPLATE_CONFIG_KEYS) {
-    for (const locale of LOCALES) {
-      const value = templates[key]?.[locale];
-      if (typeof value !== "string" || !value.trim()) issues.push({ path: `sms.template.${key}.${locale}`, message: "is required in production" });
-    }
+    const value = templates[key]?.fa;
+    if (typeof value !== "string" || !value.trim()) issues.push({ path: `sms.template.${key}.fa`, message: "is required in production" });
   }
   return issues;
 }

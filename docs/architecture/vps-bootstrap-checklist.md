@@ -203,3 +203,110 @@ ssh peyda 'bash -s' < scripts/ops/vps-probe.sh
 
 Paste the probe's whole output as a comment on ticket #383, or tell the agent to post it. Once both outputs are in
 and every check passes, ticket #383 is resolved.
+
+## 8a. Kavenegar SMS: templates, API key and IP allowlist (before the first production start)
+
+Production sends the sign-in code and every order message through Kavenegar `verify/lookup` templates
+(`.specs/notifications/spec.md`, "Production SMS provider: Kavenegar"). The app refuses to start in production without
+the API key and every Persian template name. Do this in the Kavenegar panel (you), then fill `.env` (you).
+
+1. **Enable the advanced (verification) service** on your Kavenegar account and finish its demo stage. Templates only
+   work on an account that is past the demo stage.
+
+   **Verify:** in the panel, creating a verification template is allowed (no "demo" or "not activated" notice).
+
+2. **Create the 18 templates** under the verification service. Use the name and text from the table exactly: the name
+   has English letters only (no spaces or `_`), and `%token`, `%token2` are Kavenegar's placeholders for the values
+   the app sends. Each template waits for Kavenegar's approval. The Persian texts are the app's draft copy; if you
+   change a text, change it in `SMS_TEMPLATES` (`shared/constants/notification-catalog.ts`) too, so the code and this
+   table agree. The English templates are optional: an empty English slot sends that message with the Persian
+   template and logs one warning at startup.
+
+   | Template name | `.env` variable | Text |
+   | --- | --- | --- |
+   | `peydaOtpFa` | `NUXT_SMS_TEMPLATE_OTP_FA` | کد ورود شما: %token |
+   | `peydaOtpEn` | `NUXT_SMS_TEMPLATE_OTP_EN` | Your sign-in code: %token |
+   | `peydaOrderPaidFa` | `NUXT_SMS_TEMPLATE_ORDER_PAID_FA` | سفارش %token ثبت و تأیید شد. مبلغ پرداختی: %token2 تومان. |
+   | `peydaOrderPaidEn` | `NUXT_SMS_TEMPLATE_ORDER_PAID_EN` | Order %token is confirmed. Paid: %token2 Toman. |
+   | `peydaOrderShippedFa` | `NUXT_SMS_TEMPLATE_ORDER_SHIPPED_FA` | سفارش %token ارسال شد. کد رهگیری: %token2. |
+   | `peydaOrderShippedEn` | `NUXT_SMS_TEMPLATE_ORDER_SHIPPED_EN` | Order %token has shipped. Tracking code: %token2. |
+   | `peydaOrderShippedUntrackedFa` | `NUXT_SMS_TEMPLATE_ORDER_SHIPPED_UNTRACKED_FA` | سفارش %token ارسال شد. |
+   | `peydaOrderShippedUntrackedEn` | `NUXT_SMS_TEMPLATE_ORDER_SHIPPED_UNTRACKED_EN` | Order %token has shipped. |
+   | `peydaOrderDeliveredFa` | `NUXT_SMS_TEMPLATE_ORDER_DELIVERED_FA` | سفارش %token تحویل‌شده ثبت شد. |
+   | `peydaOrderDeliveredEn` | `NUXT_SMS_TEMPLATE_ORDER_DELIVERED_EN` | Order %token is marked delivered. |
+   | `peydaCancellationApprovedFa` | `NUXT_SMS_TEMPLATE_CANCELLATION_APPROVED_FA` | لغو سفارش %token تأیید شد. بازگشت وجه شما در ادامه انجام می‌شود. |
+   | `peydaCancellationApprovedEn` | `NUXT_SMS_TEMPLATE_CANCELLATION_APPROVED_EN` | Your cancellation of order %token was approved. Your refund follows. |
+   | `peydaCancellationRejectedFa` | `NUXT_SMS_TEMPLATE_CANCELLATION_REJECTED_FA` | درخواست لغو سفارش %token پذیرفته نشد. دلیل را در بخش سفارش‌های من ببینید. |
+   | `peydaCancellationRejectedEn` | `NUXT_SMS_TEMPLATE_CANCELLATION_REJECTED_EN` | Your cancellation request for order %token was declined. See the reason in your orders. |
+   | `peydaRefundDetailsNeededFa` | `NUXT_SMS_TEMPLATE_REFUND_DETAILS_NEEDED_FA` | برای بازگرداندن وجه، شماره کارت یا شبا را در سفارش %token ثبت کنید. |
+   | `peydaRefundDetailsNeededEn` | `NUXT_SMS_TEMPLATE_REFUND_DETAILS_NEEDED_EN` | Add your card or IBAN in order %token so the shop can send your money back. |
+   | `peydaRefundCompletedFa` | `NUXT_SMS_TEMPLATE_REFUND_COMPLETED_FA` | مبلغ %token2 تومان برای سفارش %token بازگردانده شد. |
+   | `peydaRefundCompletedEn` | `NUXT_SMS_TEMPLATE_REFUND_COMPLETED_EN` | We sent back %token2 Toman for order %token. |
+
+   **Verify:** the panel lists all 18 names with the status approved, and every `.env` variable above that you want
+   to use is set to its name (`grep -c '^NUXT_SMS_TEMPLATE_.*_FA=.' /srv/perfume-shop/shared/.env` prints `9`).
+
+3. **Put the API key and provider in `.env`** (on the VPS, `/srv/perfume-shop/shared/.env`): `NUXT_SMS_PROVIDER=kavenegar`,
+   `NUXT_KAVENEGAR_API_KEY=<key from the panel>`, and optionally `NUXT_KAVENEGAR_TIMEOUT_MS` (1000 to 60000, default 10000).
+   Never paste the key into chat, an issue or a command line that is logged.
+
+   **Verify:** `grep -c '^NUXT_KAVENEGAR_API_KEY=.' /srv/perfume-shop/shared/.env` prints `1`, and
+   `grep '^NUXT_SMS_PROVIDER=' /srv/perfume-shop/shared/.env` prints `NUXT_SMS_PROVIDER=kavenegar`.
+
+4. **Allowlist only the VPS address.** In the Kavenegar panel's security settings for API access, allow only
+   `213.176.28.179` and no other address.
+
+   **Verify:** on the VPS, a read-only account call succeeds; from your own computer, the same call is refused.
+
+   ```bash
+   read -rs -p "key: " K; echo
+   curl -s -o /dev/null -w '%{http_code}\n' "https://api.kavenegar.com/v1/$K/account/info.json"; unset K
+   ```
+
+   On the VPS it prints `200`; from your own (non-allowlisted) computer it prints `416` or `429`.
+
+5. **Smoke test (once, after the first deploy).** Send the sign-in code and one order message in both locales to your
+   own phone and confirm each arrives (spec "Verification"). Until this passes, treat SMS as unverified.
+
+---
+
+## 9. Automatic deployment (LAST step, after Docker, `.env`, tokens, Arvan key and DNS)
+
+Do this only when the first manual path is ready: Docker and `just` installed (#385), `deploy` in the `docker` group and logged in to GHCR (`/srv/perfume-shop/.docker/config.json`), `/srv/perfume-shop/shared/.env` complete with `DEPLOY_STATE_DIR=/srv/perfume-shop/shared/.deploy`, the Arvan key, and DNS pointing at the VPS. Enabling the timer is the final step; the first release it finds deploys automatically.
+
+1. **GitHub token** (on github.com, as the repository owner): Settings, Developer settings, Fine-grained tokens. Repository access: only `default64bit/Perfume-Shop`. Permissions: Deployments read and write (Metadata read is added automatically). Choose an expiry (the poller and `just release-status` warn within 30 days of it). Paste it into the file below without echoing it, never into chat or a command line:
+
+   ```bash
+   sudo install -d -m 750 -o deploy -g deploy /srv/perfume-shop/shared /srv/perfume-shop/bin
+   sudo -u deploy sh -c 'umask 077; read -rs -p "token: " t; echo; printf "%s\n" "$t" > /srv/perfume-shop/shared/github-deployments.token'
+   ```
+
+   **Verify:** `sudo stat -c '%U:%G %a' /srv/perfume-shop/shared/github-deployments.token` prints `deploy:deploy 600`.
+
+2. **Install the poller and units** from a released tools image (use the SHA of any released commit; the registry login from the Docker step must work):
+
+   ```bash
+   SHA=<full commit sha>
+   IMG=ghcr.io/default64bit/perfume-shop/tools:$SHA
+   sudo -u deploy docker pull "$IMG"
+   CID=$(sudo -u deploy docker create "$IMG")
+   sudo -u deploy docker cp "$CID:/app/scripts/ops/autodeploy.sh" /srv/perfume-shop/bin/autodeploy
+   sudo -u deploy docker cp "$CID:/app/ops/systemd" /tmp/perfume-systemd
+   sudo -u deploy docker rm "$CID"
+   sudo chmod 755 /srv/perfume-shop/bin/autodeploy
+   sudo install -m 644 /tmp/perfume-systemd/perfume-autodeploy.service /tmp/perfume-systemd/perfume-autodeploy.timer /etc/systemd/system/
+   rm -rf /tmp/perfume-systemd
+   sudo systemctl daemon-reload
+   ```
+
+   **Verify:** `systemd-analyze verify /etc/systemd/system/perfume-autodeploy.service /etc/systemd/system/perfume-autodeploy.timer` prints nothing, and `sudo -u deploy /srv/perfume-shop/bin/autodeploy; echo $?` prints `0` and nothing else when no release is queued (or deploys the queued one, so run it only when you are ready).
+
+3. **Enable the timer (last):**
+
+   ```bash
+   sudo systemctl enable --now perfume-autodeploy.timer
+   ```
+
+   **Verify:** `systemctl list-timers perfume-autodeploy.timer` shows a next run within 2 minutes, and `journalctl -u perfume-autodeploy --since '10 min ago'` shows only events (or nothing).
+
+Pause automatic deployment at any time with `just autodeploy-pause` (and `just autodeploy-resume`). To stop it completely: `sudo systemctl disable --now perfume-autodeploy.timer`. Reading the journal and the outcome table are in the runbook, section 7.

@@ -12,7 +12,7 @@ export const refundDestinationBodySchema = z
   .transform((body, ctx): { kind: DestinationKind; value: string; holderName: string } => {
     const parsed = parseRefundDestination(body);
     if (parsed.ok) return { kind: parsed.kind, value: parsed.value, holderName: parsed.holderName };
-    for (const [field, message] of Object.entries(parsed.errors)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message });
+    for (const [field, message] of Object.entries(parsed.errors)) ctx.addIssue({ code: "custom", path: [field], message });
     return z.NEVER;
   });
 export type RefundDestinationBody = z.output<typeof refundDestinationBodySchema>;

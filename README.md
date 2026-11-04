@@ -20,6 +20,7 @@ Services: `app` (Nuxt), `notification-worker`, `postgres`, `rustfs` (S3 storage)
 ### Prerequisites
 
 - Docker Engine with the Compose plugin, and [`just`](https://github.com/casey/just) 1.43+.
+- In Iran, Docker Hub is often unreachable: set the registry mirror `https://docker.arvancloud.ir` in `/etc/docker/daemon.json` (`{"registry-mirrors": ["https://docker.arvancloud.ir"]}`) and restart Docker. The dev stack pulls `postgres`, `rustfs` and `glitchtip` from Docker Hub by digest-pinned name; production pulls the same digests from GHCR.
 - Nothing else for running the app: Node and pnpm are **not** required on your machine for the dev workflow. (Node 24.5+ + Corepack is only needed to run `lint`, `typecheck`, `test` and `build` directly on the host; the pinned pnpm is activated with `corepack enable`.)
 
 ### First run
@@ -70,9 +71,9 @@ Production targets a single Linux VPS. The flow is: **merge to `master` → CI b
 
 ### 2. One-time server setup
 
-- A Linux VPS with Docker Engine + Compose plugin, `just` 1.43+, `flock` (util-linux), `git`, and Node 24.5 or newer with Corepack (the deploy recipes use host Node for the smoke check and backup status; they do not install dependencies).
+- A Linux VPS with Docker Engine + Compose plugin, `just` 1.43.0 (SHA-256-verified release binary), `flock` (util-linux), `curl`, `jq` and `git`. No Node on the host: the smoke check and `backup-status` run in the `tools` image through `docker compose run`.
 - Firewall: allow SSH, TCP 80, TCP 443 and UDP 443 only. PostgreSQL, RustFS and GlitchTip ports are bound to loopback and must never be exposed.
-- DNS: point three hostnames at the VPS before the first deploy: the shop (`SITE_DOMAIN`), public media (`MEDIA_DOMAIN`) and error tracking (`ERRORS_DOMAIN`). Caddy obtains and renews Let's Encrypt certificates automatically; keep its Docker volumes.
+- DNS: point three hostnames at the VPS before the first deploy: the shop (`SITE_DOMAIN`), public media (`MEDIA_DOMAIN`) and error tracking (`ERRORS_DOMAIN`). Caddy obtains and renews certificates (Let's Encrypt, then ZeroSSL) by the DNS-01 challenge through the ArvanCloud DNS API, using the CI-built `caddy:<sha>` image; set `ARVAN_API_KEY` in `.env` and keep its Docker volumes (see `docs/architecture/vps-runbook.md` section 2).
 - Clone the repository on the server and check out the commit or tag you will deploy. The checkout supplies the justfile, Compose files, Caddyfile and scripts; the application itself comes from the registry image.
 
 ### 3. Production `.env`
@@ -83,10 +84,12 @@ Create `.env` on the server from `.env.example` with **real, unique secrets** an
 - Real values for `SITE_DOMAIN`, `MEDIA_DOMAIN`, `ERRORS_DOMAIN`, `ACME_EMAIL`, and matching URLs: `NUXT_PUBLIC_SITE_URL=https://<SITE_DOMAIN>` and `NUXT_PUBLIC_MEDIA_BASE_URL=https://<MEDIA_DOMAIN>/<public bucket>`. Placeholder domains/emails make `deploy` refuse to run.
 - Strong database, RustFS root and application S3 credentials. RustFS root credentials are used only by RustFS and the storage-init job, never by the app; storage-init also creates the app identity from `NUXT_S3_ACCESS_KEY`/`NUXT_S3_SECRET_KEY` (these must differ from the root pair).
 - `DEFAULT_ADMIN_PHONE` for the first super admin (created once by the seed; later changes never modify it).
-- A real SMS provider. Production refuses a disabled or mock SMS adapter, and the vendor is still undecided, so a customer-facing release is blocked on that decision.
+- A real SMS provider. Production refuses a disabled or mock SMS adapter, and the chosen vendor (Kavenegar) has no adapter yet, so a customer-facing release is blocked until it is built and smoke-tested.
 - Optional: `BACKUP_S3_*` for off-host backups. Blank values only print a warning.
 
 ### 4. Registry access (only if the packages are private)
+
+Base images (`postgres`, `rustfs`, `glitchtip`, Caddy build bases) are pinned by `name:tag@sha256:…` in `compose.yaml` and `ops/caddy/base-images.txt`; the release workflow copies them to `ghcr.io/<owner>/perfume-shop/base/<name>:<tag>` and `compose.prod.yaml` pulls those copies. To bump a version, edit the tag and digest in those files (and the matching line in `compose.prod.yaml`); `just compose-check` fails if they disagree or a digest is missing. On the VPS set `registry-mirrors` and `live-restore` in `/etc/docker/daemon.json` (see `docs/architecture/vps-runbook.md`).
 
 Create a GitHub token with `read:packages` only and log in on the server:
 

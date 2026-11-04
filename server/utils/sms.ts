@@ -1,3 +1,4 @@
+import { kavenegarSettingsFromConfig } from "../notifications/kavenegar";
 import { resolveSmsProvider, type SmsProvider } from "../notifications/providers";
 import { writeLog } from "./logger";
 
@@ -7,7 +8,12 @@ let provider: SmsProvider | undefined;
 export function useSmsProvider(): SmsProvider {
   if (!provider) {
     const config = useRuntimeConfig();
-    provider = resolveSmsProvider(config.sms.provider, config.appEnv, (line) => writeLog("info", "sms", line));
+    provider = resolveSmsProvider(
+      config.sms.provider,
+      config.appEnv,
+      ({ level, ...fields }) => writeLog(level === "error" ? "error" : "info", "sms", fields),
+      { kavenegar: kavenegarSettingsFromConfig(config) },
+    );
   }
   return provider;
 }

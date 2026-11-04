@@ -1,29 +1,60 @@
 {
 	email {$ACME_EMAIL}
+
+	# The app reads the leftmost X-Forwarded-For as the visitor address (OTP, contact form and phone-change rate limits).
+	# Only a peer inside the ArvanCloud ranges (ops/caddy/arvan-ips.txt, mounted into the container) is believed when it
+	# forwards a client address; with trusted_proxies_strict the header is read from the right, skipping trusted
+	# proxies, so a forged leading entry is ignored. Any other peer is treated as the client itself. Every
+	# reverse_proxy below then replaces X-Forwarded-For with this one verified address.
+	servers {
+		import /etc/caddy/arvan-ips.txt
+		client_ip_headers X-Forwarded-For
+		trusted_proxies_strict
+	}
 }
 
-(lets_encrypt) {
+# Certificates use the DNS-01 challenge through ArvanCloud's DNS API, so issuance works whether or not a hostname is
+# behind the Arvan CDN. {env.ARVAN_API_KEY} is a runtime placeholder, resolved by the module when Caddy starts, so
+# the key is not part of the adapted configuration. Issuers are tried in order: Let's Encrypt, then ZeroSSL's ACME endpoint (Caddy
+# generates its EAB credentials from the global ACME_EMAIL). CADDY_ACME_CA (compose default: Let's Encrypt production) is set to the
+# Let's Encrypt staging directory for the first issuance only; ZeroSSL is not staged.
+(arvan_dns01) {
 	tls {
 		issuer acme {
-			ca https://acme-v02.api.letsencrypt.org/directory
+			dir {$CADDY_ACME_CA}
+			dns arvancloud {env.ARVAN_API_KEY}
+		}
+		issuer acme {
+			dir https://acme.zerossl.com/v2/DV90
+			dns arvancloud {env.ARVAN_API_KEY}
 		}
 	}
 }
 
+# The www hostname has its own certificate and permanently redirects to the apex, keeping path and query.
+www.{$SITE_DOMAIN} {
+	import arvan_dns01
+	redir https://{$SITE_DOMAIN}{uri} 308
+}
+
 {$SITE_DOMAIN} {
-	import lets_encrypt
+	import arvan_dns01
 	encode zstd gzip
-	reverse_proxy app:3000
+	reverse_proxy app:3000 {
+		header_up X-Forwarded-For {client_ip}
+	}
 }
 
 {$MEDIA_DOMAIN} {
-	import lets_encrypt
+	import arvan_dns01
 	@publicMedia {
 		method GET HEAD
 		path /{$NUXT_S3_PUBLIC_BUCKET}/*
 	}
 	handle @publicMedia {
-		reverse_proxy rustfs:9000
+		reverse_proxy rustfs:9000 {
+			header_up X-Forwarded-For {client_ip}
+		}
 	}
 	handle {
 		respond "Not found" 404
@@ -31,7 +62,9 @@
 }
 
 {$ERRORS_DOMAIN} {
-	import lets_encrypt
+	import arvan_dns01
 	encode zstd gzip
-	reverse_proxy glitchtip:8000
+	reverse_proxy glitchtip:8000 {
+		header_up X-Forwarded-For {client_ip}
+	}
 }

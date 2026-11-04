@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid } from "./issue-messages";
 
 // Shared by the shop-settings API (Zod at the boundary) and the Shop settings page
 // (.specs/admin-shop-settings/spec.md, "Saving, clearing and validation").
@@ -9,13 +10,13 @@ export const TRACKING_PREFIX_MAX = 500;
 
 const amount = (min: number) =>
   z
-    .number({ required_error: "required", invalid_type_error: "invalid" })
+    .number(requiredOrInvalid)
     .int("invalid")
     .min(min, "out_of_range")
     .max(SHOP_SETTINGS_TOMAN_CAP, "out_of_range");
 
 /** The version of the settings row the admin loaded; a changed row answers `409 stale_settings`. */
-const version = z.string({ required_error: "required", invalid_type_error: "invalid" }).datetime({ offset: true, message: "invalid" });
+const version = z.string(requiredOrInvalid).datetime({ offset: true, message: "invalid" });
 
 /** `PUT delivery`: fee and threshold are saved together and both are required, so delivery can never be cleared. */
 export const deliverySaveSchema = z.object({
@@ -26,17 +27,17 @@ export const deliverySaveSchema = z.object({
 
 /** `PUT gift-wrap`: a positive fee, or `null` to turn gift wrap off (the page asks first). */
 export const giftWrapSaveSchema = z.object({
-  giftWrapFeeToman: z.union([amount(1), z.null()], { errorMap: () => ({ message: "invalid" }) }),
+  giftWrapFeeToman: z.union([amount(1), z.null()], { error: "invalid" }),
   expectedUpdatedAt: version,
 });
 
 /** An absolute http(s) URL with a host and no whitespace inside; the ends are trimmed. Nothing is fetched or checked on the network. */
 const trackingPrefix = z
-  .union([z.string(), z.null()], { errorMap: () => ({ message: "invalid" }) })
+  .union([z.string(), z.null()], { error: "invalid" })
   .transform((value) => (value === null ? "" : value.trim()))
   .superRefine((value, ctx) => {
     if (value === "") return;
-    if (value.length > TRACKING_PREFIX_MAX) return ctx.addIssue({ code: z.ZodIssueCode.custom, message: "too_long" });
+    if (value.length > TRACKING_PREFIX_MAX) return ctx.addIssue({ code: "custom", message: "too_long" });
     // The host must start right after `//`: the URL parser would read `https:///q=` as host `q=`.
     let valid = !/\s/.test(value) && /^https?:\/\/[^/?#]/i.test(value);
     if (valid) {
@@ -46,7 +47,7 @@ const trackingPrefix = z
         valid = false;
       }
     }
-    if (!valid) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "invalid" });
+    if (!valid) ctx.addIssue({ code: "custom", message: "invalid" });
   })
   .transform((value) => (value === "" ? null : value));
 

@@ -5,12 +5,17 @@
 
 state_dir="${DEPLOY_STATE_DIR:-.deploy}"
 state_file="${state_dir}/release.env"
+result_file="${state_dir}/last-result.env"
+attempted_file="${state_dir}/attempted-shas"
+pause_file="${state_dir}/autodeploy.paused"
 # Caddy is part of a release switch; revert only touches the application containers.
 release_services="${DEPLOY_SERVICES:-app notification-worker caddy}"
 revert_services="app notification-worker"
 compose_profiles="--profile edge"
 if [ "${DEPLOY_PROFILE_ARGS+set}" = "set" ]; then compose_profiles="${DEPLOY_PROFILE_ARGS}"; fi
 release_image_services="app notification-worker migrate seed storage-init"
+# The custom Caddy image is part of the release whenever Caddy is switched with it (not in the local dry run).
+case " ${release_services} " in *" caddy "*) release_image_services="${release_image_services} caddy" ;; esac
 
 rl_fail() { echo "$1" >&2; exit 1; }
 
@@ -20,8 +25,10 @@ rl_guards() {
   [ "${APP_ENV:-}" = "production" ] || rl_fail "Refusing unless APP_ENV=production is explicitly set"
   [ "${DEPLOY_APPROVED:-}" = "YES" ] || rl_fail "Refusing unless DEPLOY_APPROVED=YES is explicitly set after CI checks passed"
   { [ -n "${SITE_DOMAIN:-}" ] && [ "${SITE_DOMAIN}" != "shop.example.com" ]; } || rl_fail "Set SITE_DOMAIN to the real production hostname before enabling Caddy/HTTPS"
+  case "${SITE_DOMAIN}" in www.*) rl_fail "SITE_DOMAIN must be the apex hostname without a www. prefix: Caddy serves www.\${SITE_DOMAIN} as a redirect to it" ;; esac
   { [ -n "${MEDIA_DOMAIN:-}" ] && [ "${MEDIA_DOMAIN}" != "media.example.com" ] && [ -n "${ERRORS_DOMAIN:-}" ] && [ "${ERRORS_DOMAIN}" != "errors.example.com" ]; } || rl_fail "Set real MEDIA_DOMAIN and ERRORS_DOMAIN values before production deploy"
   { [ -n "${ACME_EMAIL:-}" ] && [ "${ACME_EMAIL}" != "admin@example.com" ]; } || rl_fail "Set ACME_EMAIL for Let's Encrypt certificate notifications"
+  [ -n "${ARVAN_API_KEY:-}" ] || rl_fail "Set ARVAN_API_KEY (ArvanCloud DNS API key, passed only to Caddy) for DNS-01 certificates"
   [ "${NUXT_PUBLIC_SITE_URL:-}" = "https://${SITE_DOMAIN}" ] || rl_fail "Set NUXT_PUBLIC_SITE_URL=https://${SITE_DOMAIN} in production .env"
   [ "${NUXT_PUBLIC_MEDIA_BASE_URL:-}" = "https://${MEDIA_DOMAIN}/${NUXT_S3_PUBLIC_BUCKET:-perfume-public}" ] || rl_fail "Set NUXT_PUBLIC_MEDIA_BASE_URL=https://${MEDIA_DOMAIN}/${NUXT_S3_PUBLIC_BUCKET:-perfume-public} in production .env"
 }
@@ -44,9 +51,34 @@ rl_write_state() {
   printf 'CURRENT_SHA=%s\nPREVIOUS_SHA=%s\n' "$1" "$2" > "${state_file}.tmp" && mv "${state_file}.tmp" "${state_file}"
 }
 
+# Keeps only characters that are safe in a sourceable KEY=value file.
+rl_token() { printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '-'; }
+
+# Machine-readable outcome of the last deploy, so automation never parses output text.
+# $1 = SHA, $2 = OUTCOME (success|guard|aborted-before-switch|reverted|revert-failed|revert-impossible), $3 = STEP.
+rl_write_result() {
+  mkdir -p "${state_dir}" || return 0
+  printf 'SHA=%s\nOUTCOME=%s\nSTEP=%s\n' "$(rl_token "$1")" "$2" "$(rl_token "$3")" > "${result_file}.tmp" && mv "${result_file}.tmp" "${result_file}"
+}
+
+# Adds a SHA to the automation's attempted list (one per line, no duplicates). $1 = SHA.
+rl_mark_attempted() {
+  mkdir -p "${state_dir}"
+  grep -qxF "$1" "${attempted_file}" 2> /dev/null || printf '%s\n' "$1" >> "${attempted_file}"
+}
+
+# Directory that holds release $1's own files: its sibling of the current release directory when it exists
+# (releases/<sha>/), otherwise the current directory.
+rl_release_dir() {
+  local here parent
+  here="$(pwd -P)"
+  parent="$(dirname "${here}")"
+  if [[ "$1" =~ ^[0-9a-f]{40}$ ]] && [ -d "${parent}/$1" ]; then echo "${parent}/$1"; else echo "${here}"; fi
+}
+
 # Every image of the release must exist locally (pull happens first; compose `pull` can skip some images).
 rl_verify_images() {
-  docker compose --profile ops config --images ${release_image_services} | sort -u | xargs -r -n1 docker image inspect > /dev/null
+  docker compose --profile ops ${compose_profiles} config --images ${release_image_services} | sort -u | xargs -r -n1 docker image inspect > /dev/null
 }
 
 # $1 = release SHA, $2 = services to (re)create. Waits for container health.
@@ -56,17 +88,21 @@ rl_switch() {
 
 rl_verify() {
   docker compose ps
-  node scripts/ops/verify-deployment.mjs
+  # Runs in the tools image of the release being verified (APP_IMAGE_TAG): the VPS has no Node.
+  APP_IMAGE_TAG="${APP_IMAGE_TAG:?}" docker compose --profile ops run --rm --no-deps -T smoke
 }
 
-# Restore app and worker to the release that was live before the switch. $1 = that SHA (may be empty).
+# Restore app and worker to the release that was live before the switch, using that release's own files.
+# $1 = that SHA (may be empty). Returns 2 when there is nothing to restore, 1 when the restore failed.
 rl_revert() {
   if [ -z "$1" ]; then
     echo "REVERT IMPOSSIBLE: no previous release is recorded, so nothing was restored. Investigate immediately." >&2
-    return 1
+    return 2
   fi
-  echo "Reverting app and worker to previous release $1 ..." >&2
-  if APP_IMAGE_TAG="$1" rl_switch "$1" "${revert_services}" && APP_IMAGE_TAG="$1" rl_verify; then
+  local dir
+  dir="$(rl_release_dir "$1")"
+  echo "Reverting app and worker to previous release $1 (files from ${dir}) ..." >&2
+  if (cd "${dir}" && APP_IMAGE_TAG="$1" rl_switch "$1" "${revert_services}" && APP_IMAGE_TAG="$1" rl_verify); then
     echo "Reverted to previous release $1; it is serving and verified." >&2
   else
     echo "REVERT FAILED: previous release $1 could not be restored and verified. The shop may be down; investigate immediately." >&2

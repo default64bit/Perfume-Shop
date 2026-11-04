@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid } from "./issue-messages";
 import { REVIEW_STATUSES } from "../constants/database-enums";
 import { adminListQuerySchema } from "./admin-list";
 
@@ -22,7 +23,7 @@ export const REVIEW_REASON_MAX = 500;
 /** Body of reject and hide: the admin's internal reason, trimmed plain text of 3 to 500 characters. */
 export const reviewReasonBodySchema = z.object({
   reason: z
-    .string({ required_error: "required", invalid_type_error: "invalid" })
+    .string(requiredOrInvalid)
     .trim()
     .min(REVIEW_REASON_MIN, "too_short")
     .max(REVIEW_REASON_MAX, "too_long"),

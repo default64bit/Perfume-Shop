@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { requiredOrInvalid, typeError } from "./issue-messages";
 import { PERFUME_GENDERS, PERFUME_TEMPERATURES } from "../constants/database-enums";
 import type { PublicationKey } from "../utils/publication-readiness";
 import { isValidSlug } from "../utils/slug";
@@ -15,8 +16,8 @@ export interface ImportReason {
   params: Record<string, string | number | string[]>;
 }
 
-const optionalText = (max: number) => z.string({ invalid_type_error: "invalid" }).trim().max(max, "too_long").optional();
-const requiredName = z.string({ required_error: "required", invalid_type_error: "invalid" }).trim().min(1, "required").max(200, "too_long");
+const optionalText = (max: number) => z.string(typeError({ invalid: "invalid" })).trim().max(max, "too_long").optional();
+const requiredName = z.string(requiredOrInvalid).trim().min(1, "required").max(200, "too_long");
 
 export const importImageSchema = z
   .object({ file: optionalText(500), altEn: optionalText(300), altFa: optionalText(300) })
@@ -29,17 +30,17 @@ export const importScentNoteEntrySchema = importBrandEntrySchema;
 /** An occasion description; it never carries an image, so image fields are accepted only to be ignored with a warning. */
 export const importOccasionEntrySchema = importBrandEntrySchema;
 
-const perfumeText = (max: number) => z.string({ invalid_type_error: "invalid" }).trim().max(max, "too_long").optional();
-const enumValue = <T extends readonly [string, ...string[]]>(values: T) => z.enum(values, { errorMap: () => ({ message: "invalid" }) }).optional();
+const perfumeText = (max: number) => z.string(typeError({ invalid: "invalid" })).trim().max(max, "too_long").optional();
+const enumValue = <T extends readonly [string, ...string[]]>(values: T) => z.enum(values, { error: "invalid" }).optional();
 /** A mention of a brand, note or occasion: its English name, as a string (there is no inline description form). */
-const mention = z.string({ required_error: "required", invalid_type_error: "invalid" }).trim().min(1, "required").max(200, "too_long");
+const mention = z.string(requiredOrInvalid).trim().min(1, "required").max(200, "too_long");
 
 const importPerfumeImageSchema = z
   .object({
-    file: z.string({ required_error: "required", invalid_type_error: "invalid" }).trim().min(1, "required").max(500, "too_long"),
+    file: z.string(requiredOrInvalid).trim().min(1, "required").max(500, "too_long"),
     altEn: perfumeText(300),
     altFa: perfumeText(300),
-    primary: z.boolean({ invalid_type_error: "invalid" }).optional(),
+    primary: z.boolean(typeError({ invalid: "invalid" })).optional(),
   })
   .strict();
 
@@ -58,7 +59,7 @@ export const importPerfumeEntrySchema = z
     occasions: z.array(mention).max(100, "too_many").optional(),
     gender: enumValue(PERFUME_GENDERS),
     temperature: enumValue(PERFUME_TEMPERATURES),
-    prices: z.record(z.string(), z.number({ invalid_type_error: "invalid" }).int("invalid").positive("invalid").safe("invalid")).optional(),
+    prices: z.record(z.string(), z.number(typeError({ invalid: "invalid" })).int("invalid").positive("invalid")).optional(),
     detailRows: z.array(importDetailRowSchema).max(30, "too_many").optional(),
     images: z.array(importPerfumeImageSchema).max(10, "too_many").optional(),
   })

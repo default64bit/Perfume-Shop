@@ -36,6 +36,8 @@ services:
   media-gc: *dev-node
   monitoring-db-init: *dev-node
   db-ensure: *dev-node
+  smoke: *dev-node
+  backup-status: *dev-node
 
 volumes:
   node-modules: null

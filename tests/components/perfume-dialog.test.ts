@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { flushPromises } from "@vue/test-utils";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import PerfumeDialogHost from "~/components/shop/PerfumeDialogHost.vue";
@@ -57,6 +57,17 @@ async function start(route = "/shop?gender=women") {
 }
 
 describe("the product dialog's modal route", () => {
+  // The first navigation to a perfume address loads that page's lazy chunk, which can outlast `settle` on a
+  // cold or slow machine. Load the chunks once up front so the waits below only measure the dialog's own work.
+  beforeAll(async () => {
+    for (const route of ["/perfume/oud-royal", "/en/perfume/oud-royal"])
+      await Promise.all(
+        router()
+          .resolve(route)
+          .matched.flatMap((record) => Object.values(record.components ?? {}))
+          .map((component) => (typeof component === "function" ? (component as () => Promise<unknown>)() : component)),
+      );
+  });
   beforeEach(async () => {
     useNuxtApp().$queryClient.clear();
     await useNuxtApp().$i18n.setLocale("fa");

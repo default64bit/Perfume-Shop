@@ -37,8 +37,23 @@ monitoring-up:
     @docker compose --profile ops run --rm monitoring-db-init && docker compose up -d glitchtip || echo "WARNING: Self-hosted GlitchTip could not be initialized or started; shop operation continues. Check monitoring configuration/logs."
 
 # Report backup-destination readiness without blocking development/CI/deploy.
-backup-status:
-    corepack pnpm backup:status
+# In production this runs in the tools image of the current release (the VPS has no Node); elsewhere on the host.
+# `tag` selects the release whose tools image runs it (deploy passes the release being deployed); default is the recorded current release.
+backup-status tag="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "{{stack}}" = "prod" ]; then
+      source scripts/ops/release-lib.sh
+      export APP_IMAGE_TAG="{{tag}}"
+      [ -n "${APP_IMAGE_TAG}" ] || APP_IMAGE_TAG="$(rl_current_sha)"
+      if [ -z "${APP_IMAGE_TAG}" ]; then
+        echo "WARNING: backup status unavailable: no release is recorded yet, so there is no tools image to run it in. Run it again after the first deploy."
+        exit 0
+      fi
+      docker compose --profile ops run --rm --no-deps -T backup-status
+    else
+      corepack pnpm backup:status
+    fi
 
 # Generate a reviewable migration from the current Drizzle schema. Review the output; this does not apply it.
 db-generate name="schema-change":
@@ -163,6 +178,14 @@ build:
 test-compose:
     corepack pnpm exec vitest run tests/integration/compose-check.test.ts
 
+# Go unit tests of the patched ArvanCloud Caddy module (ops/caddy/arvancloud) in the pinned xcaddy builder image.
+test-caddy-module:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    builder="$(grep -E '^caddy:[^@]+-builder@sha256:' ops/caddy/base-images.txt)"
+    docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GOCACHE=/tmp/gocache -e GOPATH=/tmp/gopath \
+      -v "$PWD/ops/caddy/arvancloud:/src" -w /src "${builder}" go test ./...
+
 test-deploy-dry-run:
     corepack pnpm exec vitest run tests/integration/deploy-dry-run.test.ts
 
@@ -195,15 +218,17 @@ deploy sha:
     #!/usr/bin/env bash
     set -Eeuo pipefail
     source scripts/ops/release-lib.sh
-    step="guard"
+    step="guard"; outcome="guard"
     trap 'echo "DEPLOY FAILED at step: ${step}" >&2' ERR
+    trap 'rl_write_result "{{sha}}" "${outcome}" "${step}"' EXIT
     rl_guards "{{sha}}"
+    outcome="aborted-before-switch"
     step="lock"; rl_lock
     previous_sha="$(rl_current_sha)"
     export APP_IMAGE_TAG="{{sha}}"
-    step="backup-status"; just backup-status
-    step="pull images"; docker compose --profile ops pull ${release_image_services}
+    step="pull images"; docker compose --profile ops ${compose_profiles} pull ${release_image_services}
     step="verify images"; rl_verify_images
+    step="backup-status"; just backup-status "{{sha}}"
     step="migrate"; docker compose --profile ops run --rm migrate
     step="seed"; docker compose --profile ops run --rm seed
     step="storage-init"; docker compose --profile ops run --rm storage-init
@@ -213,10 +238,11 @@ deploy sha:
       && { [ "${DEPLOY_SKIP_MONITORING:-}" = "1" ] || just monitoring-up; } \
       && rl_verify; then
       rl_write_state "{{sha}}" "${previous_sha}"
+      outcome="success"; step="done"
       echo "Deployed {{sha}} (previous: ${previous_sha:-none})."
     else
       echo "DEPLOY FAILED at step: ${step}" >&2
-      rl_revert "${previous_sha}" || true
+      rl_revert "${previous_sha}" && outcome="reverted" || { [ "$?" = 2 ] && outcome="revert-impossible" || outcome="revert-failed"; }
       exit 1
     fi
 
@@ -229,14 +255,17 @@ rollback sha:
     trap 'echo "ROLLBACK FAILED at step: ${step}" >&2' ERR
     rl_guards "{{sha}}"
     step="lock"; rl_lock
+    # Rollback leaves Caddy as it is, so an older release without a caddy image can still be restored.
+    release_image_services="${release_image_services% caddy}"
     live_sha="$(rl_current_sha)"
     export APP_IMAGE_TAG="{{sha}}"
-    step="pull images"; docker compose --profile ops pull ${release_image_services}
+    step="pull images"; docker compose --profile ops ${compose_profiles} pull ${release_image_services}
     step="verify images"; rl_verify_images
     step="switch and verify"
     trap - ERR
     if rl_switch "{{sha}}" "${revert_services}" && rl_verify; then
       rl_write_state "{{sha}}" "${live_sha}"
+      if [ -n "${live_sha}" ] && [ "${live_sha}" != "{{sha}}" ]; then rl_mark_attempted "${live_sha}"; fi
       echo "Rolled back to {{sha}} (was: ${live_sha:-none}). No migrations or seeds were run."
     else
       echo "ROLLBACK FAILED at step: ${step}" >&2
@@ -254,13 +283,32 @@ release-status:
     else
       echo "No release recorded yet (${state_file} does not exist)."
     fi
+    if [ -f "${pause_file}" ]; then echo "Automatic deployment is PAUSED (${pause_file}); run just autodeploy-resume to re-enable it."; fi
+    bash scripts/ops/autodeploy-status.sh || true
     docker compose ps || true
+    bash scripts/ops/cert-status.sh || true
     just backup-status || true
     if ! docker compose ps --status running --services | grep -qx glitchtip; then
       echo "WARNING: GlitchTip is not running; error tracking is unavailable (the shop is unaffected)."
     fi
 
-# Remove release images that are neither the current nor the previous release. In-use images are never removed.
+# Stop the automatic deployment poller from deploying (an incident switch). Manual deploys still work.
+autodeploy-pause:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source scripts/ops/release-lib.sh
+    mkdir -p "${state_dir}" && touch "${pause_file}"
+    echo "Automatic deployment paused (${pause_file})."
+
+# Let the automatic deployment poller deploy again.
+autodeploy-resume:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    source scripts/ops/release-lib.sh
+    rm -f "${pause_file}"
+    echo "Automatic deployment resumed."
+
+# Remove release images and release directories that are neither the current nor the previous release. In-use images are never removed.
 prune-images:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -277,6 +325,16 @@ prune-images:
         docker rmi "${ref}" || echo "Skipped ${ref} (in use)"
       done
     done
+    # Release directories live as releases/<full-sha>/ next to this one; only that layout is ever touched.
+    releases_dir="$(dirname "$(pwd -P)")"
+    if [ "$(basename "${releases_dir}")" = "releases" ]; then
+      for dir in "${releases_dir}"/*/; do
+        name="$(basename "${dir}")"
+        [[ "${name}" =~ ^[0-9a-f]{40}$ ]] || continue
+        if [ "${name}" = "${keep_current}" ] || [ "${name}" = "${keep_previous}" ] || [ "${dir%/}" = "$(pwd -P)" ]; then continue; fi
+        rm -rf -- "${dir}" && echo "Removed release directory ${name}"
+      done
+    fi
 
 # Validate resolved Compose configuration without starting services.
 compose-check:
