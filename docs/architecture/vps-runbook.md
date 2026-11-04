@@ -77,10 +77,13 @@ After the first deploy:
 | Deploy a release | `APP_ENV=production DEPLOY_APPROVED=YES just deploy <sha>` |
 | Revert to an earlier release (no migrations) | `APP_ENV=production DEPLOY_APPROVED=YES just rollback <sha>` |
 | Current/previous release, health, warnings | `just release-status` |
-| Free disk (keeps current and previous release) | `just prune-images` |
+| Free disk (keeps current and previous release images and `releases/<sha>/` directories) | `just prune-images` |
+| Stop / allow automatic deployment | `just autodeploy-pause` / `just autodeploy-resume` |
 | Logs | `just logs app` |
 
 Deploys and rollbacks take a lock and refuse to run concurrently. If a deploy fails after the switch the command restores the previous release automatically and exits non-zero; read its output for `Reverted to previous release` or `REVERT FAILED`. Database changes are never rolled back, which is why schema changes must follow expand/contract.
+
+Every `just deploy` writes `last-result.env` (`SHA`, `OUTCOME`, `STEP`) in the state directory (`DEPLOY_STATE_DIR`, production `/srv/perfume-shop/shared/.deploy`), next to `release.env`; automation reads that file instead of parsing output. The automatic revert runs from `releases/<previous-sha>/` when that directory sits beside the current release directory, so it uses the previous release's own Compose file. `just rollback` adds the SHA it leaves to `attempted-shas` so the poller never redeploys it.
 
 ## 7. Not yet verified (do not assume these work)
 

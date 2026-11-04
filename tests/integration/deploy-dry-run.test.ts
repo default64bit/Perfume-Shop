@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -74,8 +74,8 @@ const baseEnv: Record<string, string> = {
   VERIFY_SITE_URL: "http://app:3000/",
 };
 
-function release(command: "deploy" | "rollback", target: string, overrides: Record<string, string> = {}) {
-  const result = spawnSync("just", [command, target], { encoding: "utf8", env: { ...baseEnv, ...overrides }, timeout: 280_000 });
+function release(command: "deploy" | "rollback", target: string, overrides: Record<string, string> = {}, cwd?: string) {
+  const result = spawnSync("just", [command, target], { encoding: "utf8", cwd, env: { ...baseEnv, ...overrides }, timeout: 280_000 });
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 }
 
@@ -83,10 +83,10 @@ function compose(...args: string[]) {
   return spawnSync("docker", ["compose", ...args], { encoding: "utf8", env: { ...baseEnv, COMPOSE_FILE: baseEnv.DEPLOY_COMPOSE_FILE!, APP_IMAGE_TAG: GOOD_A } });
 }
 
-const deploy = (target: string, overrides: Record<string, string> = {}) => release("deploy", target, overrides);
+const deploy = (target: string, overrides: Record<string, string> = {}, cwd?: string) => release("deploy", target, overrides, cwd);
 const rollback = (target: string) => release("rollback", target);
-const justRecipe = (recipe: string) => {
-  const result = spawnSync("just", [recipe], { encoding: "utf8", env: baseEnv, timeout: 120_000 });
+const justRecipe = (recipe: string, cwd?: string) => {
+  const result = spawnSync("just", [recipe], { encoding: "utf8", cwd, env: baseEnv, timeout: 120_000 });
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 };
 const serviceImages = () =>
@@ -101,6 +101,27 @@ const ready = async () => (await fetch(`http://127.0.0.1:${apiPort}/api/health/r
 const containers = () => compose("ps", "-a", "--format", "{{.Name}}").stdout.trim();
 const events = () => (existsSync(join(logDir, "events.log")) ? readFileSync(join(logDir, "events.log"), "utf8").trim().split("\n") : []);
 const state = () => readFileSync(join(stateDir, "release.env"), "utf8");
+const lastResult = () => readFileSync(join(stateDir, "last-result.env"), "utf8");
+const resultOf = (target: string, outcome: string, step: string) => `SHA=${target}\nOUTCOME=${outcome}\nSTEP=${step}\n`;
+
+// A per-release directory as the poller extracts it: the deploy files of one release under releases/<sha>/. The
+// app service carries a label naming the files it came from, so a test can tell which directory a switch used.
+const releasesDir = join(mkdtempSync(join(tmpdir(), "deploy-releases-")), "releases");
+const releaseDirPath = (target: string) => join(releasesDir, target);
+const labelOverlay = "tests/fixtures/deploy-stub/release-label.yaml";
+function makeReleaseDir(target: string, label: string) {
+  const dir = releaseDirPath(target);
+  mkdirSync(join(dir, "tests/fixtures/deploy-stub"), { recursive: true });
+  for (const entry of ["justfile", "compose.yaml", "compose.prod.yaml", "compose.dev.yaml", "Caddyfile", "scripts", "ops"]) cpSync(entry, join(dir, entry), { recursive: true });
+  cpSync("tests/fixtures/deploy-stub/compose.test.yaml", join(dir, "tests/fixtures/deploy-stub/compose.test.yaml"));
+  writeFileSync(join(dir, labelOverlay), `services:\n  app:\n    labels:\n      dryrun.release-files: ${label}\n`);
+  return dir;
+}
+const withLabel = { DEPLOY_COMPOSE_FILE: `${baseEnv.DEPLOY_COMPOSE_FILE}:${labelOverlay}` };
+const appLabel = () => {
+  const id = compose("ps", "-q", "app").stdout.trim();
+  return spawnSync("docker", ["inspect", "--format", '{{ index .Config.Labels "dryrun.release-files" }}', id], { encoding: "utf8" }).stdout.trim();
+};
 
 function buildStub(tag: string, args: Record<string, string>) {
   const buildArgs = Object.entries(args).flatMap(([key, value]) => ["--build-arg", `${key}=${value}`]);
@@ -148,6 +169,7 @@ describe.skipIf(!available)("just deploy dry-run", () => {
     expect(containers()).toBe("");
     expect(events()).toEqual([]);
     expect(existsSync(join(stateDir, "release.env"))).toBe(false);
+    expect(lastResult()).toBe(resultOf(GOOD_A, "guard", "guard"));
   });
 
   it("aborts before changing anything when the release image is unavailable", () => {
@@ -156,6 +178,7 @@ describe.skipIf(!available)("just deploy dry-run", () => {
     expect(output).toContain("DEPLOY FAILED at step: verify images");
     expect(containers()).not.toMatch(/app/);
     expect(events()).toEqual([]);
+    expect(lastResult()).toBe(resultOf(MISSING, "aborted-before-switch", "verify-images"));
   });
 
   it("runs migrate, seed and storage-init before switching the app, then records the release", () => {
@@ -167,6 +190,7 @@ describe.skipIf(!available)("just deploy dry-run", () => {
     expect(state()).toBe(`CURRENT_SHA=${GOOD_A}\nPREVIOUS_SHA=\n`);
     expect(output).toContain("Deployment smoke checks passed");
     expect(output).toContain("offsite_backup_not_configured");
+    expect(lastResult()).toBe(resultOf(GOOD_A, "success", "done"));
   }, 290_000);
 
   it("moves the previous release marker on the next deploy and warns only about missing backups", () => {
@@ -182,6 +206,7 @@ describe.skipIf(!available)("just deploy dry-run", () => {
     expect(status).not.toBe(0);
     expect(output).toContain("DEPLOY FAILED at step: migrate");
     expect(events().slice(before)).toEqual([`db:migrate ${FAIL_MIGRATE}`]);
+    expect(lastResult()).toBe(resultOf(FAIL_MIGRATE, "aborted-before-switch", "migrate"));
     expect(serviceImages().app).toBe(`perfume-shop-stub:${GOOD_B}`);
     expect(await ready()).toBe(200);
     expect(state()).toBe(`CURRENT_SHA=${GOOD_B}\nPREVIOUS_SHA=${GOOD_A}\n`);
@@ -197,6 +222,7 @@ describe.skipIf(!available)("just deploy dry-run", () => {
     expect(images["notification-worker"]).toBe(`perfume-shop-stub:${GOOD_B}`);
     expect(await ready()).toBe(200);
     expect(state()).toBe(`CURRENT_SHA=${GOOD_B}\nPREVIOUS_SHA=${GOOD_A}\n`);
+    expect(lastResult()).toBe(resultOf(UNREADY, "reverted", "start-release-and-verify"));
   }, 290_000);
 
   it("rolls back to an earlier release without running migrations or seeds", () => {
@@ -207,6 +233,7 @@ describe.skipIf(!available)("just deploy dry-run", () => {
     expect(events().slice(before)).toEqual([`worker:start ${GOOD_A}`]);
     expect(serviceImages().app).toBe(`perfume-shop-stub:${GOOD_A}`);
     expect(state()).toBe(`CURRENT_SHA=${GOOD_A}\nPREVIOUS_SHA=${GOOD_B}\n`);
+    expect(readFileSync(join(stateDir, "attempted-shas"), "utf8")).toBe(`${GOOD_B}\n`);
   }, 290_000);
 
   it("refuses a deploy while another deploy or rollback holds the lock", async () => {
@@ -216,6 +243,7 @@ describe.skipIf(!available)("just deploy dry-run", () => {
       const { status, output } = deploy(GOOD_B);
       expect(status).not.toBe(0);
       expect(output).toContain("already in progress");
+      expect(lastResult()).toBe(resultOf(GOOD_B, "aborted-before-switch", "lock"));
       expect(serviceImages().app).toBe(`perfume-shop-stub:${GOOD_A}`);
       expect(state()).toBe(`CURRENT_SHA=${GOOD_A}\nPREVIOUS_SHA=${GOOD_B}\n`);
     } finally {
@@ -243,8 +271,43 @@ describe.skipIf(!available)("just deploy dry-run", () => {
     const { status, output } = deploy(UNREADY_2);
     expect(status).not.toBe(0);
     expect(output).toContain("REVERT FAILED");
+    expect(lastResult()).toBe(resultOf(UNREADY_2, "revert-failed", "start-release-and-verify"));
     writeFileSync(join(stateDir, "release.env"), `CURRENT_SHA=${GOOD_A}\nPREVIOUS_SHA=${GOOD_B}\n`);
   }, 290_000);
+
+  it("reports that a revert is impossible when no release is recorded", () => {
+    writeFileSync(join(stateDir, "release.env"), "CURRENT_SHA=\nPREVIOUS_SHA=\n");
+    const { status, output } = deploy(UNREADY_2);
+    expect(status).not.toBe(0);
+    expect(output).toContain("REVERT IMPOSSIBLE");
+    expect(lastResult()).toBe(resultOf(UNREADY_2, "revert-impossible", "start-release-and-verify"));
+    writeFileSync(join(stateDir, "release.env"), `CURRENT_SHA=${GOOD_A}\nPREVIOUS_SHA=${GOOD_B}\n`);
+  }, 290_000);
+
+  it("reverts from the previous release directory's own Compose file", () => {
+    // Heal the stack left unready by the tests above, then deploy from releases/<new>/ with releases/<previous>/ beside it.
+    expect(rollback(GOOD_A).status).toBe(0);
+    writeFileSync(join(stateDir, "release.env"), `CURRENT_SHA=${GOOD_A}\nPREVIOUS_SHA=${GOOD_B}\n`);
+    makeReleaseDir(GOOD_A, "previous-release-files");
+    const newDir = makeReleaseDir(UNREADY, "new-release-files");
+    const { status, output } = deploy(UNREADY, withLabel, newDir);
+    expect(status).not.toBe(0);
+    expect(output).toContain(`Reverting app and worker to previous release ${GOOD_A} (files from ${releaseDirPath(GOOD_A)})`);
+    expect(output).toContain(`Reverted to previous release ${GOOD_A}`);
+    expect(serviceImages().app).toBe(`perfume-shop-stub:${GOOD_A}`);
+    expect(appLabel()).toBe("previous-release-files");
+    expect(lastResult()).toBe(resultOf(UNREADY, "reverted", "start-release-and-verify"));
+  }, 290_000);
+
+  it("toggles the automatic deployment pause flag", () => {
+    const flag = join(stateDir, "autodeploy.paused");
+    expect(justRecipe("autodeploy-pause").status).toBe(0);
+    expect(existsSync(flag)).toBe(true);
+    expect(justRecipe("release-status").output).toContain("Automatic deployment is PAUSED");
+    expect(justRecipe("autodeploy-resume").status).toBe(0);
+    expect(existsSync(flag)).toBe(false);
+    expect(justRecipe("autodeploy-resume").status).toBe(0);
+  }, 120_000);
 
   it("prunes old release images but keeps the current and previous ones", () => {
     expect(imageExists(FAIL_MIGRATE)).toBe(true);
@@ -255,5 +318,15 @@ describe.skipIf(!available)("just deploy dry-run", () => {
     expect(imageExists(UNREADY)).toBe(false);
     expect(imageExists(GOOD_A)).toBe(true);
     expect(imageExists(GOOD_B)).toBe(true);
+  }, 120_000);
+
+  it("prunes release directories other than the current and previous release", () => {
+    makeReleaseDir(GOOD_B, "previous-files");
+    makeReleaseDir(FAIL_MIGRATE, "old-files");
+    symlinkSync(releaseDirPath(GOOD_A), join(releasesDir, "current"));
+    writeFileSync(join(stateDir, "release.env"), `CURRENT_SHA=${GOOD_A}\nPREVIOUS_SHA=${GOOD_B}\n`);
+    const { status } = justRecipe("prune-images", releaseDirPath(GOOD_A));
+    expect(status).toBe(0);
+    expect(readdirSync(releasesDir).sort()).toEqual(["current", GOOD_A, GOOD_B].sort());
   }, 120_000);
 });
