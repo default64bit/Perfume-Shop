@@ -15,10 +15,23 @@ Audience: the operator of the single production VPS. Design background: ADR-0020
 ## 1. Host prerequisites
 
 - Linux VPS with a public IPv4 address.
-- Docker Engine with the Compose plugin (`docker compose version` works).
+- Docker Engine with the Compose plugin (`docker compose version` works), configured as below.
 - `just` 1.43 or newer, `flock` (util-linux), `git`.
 - Node.js 24.5 or newer (24.x) with Corepack (the pinned pnpm 12 is activated by `corepack enable`). The deploy recipes run the smoke check and `backup-status` with host Node; they do not install dependencies.
 - Firewall: allow SSH, TCP 80, TCP 443 and UDP 443 only. PostgreSQL, the RustFS S3 API/console and the GlitchTip port are bound to loopback and must never be opened.
+
+### Docker daemon configuration (`/etc/docker/daemon.json`)
+
+Set the Arvan registry mirror and `live-restore` (containers keep running while the Docker daemon restarts or is upgraded):
+
+```json
+{
+  "registry-mirrors": ["https://docker.arvancloud.ir"],
+  "live-restore": true
+}
+```
+
+Apply it with `sudo systemctl restart docker`, then check `docker info` for `Registry Mirrors` and `Live Restore Enabled: true`. Production pulls only from `ghcr.io/default64bit/perfume-shop/…` (release images and the `base/<name>` copies of `postgres`, `rustfs`, `glitchtip` and the Caddy build bases, pinned by digest), so the mirror is a fallback for anything else the host pulls.
 
 ## 2. DNS
 
@@ -33,7 +46,7 @@ Point `SITE_DOMAIN`, `MEDIA_DOMAIN` and `ERRORS_DOMAIN` (three A records) at the
 
 ## 4. Registry access
 
-CI publishes `ghcr.io/<owner>/perfume-shop/app:<sha>` and `.../tools:<sha>` (owner path in lowercase). If the packages are private, create a token with `read:packages` only and run `docker login ghcr.io` on the server. Use a read-only credential; CI uses its own write token.
+CI publishes `ghcr.io/<owner>/perfume-shop/app:<sha>` and `.../tools:<sha>` (owner path in lowercase), and copies the pinned base images unchanged (same digest) to `ghcr.io/<owner>/perfume-shop/base/<name>:<tag>`. If the packages are private, create a token with `read:packages` only and run `docker login ghcr.io` on the server. Use a read-only credential; CI uses its own write token.
 
 ## 5. First deploy
 

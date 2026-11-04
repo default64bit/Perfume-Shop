@@ -1,4 +1,10 @@
 services:
+  postgres:
+    image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/base/postgres:18.6-bookworm@sha256:5c4783a8cc3f0074912164f94dfa1be4e043438f0f707cf968d7af9a0d31a2c8
+  rustfs:
+    image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/base/rustfs:1.0.1@sha256:1803faef57627e2d9c2e7d89d655d712ddded5389040054987163043fecb6a3c
+  glitchtip:
+    image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/base/glitchtip:6.2.6@sha256:a3d8eb1b36c1e1603d55ab32711ea3dd8115874742a781a57391a62a16e0dff6
   app:
     image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/app:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
   notification-worker:
@@ -16,7 +22,8 @@ services:
   db-ensure:
     image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/tools:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
   caddy:
-    image: ${CADDY_IMAGE:-caddy:2.10.2-alpine}
+    # Interim stock image from the base mirror; the custom xcaddy build (caddy:<sha>) replaces it (#399).
+    image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/base/caddy:2.10.2@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
     profiles:
     - edge
     restart: unless-stopped
