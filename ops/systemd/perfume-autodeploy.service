@@ -1,0 +1,18 @@
+[Unit]
+Description=Perfume Shop automatic deployment (one poll of GitHub Deployments)
+Documentation=https://github.com/default64bit/Perfume-Shop/blob/master/docs/architecture/vps-runbook.md
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+WorkingDirectory=/srv/perfume-shop
+ExecStart=/srv/perfume-shop/bin/autodeploy
+# A release pulls images, migrates and runs the smoke check; the timer does not start a new tick while this one runs.
+TimeoutStartSec=30min
+SyslogIdentifier=perfume-autodeploy
+NoNewPrivileges=true
+PrivateTmp=true

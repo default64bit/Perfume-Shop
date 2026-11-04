@@ -203,3 +203,44 @@ ssh peyda 'bash -s' < scripts/ops/vps-probe.sh
 
 Paste the probe's whole output as a comment on ticket #383, or tell the agent to post it. Once both outputs are in
 and every check passes, ticket #383 is resolved.
+
+## 9. Automatic deployment (LAST step, after Docker, `.env`, tokens, Arvan key and DNS)
+
+Do this only when the first manual path is ready: Docker and `just` installed (#385), `deploy` in the `docker` group and logged in to GHCR (`/srv/perfume-shop/.docker/config.json`), `/srv/perfume-shop/shared/.env` complete with `DEPLOY_STATE_DIR=/srv/perfume-shop/shared/.deploy`, the Arvan key, and DNS pointing at the VPS. Enabling the timer is the final step; the first release it finds deploys automatically.
+
+1. **GitHub token** (on github.com, as the repository owner): Settings, Developer settings, Fine-grained tokens. Repository access: only `default64bit/Perfume-Shop`. Permissions: Deployments read and write (Metadata read is added automatically). Choose an expiry (the poller and `just release-status` warn within 30 days of it). Paste it into the file below without echoing it, never into chat or a command line:
+
+   ```bash
+   sudo install -d -m 750 -o deploy -g deploy /srv/perfume-shop/shared /srv/perfume-shop/bin
+   sudo -u deploy sh -c 'umask 077; read -rs -p "token: " t; echo; printf "%s\n" "$t" > /srv/perfume-shop/shared/github-deployments.token'
+   ```
+
+   **Verify:** `sudo stat -c '%U:%G %a' /srv/perfume-shop/shared/github-deployments.token` prints `deploy:deploy 600`.
+
+2. **Install the poller and units** from a released tools image (use the SHA of any released commit; the registry login from the Docker step must work):
+
+   ```bash
+   SHA=<full commit sha>
+   IMG=ghcr.io/default64bit/perfume-shop/tools:$SHA
+   sudo -u deploy docker pull "$IMG"
+   CID=$(sudo -u deploy docker create "$IMG")
+   sudo -u deploy docker cp "$CID:/app/scripts/ops/autodeploy.sh" /srv/perfume-shop/bin/autodeploy
+   sudo -u deploy docker cp "$CID:/app/ops/systemd" /tmp/perfume-systemd
+   sudo -u deploy docker rm "$CID"
+   sudo chmod 755 /srv/perfume-shop/bin/autodeploy
+   sudo install -m 644 /tmp/perfume-systemd/perfume-autodeploy.service /tmp/perfume-systemd/perfume-autodeploy.timer /etc/systemd/system/
+   rm -rf /tmp/perfume-systemd
+   sudo systemctl daemon-reload
+   ```
+
+   **Verify:** `systemd-analyze verify /etc/systemd/system/perfume-autodeploy.service /etc/systemd/system/perfume-autodeploy.timer` prints nothing, and `sudo -u deploy /srv/perfume-shop/bin/autodeploy; echo $?` prints `0` and nothing else when no release is queued (or deploys the queued one, so run it only when you are ready).
+
+3. **Enable the timer (last):**
+
+   ```bash
+   sudo systemctl enable --now perfume-autodeploy.timer
+   ```
+
+   **Verify:** `systemctl list-timers perfume-autodeploy.timer` shows a next run within 2 minutes, and `journalctl -u perfume-autodeploy --since '10 min ago'` shows only events (or nothing).
+
+Pause automatic deployment at any time with `just autodeploy-pause` (and `just autodeploy-resume`). To stop it completely: `sudo systemctl disable --now perfume-autodeploy.timer`. Reading the journal and the outcome table are in the runbook, section 7.

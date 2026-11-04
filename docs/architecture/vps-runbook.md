@@ -2,7 +2,7 @@
 
 Audience: the operator of the single production VPS. Design background: ADR-0020 and `local-development-deployment.md`. Images are built by CI and pulled from GHCR; nothing is built on the server.
 
-> **Being replaced (2026-11-03):** automatic pull-based deployment, per-release directories, the GHCR-only image topology, Caddy DNS-01 behind the ArvanCloud CDN and Kavenegar SMS are specified in `.specs/deployment/spec.md` and `.specs/notifications/spec.md` but not built yet. This runbook describes the current manual flow; each build slice under GitHub issue #1 updates it as it lands. For the host's current setup state, follow `vps-bootstrap-checklist.md`.
+> **Being replaced (2026-11-03):** the GHCR-only image topology, Caddy DNS-01 behind the ArvanCloud CDN and Kavenegar SMS are specified in `.specs/deployment/spec.md` and `.specs/notifications/spec.md`; each build slice under GitHub issue #1 updates this runbook as it lands. Automatic deployment is section 7; the manual flow below stays available as the fallback. For the host's current setup state, follow `vps-bootstrap-checklist.md`.
 
 ## 0. GitHub setup (once, before the first release)
 
@@ -85,7 +85,49 @@ Deploys and rollbacks take a lock and refuse to run concurrently. If a deploy fa
 
 Every `just deploy` writes `last-result.env` (`SHA`, `OUTCOME`, `STEP`) in the state directory (`DEPLOY_STATE_DIR`, production `/srv/perfume-shop/shared/.deploy`), next to `release.env`; automation reads that file instead of parsing output. The automatic revert runs from `releases/<previous-sha>/` when that directory sits beside the current release directory, so it uses the previous release's own Compose file. `just rollback` adds the SHA it leaves to `attempted-shas` so the poller never redeploys it.
 
-## 7. Not yet verified (do not assume these work)
+## 7. Automatic deployment
+
+Merging to `master` queues a GitHub Deployment; a systemd timer on the VPS deploys the newest one and reports the result back (`.specs/deployment/spec.md`, "Automatic deployment"). GitHub never holds a credential to the VPS. Manual `just deploy`/`just rollback` never call GitHub and need no token.
+
+**Install (once, after `.env`, both registry/GitHub tokens, the Arvan key and DNS are in place; the timer is the last step).** The checklist `vps-bootstrap-checklist.md`, section 9, has the exact commands. In short:
+
+1. Put `DEPLOY_STATE_DIR=/srv/perfume-shop/shared/.deploy` in `/srv/perfume-shop/shared/.env`.
+2. Create the fine-grained token (this repository only; Deployments read and write, plus the mandatory Metadata read) and store it in `/srv/perfume-shop/shared/github-deployments.token`, mode 600, owner `deploy`. It is read from that file only: never in `.env`, never on a command line, never in the journal.
+3. Install the poller as `/srv/perfume-shop/bin/autodeploy` (owner `deploy`) and the two unit files from `ops/systemd/` into `/etc/systemd/system/` with sudo, then `sudo systemctl daemon-reload`. All three come from a release's tools image (`/app/scripts/ops/autodeploy.sh`, `/app/ops/systemd/`).
+4. `sudo systemctl enable --now perfume-autodeploy.timer`.
+
+After that each successful automatic deploy replaces `bin/autodeploy` with the new release's copy. The unit files are only changed by you: when a release changes them, `just release-status` prints `WARNING: installed ... differs` with the install command.
+
+**What a tick does.** Every 2 minutes (`OnBootSec=2min`, `OnUnitActiveSec=2min`): retry posting a report GitHub has not accepted yet; stop if paused; take the newest `production` Deployment created by `github-actions[bot]` whose latest status is `queued` and whose SHA is not in `attempted-shas`; mark older queued ones `inactive`; pull `tools:<sha>`, extract the deploy bundle to `releases/<sha>/`; post `in_progress`; run `APP_ENV=production DEPLOY_APPROVED=YES just deploy <sha>` there; read `last-result.env`; record the outcome, then post it. On success the `current` symlink moves, `bin/autodeploy` is refreshed and `just prune-images` runs.
+
+| `last-result.env` outcome | Deployment status | Retried? |
+| --- | --- | --- |
+| `success` | `success`, `environment_url` `https://<SITE_DOMAIN>` | n/a |
+| `aborted-before-switch` at `lock`, `pull-images`, `verify-images`, `backup-status` | back to `queued` ("delayed at <step>; will retry") | yes, next tick |
+| `aborted-before-switch` at `migrate`, `seed`, `storage-init` | `failure` ("<step> failed; previous release still serving") | never (SHA added to `attempted-shas`) |
+| `reverted` | `failure` ("smoke check failed; reverted to <short sha>") | never |
+| `revert-failed` | `failure` ("REVERT FAILED, shop may be down") | never |
+| `revert-impossible` | `failure` ("failed, no previous release") | never |
+| `guard` | `error` ("host configuration invalid: <message>"); fix `.env`, then deploy by hand or ship a new release | not marked attempted |
+
+A failed GitHub, pull or extraction step before `just deploy` starts leaves the Deployment `queued` and is retried on the next tick. If posting the result fails, the report is kept in `pending-report.json` and posted again on the next tick **before anything else**, without redeploying. `just release-status` shows an unposted report.
+
+**Pause and resume (incident switch).** `just autodeploy-pause` creates `autodeploy.paused`; ticks then deploy nothing (the journal says "paused" once). `just autodeploy-resume` removes it. Pausing does not stop a deploy that is already running.
+
+**Reading the journal.** Everything is in journald under `perfume-autodeploy`; a tick with nothing new logs nothing.
+
+```bash
+journalctl -u perfume-autodeploy --since today            # events: candidate, superseded, transient, deploy started/finished, report posted/pending
+journalctl -u perfume-autodeploy -f                       # follow a running deploy (includes the full `just deploy` output)
+systemctl list-timers perfume-autodeploy.timer            # next and last tick
+systemctl status perfume-autodeploy.service
+```
+
+Lines starting `WARNING` come from the daily checks (once per UTC day): a certificate with under 14 days left, `ops/caddy/arvan-ips.txt` differing from `https://www.arvancloud.ir/en/ips.txt`, and the GitHub token expiring within 30 days (from GitHub's `github-authentication-token-expiration` response header; renew the token and overwrite the token file, no restart needed). A rejected token (HTTP 401) fails the unit. The log never contains the token, `.env` values or personal data.
+
+To retry a SHA the poller gave up on, fix the cause, remove its line from `/srv/perfume-shop/shared/.deploy/attempted-shas` and queue a new Deployment status `queued` for it (or just ship a new release).
+
+## 8. Not yet verified (do not assume these work)
 
 These can only be proven on the real server and have not been exercised:
 
@@ -94,5 +136,6 @@ These can only be proven on the real server and have not been exercised:
 - Pulling from GHCR on the VPS, including package visibility and the read token.
 - GlitchTip initialization and DSN wiring.
 - Backups: no off-host destination is configured or restore-tested, so no RPO/RTO is claimed.
+- The automatic deployment poller is tested against a stub GitHub API, `just` and `docker`; it has not talked to the real GitHub Deployments API, the systemd timer has not run on the VPS and the first queued Deployment from the release workflow has not been observed.
 - The deploy dry-run uses stub images. Seed idempotency and the notification outbox are covered by the PostgreSQL integration tests instead (`seed.test.ts`, `notification-outbox.test.ts`); a real deploy has not been run.
 - The least-privilege RustFS application identity is provisioned by `storage-init` (section 5) but has not yet been exercised on the VPS.

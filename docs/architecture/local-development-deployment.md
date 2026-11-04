@@ -63,7 +63,7 @@ A private bucket stores pending/draft assets. A public bucket stores only approv
 
 ## Production release order
 
-1. CI builds the immutable app/tooling images once from the commit and the committed `pnpm-lock.yaml` and pushes them to GHCR tagged with the commit SHA; the VPS only pulls them. Specified, not built yet: on `master` CI then queues a GitHub Deployment, and a timer on the VPS deploys the newest one automatically and reports the outcome (`.specs/deployment/spec.md`, "Automatic deployment").
+1. CI builds the immutable app/tooling images once from the commit and the committed `pnpm-lock.yaml` and pushes them to GHCR tagged with the commit SHA; the VPS only pulls them. On `master` CI then queues a GitHub Deployment, and a systemd timer on the VPS (`scripts/ops/autodeploy.sh`, `ops/systemd/`) deploys the newest one automatically and reports the outcome (`.specs/deployment/spec.md`, "Automatic deployment"; `vps-runbook.md` section 7).
 2. Run lint, typecheck, unit/component tests, PostgreSQL integration tests, `drizzle-kit check`, build, dependency/security scanning, and critical Playwright/A11y flows.
 3. Run `just backup-status`. If the external destination is not configured, emit a non-blocking warning and continue; do not state that off-host backup/RPO/RTO targets are active. If configured, verify the latest PostgreSQL/RustFS backup and restore status.
 4. Run the one-shot migration container against the production database. Do not start a new app version if migration fails.

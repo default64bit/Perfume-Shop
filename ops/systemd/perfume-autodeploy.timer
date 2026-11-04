@@ -1,0 +1,10 @@
+[Unit]
+Description=Poll GitHub for a queued Perfume Shop release every 2 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+Unit=perfume-autodeploy.service
+
+[Install]
+WantedBy=timers.target

@@ -284,6 +284,7 @@ release-status:
       echo "No release recorded yet (${state_file} does not exist)."
     fi
     if [ -f "${pause_file}" ]; then echo "Automatic deployment is PAUSED (${pause_file}); run just autodeploy-resume to re-enable it."; fi
+    bash scripts/ops/autodeploy-status.sh || true
     docker compose ps || true
     bash scripts/ops/cert-status.sh || true
     just backup-status || true
