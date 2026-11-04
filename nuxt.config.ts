@@ -160,6 +160,8 @@ export default defineNuxtConfig({
     payment: {
       // Blank = the dev adapter (mock) in local/test, zarinpal elsewhere; see effectivePaymentProvider.
       provider: "",
+      // Owner opt-in (NUXT_PAYMENT_ALLOW_MOCK_IN_PRODUCTION=true) for an explicit `mock` in production; the adapter is then inert.
+      allowMockInProduction: false,
     },
     zarinpal: {
       // Server-only secret, required in production only (NUXT_ZARINPAL_MERCHANT_ID); never logged.

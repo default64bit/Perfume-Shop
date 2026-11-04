@@ -152,6 +152,24 @@ describe("validateRuntimeConfig payment provider (payments spec, ADR-0021)", () 
     for (const appEnv of ["local", "test", "staging"]) expect(paths(valid({ payment: { provider }, appEnv }))).toEqual([]);
   });
 
+  describe("the owner's mock-payment opt-in (production)", () => {
+    const noMerchant = { zarinpal: undefined };
+
+    it.each([true, "true", " TRUE "])("accepts an explicit mock with the flag %j and no merchant id", (flag) => {
+      expect(paths(valid({ payment: { provider: "mock", allowMockInProduction: flag }, ...noMerchant }))).toEqual([]);
+    });
+
+    it.each([false, "", "false", "1", undefined])("keeps refusing mock when the flag is %j", (flag) => {
+      expect(paths(valid({ payment: { provider: "mock", allowMockInProduction: flag } }))).toEqual(["payment.provider"]);
+    });
+
+    it("does not rescue a blank or unknown provider, or the sandbox flag", () => {
+      expect(paths(valid({ payment: { provider: "", allowMockInProduction: true }, ...noMerchant }))).toEqual(["zarinpal.merchantId"]);
+      expect(paths(valid({ payment: { provider: "stripe", allowMockInProduction: true } }))).toEqual(["payment.provider"]);
+      expect(paths(valid({ payment: { provider: "mock", allowMockInProduction: true }, zarinpal: { merchantId: "", sandbox: true, timeoutMs: 10_000 } }))).toEqual(["zarinpal.sandbox"]);
+    });
+  });
+
   it("treats a blank provider as zarinpal in production, so it then needs the merchant id", () => {
     expect(paths(valid({ payment: { provider: "" } }))).toEqual([]);
     expect(paths(valid({ payment: { provider: "" }, zarinpal: { merchantId: "", sandbox: false, timeoutMs: 10_000 } }))).toEqual(["zarinpal.merchantId"]);

@@ -58,6 +58,28 @@ const unknown = (request: VerifyRequest, diagnostic: PaymentResult["diagnostic"]
   diagnostic,
 });
 
+/**
+ * The production stand-in behind the owner's mock-payment opt-in. It is inert on purpose: the scripted adapter would
+ * settle any unscripted payment as paid, which in production would let a shopper walk through the callback URL for
+ * free. This one issues no authority, parses no callback and verifies nothing, so no payment can start or settle.
+ */
+export function createInertMockPaymentProvider(): PaymentProvider {
+  const { minToman, maxToman } = TOPUP_LIMITS;
+  return {
+    name: "mock",
+    capabilities: { minAmountToman: minToman, maxAmountToman: maxToman, invalidatesSupersededAuthority: false },
+    async initiate(): Promise<InitiateResult> {
+      return { ok: false, provider: "mock", diagnostic: "provider_error" };
+    },
+    parseCallback(): ParsedCallback | null {
+      return null;
+    },
+    async verify(request: VerifyRequest): Promise<PaymentResult> {
+      return unknown(request, "unmatched");
+    },
+  };
+}
+
 export function createMockPaymentProvider(state: MockGatewayState = sharedMockGatewayState, random: () => string = () => Math.random().toString(36).slice(2, 10)): PaymentProvider & { state: MockGatewayState } {
   let issued = 0;
   const { minToman, maxToman } = TOPUP_LIMITS;

@@ -1,5 +1,5 @@
-import { effectivePaymentProvider, PAYMENT_PROVIDER_NAMES, zarinpalSettings } from "./config";
-import { createMockPaymentProvider } from "./mock-provider";
+import { allowMockPaymentInProduction, effectivePaymentProvider, PAYMENT_PROVIDER_NAMES, zarinpalSettings } from "./config";
+import { createInertMockPaymentProvider, createMockPaymentProvider } from "./mock-provider";
 import { createZarinpalProvider } from "./zarinpal-provider";
 import type { PaymentProvider } from "./types";
 
@@ -8,7 +8,7 @@ export type * from "./types";
 
 /**
  * The payment adapter named by `NUXT_PAYMENT_PROVIDER` (the one place a provider is chosen). The dev
- * adapter (`mock`) is the local and test default and is refused in production. Zarinpal needs its
+ * adapter (`mock`) is the local and test default and is refused in production (except the owner's inert opt-in). Zarinpal needs its
  * merchant id (a server-only secret, never named in a message here) and is refused with the sandbox
  * flag in production. This runs when a payment is first started, never at startup or readiness, so a
  * missing gateway or merchant id cannot stop the app outside production.
@@ -16,12 +16,16 @@ export type * from "./types";
 export function resolvePaymentProvider(
   name: string | undefined | null,
   appEnv: string | undefined,
-  config?: { zarinpal?: { merchantId?: unknown; sandbox?: unknown; timeoutMs?: unknown } },
+  config?: { zarinpal?: { merchantId?: unknown; sandbox?: unknown; timeoutMs?: unknown }; payment?: { allowMockInProduction?: unknown } },
   deps?: { fetch?: typeof fetch },
 ): PaymentProvider {
   const selected = effectivePaymentProvider(name, appEnv);
   if (selected === "mock") {
-    if (appEnv === "production") throw new Error("The mock payment adapter is not allowed in production; set NUXT_PAYMENT_PROVIDER=zarinpal.");
+    if (appEnv === "production") {
+      // The owner's opt-in gives production an inert stand-in; the scripted adapter is never used there.
+      if (allowMockPaymentInProduction(config?.payment?.allowMockInProduction)) return createInertMockPaymentProvider();
+      throw new Error("The mock payment adapter is not allowed in production; set NUXT_PAYMENT_PROVIDER=zarinpal.");
+    }
     return createMockPaymentProvider();
   }
   if (selected === "zarinpal") {

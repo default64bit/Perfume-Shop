@@ -1,5 +1,6 @@
 import { emptyEnglishSlotWarnings, kavenegarSettingsFromConfig } from "../notifications/kavenegar";
 import { allowMockSmsInProduction, effectiveSmsProvider, MOCK_SMS_PRODUCTION_WARNING, smsStartupWarning } from "../notifications/providers";
+import { allowMockPaymentInProduction, effectivePaymentProvider, MOCK_PAYMENT_PRODUCTION_WARNING } from "../payments/config";
 import { formatIssues, validateRuntimeConfig } from "../utils/runtime-config-schema";
 
 // Fail fast on unsafe or missing production configuration (ADR-0014). Outside production the same
@@ -13,6 +14,9 @@ export default defineNitroPlugin(() => {
   }
   if (effectiveSmsProvider(config.sms.provider, config.appEnv) === "kavenegar") {
     for (const warning of emptyEnglishSlotWarnings(kavenegarSettingsFromConfig(config).templates)) console.warn(`[config] ${warning}`);
+  }
+  if (config.appEnv === "production" && effectivePaymentProvider(config.payment.provider, config.appEnv) === "mock" && allowMockPaymentInProduction(config.payment.allowMockInProduction)) {
+    console.warn(`[config] ${MOCK_PAYMENT_PRODUCTION_WARNING}`);
   }
   const issues = validateRuntimeConfig(config);
   if (issues.length === 0) return;
