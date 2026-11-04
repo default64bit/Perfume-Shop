@@ -50,11 +50,12 @@ async function openDashboard(locale: "fa" | "en") {
   const wrapper = await mountSuspended(DashboardPage, { attachTo: document.body, route: locale === "en" ? "/en/admin" : "/admin" });
   mounted.push(wrapper);
   await settle();
-  // A fixed wait is not enough for the first mount on a slow CI runner: wait until the module has left its loading state.
+  // A fixed wait is not enough for the first mount on a slow CI runner: the data and the chart's lazy chunk can both
+  // take longer, so wait until the module shows the chart or its error state.
   if (intersecting)
     await vi.waitFor(() => {
-      if (!card() || card().querySelector('[data-slot="dashboard-module-loading"]')) throw new Error("the module is still loading");
-    }, { timeout: 5000 });
+      if (!card()?.querySelector('[data-slot="sales-trend-chart"], [data-slot="dashboard-module-error"]')) throw new Error("the module has not settled yet");
+    }, { timeout: 8000 });
   return wrapper;
 }
 const card = () => document.querySelector<HTMLElement>('[data-dashboard-module="sales-trend"]')!;
