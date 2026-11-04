@@ -37,8 +37,23 @@ monitoring-up:
     @docker compose --profile ops run --rm monitoring-db-init && docker compose up -d glitchtip || echo "WARNING: Self-hosted GlitchTip could not be initialized or started; shop operation continues. Check monitoring configuration/logs."
 
 # Report backup-destination readiness without blocking development/CI/deploy.
-backup-status:
-    corepack pnpm backup:status
+# In production this runs in the tools image of the current release (the VPS has no Node); elsewhere on the host.
+# `tag` selects the release whose tools image runs it (deploy passes the release being deployed); default is the recorded current release.
+backup-status tag="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "{{stack}}" = "prod" ]; then
+      source scripts/ops/release-lib.sh
+      export APP_IMAGE_TAG="{{tag}}"
+      [ -n "${APP_IMAGE_TAG}" ] || APP_IMAGE_TAG="$(rl_current_sha)"
+      if [ -z "${APP_IMAGE_TAG}" ]; then
+        echo "WARNING: backup status unavailable: no release is recorded yet, so there is no tools image to run it in. Run it again after the first deploy."
+        exit 0
+      fi
+      docker compose --profile ops run --rm --no-deps -T backup-status
+    else
+      corepack pnpm backup:status
+    fi
 
 # Generate a reviewable migration from the current Drizzle schema. Review the output; this does not apply it.
 db-generate name="schema-change":
@@ -201,9 +216,9 @@ deploy sha:
     step="lock"; rl_lock
     previous_sha="$(rl_current_sha)"
     export APP_IMAGE_TAG="{{sha}}"
-    step="backup-status"; just backup-status
     step="pull images"; docker compose --profile ops pull ${release_image_services}
     step="verify images"; rl_verify_images
+    step="backup-status"; just backup-status "{{sha}}"
     step="migrate"; docker compose --profile ops run --rm migrate
     step="seed"; docker compose --profile ops run --rm seed
     step="storage-init"; docker compose --profile ops run --rm storage-init

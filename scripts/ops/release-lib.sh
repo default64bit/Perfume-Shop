@@ -56,7 +56,8 @@ rl_switch() {
 
 rl_verify() {
   docker compose ps
-  node scripts/ops/verify-deployment.mjs
+  # Runs in the tools image of the release being verified (APP_IMAGE_TAG): the VPS has no Node.
+  APP_IMAGE_TAG="${APP_IMAGE_TAG:?}" docker compose --profile ops run --rm --no-deps -T smoke
 }
 
 # Restore app and worker to the release that was live before the switch. $1 = that SHA (may be empty).

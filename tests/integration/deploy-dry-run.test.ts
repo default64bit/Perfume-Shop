@@ -1,7 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 // Dry-run of `just deploy` against a disposable Compose project: stub images stand in for CI-built releases,
@@ -29,8 +29,29 @@ const fixture = Object.fromEntries(
     .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]),
 );
 
+// The VPS has no Node: build a PATH that holds every host tool except Node and its package managers, so a recipe
+// that still reaches for host `node` fails here. Entries are symlinked so the real tools keep working.
+function pathWithoutNode() {
+  const blocked = new Set(["node", "nodejs", "corepack", "pnpm", "pnpx", "npm", "npx", "yarn", "bun"]);
+  const dir = mkdtempSync(join(tmpdir(), "deploy-nonode-"));
+  for (const source of (process.env.PATH ?? "").split(delimiter).filter(Boolean)) {
+    if (!existsSync(source)) continue;
+    for (const name of readdirSync(source)) {
+      if (blocked.has(name) || existsSync(join(dir, name))) continue;
+      try {
+        symlinkSync(join(source, name), join(dir, name));
+      } catch {
+        // unreadable or racing entry: skip
+      }
+    }
+  }
+  return dir;
+}
+const nodelessPath = pathWithoutNode();
+
 const baseEnv: Record<string, string> = {
   ...(process.env as Record<string, string>),
+  PATH: nodelessPath,
   ...fixture,
   APP_ENV: "production",
   DEPLOY_APPROVED: "YES",
@@ -49,9 +70,8 @@ const baseEnv: Record<string, string> = {
   DRYRUN_LOG_DIR: logDir,
   COMPOSE_PROJECT_NAME: project,
   APP_HOST_PORT: apiPort,
-  VERIFY_SITE_URL: `http://127.0.0.1:${apiPort}/`,
-  APP_HEALTH_URL: `http://127.0.0.1:${apiPort}/api/health/live`,
-  APP_READY_URL: `http://127.0.0.1:${apiPort}/api/health/ready`,
+  // The smoke check runs in the tools image on the Compose network, so it reaches the app by service name.
+  VERIFY_SITE_URL: "http://app:3000/",
 };
 
 function release(command: "deploy" | "rollback", target: string, overrides: Record<string, string> = {}) {
@@ -84,7 +104,7 @@ const state = () => readFileSync(join(stateDir, "release.env"), "utf8");
 
 function buildStub(tag: string, args: Record<string, string>) {
   const buildArgs = Object.entries(args).flatMap(([key, value]) => ["--build-arg", `${key}=${value}`]);
-  const result = spawnSync("docker", ["build", "-q", "-t", `perfume-shop-stub:${tag}`, ...buildArgs, "tests/fixtures/deploy-stub"], { encoding: "utf8" });
+  const result = spawnSync("docker", ["build", "-q", "--build-context", "ops=scripts/ops", "-t", `perfume-shop-stub:${tag}`, ...buildArgs, "tests/fixtures/deploy-stub"], { encoding: "utf8" });
   if (result.status !== 0) throw new Error(`stub image build failed: ${result.stderr}`);
 }
 
@@ -103,6 +123,11 @@ describe.skipIf(!available)("just deploy dry-run", () => {
     compose("--profile", "ops", "down", "--volumes", "--remove-orphans");
     for (const tag of ["infra", GOOD_A, GOOD_B, FAIL_MIGRATE, UNREADY, UNREADY_2]) spawnSync("docker", ["rmi", "-f", `perfume-shop-stub:${tag}`]);
   }, 120_000);
+
+  it("has no Node on the host PATH, so deploy tooling must run in the tools image", () => {
+    expect(spawnSync("sh", ["-c", "command -v node"], { env: baseEnv }).status).not.toBe(0);
+    expect(spawnSync("sh", ["-c", "command -v docker"], { env: baseEnv }).status).toBe(0);
+  });
 
   it("refuses on guard failures without starting or recording anything", () => {
     const cases: Array<[string, Record<string, string>, string]> = [
@@ -136,6 +161,8 @@ describe.skipIf(!available)("just deploy dry-run", () => {
     expect(events()).toEqual([`db:migrate ${GOOD_A}`, `db:seed ${GOOD_A}`, `storage:init ${GOOD_A}`, `worker:start ${GOOD_A}`]);
     expect(compose("ps", "--status", "running", "--format", "{{.Service}}").stdout).toMatch(/app/);
     expect(state()).toBe(`CURRENT_SHA=${GOOD_A}\nPREVIOUS_SHA=\n`);
+    expect(output).toContain("Deployment smoke checks passed");
+    expect(output).toContain("offsite_backup_not_configured");
   }, 290_000);
 
   it("moves the previous release marker on the next deploy and warns only about missing backups", () => {
@@ -191,6 +218,12 @@ describe.skipIf(!available)("just deploy dry-run", () => {
       process.kill(-holder.pid!);
     }
   }, 60_000);
+
+  it("runs backup-status in the tools image of the recorded release", () => {
+    const { status, output } = justRecipe("backup-status");
+    expect(status, output).toBe(0);
+    expect(output).toContain("offsite_backup_not_configured");
+  }, 120_000);
 
   it("reports release status with backup and monitoring warnings", () => {
     const { status, output } = justRecipe("release-status");

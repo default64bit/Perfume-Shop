@@ -71,7 +71,7 @@ Production targets a single Linux VPS. The flow is: **merge to `master` → CI b
 
 ### 2. One-time server setup
 
-- A Linux VPS with Docker Engine + Compose plugin, `just` 1.43+, `flock` (util-linux), `git`, and Node 24.5 or newer with Corepack (the deploy recipes use host Node for the smoke check and backup status; they do not install dependencies).
+- A Linux VPS with Docker Engine + Compose plugin, `just` 1.43.0 (SHA-256-verified release binary), `flock` (util-linux), `curl`, `jq` and `git`. No Node on the host: the smoke check and `backup-status` run in the `tools` image through `docker compose run`.
 - Firewall: allow SSH, TCP 80, TCP 443 and UDP 443 only. PostgreSQL, RustFS and GlitchTip ports are bound to loopback and must never be exposed.
 - DNS: point three hostnames at the VPS before the first deploy: the shop (`SITE_DOMAIN`), public media (`MEDIA_DOMAIN`) and error tracking (`ERRORS_DOMAIN`). Caddy obtains and renews Let's Encrypt certificates automatically; keep its Docker volumes.
 - Clone the repository on the server and check out the commit or tag you will deploy. The checkout supplies the justfile, Compose files, Caddyfile and scripts; the application itself comes from the registry image.

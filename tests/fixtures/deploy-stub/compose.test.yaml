@@ -25,6 +25,8 @@ services:
   storage-init: *release
   monitoring-db-init: *release
   db-ensure: *release
+  smoke: *release
+  backup-status: *release
   # `!reset` does not survive a YAML merge key, so each infra service resets its host ports itself: a dry-run must
   # never bind 5432/9000/9001/8000 on the host (CI's integration job already has PostgreSQL on 5432).
   postgres:
