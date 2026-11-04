@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SMS_TEMPLATE_CONFIG_KEYS } from "../../shared/constants/notification-catalog";
 import { parseKavenegarTimeout } from "../notifications/kavenegar";
+import { allowMockSmsInProduction } from "../notifications/providers";
 import { parseFieldKeys } from "./field-encryption";
 import { effectivePaymentProvider, isSandboxFlag, MERCHANT_ID_PATTERN, parseZarinpalTimeout } from "../payments/config";
 
@@ -65,8 +66,14 @@ export function validateRuntimeConfig(config: unknown): RuntimeConfigIssue[] {
   }
   if (appEnv === "production") {
     // OTP and order SMS are required in production, so the disabled and mock adapters are refused.
-    const provider = String((config as { sms?: { provider?: unknown } }).sms?.provider || "disabled").trim() || "disabled";
-    if (provider === "disabled" || provider === "mock") {
+    // The one exception is the owner's explicit opt-in (`sms.allowMockInProduction`) for an explicit `mock`: it needs
+    // neither the Kavenegar key nor the templates, and `disabled` or a blank provider stay refused.
+    const sms = (config as { sms?: { provider?: unknown; allowMockInProduction?: unknown } }).sms;
+    const provider = String(sms?.provider || "disabled").trim() || "disabled";
+    const mockOptIn = provider === "mock" && allowMockSmsInProduction(sms?.allowMockInProduction);
+    if (mockOptIn) {
+      // Accepted; validate-env.ts prints the loud warning.
+    } else if (provider === "disabled" || provider === "mock") {
       issues.push({ path: "sms.provider", message: "a real SMS provider is required in production" });
     } else if (provider !== "kavenegar") {
       issues.push({ path: "sms.provider", message: "must be a supported SMS provider (kavenegar)" });
@@ -74,7 +81,7 @@ export function validateRuntimeConfig(config: unknown): RuntimeConfigIssue[] {
       const apiKey = (config as { kavenegar?: { apiKey?: unknown } }).kavenegar?.apiKey;
       if (typeof apiKey !== "string" || !apiKey.trim()) issues.push({ path: "kavenegar.apiKey", message: "is required in production" });
     }
-    issues.push(...validateSmsTemplates(config));
+    if (!mockOptIn) issues.push(...validateSmsTemplates(config));
     for (const leaf of stringLeaves(config)) {
       if (PLACEHOLDER_PATTERN.test(leaf.value)) {
         issues.push({

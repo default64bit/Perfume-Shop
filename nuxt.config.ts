@@ -145,6 +145,8 @@ export default defineNuxtConfig({
     sms: {
       // Blank = the dev adapter (mock) in local/test, disabled elsewhere; see effectiveSmsProvider.
       provider: "",
+      // Owner opt-in (NUXT_SMS_ALLOW_MOCK_IN_PRODUCTION=true) to run an explicit `mock` in production; see allowMockSmsInProduction.
+      allowMockInProduction: false,
       // Provider-managed template ids per event and locale (NUXT_SMS_TEMPLATE_<EVENT>_<FA|EN>), required in
       // production by validateRuntimeConfig. The keys are SMS_TEMPLATE_CONFIG_KEYS; message copy lives with the provider.
       template: Object.fromEntries(SMS_TEMPLATE_CONFIG_KEYS.map((key) => [key, { fa: "", en: "" }])),

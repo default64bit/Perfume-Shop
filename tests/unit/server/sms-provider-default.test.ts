@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
-import { effectiveSmsProvider, resolveSmsProvider, smsStartupWarning } from "../../../server/notifications/providers";
+import { allowMockSmsInProduction, effectiveSmsProvider, resolveSmsProvider, smsStartupWarning } from "../../../server/notifications/providers";
 import { exposeTestCode } from "../../../server/utils/auth-config";
 
 describe("effectiveSmsProvider (the dev adapter is the local/test default)", () => {
@@ -41,6 +41,30 @@ describe("the default drives the adapter and the test code together", () => {
     for (const setting of [undefined, "", "mock", "disabled"]) {
       expect(() => resolveSmsProvider(setting, "production", () => {})).toThrow(/production/);
     }
+  });
+});
+
+describe("the owner's mock-SMS opt-in", () => {
+  it("lets an explicit mock run in production only with the opt-in, and sends nothing", async () => {
+    const provider = resolveSmsProvider("mock", "production", () => {}, { allowMockInProduction: true });
+    expect(await provider.send({ eventKey: "otp", locale: "fa", recipient: "+989120000000", tokens: [] })).toEqual({ ok: true });
+    expect(() => resolveSmsProvider("mock", "production", () => {}, { allowMockInProduction: false })).toThrow(/production/);
+    expect(() => resolveSmsProvider("mock", "production", () => {})).toThrow(/production/);
+  });
+
+  it("never lets the opt-in enable disabled or the blank default in production", () => {
+    for (const setting of [undefined, "", "disabled"]) {
+      expect(() => resolveSmsProvider(setting, "production", () => {}, { allowMockInProduction: true }), String(setting)).toThrow(/production/);
+    }
+  });
+
+  it("still never exposes the test code in production, even with the opt-in", () => {
+    expect(exposeTestCode("production", "mock")).toBe(false);
+  });
+
+  it("reads only a literal true as the flag", () => {
+    expect([true, "true", " True "].map(allowMockSmsInProduction)).toEqual([true, true, true]);
+    expect([false, "", "false", "yes", "1", undefined, null, 1].map(allowMockSmsInProduction)).toEqual(Array(8).fill(false));
   });
 });
 
