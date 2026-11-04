@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { SMS_TEMPLATE_CONFIG_KEYS } from "../../../shared/constants/notification-catalog";
 import { formatIssues, validateRuntimeConfig } from "../../../server/utils/runtime-config-schema";
 
-// Every OTP and order event has a provider template in both locales.
+// Every OTP and order event has a Kavenegar template in both locales.
 const smsTemplates = () =>
   Object.fromEntries(SMS_TEMPLATE_CONFIG_KEYS.map((key) => [key, { fa: `${key}-fa-id`, en: `${key}-en-id` }]));
 
@@ -22,7 +22,8 @@ const valid = (overrides: Record<string, unknown> = {}) => ({
     privateBucket: "private",
     publicBucket: "public",
   },
-  sms: { provider: "real-vendor", template: smsTemplates() },
+  sms: { provider: "kavenegar", template: smsTemplates() },
+  kavenegar: { apiKey: "kv-api-key-0123456789", timeoutMs: 10_000 },
   payment: { provider: "zarinpal" },
   zarinpal: { merchantId: "0190a000-0000-7000-8000-00000000abcd", sandbox: false, timeoutMs: 10_000 },
   public: { siteUrl: "https://shop.test.ir", mediaBaseUrl: "https://media.test.ir/public" },
@@ -36,11 +37,29 @@ describe("validateRuntimeConfig", () => {
     expect(validateRuntimeConfig(valid({ sms: { provider, template: smsTemplates() }, appEnv: "staging" }))).toEqual([]);
   });
 
-  it("requires a provider template for every SMS event in both locales in production", () => {
-    const missing = validateRuntimeConfig(valid({ sms: { provider: "real-vendor", template: { ...smsTemplates(), orderShippedUntracked: { fa: "id", en: "" }, refundDetailsNeeded: { en: "id" } } } }));
-    expect(missing.map((i) => i.path).sort()).toEqual(["sms.template.orderShippedUntracked.en", "sms.template.refundDetailsNeeded.fa"]);
-    const none = validateRuntimeConfig(valid({ sms: { provider: "real-vendor" } }));
-    expect(none).toHaveLength(SMS_TEMPLATE_CONFIG_KEYS.length * 2);
+  it("requires the Kavenegar API key and a supported provider in production", () => {
+    expect(validateRuntimeConfig(valid({ kavenegar: { apiKey: "  ", timeoutMs: 10_000 } })).map((i) => i.path)).toEqual(["kavenegar.apiKey"]);
+    expect(validateRuntimeConfig(valid({ kavenegar: undefined })).map((i) => i.path)).toEqual(["kavenegar.apiKey"]);
+    expect(validateRuntimeConfig(valid({ sms: { provider: "real-vendor", template: smsTemplates() } })).map((i) => i.path)).toEqual(["sms.provider"]);
+    expect(validateRuntimeConfig(valid({ appEnv: "local", sms: { provider: "kavenegar", template: smsTemplates() }, kavenegar: { apiKey: "", timeoutMs: 10_000 } }))).toEqual([]);
+  });
+
+  it("validates the Kavenegar timeout (1000 to 60000) everywhere it is set", () => {
+    for (const timeoutMs of [999, 60_001, "abc", 1.5]) {
+      expect(validateRuntimeConfig(valid({ appEnv: "local", kavenegar: { apiKey: "", timeoutMs } })).map((i) => i.path), String(timeoutMs)).toEqual(["kavenegar.timeoutMs"]);
+    }
+    for (const timeoutMs of [1_000, "30000", 60_000, ""]) {
+      expect(validateRuntimeConfig(valid({ kavenegar: { apiKey: "kv-api-key-0123456789", timeoutMs } })), String(timeoutMs)).toEqual([]);
+    }
+  });
+
+  it("requires the fa template of every SMS event in production, and never rejects an empty en slot", () => {
+    const missing = validateRuntimeConfig(valid({ sms: { provider: "kavenegar", template: { ...smsTemplates(), orderShippedUntracked: { fa: "", en: "id" }, refundDetailsNeeded: { en: "id" } } } }));
+    expect(missing.map((i) => i.path).sort()).toEqual(["sms.template.orderShippedUntracked.fa", "sms.template.refundDetailsNeeded.fa"]);
+    const none = validateRuntimeConfig(valid({ sms: { provider: "kavenegar" } }));
+    expect(none).toHaveLength(SMS_TEMPLATE_CONFIG_KEYS.length);
+    const faOnly = Object.fromEntries(SMS_TEMPLATE_CONFIG_KEYS.map((key) => [key, { fa: `${key}Fa`, en: "" }]));
+    expect(validateRuntimeConfig(valid({ sms: { provider: "kavenegar", template: faOnly } }))).toEqual([]);
   });
 
   it("does not require SMS templates outside production", () => {
@@ -49,9 +68,9 @@ describe("validateRuntimeConfig", () => {
   });
 
   it("names the missing template by its configuration key and never echoes a configured value", () => {
-    const report = formatIssues(validateRuntimeConfig(valid({ sms: { provider: "real-vendor", template: { ...smsTemplates(), orderPaid: { fa: "   ", en: "secret-template-id" }, otp: { fa: "x" } } } })));
+    const report = formatIssues(validateRuntimeConfig(valid({ sms: { provider: "kavenegar", template: { ...smsTemplates(), orderPaid: { fa: "   ", en: "secret-template-id" }, otp: { fa: "x" } } } })));
     expect(report).toContain("sms.template.orderPaid.fa");
-    expect(report).toContain("sms.template.otp.en");
+    expect(report).not.toContain("sms.template.otp");
     expect(report).not.toContain("secret-template-id");
   });
 

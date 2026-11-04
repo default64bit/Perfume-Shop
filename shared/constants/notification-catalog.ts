@@ -94,6 +94,15 @@ export const SMS_TEMPLATES = {
   },
 } as const satisfies Record<string, SmsTemplate<never>>;
 
+/**
+ * The sign-in code message. OTP is not an outbox event (it is sent directly and never queued), so it is not in
+ * SMS_TEMPLATES; its single token is the code. Draft copy awaiting owner approval, like the rest of this file.
+ */
+export const OTP_SMS_TEMPLATE = {
+  configKey: "otp",
+  copy: { en: "Your sign-in code: {1}", fa: "کد ورود شما: {1}" },
+} as const satisfies { configKey: SmsTemplateConfigKey; copy: Record<Locale, string> };
+
 export type SmsEventKey = keyof typeof SMS_TEMPLATES;
 export type SmsSubject<K extends SmsEventKey> = Parameters<(typeof SMS_TEMPLATES)[K]["dedupe"]>[0];
 

@@ -149,6 +149,12 @@ export default defineNuxtConfig({
       // production by validateRuntimeConfig. The keys are SMS_TEMPLATE_CONFIG_KEYS; message copy lives with the provider.
       template: Object.fromEntries(SMS_TEMPLATE_CONFIG_KEYS.map((key) => [key, { fa: "", en: "" }])),
     },
+    kavenegar: {
+      // Server-only secret, required in production when NUXT_SMS_PROVIDER=kavenegar (NUXT_KAVENEGAR_API_KEY); never logged.
+      apiKey: "",
+      // Per-call HTTP timeout (NUXT_KAVENEGAR_TIMEOUT_MS, 1000-60000 ms); calls are never retried inside the adapter.
+      timeoutMs: 10000,
+    },
     payment: {
       // Blank = the dev adapter (mock) in local/test, zarinpal elsewhere; see effectivePaymentProvider.
       provider: "",

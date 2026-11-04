@@ -1,4 +1,5 @@
 import type { Locale } from "../../shared/constants/database-enums";
+import { createKavenegarProvider, type KavenegarSettings } from "./kavenegar";
 
 // Result of one delivery attempt. `category` is the only failure detail ever persisted: never provider messages,
 // recipients, tokens or credentials. `retryAfterSeconds` is a provider's own "try again in" hint (such as Telegram's
@@ -51,10 +52,17 @@ export function smsStartupWarning(effective: string, appEnv: string | undefined)
   return null;
 }
 
+export interface SmsProviderOptions {
+  /** Required to select `kavenegar`; read from the runtime config (app) or the environment (worker). */
+  kavenegar?: KavenegarSettings;
+  fetch?: typeof fetch;
+}
+
 export function resolveSmsProvider(
   name: string | undefined,
   appEnv: string | undefined,
   log: (line: Record<string, unknown>) => void,
+  options: SmsProviderOptions = {},
 ): SmsProvider {
   const selected = effectiveSmsProvider(name, appEnv);
   if (appEnv === "production" && (selected === "disabled" || selected === "mock")) {
@@ -62,5 +70,9 @@ export function resolveSmsProvider(
   }
   if (selected === "disabled") return disabledSmsProvider;
   if (selected === "mock") return createMockSmsProvider(log);
-  throw new Error(`Unknown NUXT_SMS_PROVIDER "${selected}". The vendor adapter has not been selected yet.`);
+  if (selected === "kavenegar") {
+    if (!options.kavenegar) throw new Error("NUXT_SMS_PROVIDER=kavenegar needs the Kavenegar settings.");
+    return createKavenegarProvider(options.kavenegar, { log, fetch: options.fetch });
+  }
+  throw new Error(`Unknown NUXT_SMS_PROVIDER "${selected}". Supported: kavenegar (production), mock (local/test), disabled.`);
 }

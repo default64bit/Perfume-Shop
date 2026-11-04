@@ -14,6 +14,7 @@ import { resolveTelegramConfig } from "../notifications/telegram/config";
 import { createPacer } from "../notifications/telegram/pacer";
 import { runTelegramBot } from "../notifications/telegram/poller";
 import { runProbes } from "../notifications/channel-health";
+import { emptyEnglishSlotWarnings, kavenegarSettingsFromEnv } from "../notifications/kavenegar";
 import { effectiveSmsProvider, resolveSmsProvider, smsStartupWarning } from "../notifications/providers";
 
 // Notification outbox worker (separate Compose process). Delivers queued SMS/Telegram rows after the business
@@ -41,10 +42,17 @@ if (!databaseUrl) {
 }
 
 let sms;
+// The worker's own cut-off sits just above the adapter's timeout, so the adapter always answers first.
+let smsSendTimeoutMs: number | undefined;
 try {
+  const kavenegar = kavenegarSettingsFromEnv(process.env);
+  if (effectiveSmsProvider(process.env.NUXT_SMS_PROVIDER, process.env.NUXT_APP_ENV) === "kavenegar") {
+    smsSendTimeoutMs = kavenegar.timeoutMs + 5_000;
+    for (const message of emptyEnglishSlotWarnings(kavenegar.templates)) log({ level: "warn", event: "config_warning", message });
+  }
   const warning = smsStartupWarning(effectiveSmsProvider(process.env.NUXT_SMS_PROVIDER, process.env.NUXT_APP_ENV), process.env.NUXT_APP_ENV);
   if (warning) log({ level: "warn", event: "config_warning", message: warning });
-  sms = resolveSmsProvider(process.env.NUXT_SMS_PROVIDER, process.env.NUXT_APP_ENV, log);
+  sms = resolveSmsProvider(process.env.NUXT_SMS_PROVIDER, process.env.NUXT_APP_ENV, log, { kavenegar });
 } catch (error) {
   log({ level: "error", event: "config_error", message: error instanceof Error ? error.message : "invalid SMS configuration" });
   process.exit(1);
@@ -97,7 +105,7 @@ while (!stopping) {
   await expiryTick(); // never throws: a failure is logged and the notification loop carries on
   try {
     await runProbes(db, channels, log); // a degraded channel is tried again every five minutes; nothing is replayed
-    const summary = await processDue({ db, sms, channels, workerId, log, siteUrl: process.env.NUXT_PUBLIC_SITE_URL });
+    const summary = await processDue({ db, sms, channels, workerId, log, sendTimeoutMs: smsSendTimeoutMs, siteUrl: process.env.NUXT_PUBLIC_SITE_URL });
     if (summary.claimed) log({ level: "info", event: "batch", ...summary });
     if (Date.now() - lastPurge > PURGE_EVERY_MS) {
       lastPurge = Date.now();
