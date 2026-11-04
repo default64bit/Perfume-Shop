@@ -58,6 +58,7 @@ describe("release-images workflow", () => {
   it("scopes package write to the publish job and passes no secret to image builds", () => {
     expect(workflow).toMatch(/^permissions:\n {2}contents: read\n/m);
     expect(workflow.match(/packages: write/g)).toHaveLength(1);
+    expect(workflow.match(/deployments: write/g)).toHaveLength(1);
     expect(workflow).not.toMatch(/secrets: inherit/);
     expect(workflow).not.toMatch(/secrets:\s*\|/);
     // The only build arguments are the (public) Caddy base image references.
@@ -69,6 +70,39 @@ describe("release-images workflow", () => {
     expect(workflow).toContain('scripts/ops/copy-base-images.sh "${{ steps.names.outputs.base }}"');
     expect(workflow).toContain('echo "base=${repo}/base"');
     expect(workflow.indexOf("copy-base-images.sh")).toBeLessThan(workflow.indexOf("Build and push runtime image"));
+  });
+});
+
+describe("release-images workflow: deployment job (issue #402)", () => {
+  const job = /\n {2}deploy:\n([\s\S]*)$/.exec(workflow)?.[1] ?? "";
+
+  it("is the last job, after CI and the publish job, and only for master pushes", () => {
+    expect(job).not.toBe("");
+    expect(job).toMatch(/needs: \[ci, publish\]/);
+    expect(job).toMatch(/if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/master'/);
+    expect(workflow.lastIndexOf("\n  deploy:")).toBeGreaterThan(workflow.indexOf("\n  publish:"));
+  });
+
+  it("creates a production Deployment for the full SHA with no required contexts, no auto-merge and a queued first status", () => {
+    expect(job).toMatch(/actions\/github-script@v7/);
+    expect(job).toContain("createDeployment");
+    expect(job).toContain("ref: context.sha");
+    expect(job).toContain('environment: "production"');
+    expect(job).toContain("required_contexts: []");
+    expect(job).toContain("auto_merge: false");
+    expect(job).toContain("createDeploymentStatus");
+    expect(job).toContain('state: "queued"');
+    expect(job.indexOf("createDeployment(")).toBeLessThan(job.indexOf("createDeploymentStatus"));
+  });
+
+  it("holds only deployments: write, using the default token", () => {
+    expect(job).toMatch(/permissions:\n {6}deployments: write\n/);
+    expect(job).not.toMatch(/packages:|contents: write|id-token/);
+    expect(job).not.toMatch(/secrets\./);
+  });
+
+  it("no longer claims the workflow never deploys", () => {
+    expect(workflow).not.toMatch(/never deploys/);
   });
 });
 

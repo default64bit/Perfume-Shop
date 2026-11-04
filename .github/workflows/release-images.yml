@@ -1,8 +1,9 @@
 name: Release images
 
 # Builds the runtime (app), tools and Caddy images once per commit after CI passes and pushes them to GHCR tagged with
-# the full commit SHA. Version tags (vX.Y.Z) add an alias to the SAME image digest. Deployment is a separate, manual
-# `just deploy <sha>` on the VPS; this workflow never deploys.
+# the full commit SHA. Version tags (vX.Y.Z) add an alias to the SAME image digest. On a master push, the last job
+# then queues a GitHub Deployment for the SHA (the release pointer); it never contacts the VPS. The VPS poller pulls
+# that Deployment and runs `just deploy <sha>`. A version-tag run creates no Deployment.
 on:
   push:
     branches: [master]
@@ -114,3 +115,35 @@ jobs:
           for image in "${{ steps.names.outputs.app }}" "${{ steps.names.outputs.tools }}" "${{ steps.names.outputs.caddy }}"; do
             docker buildx imagetools create --tag "${image}:${GITHUB_REF_NAME}" "${image}:${GITHUB_SHA}"
           done
+
+  deploy:
+    name: Queue the production Deployment
+    # Only after CI, the base-image copy and all image pushes (the publish job) succeeded. Tag runs create none.
+    needs: [ci, publish]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      deployments: write
+    steps:
+      - name: Create the queued Deployment for this SHA
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const { data: deployment } = await github.rest.repos.createDeployment({
+              owner,
+              repo,
+              ref: context.sha,
+              environment: "production",
+              required_contexts: [],
+              auto_merge: false,
+              description: `Release ${context.sha.slice(0, 7)}`,
+            });
+            if (!deployment.id) throw new Error(`Deployment was not created: ${deployment.message ?? "unknown"}`);
+            await github.rest.repos.createDeploymentStatus({
+              owner,
+              repo,
+              deployment_id: deployment.id,
+              state: "queued",
+              description: "Queued by the release workflow",
+            });
