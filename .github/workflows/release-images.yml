@@ -1,7 +1,7 @@
 name: Release images
 
-# Builds the runtime (app) and tools images once per commit after CI passes and pushes them to GHCR tagged with the
-# full commit SHA. Version tags (vX.Y.Z) add an alias to the SAME image digest. Deployment is a separate, manual
+# Builds the runtime (app), tools and Caddy images once per commit after CI passes and pushes them to GHCR tagged with
+# the full commit SHA. Version tags (vX.Y.Z) add an alias to the SAME image digest. Deployment is a separate, manual
 # `just deploy <sha>` on the VPS; this workflow never deploys.
 on:
   push:
@@ -35,6 +35,7 @@ jobs:
           repo="ghcr.io/${GITHUB_REPOSITORY,,}"
           echo "app=${repo}/app" >> "$GITHUB_OUTPUT"
           echo "tools=${repo}/tools" >> "$GITHUB_OUTPUT"
+          echo "caddy=${repo}/caddy" >> "$GITHUB_OUTPUT"
           echo "base=${repo}/base" >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -48,7 +49,8 @@ jobs:
         id: existing
         run: |
           if docker buildx imagetools inspect "${{ steps.names.outputs.app }}:${GITHUB_SHA}" > /dev/null 2>&1 \
-            && docker buildx imagetools inspect "${{ steps.names.outputs.tools }}:${GITHUB_SHA}" > /dev/null 2>&1; then
+            && docker buildx imagetools inspect "${{ steps.names.outputs.tools }}:${GITHUB_SHA}" > /dev/null 2>&1 \
+            && docker buildx imagetools inspect "${{ steps.names.outputs.caddy }}:${GITHUB_SHA}" > /dev/null 2>&1; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
@@ -73,9 +75,42 @@ jobs:
           tags: ${{ steps.names.outputs.tools }}:${{ github.sha }}
           cache-from: type=gha,scope=tools
           cache-to: type=gha,scope=tools,mode=max
+      - name: Resolve the Caddy build base images
+        if: steps.existing.outputs.exists != 'true'
+        id: caddy-bases
+        run: |
+          # The digest-pinned refs in ops/caddy/base-images.txt, read from the GHCR mirror that copy-base-images.sh
+          # filled above (same digest, so the pin still holds).
+          base="${{ steps.names.outputs.base }}"
+          builder="$(grep -E '^caddy:[^@]+-builder@sha256:' ops/caddy/base-images.txt)"
+          final="$(grep -E '^caddy:[0-9.]+@sha256:' ops/caddy/base-images.txt)"
+          [ -n "${builder}" ] && [ -n "${final}" ]
+          echo "builder=${base}/${builder}" >> "$GITHUB_OUTPUT"
+          echo "final=${base}/${final}" >> "$GITHUB_OUTPUT"
+      - name: Build the Caddy image (xcaddy with the ArvanCloud DNS module)
+        if: steps.existing.outputs.exists != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ops/caddy
+          file: ops/caddy/Dockerfile
+          load: true
+          tags: caddy-candidate:${{ github.sha }}
+          build-args: |
+            CADDY_BUILDER_IMAGE=${{ steps.caddy-bases.outputs.builder }}
+            CADDY_IMAGE=${{ steps.caddy-bases.outputs.final }}
+          cache-from: type=gha,scope=caddy
+          cache-to: type=gha,scope=caddy,mode=max
+      - name: Check the Caddy image (Arvan module present, invalid key never echoed)
+        if: steps.existing.outputs.exists != 'true'
+        run: scripts/ops/check-caddy-image.sh "caddy-candidate:${GITHUB_SHA}"
+      - name: Push the Caddy image
+        if: steps.existing.outputs.exists != 'true'
+        run: |
+          docker tag "caddy-candidate:${GITHUB_SHA}" "${{ steps.names.outputs.caddy }}:${GITHUB_SHA}"
+          docker push "${{ steps.names.outputs.caddy }}:${GITHUB_SHA}"
       - name: Alias the version tag to the SHA image digest
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          for image in "${{ steps.names.outputs.app }}" "${{ steps.names.outputs.tools }}"; do
+          for image in "${{ steps.names.outputs.app }}" "${{ steps.names.outputs.tools }}" "${{ steps.names.outputs.caddy }}"; do
             docker buildx imagetools create --tag "${image}:${GITHUB_REF_NAME}" "${image}:${GITHUB_SHA}"
           done

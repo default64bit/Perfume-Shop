@@ -35,7 +35,13 @@ Apply it with `sudo systemctl restart docker`, then check `docker info` for `Reg
 
 ## 2. DNS
 
-Point `SITE_DOMAIN`, `MEDIA_DOMAIN` and `ERRORS_DOMAIN` (three A records) at the VPS before the first deploy. Caddy requests Let's Encrypt certificates on first start and renews them automatically; certificate state lives in the `caddy-data`/`caddy-config` volumes, so do not delete those volumes.
+Point `SITE_DOMAIN`, `MEDIA_DOMAIN` and `ERRORS_DOMAIN` (three A records in the ArvanCloud DNS zone) at the VPS before the first deploy. The CDN proxy of each record may be on or off; certificates do not depend on it.
+
+Caddy obtains certificates with the DNS-01 challenge through ArvanCloud's DNS API, so no inbound HTTP-01 validation is needed. It runs the custom `caddy:<sha>` release image (stock Caddy 2.10.2 plus the `dns.providers.arvancloud` module, built by CI from `ops/caddy/Dockerfile`). Issuers are tried in order: Let's Encrypt, then ZeroSSL's ACME endpoint (Caddy generates the EAB credentials from `ACME_EMAIL`).
+
+1. In the ArvanCloud panel create a machine user whose policy covers only this domain, with the DNS/Domain roles the module needs, and put its API key in `.env` as `ARVAN_API_KEY` (a UUID). Only the `caddy` service receives it, and `just deploy` refuses to run without it. An invalid key is rejected at Caddy start-up with an error that does not contain the key.
+2. First issuance against Let's Encrypt staging: set `CADDY_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory` in `.env`, deploy, and check `docker compose logs caddy` for a successful issuance. Then empty or remove `CADDY_ACME_CA` and deploy again; Caddy requests the real certificates. `just release-status` warns while the override is set.
+3. Renewal is automatic and starts at Caddy's default of one third of the certificate lifetime remaining (about 30 days before expiry for a 90-day certificate); the ACME Renewal Information (ARI) hint from the CA can only make it earlier. `just release-status` prints each hostname's certificate expiry, read through a loopback handshake with SNI, and warns under 14 days. Certificate state lives in the `caddy-data`/`caddy-config` volumes, so do not delete those volumes.
 
 ## 3. Checkout and configuration
 

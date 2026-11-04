@@ -25,6 +25,7 @@ function inspect(stack, config) {
   const services = config.services ?? {};
   const rustfsEnv = services.rustfs?.environment ?? {};
   const rootValues = [rustfsEnv.RUSTFS_ACCESS_KEY, rustfsEnv.RUSTFS_SECRET_KEY].filter(Boolean);
+  const arvanKey = services.caddy?.environment?.ARVAN_API_KEY;
   for (const [name, service] of Object.entries(services)) {
     const tag = (service.image ?? "").split("@")[0].split("/").pop().split(":")[1];
     if (!service.image && !service.build) errors.push(`[${stack}] ${name}: has neither image nor build`);
@@ -38,6 +39,9 @@ function inspect(stack, config) {
         errors.push(`[${stack}] ${name}: base image "${service.image}" must be pinned by digest (name:tag@sha256:...)`);
       }
     }
+    if (stack === "prod" && name === "caddy" && !new RegExp(`^${GHCR_PREFIX}caddy:[^/@]+$`).test(service.image ?? "")) {
+      errors.push(`[${stack}] caddy: image "${service.image}" must be the CI-built release image ${GHCR_PREFIX}caddy:<tag>`);
+    }
     if (stack === "prod" && service.build) errors.push(`[${stack}] ${name}: has a build section; production images come from the registry`);
     const logging = service.logging;
     if (logging?.driver !== "json-file" || !logging.options?.["max-size"] || !logging.options?.["max-file"]) {
@@ -46,6 +50,11 @@ function inspect(stack, config) {
     if (!publicServices.has(name)) {
       for (const port of service.ports ?? []) {
         if (port.host_ip !== "127.0.0.1") errors.push(`[${stack}] ${name}: port ${port.published}->${port.target} is not bound to 127.0.0.1`);
+      }
+    }
+    if (name !== "caddy") {
+      for (const [key, value] of Object.entries(service.environment ?? {})) {
+        if (key === "ARVAN_API_KEY" || (arvanKey && value === arvanKey)) errors.push(`[${stack}] ${name}: receives the Arvan DNS API key via ${key}; only caddy may`);
       }
     }
     if (!rustfsRootServices.has(name)) {

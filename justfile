@@ -178,6 +178,14 @@ build:
 test-compose:
     corepack pnpm exec vitest run tests/integration/compose-check.test.ts
 
+# Go unit tests of the patched ArvanCloud Caddy module (ops/caddy/arvancloud) in the pinned xcaddy builder image.
+test-caddy-module:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    builder="$(grep -E '^caddy:[^@]+-builder@sha256:' ops/caddy/base-images.txt)"
+    docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GOCACHE=/tmp/gocache -e GOPATH=/tmp/gopath \
+      -v "$PWD/ops/caddy/arvancloud:/src" -w /src "${builder}" go test ./...
+
 test-deploy-dry-run:
     corepack pnpm exec vitest run tests/integration/deploy-dry-run.test.ts
 
@@ -216,7 +224,7 @@ deploy sha:
     step="lock"; rl_lock
     previous_sha="$(rl_current_sha)"
     export APP_IMAGE_TAG="{{sha}}"
-    step="pull images"; docker compose --profile ops pull ${release_image_services}
+    step="pull images"; docker compose --profile ops ${compose_profiles} pull ${release_image_services}
     step="verify images"; rl_verify_images
     step="backup-status"; just backup-status "{{sha}}"
     step="migrate"; docker compose --profile ops run --rm migrate
@@ -244,9 +252,11 @@ rollback sha:
     trap 'echo "ROLLBACK FAILED at step: ${step}" >&2' ERR
     rl_guards "{{sha}}"
     step="lock"; rl_lock
+    # Rollback leaves Caddy as it is, so an older release without a caddy image can still be restored.
+    release_image_services="${release_image_services% caddy}"
     live_sha="$(rl_current_sha)"
     export APP_IMAGE_TAG="{{sha}}"
-    step="pull images"; docker compose --profile ops pull ${release_image_services}
+    step="pull images"; docker compose --profile ops ${compose_profiles} pull ${release_image_services}
     step="verify images"; rl_verify_images
     step="switch and verify"
     trap - ERR
@@ -270,6 +280,7 @@ release-status:
       echo "No release recorded yet (${state_file} does not exist)."
     fi
     docker compose ps || true
+    bash scripts/ops/cert-status.sh || true
     just backup-status || true
     if ! docker compose ps --status running --services | grep -qx glitchtip; then
       echo "WARNING: GlitchTip is not running; error tracking is unavailable (the shop is unaffected)."

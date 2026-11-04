@@ -19,6 +19,34 @@ describe("release-images workflow", () => {
     expect(workflow).toMatch(/target: tools[\s\S]*?tags: \$\{\{ steps\.names\.outputs\.tools \}\}:\$\{\{ github\.sha \}\}/);
   });
 
+  it("builds the Caddy image from the mirrored base images, checks it, then pushes it tagged only by the commit SHA", () => {
+    expect(workflow).toContain('echo "caddy=${repo}/caddy"');
+    expect(workflow).toMatch(/file: ops\/caddy\/Dockerfile/);
+    expect(workflow).toMatch(/CADDY_BUILDER_IMAGE=\$\{\{ steps\.caddy-bases\.outputs\.builder \}\}/);
+    expect(workflow).toMatch(/CADDY_IMAGE=\$\{\{ steps\.caddy-bases\.outputs\.final \}\}/);
+    expect(workflow).toContain('scripts/ops/check-caddy-image.sh "caddy-candidate:${GITHUB_SHA}"');
+    expect(workflow).toMatch(/docker push "\$\{\{ steps\.names\.outputs\.caddy \}\}:\$\{GITHUB_SHA\}"/);
+    // Mirrored bases first, then build, check, push.
+    const order = ["copy-base-images.sh", "Resolve the Caddy build base images", "Build the Caddy image", "check-caddy-image.sh", "Push the Caddy image"].map((marker) => workflow.indexOf(marker));
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(order.every((index) => index >= 0)).toBe(true);
+  });
+
+  it("treats the release as existing only when app, tools and caddy images all exist, and aliases all three", () => {
+    expect(workflow).toMatch(/imagetools inspect "\$\{\{ steps\.names\.outputs\.caddy \}\}:\$\{GITHUB_SHA\}"/);
+    expect(workflow).toMatch(/for image in "\$\{\{ steps\.names\.outputs\.app \}\}" "\$\{\{ steps\.names\.outputs\.tools \}\}" "\$\{\{ steps\.names\.outputs\.caddy \}\}"; do/);
+  });
+
+  it("keeps the Caddy version in the Dockerfile equal to the pinned base image tag", () => {
+    const dockerfile = readFileSync("ops/caddy/Dockerfile", "utf8");
+    const bases = readFileSync("ops/caddy/base-images.txt", "utf8");
+    const version = /ARG CADDY_VERSION=v(\S+)/.exec(dockerfile)?.[1];
+    expect(version).toBeDefined();
+    expect(bases).toContain(`caddy:${version}@sha256:`);
+    expect(bases).toContain(`caddy:${version}-builder@sha256:`);
+    expect(dockerfile).toMatch(/LIBDNS_ARVANCLOUD_COMMIT=[0-9a-f]{40}/);
+  });
+
   it("never publishes a floating tag", () => {
     expect(workflow).not.toMatch(/:latest|type=raw|type=ref|type=edge|latest=true/);
   });
@@ -31,7 +59,9 @@ describe("release-images workflow", () => {
     expect(workflow).toMatch(/^permissions:\n {2}contents: read\n/m);
     expect(workflow.match(/packages: write/g)).toHaveLength(1);
     expect(workflow).not.toMatch(/secrets: inherit/);
-    expect(workflow).not.toMatch(/build-args:|secrets:\s*\|/);
+    expect(workflow).not.toMatch(/secrets:\s*\|/);
+    // The only build arguments are the (public) Caddy base image references.
+    expect(workflow.match(/build-args:/g)).toHaveLength(1);
     expect(workflow.match(/secrets\.[A-Z_]+/g)).toEqual(["secrets.GITHUB_TOKEN"]);
   });
 
@@ -58,8 +88,8 @@ describe("copy-base-images.sh", () => {
 
   it("copies to the destinations the production overlay pulls, with the same digest", () => {
     const prod = readFileSync("compose.prod.yaml", "utf8");
-    // The xcaddy builder image is only a build stage (#399), not a runtime image.
-    for (const [source, dest] of pairs.filter(([, d]) => !d.endsWith("-builder"))) {
+    // The Caddy images are only build bases of the custom caddy:<sha> release image (#399), never run directly.
+    for (const [source, dest] of pairs.filter(([, d]) => !d.includes("/base/caddy:"))) {
       const digest = source.split("@")[1];
       expect(prod.includes(`/base/${dest.split("/base/")[1]}@${digest}`)).toBe(true);
     }

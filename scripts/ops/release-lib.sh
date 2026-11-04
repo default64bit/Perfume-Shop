@@ -11,6 +11,8 @@ revert_services="app notification-worker"
 compose_profiles="--profile edge"
 if [ "${DEPLOY_PROFILE_ARGS+set}" = "set" ]; then compose_profiles="${DEPLOY_PROFILE_ARGS}"; fi
 release_image_services="app notification-worker migrate seed storage-init"
+# The custom Caddy image is part of the release whenever Caddy is switched with it (not in the local dry run).
+case " ${release_services} " in *" caddy "*) release_image_services="${release_image_services} caddy" ;; esac
 
 rl_fail() { echo "$1" >&2; exit 1; }
 
@@ -22,6 +24,7 @@ rl_guards() {
   { [ -n "${SITE_DOMAIN:-}" ] && [ "${SITE_DOMAIN}" != "shop.example.com" ]; } || rl_fail "Set SITE_DOMAIN to the real production hostname before enabling Caddy/HTTPS"
   { [ -n "${MEDIA_DOMAIN:-}" ] && [ "${MEDIA_DOMAIN}" != "media.example.com" ] && [ -n "${ERRORS_DOMAIN:-}" ] && [ "${ERRORS_DOMAIN}" != "errors.example.com" ]; } || rl_fail "Set real MEDIA_DOMAIN and ERRORS_DOMAIN values before production deploy"
   { [ -n "${ACME_EMAIL:-}" ] && [ "${ACME_EMAIL}" != "admin@example.com" ]; } || rl_fail "Set ACME_EMAIL for Let's Encrypt certificate notifications"
+  [ -n "${ARVAN_API_KEY:-}" ] || rl_fail "Set ARVAN_API_KEY (ArvanCloud DNS API key, passed only to Caddy) for DNS-01 certificates"
   [ "${NUXT_PUBLIC_SITE_URL:-}" = "https://${SITE_DOMAIN}" ] || rl_fail "Set NUXT_PUBLIC_SITE_URL=https://${SITE_DOMAIN} in production .env"
   [ "${NUXT_PUBLIC_MEDIA_BASE_URL:-}" = "https://${MEDIA_DOMAIN}/${NUXT_S3_PUBLIC_BUCKET:-perfume-public}" ] || rl_fail "Set NUXT_PUBLIC_MEDIA_BASE_URL=https://${MEDIA_DOMAIN}/${NUXT_S3_PUBLIC_BUCKET:-perfume-public} in production .env"
 }
@@ -46,7 +49,7 @@ rl_write_state() {
 
 # Every image of the release must exist locally (pull happens first; compose `pull` can skip some images).
 rl_verify_images() {
-  docker compose --profile ops config --images ${release_image_services} | sort -u | xargs -r -n1 docker image inspect > /dev/null
+  docker compose --profile ops ${compose_profiles} config --images ${release_image_services} | sort -u | xargs -r -n1 docker image inspect > /dev/null
 }
 
 # $1 = release SHA, $2 = services to (re)create. Waits for container health.
