@@ -73,6 +73,27 @@ describe("release-images workflow", () => {
   });
 });
 
+describe("release-images workflow: GHCR first-push 403 retries", () => {
+  // A new package's first push can be denied (write_package) until GHCR links it to the repository; a retry succeeds.
+  it("retries the shell pushes through ghcr-retry.sh", () => {
+    expect(workflow).toMatch(/scripts\/ops\/ghcr-retry\.sh docker push "\$\{\{ steps\.names\.outputs\.caddy \}\}:\$\{GITHUB_SHA\}"/);
+    expect(workflow).toMatch(/scripts\/ops\/ghcr-retry\.sh docker buildx imagetools create --tag "\$\{image\}:\$\{GITHUB_REF_NAME\}"/);
+    expect(readFileSync("scripts/ops/copy-base-images.sh", "utf8")).toMatch(/scripts\/ops\/ghcr-retry\.sh docker buildx imagetools create --tag "\$dest" "\$ref"/);
+  });
+
+  it.each([
+    ["runtime", "app"],
+    ["tools", "tools"],
+  ])("retries the %s build-and-push step once, only after it failed, with the same SHA tag", (target, output) => {
+    const id = `push-${target}`;
+    const first = new RegExp(`id: ${id}\\n\\s+if: steps\\.existing\\.outputs\\.exists != 'true'\\n\\s+continue-on-error: true\\n\\s+uses: docker/build-push-action@v6\\n\\s+with:\\n\\s+context: \\.\\n\\s+target: ${target}\\n`);
+    expect(workflow).toMatch(first);
+    const retry = new RegExp(`if: steps\\.${id}\\.outcome == 'failure'\\n[\\s\\S]*?target: ${target}\\n\\s+push: true\\n\\s+tags: \\$\\{\\{ steps\\.names\\.outputs\\.${output} \\}\\}:\\$\\{\\{ github\\.sha \\}\\}`);
+    expect(workflow).toMatch(retry);
+    expect(workflow.match(new RegExp(`steps\\.${id}\\.outcome == 'failure'`, "g"))).toHaveLength(1);
+  });
+});
+
 describe("release-images workflow: deployment job (issue #402)", () => {
   const job = /\n {2}deploy:\n([\s\S]*)$/.exec(workflow)?.[1] ?? "";
 

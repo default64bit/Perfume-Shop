@@ -21,7 +21,8 @@ while IFS= read -r ref; do
   name="${nametag%:*}"; tag="${nametag##*:}"
   dest="${prefix}/${name##*/}:${tag}"
   if [ "$mode" = list ]; then echo "$ref $dest"; continue; fi
-  docker buildx imagetools create --tag "$dest" "$ref"
+  # A new package can deny its first push until GHCR links it to the repository; ghcr-retry.sh retries that only.
+  scripts/ops/ghcr-retry.sh docker buildx imagetools create --tag "$dest" "$ref"
   actual=$(docker buildx imagetools inspect "$dest" --format '{{.Manifest.Digest}}')
   if [ "$actual" != "$digest" ]; then echo "digest mismatch for $dest: expected $digest, got $actual" >&2; exit 1; fi
   echo "copied $ref -> $dest"
