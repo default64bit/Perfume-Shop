@@ -48,6 +48,24 @@ describe.skipIf(!hasDocker)("compose-check", () => {
     expect(output).toMatch(/postgres.*latest/);
   });
 
+  it("fails on a base image without a digest pin", () => {
+    const { status, output } = withOverlay("compose.yaml", (t) => t.replace(/(image: postgres:[^@\n]+)@sha256:[0-9a-f]{64}/, "$1"));
+    expect(status).not.toBe(0);
+    expect(output).toMatch(/postgres.*digest/);
+  });
+
+  it("fails on a prod-overlay image outside the project GHCR namespace", () => {
+    const { status, output } = withOverlay("compose.prod.yaml", (t) => t.replace(/image: \$\{APP_IMAGE_REPO:-ghcr\.io\/default64bit\/perfume-shop\}\/base\/postgres:/, "image: postgres:"));
+    expect(status).not.toBe(0);
+    expect(output).toMatch(/postgres.*ghcr\.io\/default64bit\/perfume-shop\//);
+  });
+
+  it("fails when the prod overlay drifts from the digest pinned in the shared base file", () => {
+    const { status, output } = withOverlay("compose.prod.yaml", (t) => t.replace(/(base\/rustfs:[^@\n]+@sha256:)[0-9a-f]{64}/, "$1" + "0".repeat(64)));
+    expect(status).not.toBe(0);
+    expect(output).toMatch(/rustfs.*does not match/);
+  });
+
   it("fails on a publicly bound database port", () => {
     const { status, output } = withOverlay("compose.yaml", (t) => t.replace("127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432", "${POSTGRES_HOST_PORT:-5432}:5432"));
     expect(status).not.toBe(0);

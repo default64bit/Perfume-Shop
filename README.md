@@ -20,6 +20,7 @@ Services: `app` (Nuxt), `notification-worker`, `postgres`, `rustfs` (S3 storage)
 ### Prerequisites
 
 - Docker Engine with the Compose plugin, and [`just`](https://github.com/casey/just) 1.43+.
+- In Iran, Docker Hub is often unreachable: set the registry mirror `https://docker.arvancloud.ir` in `/etc/docker/daemon.json` (`{"registry-mirrors": ["https://docker.arvancloud.ir"]}`) and restart Docker. The dev stack pulls `postgres`, `rustfs` and `glitchtip` from Docker Hub by digest-pinned name; production pulls the same digests from GHCR.
 - Nothing else for running the app: Node and pnpm are **not** required on your machine for the dev workflow. (Node 24.5+ + Corepack is only needed to run `lint`, `typecheck`, `test` and `build` directly on the host; the pinned pnpm is activated with `corepack enable`.)
 
 ### First run
@@ -87,6 +88,8 @@ Create `.env` on the server from `.env.example` with **real, unique secrets** an
 - Optional: `BACKUP_S3_*` for off-host backups. Blank values only print a warning.
 
 ### 4. Registry access (only if the packages are private)
+
+Base images (`postgres`, `rustfs`, `glitchtip`, Caddy build bases) are pinned by `name:tag@sha256:…` in `compose.yaml` and `ops/caddy/base-images.txt`; the release workflow copies them to `ghcr.io/<owner>/perfume-shop/base/<name>:<tag>` and `compose.prod.yaml` pulls those copies. To bump a version, edit the tag and digest in those files (and the matching line in `compose.prod.yaml`); `just compose-check` fails if they disagree or a digest is missing. On the VPS set `registry-mirrors` and `live-restore` in `/etc/docker/daemon.json` (see `docs/architecture/vps-runbook.md`).
 
 Create a GitHub token with `read:packages` only and log in on the server:
 

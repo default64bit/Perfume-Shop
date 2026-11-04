@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -32,5 +33,35 @@ describe("release-images workflow", () => {
     expect(workflow).not.toMatch(/secrets: inherit/);
     expect(workflow).not.toMatch(/build-args:|secrets:\s*\|/);
     expect(workflow.match(/secrets\.[A-Z_]+/g)).toEqual(["secrets.GITHUB_TOKEN"]);
+  });
+
+  it("copies the pinned base images to GHCR before building the release images", () => {
+    expect(workflow).toContain('scripts/ops/copy-base-images.sh "${{ steps.names.outputs.base }}"');
+    expect(workflow).toContain('echo "base=${repo}/base"');
+    expect(workflow.indexOf("copy-base-images.sh")).toBeLessThan(workflow.indexOf("Build and push runtime image"));
+  });
+});
+
+describe("copy-base-images.sh", () => {
+  const prefix = "ghcr.io/default64bit/perfume-shop/base";
+  const list = spawnSync("scripts/ops/copy-base-images.sh", ["--list", prefix], { encoding: "utf8" });
+  const pairs = list.stdout.trim().split("\n").map((line) => line.split(" ") as [string, string]);
+
+  it("covers every base-file image and the Caddy build bases, each pinned by digest", () => {
+    expect(list.status).toBe(0);
+    const sources = pairs.map(([source]) => source);
+    for (const image of ["postgres:18.6-bookworm", "rustfs/rustfs:1.0.1", "glitchtip/glitchtip:6.2.6", "caddy:2.10.2-builder", "caddy:2.10.2"]) {
+      expect(sources.some((source) => source.startsWith(`${image}@sha256:`))).toBe(true);
+    }
+    for (const source of sources) expect(source).toMatch(/@sha256:[0-9a-f]{64}$/);
+  });
+
+  it("copies to the destinations the production overlay pulls, with the same digest", () => {
+    const prod = readFileSync("compose.prod.yaml", "utf8");
+    // The xcaddy builder image is only a build stage (#399), not a runtime image.
+    for (const [source, dest] of pairs.filter(([, d]) => !d.endsWith("-builder"))) {
+      const digest = source.split("@")[1];
+      expect(prod.includes(`/base/${dest.split("/base/")[1]}@${digest}`)).toBe(true);
+    }
   });
 });
