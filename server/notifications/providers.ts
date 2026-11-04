@@ -52,9 +52,23 @@ export function smsStartupWarning(effective: string, appEnv: string | undefined)
   return null;
 }
 
+/**
+ * `NUXT_SMS_ALLOW_MOCK_IN_PRODUCTION`: the owner's explicit, temporary opt-in to run the mock adapter in production
+ * (decision log, "Mock SMS in production"). Only the literal `true` (boolean or string) turns it on.
+ */
+export function allowMockSmsInProduction(value: unknown): boolean {
+  return value === true || (typeof value === "string" && value.trim().toLowerCase() === "true");
+}
+
+/** The loud startup line for the opt-in: nobody can sign in, because mock sends nothing and never returns the code in production. */
+export const MOCK_SMS_PRODUCTION_WARNING =
+  "NUXT_SMS_ALLOW_MOCK_IN_PRODUCTION is on: the mock SMS adapter is active in production. No SMS or OTP is delivered, so shoppers and admins cannot sign in. Configure kavenegar and remove the flag before launch.";
+
 export interface SmsProviderOptions {
   /** Required to select `kavenegar`; read from the runtime config (app) or the environment (worker). */
   kavenegar?: KavenegarSettings;
+  /** Owner opt-in that lets an explicit `mock` run in production; `disabled` and a blank setting stay refused. */
+  allowMockInProduction?: boolean;
   fetch?: typeof fetch;
 }
 
@@ -65,7 +79,8 @@ export function resolveSmsProvider(
   options: SmsProviderOptions = {},
 ): SmsProvider {
   const selected = effectiveSmsProvider(name, appEnv);
-  if (appEnv === "production" && (selected === "disabled" || selected === "mock")) {
+  const mockOptIn = selected === "mock" && options.allowMockInProduction === true;
+  if (appEnv === "production" && (selected === "disabled" || selected === "mock") && !mockOptIn) {
     throw new Error("A real SMS provider must be configured in production; disabled/mock adapters are not allowed.");
   }
   if (selected === "disabled") return disabledSmsProvider;

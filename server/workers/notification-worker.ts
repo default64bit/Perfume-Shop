@@ -15,7 +15,7 @@ import { createPacer } from "../notifications/telegram/pacer";
 import { runTelegramBot } from "../notifications/telegram/poller";
 import { runProbes } from "../notifications/channel-health";
 import { emptyEnglishSlotWarnings, kavenegarSettingsFromEnv } from "../notifications/kavenegar";
-import { effectiveSmsProvider, resolveSmsProvider, smsStartupWarning } from "../notifications/providers";
+import { allowMockSmsInProduction, effectiveSmsProvider, MOCK_SMS_PRODUCTION_WARNING, resolveSmsProvider, smsStartupWarning } from "../notifications/providers";
 
 // Notification outbox worker (separate Compose process). Delivers queued SMS/Telegram rows after the business
 // transaction committed; a transport failure never changes order/payment/refund state. Its second duty is the
@@ -52,7 +52,11 @@ try {
   }
   const warning = smsStartupWarning(effectiveSmsProvider(process.env.NUXT_SMS_PROVIDER, process.env.NUXT_APP_ENV), process.env.NUXT_APP_ENV);
   if (warning) log({ level: "warn", event: "config_warning", message: warning });
-  sms = resolveSmsProvider(process.env.NUXT_SMS_PROVIDER, process.env.NUXT_APP_ENV, log, { kavenegar });
+  const allowMockInProduction = allowMockSmsInProduction(process.env.NUXT_SMS_ALLOW_MOCK_IN_PRODUCTION);
+  if (allowMockInProduction && process.env.NUXT_APP_ENV === "production" && effectiveSmsProvider(process.env.NUXT_SMS_PROVIDER, process.env.NUXT_APP_ENV) === "mock") {
+    log({ level: "warn", event: "config_warning", message: MOCK_SMS_PRODUCTION_WARNING });
+  }
+  sms = resolveSmsProvider(process.env.NUXT_SMS_PROVIDER, process.env.NUXT_APP_ENV, log, { kavenegar, allowMockInProduction });
 } catch (error) {
   log({ level: "error", event: "config_error", message: error instanceof Error ? error.message : "invalid SMS configuration" });
   process.exit(1);

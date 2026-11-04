@@ -37,6 +37,29 @@ describe("validateRuntimeConfig", () => {
     expect(validateRuntimeConfig(valid({ sms: { provider, template: smsTemplates() }, appEnv: "staging" }))).toEqual([]);
   });
 
+  describe("the owner's mock-SMS opt-in (production)", () => {
+    it.each([true, "true", " TRUE "])("accepts an explicit mock with the flag %j, with no Kavenegar key and no templates", (flag) => {
+      expect(validateRuntimeConfig(valid({ sms: { provider: "mock", allowMockInProduction: flag }, kavenegar: undefined }))).toEqual([]);
+    });
+
+    it.each([false, "", "false", "1", undefined])("keeps refusing mock when the flag is %j", (flag) => {
+      expect(validateRuntimeConfig(valid({ sms: { provider: "mock", allowMockInProduction: flag, template: smsTemplates() } })).map((i) => i.path)).toEqual(["sms.provider"]);
+    });
+
+    it.each(["disabled", ""])("keeps refusing the %j provider even with the flag", (provider) => {
+      expect(validateRuntimeConfig(valid({ sms: { provider, allowMockInProduction: true, template: smsTemplates() } })).map((i) => i.path)).toEqual(["sms.provider"]);
+    });
+
+    it("still enforces the rest of the production configuration", () => {
+      expect(validateRuntimeConfig(valid({ sms: { provider: "mock", allowMockInProduction: true }, payment: { provider: "mock" } })).map((i) => i.path)).toEqual(["payment.provider"]);
+      expect(validateRuntimeConfig(valid({ sms: { provider: "mock", allowMockInProduction: true }, public: { siteUrl: "https://shop.example.com", mediaBaseUrl: "https://media.test.ir/public" } })).map((i) => i.path)).toEqual(["public.siteUrl"]);
+    });
+
+    it("does not change the real Kavenegar requirements when the flag is on but kavenegar is selected", () => {
+      expect(validateRuntimeConfig(valid({ sms: { provider: "kavenegar", allowMockInProduction: true } })).length).toBe(SMS_TEMPLATE_CONFIG_KEYS.length);
+    });
+  });
+
   it("requires the Kavenegar API key and a supported provider in production", () => {
     expect(validateRuntimeConfig(valid({ kavenegar: { apiKey: "  ", timeoutMs: 10_000 } })).map((i) => i.path)).toEqual(["kavenegar.apiKey"]);
     expect(validateRuntimeConfig(valid({ kavenegar: undefined })).map((i) => i.path)).toEqual(["kavenegar.apiKey"]);
