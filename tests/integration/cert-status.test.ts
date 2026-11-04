@@ -59,6 +59,11 @@ describe.skipIf(!hasOpenssl)("cert-status", () => {
     for (const host of ["shop.test", "media.test", "errors.test"]) expect(output).toContain(host);
   });
 
+  it("also checks the derived www hostname", async () => {
+    const { output } = certStatus(await serve(60));
+    expect(output).toMatch(/^www\.shop\.test: certificate expires/m);
+  });
+
   it("warns while the Let's Encrypt staging override is set", async () => {
     const { output } = certStatus(await serve(60), { CADDY_ACME_CA: "https://acme-staging-v02.api.letsencrypt.org/directory" });
     expect(output).toMatch(/WARNING: CADDY_ACME_CA is set/);

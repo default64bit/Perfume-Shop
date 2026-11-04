@@ -16,7 +16,7 @@ validate() {
   docker run --rm \
     -e ACME_EMAIL=ops@shop.test -e SITE_DOMAIN=shop.test -e MEDIA_DOMAIN=media.test -e ERRORS_DOMAIN=errors.test \
     -e NUXT_S3_PUBLIC_BUCKET=perfume-public -e CADDY_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory \
-    -e "ARVAN_API_KEY=$1" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" "${image}" caddy validate --config /etc/caddy/Caddyfile 2>&1
+    -e "ARVAN_API_KEY=$1" -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$PWD/ops/caddy/arvan-ips.txt:/etc/caddy/arvan-ips.txt:ro" "${image}" caddy validate --config /etc/caddy/Caddyfile 2>&1
 }
 
 valid_output="$(validate 0a1b2c3d-0a1b-0a1b-0a1b-0a1b2c3d4e5f)" || { echo "${valid_output}" >&2; fail "the Caddyfile does not validate with a well-formed key"; }

@@ -22,6 +22,7 @@ rl_guards() {
   [ "${APP_ENV:-}" = "production" ] || rl_fail "Refusing unless APP_ENV=production is explicitly set"
   [ "${DEPLOY_APPROVED:-}" = "YES" ] || rl_fail "Refusing unless DEPLOY_APPROVED=YES is explicitly set after CI checks passed"
   { [ -n "${SITE_DOMAIN:-}" ] && [ "${SITE_DOMAIN}" != "shop.example.com" ]; } || rl_fail "Set SITE_DOMAIN to the real production hostname before enabling Caddy/HTTPS"
+  case "${SITE_DOMAIN}" in www.*) rl_fail "SITE_DOMAIN must be the apex hostname without a www. prefix: Caddy serves www.\${SITE_DOMAIN} as a redirect to it" ;; esac
   { [ -n "${MEDIA_DOMAIN:-}" ] && [ "${MEDIA_DOMAIN}" != "media.example.com" ] && [ -n "${ERRORS_DOMAIN:-}" ] && [ "${ERRORS_DOMAIN}" != "errors.example.com" ]; } || rl_fail "Set real MEDIA_DOMAIN and ERRORS_DOMAIN values before production deploy"
   { [ -n "${ACME_EMAIL:-}" ] && [ "${ACME_EMAIL}" != "admin@example.com" ]; } || rl_fail "Set ACME_EMAIL for Let's Encrypt certificate notifications"
   [ -n "${ARVAN_API_KEY:-}" ] || rl_fail "Set ARVAN_API_KEY (ArvanCloud DNS API key, passed only to Caddy) for DNS-01 certificates"

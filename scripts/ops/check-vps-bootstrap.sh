@@ -10,6 +10,8 @@ DOMAIN="${DOMAIN:-peydaperfume.com}"
 HOSTS=("${DOMAIN}" "www.${DOMAIN}" "media.${DOMAIN}" "errors.${DOMAIN}")
 # Hostnames deliberately served through the ArvanCloud CDN proxy (space-separated). Proxy mode per hostname is
 # decided in "Which certificate issuers and challenge does Caddy use?" (#387); the others are meant to point at the VPS.
+# Informational only: Caddy serves every hostname (www included) with the proxy on or off, so a hostname resolving to the
+# Arvan CDN is never a failure. List www.${DOMAIN} here when it is proxied.
 ARVAN_PROXIED="${ARVAN_PROXIED:-media.${DOMAIN}}"
 
 fails=0
