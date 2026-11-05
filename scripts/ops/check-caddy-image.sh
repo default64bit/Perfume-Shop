@@ -10,7 +10,10 @@ image="${1:?usage: check-caddy-image.sh <image>}"
 
 fail() { echo "check-caddy-image: $1" >&2; exit 1; }
 
-docker run --rm "${image}" caddy list-modules | grep -qx 'dns.providers.arvancloud' || fail "dns.providers.arvancloud is missing from caddy list-modules"
+# Capture the whole listing first: `grep -q` exits at the first match, and the resulting SIGPIPE ("write /dev/stdout:
+# broken pipe") fails the pipeline under pipefail at random even though the module is present.
+modules="$(docker run --rm "${image}" caddy list-modules)" || fail "caddy list-modules failed"
+grep -qx 'dns.providers.arvancloud' <<< "${modules}" || fail "dns.providers.arvancloud is missing from caddy list-modules"
 
 validate() {
   docker run --rm \
