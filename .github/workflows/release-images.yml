@@ -4,10 +4,25 @@ name: Release images
 # the full commit SHA. Version tags (vX.Y.Z) add an alias to the SAME image digest. On a master push, the last job
 # then queues a GitHub Deployment for the SHA (the release pointer); it never contacts the VPS. The VPS poller pulls
 # that Deployment and runs `just deploy <sha>`. A version-tag run creates no Deployment.
+#
+# Manual run (workflow_dispatch): an owner exception for when GitHub-hosted minutes are exhausted. `runner` picks a
+# registered self-hosted runner (no minutes); `skip_ci` (honored on master only) omits the CI gates, so the release is
+# NOT gated by CI. A manual run on master queues the same Deployment as a push. See ADR-0020 "Manual release".
 on:
   push:
     branches: [master]
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Where the publish and deploy jobs run (self-hosted needs a registered runner and uses no Actions minutes)
+        type: choice
+        options: [ubuntu-24.04, self-hosted]
+        default: ubuntu-24.04
+      skip_ci:
+        description: Skip the CI gates (master only; the release is then not gated by CI)
+        type: boolean
+        default: false
 
 concurrency:
   group: release-images-${{ github.ref }}
@@ -18,12 +33,16 @@ permissions:
 
 jobs:
   ci:
+    # Skipped only for a manual master run that asked for it; every push and tag run, and any manual run elsewhere, gates.
+    if: ${{ !(inputs.skip_ci && github.ref == 'refs/heads/master') }}
     uses: ./.github/workflows/ci.yml
 
   publish:
     name: Build and push images
     needs: ci
-    runs-on: ubuntu-24.04
+    # `ci` is skipped (never failed) only by the manual exception above; a failed or cancelled CI still blocks.
+    if: ${{ !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') }}
+    runs-on: ${{ inputs.runner || 'ubuntu-24.04' }}
     permissions:
       contents: read
       packages: write
@@ -67,7 +86,7 @@ jobs:
           push: true
           tags: ${{ steps.names.outputs.app }}:${{ github.sha }}
           cache-from: type=gha,scope=runtime
-          cache-to: type=gha,scope=runtime,mode=max
+          cache-to: ${{ inputs.runner != 'self-hosted' && 'type=gha,scope=runtime,mode=max' || '' }}
       - name: Build and push runtime image (retry once after a failed push)
         # A new package can deny its first push (write_package) until GHCR links it to the repository.
         # build-push-action exposes no error text, so retry once after any failure; the GHA cache makes the
@@ -80,7 +99,7 @@ jobs:
           push: true
           tags: ${{ steps.names.outputs.app }}:${{ github.sha }}
           cache-from: type=gha,scope=runtime
-          cache-to: type=gha,scope=runtime,mode=max
+          cache-to: ${{ inputs.runner != 'self-hosted' && 'type=gha,scope=runtime,mode=max' || '' }}
       - name: Build and push tools image
         id: push-tools
         if: steps.existing.outputs.exists != 'true'
@@ -92,7 +111,7 @@ jobs:
           push: true
           tags: ${{ steps.names.outputs.tools }}:${{ github.sha }}
           cache-from: type=gha,scope=tools
-          cache-to: type=gha,scope=tools,mode=max
+          cache-to: ${{ inputs.runner != 'self-hosted' && 'type=gha,scope=tools,mode=max' || '' }}
       - name: Build and push tools image (retry once after a failed push)
         # A new package can deny its first push (write_package) until GHCR links it to the repository.
         # build-push-action exposes no error text, so retry once after any failure; the GHA cache makes the
@@ -105,7 +124,7 @@ jobs:
           push: true
           tags: ${{ steps.names.outputs.tools }}:${{ github.sha }}
           cache-from: type=gha,scope=tools
-          cache-to: type=gha,scope=tools,mode=max
+          cache-to: ${{ inputs.runner != 'self-hosted' && 'type=gha,scope=tools,mode=max' || '' }}
       - name: Resolve the Caddy build base images
         if: steps.existing.outputs.exists != 'true'
         id: caddy-bases
@@ -130,7 +149,7 @@ jobs:
             CADDY_BUILDER_IMAGE=${{ steps.caddy-bases.outputs.builder }}
             CADDY_IMAGE=${{ steps.caddy-bases.outputs.final }}
           cache-from: type=gha,scope=caddy
-          cache-to: type=gha,scope=caddy,mode=max
+          cache-to: ${{ inputs.runner != 'self-hosted' && 'type=gha,scope=caddy,mode=max' || '' }}
       - name: Check the Caddy image (Arvan module present, invalid key never echoed)
         if: steps.existing.outputs.exists != 'true'
         run: scripts/ops/check-caddy-image.sh "caddy-candidate:${GITHUB_SHA}"
@@ -148,10 +167,10 @@ jobs:
 
   deploy:
     name: Queue the production Deployment
-    # Only after CI, the base-image copy and all image pushes (the publish job) succeeded. Tag runs create none.
+    # Only after CI (or its manual skip), the base-image copy and all image pushes (the publish job) succeeded. Tag runs create none.
     needs: [ci, publish]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    runs-on: ubuntu-24.04
+    if: ${{ !cancelled() && needs.publish.result == 'success' && (needs.ci.result == 'success' || needs.ci.result == 'skipped') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master' }}
+    runs-on: ${{ inputs.runner || 'ubuntu-24.04' }}
     permissions:
       deployments: write
     steps:

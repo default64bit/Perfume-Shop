@@ -14,6 +14,19 @@ describe("release-images workflow", () => {
     expect(workflow).toMatch(/publish:[\s\S]*?needs: ci/);
   });
 
+  it("allows a manual run that can pick a self-hosted runner and skip CI, only for master", () => {
+    expect(workflow).toMatch(/workflow_dispatch:\n\s+inputs:\n\s+runner:[\s\S]*?options: \[ubuntu-24\.04, self-hosted\][\s\S]*?skip_ci:[\s\S]*?type: boolean\n\s+default: false/);
+    expect(workflow).toContain("if: ${{ !(inputs.skip_ci && github.ref == 'refs/heads/master') }}");
+    // publish still waits for ci and only accepts success or an intentional skip, never a failure or cancellation.
+    expect(workflow).toContain("if: ${{ !cancelled() && (needs.ci.result == 'success' || needs.ci.result == 'skipped') }}");
+    expect(workflow.match(/runs-on: \$\{\{ inputs\.runner \|\| 'ubuntu-24\.04' \}\}/g)).toHaveLength(2);
+  });
+
+  it("does not upload the layer cache from a self-hosted runner", () => {
+    expect(workflow.match(/cache-to: \$\{\{ inputs\.runner != 'self-hosted' && 'type=gha,scope=\w+,mode=max' \|\| '' \}\}/g)).toHaveLength(5);
+    expect(workflow).not.toMatch(/cache-to: type=gha/);
+  });
+
   it("pushes runtime and tools images tagged only by the full commit SHA", () => {
     expect(workflow).toMatch(/target: runtime[\s\S]*?tags: \$\{\{ steps\.names\.outputs\.app \}\}:\$\{\{ github\.sha \}\}/);
     expect(workflow).toMatch(/target: tools[\s\S]*?tags: \$\{\{ steps\.names\.outputs\.tools \}\}:\$\{\{ github\.sha \}\}/);
@@ -97,10 +110,12 @@ describe("release-images workflow: GHCR first-push 403 retries", () => {
 describe("release-images workflow: deployment job (issue #402)", () => {
   const job = /\n {2}deploy:\n([\s\S]*)$/.exec(workflow)?.[1] ?? "";
 
-  it("is the last job, after CI and the publish job, and only for master pushes", () => {
+  it("is the last job, after CI (or its manual skip) and the publish job, and only for master pushes or manual master runs", () => {
     expect(job).not.toBe("");
     expect(job).toMatch(/needs: \[ci, publish\]/);
-    expect(job).toMatch(/if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/master'/);
+    expect(job).toContain("needs.publish.result == 'success'");
+    expect(job).toContain("(needs.ci.result == 'success' || needs.ci.result == 'skipped')");
+    expect(job).toContain("(github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master'");
     expect(workflow.lastIndexOf("\n  deploy:")).toBeGreaterThan(workflow.indexOf("\n  publish:"));
   });
 
