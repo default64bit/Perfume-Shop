@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Push settings prototype</title>
+<!--
+  PROTOTYPE (throwaway) for "How do admins turn on push and install the admin app?" (GitHub #428, map #422).
+  Standalone mock of /admin/account/notifications (shadcn look), not the real page: the dev app is a prebuilt
+  container and admin sign-in needs an OTP round trip. Three structurally different variants (?variant=A|B|C),
+  eight states (?state=...), fa/en (?lang=). Nothing is saved; every button only changes the mock state.
+-->
+<style>
+:root{--bg:#fff;--fg:#0a0a0a;--muted:#737373;--card:#fff;--border:#e5e5e5;--accent:#f5f5f5;--primary:#171717;--pfg:#fafafa;--ring:#a3a3a3;--warn-bg:#fffbeb;--warn-fg:#92400e;--ok:#15803d;--side:#fafafa}
+@media (prefers-color-scheme:dark){:root{--bg:#0a0a0a;--fg:#fafafa;--muted:#a3a3a3;--card:#171717;--border:#262626;--accent:#262626;--primary:#fafafa;--pfg:#171717;--warn-bg:#2a1f08;--warn-fg:#fcd34d;--ok:#4ade80;--side:#111}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 Vazirmatn,Inter,system-ui,sans-serif}
+.shell{display:grid;grid-template-columns:220px 1fr;min-height:100vh}.side{background:var(--side);border-inline-end:1px solid var(--border);padding:16px 12px}
+.side .brand{display:flex;gap:8px;align-items:center;font-weight:600;margin-bottom:16px}.side .brand i{width:28px;height:28px;border-radius:7px;background:#F6F0E9;border:1px solid var(--border);display:grid;place-items:center;font-style:normal;color:#111}
+.side a{display:block;padding:6px 8px;border-radius:6px;color:var(--fg);text-decoration:none;font-size:13px}.side a:hover{background:var(--accent)}
+.top{display:flex;align-items:center;justify-content:flex-end;gap:10px;padding:10px 16px;border-bottom:1px solid var(--border);position:relative}
+.ibtn{width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:var(--card);display:grid;place-items:center;cursor:pointer;color:var(--fg)}
+.avatar{width:32px;height:32px;border-radius:50%;background:var(--accent);display:grid;place-items:center;cursor:pointer;border:1px solid var(--border)}
+.menu{position:absolute;top:50px;inset-inline-end:16px;background:var(--card);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:4px;min-width:220px;z-index:5}
+.menu div{padding:7px 10px;border-radius:5px;font-size:13px;cursor:pointer}.menu div:hover{background:var(--accent)}.menu hr{border:0;border-top:1px solid var(--border);margin:4px 0}
+.banner{display:flex;align-items:center;gap:10px;padding:8px 16px;background:var(--warn-bg);color:var(--warn-fg);border-bottom:1px solid var(--border);font-size:13px}
+main{padding:20px 16px 120px}.wrap{max-width:768px;margin:0 auto;display:grid;gap:16px}
+h1{font-size:22px;margin:0;display:flex;gap:8px;align-items:center}h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:8px 0 -4px}
+.note{color:var(--muted);font-size:13px;margin:0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.ch{padding:16px 16px 0}.cc{padding:12px 16px 16px}.ct{font-weight:600;font-size:15px;margin:0}.cd{color:var(--muted);font-size:13px;margin:4px 0 0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;border-radius:6px;padding:1px 8px;font-size:12px;font-weight:500;border:1px solid var(--border)}.badge.sec{background:var(--accent);border-color:transparent}.badge.ok{color:var(--ok)}
+.btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--fg);font:inherit;font-size:13px;cursor:pointer}
+.btn.primary{background:var(--primary);color:var(--pfg);border-color:var(--primary)}.btn.ghost{border-color:transparent;background:transparent}.btn.sm{height:28px;padding:0 8px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.sw{width:36px;height:20px;border-radius:10px;background:var(--border);position:relative;cursor:pointer;border:0;flex:none}.sw::after{content:"";position:absolute;top:2px;inset-inline-start:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw.on{background:var(--primary)}.sw.on::after{inset-inline-start:18px}.sw:disabled{opacity:.5}
+.dev{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border);font-size:13px}.dev:first-child{border-top:0}.dev .grow{flex:1}.dev small{color:var(--muted)}
+.callout{border-radius:8px;background:var(--warn-bg);color:var(--warn-fg);padding:10px 12px;font-size:13px}
+.steps{display:grid;gap:10px;counter-reset:s}.step{display:flex;gap:10px;align-items:flex-start}.step .n{width:24px;height:24px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;font-size:12px;flex:none}.step.done .n{background:var(--primary);color:var(--pfg);border-color:var(--primary)}
+.step .t{font-weight:500}.step .d{color:var(--muted);font-size:12px}
+select.sel{height:34px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--fg);padding:0 8px;font:inherit;width:12rem}
+.toast{position:fixed;bottom:88px;inset-inline-end:16px;background:var(--card);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.15);padding:12px 14px;font-size:13px;max-width:320px;z-index:20}
+#proto{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#111;color:#fff;border-radius:999px;padding:6px 8px;box-shadow:0 6px 24px rgba(0,0,0,.35);font:13px system-ui;z-index:30;direction:ltr;max-width:calc(100vw - 24px);flex-wrap:wrap;justify-content:center}
+#proto button{background:#333;color:#fff;border:0;border-radius:999px;min-width:30px;height:30px;cursor:pointer;padding:0 10px}#proto select{background:#333;color:#fff;border:0;border-radius:999px;height:30px;padding:0 8px}
+#state{position:fixed;top:8px;left:50%;transform:translateX(-50%);background:#111;color:#9f9;font:11px ui-monospace,monospace;padding:4px 10px;border-radius:6px;z-index:30;direction:ltr;opacity:.85;max-width:calc(100vw - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:760px){.shell{grid-template-columns:1fr}.side{display:none}}
+</style></head><body>
+<div id="state"></div>
+<div id="app"></div>
+<div id="proto">
+  <button id="pv" aria-label="Previous variant">←</button><span id="vl"></span><button id="nv" aria-label="Next variant">→</button>
+  <select id="st" aria-label="State"></select>
+  <button id="lg">fa / en</button>
+</div>
+<script>
+const VARIANTS={A:"Push as a channel card",B:"Account vs This device sections",C:"Setup checklist + top-bar prompt"};
+const STATES={
+  default:"Permission not asked, push off here",
+  subscribed:"This browser on, 2 other devices",
+  denied:"Notifications blocked in the browser",
+  ios:"iPhone Safari, not installed",
+  unsupported:"Browser without push",
+  notConfigured:"Shop has no VAPID keys",
+  degraded:"Push channel degraded",
+  installed:"Running as installed app, on"
+};
+const T={
+ en:{title:"Notification settings",inbox:"Your admin inbox always shows every notification you have access to.",tg:"Telegram",tgOn:"Connected",tgSend:"Send my notifications to Telegram",
+  push:"Browser push",pushSend:"Send my notifications as push",thisBrowser:"This browser",on:"On",off:"Off",enable:"Turn on push here",disable:"Turn off here",test:"Send test notification",
+  testSent:"Test sent. It should appear within a few seconds.",devices:"Your devices",remove:"Remove",thisOne:"(this browser)",lastSeen:"last notified",
+  deniedT:"Notifications are blocked for this site.",deniedD:"Allow them in the browser's site settings (the lock icon next to the address), then reload this page.",
+  iosT:"Add Peyda Admin to your Home Screen first.",iosD:"In Safari, tap Share, then Add to Home Screen, open the app from there and turn on push.",
+  unsupT:"This browser can't receive push notifications.",unsupD:"Use Chrome, Edge, Firefox or Safari. Your inbox and Telegram still work.",
+  notConf:"Not available in this shop",degr:"Temporarily unavailable since 14:05. Your inbox still has everything.",
+  install:"Install Peyda Admin",installD:"Open the admin as its own app window, with the unread count on its icon.",installed:"Installed app",
+  dev:"This device",sound:"Play a sound on this device",soundD:"A short chime for new notifications while the admin is open.",
+  lang:"Message language",langD:"Used for Telegram and push messages.",save:"Save",
+  account:"Your account",accountD:"Applies to every browser you use.",deviceD:"Only this browser on this computer.",
+  setupT:"Get notified on this computer",s1:"Allow notifications",s1d:"Your browser asks once.",s2:"Install the admin app",s2d:"Optional: its own window and an icon badge.",s3:"Send a test",s3d:"Check that it arrives.",
+  prompt:"Get new-order alerts on this computer even when the admin is closed.",promptGo:"Turn on",later:"Not now",
+  menuSettings:"Notification settings",menuInstall:"Install app",menuSignout:"Sign out",
+  linux:"Chrome on Linux",win:"Chrome on Windows",android:"Chrome on Android",
+ },
+ fa:{title:"تنظیمات اعلان‌ها",inbox:"صندوق اعلان‌های مدیریت همیشه همه اعلان‌هایی را که به آن‌ها دسترسی دارید نشان می‌دهد.",tg:"تلگرام",tgOn:"متصل",tgSend:"اعلان‌هایم به تلگرام فرستاده شود",
+  push:"اعلان مرورگر",pushSend:"اعلان‌هایم به‌صورت اعلان مرورگر فرستاده شود",thisBrowser:"این مرورگر",on:"روشن",off:"خاموش",enable:"روشن کردن در این مرورگر",disable:"خاموش کردن در این مرورگر",test:"ارسال اعلان آزمایشی",
+  testSent:"اعلان آزمایشی فرستاده شد و تا چند ثانیه دیگر می‌رسد.",devices:"دستگاه‌های شما",remove:"حذف",thisOne:"(همین مرورگر)",lastSeen:"آخرین اعلان",
+  deniedT:"اعلان‌ها برای این سایت مسدود شده‌اند.",deniedD:"از تنظیمات سایت در مرورگر (نماد قفل کنار نشانی) اجازه دهید و صفحه را دوباره بارگذاری کنید.",
+  iosT:"ابتدا «مدیریت پیدا» را به صفحه اصلی اضافه کنید.",iosD:"در سافاری روی «اشتراک‌گذاری» و سپس «افزودن به صفحه اصلی» بزنید، برنامه را از آنجا باز کنید و اعلان را روشن کنید.",
+  unsupT:"این مرورگر اعلان دریافت نمی‌کند.",unsupD:"از کروم، اج، فایرفاکس یا سافاری استفاده کنید. صندوق اعلان‌ها و تلگرام همچنان کار می‌کنند.",
+  notConf:"در این فروشگاه در دسترس نیست",degr:"از ساعت ۱۴:۰۵ موقتاً در دسترس نیست. همه‌چیز در صندوق اعلان‌ها هست.",
+  install:"نصب مدیریت پیدا",installD:"مدیریت را در پنجره جداگانه باز کنید، با شمار خوانده‌نشده‌ها روی نماد آن.",installed:"برنامه نصب‌شده",
+  dev:"این دستگاه",sound:"پخش صدا در این دستگاه",soundD:"صدای کوتاه برای اعلان‌های تازه وقتی مدیریت باز است.",
+  lang:"زبان پیام‌ها",langD:"برای پیام‌های تلگرام و اعلان مرورگر.",save:"ذخیره",
+  account:"حساب شما",accountD:"برای همه مرورگرهایی که استفاده می‌کنید.",deviceD:"فقط همین مرورگر در همین رایانه.",
+  setupT:"دریافت اعلان در این رایانه",s1:"اجازه اعلان",s1d:"مرورگر یک بار می‌پرسد.",s2:"نصب برنامه مدیریت",s2d:"اختیاری: پنجره جدا و نشان روی نماد.",s3:"ارسال آزمایشی",s3d:"بررسی کنید که می‌رسد.",
+  prompt:"هشدار سفارش تازه را حتی وقتی مدیریت بسته است در این رایانه بگیرید.",promptGo:"روشن کردن",later:"بعداً",
+  menuSettings:"تنظیمات اعلان‌ها",menuInstall:"نصب برنامه",menuSignout:"خروج",
+  linux:"کروم روی لینوکس",win:"کروم روی ویندوز",android:"کروم روی اندروید",
+ }
+};
+const q=new URLSearchParams(location.search);
+let S={variant:VARIANTS[q.get('variant')]?q.get('variant'):'A',state:STATES[q.get('state')]?q.get('state'):'default',lang:q.get('lang')==='fa'?'fa':'en',
+  sub:false,perm:'default',accountOn:true,sound:true,others:[],menu:false,promptDismissed:false,toast:null,installed:false};
+function applyState(){
+  const s=S.state;S.sub=false;S.perm='default';S.others=[];S.installed=false;S.promptDismissed=false;S.toast=null;
+  if(s==='subscribed'||s==='installed'){S.sub=true;S.perm='granted';S.others=['win','android']}
+  if(s==='installed')S.installed=true;
+  if(s==='denied')S.perm='denied';
+  if(s==='degraded'){S.sub=true;S.perm='granted'}
+}
+const t=k=>T[S.lang][k];
+const sw=(on,id,dis)=>`<button class="sw ${on?'on':''}" role="switch" aria-checked="${on}" data-act="${id}" ${dis?'disabled':''}></button>`;
+function pushBlocker(){ // a notice that replaces the controls, or ''
+  const s=S.state;
+  if(s==='notConfigured')return `<p class="cd">${t('notConf')}</p>`;
+  if(s==='unsupported')return `<div class="callout"><b>${t('unsupT')}</b><br>${t('unsupD')}</div>`;
+  if(s==='ios')return `<div class="callout"><b>${t('iosT')}</b><br>${t('iosD')}</div>`;
+  if(S.perm==='denied')return `<div class="callout"><b>${t('deniedT')}</b><br>${t('deniedD')}</div>`;
+  return '';
+}
+function badge(){
+  if(S.state==='notConfigured')return `<span class="badge">${t('notConf')}</span>`;
+  if(S.state==='degraded')return `<span class="badge">!</span>`;
+  return S.sub?`<span class="badge sec ok">${t('thisBrowser')}: ${t('on')}</span>`:`<span class="badge">${t('thisBrowser')}: ${t('off')}</span>`;
+}
+function devices(){
+  const rows=[];
+  if(S.sub)rows.push(`<div class="dev"><span class="grow">${t('linux')} <small>${t('thisOne')}</small></span><small>${t('lastSeen')} ${S.lang==='fa'?'۱۴:۰۲':'14:02'}</small></div>`);
+  S.others.forEach(d=>rows.push(`<div class="dev"><span class="grow">${t(d)}</span><small>${t('lastSeen')} ${S.lang==='fa'?(d==='win'?'۱۲:۴۰':'۰۹:۱۵'):(d==='win'?'12:40':'09:15')}</small><button class="btn sm ghost" data-act="rm-${d}">${t('remove')}</button></div>`));
+  return rows.length?`<div><div class="cd" style="margin-bottom:4px">${t('devices')}</div>${rows.join('')}</div>`:'';
+}
+function thisBrowserControls(){
+  const b=pushBlocker();if(b)return b;
+  return `<div class="row"><span>${t('thisBrowser')}</span><span style="display:flex;gap:8px">${S.sub?`<button class="btn" data-act="test">${t('test')}</button><button class="btn" data-act="unsub">${t('disable')}</button>`:`<button class="btn primary" data-act="sub">${t('enable')}</button>`}</span></div>`;
+}
+const degradedLine=()=>S.state==='degraded'?`<p class="cd">${t('degr')}</p>`:'';
+const tgCard=()=>`<div class="card"><div class="ch"><div class="row"><p class="ct">${t('tg')}</p><span class="badge sec">${t('tgOn')}</span></div></div><div class="cc row"><span>${t('tgSend')}</span>${sw(true,'noop')}</div></div>`;
+const langCard=()=>`<div class="card"><div class="ch"><p class="ct">${t('lang')}</p><p class="cd">${t('langD')}</p></div><div class="cc"><select class="sel"><option>${S.lang==='fa'?'فارسی':'Persian'}</option><option>English</option></select></div></div>`;
+const soundRow=()=>`<div class="row"><div><div>${t('sound')}</div><div class="cd">${t('soundD')}</div></div>${sw(S.sound,'sound')}</div>`;
+const installRow=()=>S.installed?`<div class="row"><span>${t('installed')}</span><span class="badge sec ok">✓</span></div>`:(S.state==='ios'||S.state==='unsupported')?'':`<div class="row"><div><div>${t('install')}</div><div class="cd">${t('installD')}</div></div><button class="btn" data-act="install">${t('install')}</button></div>`;
+const saveBar=()=>`<div style="display:flex;justify-content:flex-end"><button class="btn primary" disabled>${t('save')}</button></div>`;
+
+function variantA(){ // push is one more channel card, same shape as Telegram; This device card for sound; install only in the user menu
+  return `${tgCard()}
+  <div class="card"><div class="ch"><div class="row"><p class="ct">${t('push')}</p>${badge()}</div>${degradedLine()}</div>
+   <div class="cc" style="display:grid;gap:12px">
+    <div class="row"><span>${t('pushSend')}</span>${sw(S.accountOn,'acct',S.state==='notConfigured')}</div>
+    ${S.state==='notConfigured'?'':thisBrowserControls()}
+    ${S.state==='notConfigured'?'':devices()}
+   </div></div>
+  ${langCard()}
+  <div class="card"><div class="ch"><p class="ct">${t('dev')}</p></div><div class="cc">${soundRow()}</div></div>
+  ${saveBar()}`;
+}
+function variantB(){ // two sections: account-wide settings vs this-device settings (push here, sound, install all live together)
+  return `<h2 class="sec">${t('account')}</h2><p class="note">${t('accountD')}</p>
+  ${tgCard()}
+  <div class="card"><div class="ch"><div class="row"><p class="ct">${t('push')}</p>${S.state==='notConfigured'?`<span class="badge">${t('notConf')}</span>`:''}</div>${degradedLine()}</div>
+   <div class="cc" style="display:grid;gap:12px"><div class="row"><span>${t('pushSend')}</span>${sw(S.accountOn,'acct',S.state==='notConfigured')}</div>${S.state==='notConfigured'?'':devices()}</div></div>
+  ${langCard()}${saveBar()}
+  <h2 class="sec">${t('dev')}</h2><p class="note">${t('deviceD')}</p>
+  <div class="card"><div class="cc" style="display:grid;gap:14px;padding-top:16px">
+    ${S.state==='notConfigured'?'':`<div style="display:grid;gap:8px"><div class="row"><b>${t('push')}</b>${badge()}</div>${thisBrowserControls()}</div>`}
+    ${soundRow()}${installRow()}
+  </div></div>`;
+}
+function variantC(){ // a guided checklist up top for this computer, then compact cards; a one-time top-bar prompt elsewhere in the admin
+  const blocked=pushBlocker();
+  const step=(done,n,ti,d,act)=>`<div class="step ${done?'done':''}"><span class="n">${done?'✓':n}</span><div style="flex:1"><div class="t">${ti}</div><div class="d">${d}</div></div>${act||''}</div>`;
+  const checklist=S.state==='notConfigured'?'':`<div class="card"><div class="ch"><div class="row"><p class="ct">${t('setupT')}</p>${badge()}</div>${degradedLine()}</div><div class="cc">
+    ${blocked||`<div class="steps">
+      ${step(S.sub,1,t('s1'),t('s1d'),S.sub?`<button class="btn sm" data-act="unsub">${t('disable')}</button>`:`<button class="btn primary sm" data-act="sub">${t('promptGo')}</button>`)}
+      ${step(S.installed,2,t('s2'),t('s2d'),S.installed?'':`<button class="btn sm" data-act="install">${t('install')}</button>`)}
+      ${step(false,3,t('s3'),t('s3d'),`<button class="btn sm" data-act="test" ${S.sub?'':'disabled'}>${t('test')}</button>`)}
+    </div>`}</div></div>`;
+  return `${checklist}${tgCard()}
+  <div class="card"><div class="ch"><p class="ct">${t('push')}</p></div><div class="cc" style="display:grid;gap:12px"><div class="row"><span>${t('pushSend')}</span>${sw(S.accountOn,'acct',S.state==='notConfigured')}</div>${S.state==='notConfigured'?`<p class="cd">${t('notConf')}</p>`:devices()}</div></div>
+  ${langCard()}
+  <div class="card"><div class="cc" style="padding-top:16px">${soundRow()}</div></div>${saveBar()}`;
+}
+function render(){
+  document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==='fa'?'rtl':'ltr';
+  const body={A:variantA,B:variantB,C:variantC}[S.variant]();
+  const showPrompt=S.variant==='C'&&!S.sub&&!S.promptDismissed&&['default'].includes(S.state);
+  const menuInstall=(S.variant==='A'||S.variant==='C')&&!S.installed&&!['ios','unsupported'].includes(S.state);
+  document.getElementById('app').innerHTML=`<div class="shell"><aside class="side"><div class="brand"><i>✦</i>${S.lang==='fa'?'مدیریت پیدا':'Peyda Admin'}</div><a>Dashboard</a><a>Orders <span class="badge" style="float:inline-end">${S.lang==='fa'?'۳':'3'}</span></a><a>Reviews</a><a>Shop content</a></aside>
+  <div><div class="top"><button class="ibtn" aria-label="Notifications">🔔</button><button class="ibtn">${S.lang==='fa'?'FA':'EN'}</button><div class="avatar" data-act="menu">K</div>
+   ${S.menu?`<div class="menu"><div>${t('menuSettings')}</div>${menuInstall?`<div data-act="install">${t('menuInstall')}</div>`:''}<hr><div>${t('menuSignout')}</div></div>`:''}</div>
+   ${showPrompt?`<div class="banner"><span style="flex:1">${t('prompt')}</span><button class="btn sm primary" data-act="sub">${t('promptGo')}</button><button class="btn sm ghost" data-act="dismiss">${t('later')}</button></div>`:''}
+   <main><div class="wrap"><h1>🔔 ${t('title')}</h1><p class="note">${t('inbox')}</p>${body}</div></main></div></div>
+   ${S.toast?`<div class="toast" role="status">${S.toast}</div>`:''}`;
+  document.getElementById('vl').textContent=`${S.variant} · ${VARIANTS[S.variant]}`;
+  document.getElementById('state').textContent=JSON.stringify({variant:S.variant,state:S.state,lang:S.lang,permission:S.perm,thisBrowserSubscribed:S.sub,accountSwitch:S.accountOn,otherDevices:S.others,installed:S.installed,sound:S.sound});
+  const u=new URL(location);u.searchParams.set('variant',S.variant);u.searchParams.set('state',S.state);u.searchParams.set('lang',S.lang);history.replaceState(null,'',u);
+}
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act;
+  if(a==='menu')S.menu=!S.menu;else S.menu=false;
+  if(a==='sub'){if(S.perm!=='denied'){S.perm='granted';S.sub=true}}
+  if(a==='unsub')S.sub=false;
+  if(a==='test')S.toast=t('testSent');
+  if(a==='acct')S.accountOn=!S.accountOn;
+  if(a==='sound')S.sound=!S.sound;
+  if(a==='install')S.installed=true;
+  if(a==='dismiss')S.promptDismissed=true;
+  if(a.startsWith('rm-'))S.others=S.others.filter(d=>d!==a.slice(3));
+  render();if(S.toast)setTimeout(()=>{S.toast=null;render()},3500);
+});
+const vk=Object.keys(VARIANTS);
+const go=d=>{S.variant=vk[(vk.indexOf(S.variant)+d+vk.length)%vk.length];render()};
+document.getElementById('pv').onclick=()=>go(-1);document.getElementById('nv').onclick=()=>go(1);
+document.getElementById('lg').onclick=()=>{S.lang=S.lang==='fa'?'en':'fa';render()};
+const st=document.getElementById('st');Object.entries(STATES).forEach(([k,v])=>{const o=document.createElement('option');o.value=k;o.textContent=v;st.append(o)});
+st.value=S.state;st.onchange=()=>{S.state=st.value;applyState();render()};
+addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select,[contenteditable]'))return;if(e.key==='ArrowLeft')go(-1);if(e.key==='ArrowRight')go(1)});
+applyState();render();
+</script></body></html>
