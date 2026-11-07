@@ -33,7 +33,7 @@ describe("Caddyfile client IP and www", () => {
   });
 
   it("serves www with the shared certificate policy and a permanent redirect keeping path and query", () => {
-    expect(caddyfile).toMatch(/www\.\{\$SITE_DOMAIN\} \{\n\timport arvan_dns01\n\tredir https:\/\/\{\$SITE_DOMAIN\}\{uri\} 308\n\}/);
+    expect(caddyfile).toMatch(/www\.\{\$SITE_DOMAIN\} \{\n\timport acme_certificates\n\tredir https:\/\/\{\$SITE_DOMAIN\}\{uri\} 308\n\}/);
   });
 });
 
@@ -84,10 +84,10 @@ describe.skipIf(!image || !hasDocker)("edge client IP and www redirect (Caddy in
   beforeAll(async () => {
     cleanup();
     const dir = mkdtempSync(join(tmpdir(), "caddy-client-ip-"));
-    // The repository Caddyfile with plain HTTP and no ACME: the Arvan certificate snippet is emptied, every site is an
+    // The repository Caddyfile with plain HTTP and no ACME: the certificate snippet is emptied, every site is an
     // http:// address, auto HTTPS is off. Everything else (servers block, reverse_proxy headers, redir) is untouched.
     const edge = caddyfile
-      .replace(/\(arvan_dns01\) \{[\s\S]*?\n\}\n/, "(arvan_dns01) {\n}\n")
+      .replace(/\(acme_certificates\) \{[\s\S]*?\n\}\n/, "(acme_certificates) {\n}\n")
       .replace("\temail {$ACME_EMAIL}\n", "\tauto_https off\n")
       .replace(/^((?:www\.)?\{\$(?:SITE|MEDIA|ERRORS)_DOMAIN\} \{)$/gm, "http://$1");
     expect(edge).toContain("http://www.{$SITE_DOMAIN} {");

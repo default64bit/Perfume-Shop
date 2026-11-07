@@ -26,8 +26,8 @@ services:
   backup-status:
     image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/tools:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
   caddy:
-    # Custom xcaddy build (stock Caddy + the ArvanCloud DNS-01 module) built by CI from ops/caddy/Dockerfile.
-    image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/caddy:${APP_IMAGE_TAG:?Set APP_IMAGE_TAG to the release commit SHA}
+    # Stock Caddy (no plugins; certificates by HTTP-01/TLS-ALPN-01), the GHCR mirror of ops/caddy/base-images.txt.
+    image: ${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}/base/caddy:2.10.2@sha256:c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb
     profiles:
     - edge
     restart: unless-stopped
@@ -37,9 +37,7 @@ services:
       MEDIA_DOMAIN: ${MEDIA_DOMAIN:-media.example.com}
       ERRORS_DOMAIN: ${ERRORS_DOMAIN:-errors.example.com}
       NUXT_S3_PUBLIC_BUCKET: ${NUXT_S3_PUBLIC_BUCKET:-perfume-public}
-      # The only service that receives the Arvan DNS API key. CADDY_ACME_CA is the Let's Encrypt directory; set it to
-      # the staging directory in .env for the first issuance only.
-      ARVAN_API_KEY: ${ARVAN_API_KEY:-}
+      # CADDY_ACME_CA is the Let's Encrypt directory; set it to the staging directory in .env for the first issuance only.
       CADDY_ACME_CA: ${CADDY_ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
     ports:
     - 80:80

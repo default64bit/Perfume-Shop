@@ -13,32 +13,30 @@
 	}
 }
 
-# Certificates use the DNS-01 challenge through ArvanCloud's DNS API, so issuance works whether or not a hostname is
-# behind the Arvan CDN. {env.ARVAN_API_KEY} is a runtime placeholder, resolved by the module when Caddy starts, so
-# the key is not part of the adapted configuration. Issuers are tried in order: Let's Encrypt, then ZeroSSL's ACME endpoint (Caddy
-# generates its EAB credentials from the global ACME_EMAIL). CADDY_ACME_CA (compose default: Let's Encrypt production) is set to the
-# Let's Encrypt staging directory for the first issuance only; ZeroSSL is not staged.
-(arvan_dns01) {
+# Certificates use Caddy's own ACME challenges (HTTP-01 on port 80, TLS-ALPN-01 on port 443): no DNS provider API or
+# key is involved, so every hostname must resolve directly to this VPS (ArvanCloud CDN proxy off) and ports 80/443 must
+# be reachable from the CA's validation servers. Issuers are tried in order: Let's Encrypt, then ZeroSSL's ACME endpoint
+# (Caddy generates its EAB credentials from the global ACME_EMAIL). CADDY_ACME_CA (compose default: Let's Encrypt
+# production) is set to the Let's Encrypt staging directory for the first issuance only; ZeroSSL is not staged.
+(acme_certificates) {
 	tls {
 		issuer acme {
 			dir {$CADDY_ACME_CA}
-			dns arvancloud {env.ARVAN_API_KEY}
 		}
 		issuer acme {
 			dir https://acme.zerossl.com/v2/DV90
-			dns arvancloud {env.ARVAN_API_KEY}
 		}
 	}
 }
 
 # The www hostname has its own certificate and permanently redirects to the apex, keeping path and query.
 www.{$SITE_DOMAIN} {
-	import arvan_dns01
+	import acme_certificates
 	redir https://{$SITE_DOMAIN}{uri} 308
 }
 
 {$SITE_DOMAIN} {
-	import arvan_dns01
+	import acme_certificates
 	encode zstd gzip
 	reverse_proxy app:3000 {
 		header_up X-Forwarded-For {client_ip}
@@ -46,7 +44,7 @@ www.{$SITE_DOMAIN} {
 }
 
 {$MEDIA_DOMAIN} {
-	import arvan_dns01
+	import acme_certificates
 	@publicMedia {
 		method GET HEAD
 		path /{$NUXT_S3_PUBLIC_BUCKET}/*
@@ -62,7 +60,7 @@ www.{$SITE_DOMAIN} {
 }
 
 {$ERRORS_DOMAIN} {
-	import arvan_dns01
+	import acme_certificates
 	encode zstd gzip
 	reverse_proxy glitchtip:8000 {
 		header_up X-Forwarded-For {client_ip}

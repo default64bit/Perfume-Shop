@@ -73,7 +73,7 @@ Production targets a single Linux VPS. The flow is: **merge to `master` → CI b
 
 - A Linux VPS with Docker Engine + Compose plugin, `just` 1.43.0 (SHA-256-verified release binary), `flock` (util-linux), `curl`, `jq` and `git`. No Node on the host: the smoke check and `backup-status` run in the `tools` image through `docker compose run`.
 - Firewall: allow SSH, TCP 80, TCP 443 and UDP 443 only. PostgreSQL, RustFS and GlitchTip ports are bound to loopback and must never be exposed.
-- DNS: point three hostnames at the VPS before the first deploy: the shop (`SITE_DOMAIN`), public media (`MEDIA_DOMAIN`) and error tracking (`ERRORS_DOMAIN`). Caddy obtains and renews certificates (Let's Encrypt, then ZeroSSL) by the DNS-01 challenge through the ArvanCloud DNS API, using the CI-built `caddy:<sha>` image; set `ARVAN_API_KEY` in `.env` and keep its Docker volumes (see `docs/architecture/vps-runbook.md` section 2).
+- DNS: point three hostnames at the VPS before the first deploy: the shop (`SITE_DOMAIN`), public media (`MEDIA_DOMAIN`) and error tracking (`ERRORS_DOMAIN`). All four (with `www`) must point directly at the VPS, ArvanCloud CDN proxy off: Caddy obtains and renews certificates (Let's Encrypt, then ZeroSSL) by the HTTP-01/TLS-ALPN-01 challenges, so ports 80/443 must be reachable; keep its Docker volumes (see `docs/architecture/vps-runbook.md` section 2).
 - Clone the repository on the server and check out the commit or tag you will deploy. The checkout supplies the justfile, Compose files, Caddyfile and scripts; the application itself comes from the registry image.
 
 ### 3. Production `.env`

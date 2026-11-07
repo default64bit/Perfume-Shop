@@ -90,7 +90,6 @@ jobs:
         env:
           COMPOSE_CHECK_ENV_FILE: tests/fixtures/compose-check.env
       - run: just test-compose
-      - run: just test-caddy-module
       - run: just test-deploy-dry-run
 
   security:

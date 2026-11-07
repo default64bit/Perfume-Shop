@@ -1,5 +1,6 @@
 // Validates the fully resolved dev and prod Compose configurations. Non-mutating; starts nothing.
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 // APP_IMAGE_TAG is only known at release time; a placeholder lets the production overlay resolve here.
 const envFile = process.env.COMPOSE_CHECK_ENV_FILE || ".env";
@@ -8,6 +9,12 @@ const loopbackOnly = ["postgres", "rustfs", "glitchtip", "app"];
 const rustfsRootServices = new Set(["rustfs", "storage-init"]);
 const GHCR_PREFIX = "ghcr.io/default64bit/perfume-shop/";
 const DIGEST = /@sha256:[0-9a-f]{64}$/;
+// The stock Caddy image production runs: the one digest-pinned line of ops/caddy/base-images.txt (read next to this
+// script, so overlay checks from a temporary directory use the repository's pin).
+const CADDY_BASE = readFileSync(new URL("../../ops/caddy/base-images.txt", import.meta.url), "utf8")
+  .split("\n")
+  .find((line) => /^caddy:[^@\s]+@sha256:[0-9a-f]{64}$/.test(line));
+if (!CADDY_BASE) throw new Error("ops/caddy/base-images.txt has no digest-pinned caddy:<tag>@sha256:... line");
 const stacks = {
   dev: ["compose.yaml", "compose.dev.yaml"],
   prod: ["compose.yaml", "compose.prod.yaml"],
@@ -25,7 +32,6 @@ function inspect(stack, config) {
   const services = config.services ?? {};
   const rustfsEnv = services.rustfs?.environment ?? {};
   const rootValues = [rustfsEnv.RUSTFS_ACCESS_KEY, rustfsEnv.RUSTFS_SECRET_KEY].filter(Boolean);
-  const arvanKey = services.caddy?.environment?.ARVAN_API_KEY;
   for (const [name, service] of Object.entries(services)) {
     const tag = (service.image ?? "").split("@")[0].split("/").pop().split(":")[1];
     if (!service.image && !service.build) errors.push(`[${stack}] ${name}: has neither image nor build`);
@@ -39,8 +45,8 @@ function inspect(stack, config) {
         errors.push(`[${stack}] ${name}: base image "${service.image}" must be pinned by digest (name:tag@sha256:...)`);
       }
     }
-    if (stack === "prod" && name === "caddy" && !new RegExp(`^${GHCR_PREFIX}caddy:[^/@]+$`).test(service.image ?? "")) {
-      errors.push(`[${stack}] caddy: image "${service.image}" must be the CI-built release image ${GHCR_PREFIX}caddy:<tag>`);
+    if (stack === "prod" && name === "caddy" && service.image !== `${GHCR_PREFIX}base/${CADDY_BASE}`) {
+      errors.push(`[${stack}] caddy: image "${service.image}" must be the mirrored base image ${GHCR_PREFIX}base/${CADDY_BASE} (ops/caddy/base-images.txt)`);
     }
     if (stack === "prod" && service.build) errors.push(`[${stack}] ${name}: has a build section; production images come from the registry`);
     const logging = service.logging;
@@ -50,11 +56,6 @@ function inspect(stack, config) {
     if (!publicServices.has(name)) {
       for (const port of service.ports ?? []) {
         if (port.host_ip !== "127.0.0.1") errors.push(`[${stack}] ${name}: port ${port.published}->${port.target} is not bound to 127.0.0.1`);
-      }
-    }
-    if (name !== "caddy") {
-      for (const [key, value] of Object.entries(service.environment ?? {})) {
-        if (key === "ARVAN_API_KEY" || (arvanKey && value === arvanKey)) errors.push(`[${stack}] ${name}: receives the Arvan DNS API key via ${key}; only caddy may`);
       }
     }
     if (!rustfsRootServices.has(name)) {

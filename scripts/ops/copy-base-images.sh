@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Mirrors every digest-pinned base image unchanged into GHCR: ghcr.io/<owner>/perfume-shop/base/<name>:<tag>.
-# Sources: the `image:` lines of compose.yaml (shared base file) and ops/caddy/base-images.txt (Caddy build bases).
+# Sources: the `image:` lines of compose.yaml (shared base file) and ops/caddy/base-images.txt (the stock Caddy image).
 # A version bump is therefore one tag-plus-digest edit in those files; this script follows it.
 #   copy-base-images.sh --list <dest-prefix>   print "<source> <destination>" pairs, copy nothing
 #   copy-base-images.sh <dest-prefix>          copy and verify the destination digest equals the pinned digest

@@ -178,14 +178,6 @@ build:
 test-compose:
     corepack pnpm exec vitest run tests/integration/compose-check.test.ts
 
-# Go unit tests of the patched ArvanCloud Caddy module (ops/caddy/arvancloud) in the pinned xcaddy builder image.
-test-caddy-module:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    builder="$(grep -E '^caddy:[^@]+-builder@sha256:' ops/caddy/base-images.txt)"
-    docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e GOCACHE=/tmp/gocache -e GOPATH=/tmp/gopath \
-      -v "$PWD/ops/caddy/arvancloud:/src" -w /src "${builder}" go test ./...
-
 test-deploy-dry-run:
     corepack pnpm exec vitest run tests/integration/deploy-dry-run.test.ts
 
@@ -255,7 +247,7 @@ rollback sha:
     trap 'echo "ROLLBACK FAILED at step: ${step}" >&2' ERR
     rl_guards "{{sha}}"
     step="lock"; rl_lock
-    # Rollback leaves Caddy as it is, so an older release without a caddy image can still be restored.
+    # Rollback leaves Caddy as it is (its pinned base image is not tied to a release).
     release_image_services="${release_image_services% caddy}"
     live_sha="$(rl_current_sha)"
     export APP_IMAGE_TAG="{{sha}}"
