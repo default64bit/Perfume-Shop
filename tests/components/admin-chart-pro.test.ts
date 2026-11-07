@@ -37,7 +37,7 @@ const preferences = (): DashboardPreferences => ({
 });
 
 registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: true, user: { givenName: "Sara", familyName: null, isAdmin: true, permissions: ["view-orders", "view-users", "review-cancellation-requests", "view-products"] } }));
-registerEndpoint("/api/v1/admin/nav-counts", () => ({ inboxUnread: 0 }));
+registerEndpoint("/api/v1/admin/nav-counts", () => ({ inboxUnread: 0, newest: null }));
 registerEndpoint("/api/v1/admin/account/dashboard", () => preferences());
 for (const key of KEYS) registerEndpoint(`/api/v1/admin/analytics/modules/${key}`, () => DATA[key]);
 

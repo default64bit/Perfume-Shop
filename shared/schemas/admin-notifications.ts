@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ATTENTION_TYPES, type AttentionType } from "../constants/notification-catalog";
+import { parseInboxCursor } from "../utils/inbox-cursor";
 import { adminListQuerySchema } from "./admin-list";
 
 // The admin inbox (admin-notifications spec "API contract"). `open` is the Popover's set: every unresolved item,
@@ -17,6 +18,15 @@ export const inboxListQuerySchema = z.object({
   page: adminListQuerySchema.shape.page,
   /** The Popover asks for its 10 items; the page uses the admin page size. */
   limit: z.coerce.number().int().min(1).max(20).optional(),
+  /** The live inbox's cursor (`<createdAt>_<id>`): only items strictly after it in `(createdAt, id)` order. */
+  after: z
+    .string()
+    .transform((value, ctx) => {
+      const cursor = parseInboxCursor(value);
+      if (!cursor) ctx.addIssue({ code: "custom", message: "Invalid cursor" });
+      return cursor ?? z.NEVER;
+    })
+    .optional(),
 });
 export type InboxListQuery = z.output<typeof inboxListQuerySchema>;
 

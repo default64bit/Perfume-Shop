@@ -6,7 +6,7 @@ import { countPending as countPendingRequests } from "../repositories/cancellati
 import { countPendingReviews } from "../repositories/admin-reviews.repository";
 import { countNewUnpurged } from "../repositories/contact-messages.repository";
 import { countNeedsReview } from "../repositories/reconciliation-cases.repository";
-import { countInboxUnread } from "./admin-inbox.service";
+import { countInboxUnread, newestInboxItem } from "./admin-inbox.service";
 import type { AdminActor } from "./authorization";
 
 /**
@@ -14,7 +14,7 @@ import type { AdminActor } from "./authorization";
  * the permission that owns it; a new queue adds one entry here and one in `ADMIN_NAV_COUNT_PERMISSIONS`.
  */
 export async function getNavCounts({ db }: { db: Db }, actor: AdminActor): Promise<AdminNavCounts> {
-  const counts: AdminNavCounts = { inboxUnread: await countInboxUnread({ db }, actor) };
+  const counts: AdminNavCounts = { inboxUnread: await countInboxUnread({ db }, actor), newest: await newestInboxItem({ db }, actor) };
   if (actor.has(ADMIN_NAV_COUNT_PERMISSIONS.pendingReviews)) counts.pendingReviews = await countPendingReviews(db);
   if (actor.has(ADMIN_NAV_COUNT_PERMISSIONS.ordersNeedingAction)) counts.ordersNeedingAction = await countNeedsAction(db);
   if (actor.has(ADMIN_NAV_COUNT_PERMISSIONS.pendingCancellationRequests)) counts.pendingCancellationRequests = await countPendingRequests(db);

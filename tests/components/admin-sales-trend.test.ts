@@ -30,7 +30,7 @@ const PREFERENCES: DashboardPreferences = {
   pickerModules: ["sales-trend"],
 };
 registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: true, user: { givenName: "Sara", familyName: null, isAdmin: true, permissions: ["view-orders"] } }));
-registerEndpoint("/api/v1/admin/nav-counts", () => ({ inboxUnread: 0 }));
+registerEndpoint("/api/v1/admin/nav-counts", () => ({ inboxUnread: 0, newest: null }));
 registerEndpoint("/api/v1/admin/account/dashboard", () => PREFERENCES);
 registerEndpoint("/api/v1/admin/analytics/modules/sales-trend", () => {
   if (trend === "fail") throw createError({ statusCode: 503, data: { code: "analytics_timeout" } });

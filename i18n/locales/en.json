@@ -1204,6 +1204,7 @@
       "signOut": "Sign out",
       "signOutFailed": "Couldn't sign out. Please try again.",
       "toggleSidebar": "Toggle sidebar",
+      "appName": "Peyda Admin",
       "pageError": "This page failed to load.",
       "retry": "Retry",
       "forbiddenToast": "You no longer have permission to do that.",

@@ -1,11 +1,23 @@
 <script setup lang="ts">
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { useAdminNavCounts } from "~/composables/admin/useAdminNavCounts";
+import { adminDocumentTitle } from "~~/shared/utils/admin-live-inbox";
 
 // The admin shell on the default shadcn look. The sidebar state lives in the `sidebar_state` cookie,
 // read during SSR (admin pages are never cached). A page that throws shows an inline alert with Retry
 // while the sidebar and top bar stay usable.
-const { t } = useI18n();
+const { t, locale } = useI18n();
+
+// The tab title is "(unread) Page · Peyda Admin": the bell's count in the locale's digits, no prefix at 0, so a background tab shows new work.
+const { counts } = useAdminNavCounts(computed(() => true));
+// A getter, so the head re-renders when the count or the locale changes (a template function alone is not tracked).
+useHead(() => {
+  const unread = counts.value.inboxUnread ?? 0;
+  const appName = t("admin.shell.appName");
+  const digits = locale.value === "en" ? "en" : "fa";
+  return { titleTemplate: (page?: string) => adminDocumentTitle({ page, unread, appName, locale: digits }) };
+});
 </script>
 
 <template>

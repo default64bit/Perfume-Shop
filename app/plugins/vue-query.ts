@@ -17,7 +17,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   const queryClient: QueryClient = new QueryClient({
     queryCache: new QueryCache({ onError: react("query") }),
     mutationCache: new MutationCache({ onError: react("mutation") }),
-    // No polling or focus refetch in v1, and no automatic retry of a client error such as a 401.
+    // No polling or focus refetch by default (only nav-counts polls, see useAdminNavCounts), and no automatic retry of a client error such as a 401.
     defaultOptions: { queries: { retry: shouldRetryRequest, refetchOnWindowFocus: false }, mutations: { retry: false } },
   });
 

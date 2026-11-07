@@ -15,6 +15,12 @@ export function countInboxUnread({ db }: { db: Db }, actor: AdminActor): Promise
   return repository.countUnread(db, actor.userId, actor.permissions);
 }
 
+/** The live inbox's change marker: the newest unresolved item this actor may see, or null. */
+export async function newestInboxItem({ db }: { db: Db }, actor: AdminActor): Promise<{ id: string; createdAt: string } | null> {
+  const row = await repository.newestUnresolved(db, actor.permissions);
+  return row ? { id: row.id, createdAt: row.createdAt.toISOString() } : null;
+}
+
 export async function listInbox({ db }: { db: Db }, actor: AdminActor, query: InboxListQuery): Promise<InboxList> {
   const limit = query.limit ?? ADMIN_PAGE_SIZE;
   const { rows, total } = await repository.listInbox(db, {
@@ -24,6 +30,7 @@ export async function listInbox({ db }: { db: Db }, actor: AdminActor, query: In
     type: query.type,
     limit,
     offset: (query.page - 1) * limit,
+    after: query.after,
   });
   return {
     page: query.page,
