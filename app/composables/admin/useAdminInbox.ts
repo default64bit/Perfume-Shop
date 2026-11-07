@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/vue-query";
 import { ADMIN_PAGE_SIZE } from "~~/shared/schemas/admin-list";
 import { INBOX_POPOVER_LIMIT, type InboxList, type InboxTab } from "~~/shared/schemas/admin-notifications";
 import { inboxApiQuery, type InboxUrlState } from "~~/shared/utils/inbox-url";
@@ -34,6 +34,19 @@ export function useAdminInboxPopover(open: Ref<boolean>, tab: Ref<Extract<InboxT
     staleTime: 0,
     gcTime: 0,
     retry: false,
+  });
+}
+
+/**
+ * The live inbox's new items: the unresolved ones strictly after `after` (a wire cursor, or none), newest first. A one-off
+ * fetch through the query client (never cached or shown by a list), so alerts need no query of their own.
+ */
+export function fetchNewInboxItems(queryClient: QueryClient, after: string | null): Promise<InboxList> {
+  return queryClient.fetchQuery({
+    queryKey: [...ADMIN_INBOX_KEY, "alerts", after ?? "start"] as const,
+    queryFn: () => request(BASE, { query: { tab: "open", ...(after ? { after } : {}) }, headers: { accept: "application/json" } }) as Promise<InboxList>,
+    staleTime: 0,
+    gcTime: 0,
   });
 }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { useAdminLiveAlerts } from "~/composables/admin/useAdminLiveAlerts";
 import { useAdminNavCounts } from "~/composables/admin/useAdminNavCounts";
 import { adminDocumentTitle } from "~~/shared/utils/admin-live-inbox";
 
@@ -11,6 +12,8 @@ const { t, locale } = useI18n();
 
 // The tab title is "(unread) Page · Peyda Admin": the bell's count in the locale's digits, no prefix at 0, so a background tab shows new work.
 const { counts } = useAdminNavCounts(computed(() => true));
+// New items alert once per batch: toasts, the bell ring and the chime (admin-notifications spec "Live inbox").
+useAdminLiveAlerts();
 // A getter, so the head re-renders when the count or the locale changes (a template function alone is not tracked).
 useHead(() => {
   const unread = counts.value.inboxUnread ?? 0;

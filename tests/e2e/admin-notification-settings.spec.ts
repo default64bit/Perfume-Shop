@@ -127,6 +127,43 @@ test("a failed load offers Retry, and a failed save keeps the edits and says so"
   await expect(card(page).getByRole("switch")).not.toBeChecked();
 });
 
+test("the page has Your account and This device sections; the sound switch is on by default and persists across a reload without Save", async ({ page }) => {
+  await bind();
+  await admin.signIn(page);
+  await gotoHydrated(page, page_("/en"));
+  await expect(page.getByRole("heading", { level: 2, name: "Your account" })).toBeVisible();
+  await expect(page.locator("[data-slot='your-account']")).toContainText("Applies to every browser you use");
+  await expect(page.getByRole("heading", { level: 2, name: "This device" })).toBeVisible();
+  await expect(page.locator("[data-slot='this-device']")).toContainText("Only this browser on this computer");
+  // Telegram, language and Save belong to Your account; the sound switch is outside the Save form.
+  await expect(page.locator("[data-slot='your-account']").getByRole("button", { name: "Save", exact: true })).toBeVisible();
+  await expect(page.locator("[data-slot='your-account-form'] [data-slot='device-sound']")).toHaveCount(0);
+
+  const auditBefore = (await q("SELECT 1 FROM admin_audit_events WHERE actor_user_id = $1 AND action = 'admin_notification_preference.update'", [adminId])).length;
+  const sound = page.getByRole("switch", { name: "Play a sound on this device" });
+  await expect(sound).toBeChecked();
+  await sound.click();
+  await expect(sound).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeDisabled(); // immediate, not part of Save
+  expect(await page.evaluate(() => localStorage.getItem("peyda-admin:sound"))).toBe("false");
+  expect((await q("SELECT 1 FROM admin_audit_events WHERE actor_user_id = $1 AND action = 'admin_notification_preference.update'", [adminId])).length).toBe(auditBefore);
+
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Play a sound on this device" })).not.toBeChecked();
+  await page.getByRole("switch", { name: "Play a sound on this device" }).click();
+  await expect(page.getByRole("switch", { name: "Play a sound on this device" })).toBeChecked();
+  await page.reload();
+  await expect(page.getByRole("switch", { name: "Play a sound on this device" })).toBeChecked();
+});
+
+test("fa: the sections and the sound switch read in Persian", async ({ page }) => {
+  await admin.signIn(page);
+  await gotoHydrated(page, page_());
+  await expect(page.getByRole("heading", { level: 2, name: "حساب شما" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "این دستگاه" })).toBeVisible();
+  await expect(page.getByRole("switch", { name: "پخش صدا روی این دستگاه" })).toBeChecked();
+});
+
 for (const [locale, prefix, label, heading] of [["en", "/en", "Notification settings", "Notification settings"], ["fa", "", "تنظیمات اعلان", "تنظیمات اعلان‌ها"]] as const) {
   test(`${locale}: the user menu opens the settings page`, async ({ page }) => {
     await admin.signIn(page);
@@ -150,6 +187,7 @@ for (const locale of ["fa", "en"] as const) {
         await expect(page.locator("html")).toHaveAttribute("dir", locale === "fa" ? "rtl" : "ltr");
         expect(await page.evaluate(() => document.documentElement.classList.contains("dark"))).toBe(scheme === "dark");
         await expect(card(page).getByRole("switch")).toBeVisible();
+        await expect(page.locator("[data-slot='device-sound']")).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
         await page.waitForFunction(() => document.getAnimations().length === 0);
         const violations = (await new AxeBuilder({ page }).exclude("[data-slot='breadcrumb-item']").analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`);

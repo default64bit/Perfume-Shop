@@ -278,3 +278,7 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 
 - `PUSH_TEST_COPY.fa` in `shared/constants/admin-channels.ts` (the test push title and body) and the
   `admin.auditLog.actions.adminPushSubscriptionCreate` label.
+
+## Live inbox alerts and the This device section (issue #436; spec `admin-notifications` "Live inbox", "Notification settings page")
+
+- `admin.account.notifications.account.*` and `admin.account.notifications.device.*`, and `admin.notifications.live.summary`. The spec quotes only "Your account", "Applies to every browser you use", "This device", "Only this browser on this computer", "Play a sound on this device" and "{n} new notifications" (with View all, which reuses `admin.notifications.viewAll`; the toast's Open reuses `admin.notifications.open`). The Sound card title and help line, and all the Persian («حساب شما», «این دستگاه», «پخش صدا روی این دستگاه», «{n} اعلان جدید» and the rest), are agent drafts awaiting owner approval.

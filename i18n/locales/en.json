@@ -4089,7 +4089,20 @@
         "save": "Save",
         "saving": "Saving…",
         "saved": "Notification settings saved.",
-        "saveFailed": "Couldn't save your settings. Please try again."
+        "saveFailed": "Couldn't save your settings. Please try again.",
+        "account": {
+          "title": "Your account",
+          "help": "Applies to every browser you use"
+        },
+        "device": {
+          "title": "This device",
+          "help": "Only this browser on this computer",
+          "sound": {
+            "title": "Sound",
+            "help": "A short chime when new notifications arrive while an admin page is open. It is skipped while your browser blocks audio.",
+            "label": "Play a sound on this device"
+          }
+        }
       }
     },
     "notifications": {
@@ -4121,7 +4134,10 @@
       "loadingMore": "Loading more notifications…",
       "loadMoreError": "Couldn't load more notifications.",
       "loadMore": "Load more",
-      "endOfList": "You've reached the end."
+      "endOfList": "You've reached the end.",
+      "live": {
+        "summary": "{n} new notifications"
+      }
     },
     "auditLog": {
       "groups": {
