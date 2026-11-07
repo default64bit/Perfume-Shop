@@ -37,7 +37,7 @@ Apply it with `sudo systemctl restart docker`, then check `docker info` for `Reg
 
 Point `SITE_DOMAIN`, `MEDIA_DOMAIN` and `ERRORS_DOMAIN` (plus `www`; A records in the ArvanCloud DNS zone) at the VPS before the first deploy, each with the CDN proxy **off**: certificates are issued by HTTP-01/TLS-ALPN-01, which the CDN would intercept.
 
-Caddy obtains certificates with the HTTP-01 (port 80) and TLS-ALPN-01 (port 443) challenges; no DNS API key is involved, but the CA's validation servers abroad must reach ports 80/443. It runs the stock Caddy 2.10.2 image, pinned by digest in `ops/caddy/base-images.txt` and mirrored to GHCR `base/caddy`. Issuers are tried in order: Let's Encrypt, then ZeroSSL's ACME endpoint (Caddy generates the EAB credentials from `ACME_EMAIL`; unreachable from the VPS as of 2026-11-07).
+Caddy obtains certificates with the HTTP-01 (port 80) and TLS-ALPN-01 (port 443) challenges; no DNS API key is involved, but the CA's validation servers abroad must reach ports 80/443. It runs the stock Caddy 2.10.2 image, pinned by digest in `ops/caddy/base-images.txt` and mirrored to GHCR `base/caddy`. Let's Encrypt is the only issuer (`acme_ca` in the Caddyfile; ZeroSSL was dropped on 2026-11-07 because the VPS cannot reach it).
 
 1. Check that each hostname resolves to the VPS IP, not to Arvan's `185.143.` CDN addresses (`scripts/ops/check-vps-bootstrap.sh`).
 2. First issuance against Let's Encrypt staging: set `CADDY_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory` in `.env`, deploy, and check `docker compose logs caddy` for a successful issuance. Then empty or remove `CADDY_ACME_CA` and deploy again; Caddy requests the real certificates. `just release-status` warns while the override is set.
@@ -123,7 +123,7 @@ systemctl list-timers perfume-autodeploy.timer            # next and last tick
 systemctl status perfume-autodeploy.service
 ```
 
-Lines starting `WARNING` come from the daily checks (once per UTC day): a certificate with under 14 days left, `ops/caddy/arvan-ips.txt` differing from `https://www.arvancloud.ir/en/ips.txt`, and the GitHub token expiring within 30 days (from GitHub's `github-authentication-token-expiration` response header; renew the token and overwrite the token file, no restart needed). A rejected token (HTTP 401) fails the unit. The log never contains the token, `.env` values or personal data.
+Lines starting `WARNING` come from the daily checks (once per UTC day): a certificate with under 14 days left and the GitHub token expiring within 30 days (from GitHub's `github-authentication-token-expiration` response header; renew the token and overwrite the token file, no restart needed). A rejected token (HTTP 401) fails the unit. The log never contains the token, `.env` values or personal data.
 
 To retry a SHA the poller gave up on, fix the cause, remove its line from `/srv/perfume-shop/shared/.deploy/attempted-shas` and queue a new Deployment status `queued` for it (or just ship a new release).
 

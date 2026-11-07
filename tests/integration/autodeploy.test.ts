@@ -106,7 +106,7 @@ case "$1" in
     if [ -f "$STUB_DIR/cp-fails" ]; then exit 1; fi
     case "$item" in
       scripts) mkdir -p "$3/scripts/ops" && echo "# new poller" > "$3/scripts/ops/autodeploy.sh" ;;
-      ops) mkdir -p "$3/ops/caddy" && echo "x" > "$3/ops/caddy/arvan-ips.txt" ;;
+      ops) mkdir -p "$3/ops/caddy" && echo "x" > "$3/ops/caddy/base-images.txt" ;;
       *) echo "# $item" > "$3/$item" ;;
     esac ;;
 esac
@@ -156,7 +156,6 @@ function run(extra: Record<string, string> = {}): Promise<{ code: number | null;
         AUTODEPLOY_ROOT: root,
         AUTODEPLOY_REPO: "o/r",
         AUTODEPLOY_API_URL: `http://127.0.0.1:${port}`,
-        AUTODEPLOY_ARVAN_IPS_URL: `file://${join(root, "no-such-arvan-list")}`,
         APP_IMAGE_REPO: "registry.test/shop",
         ...extra,
       },
@@ -405,7 +404,7 @@ describe.skipIf(!available)("autodeploy poller", () => {
   describe("daily checks", () => {
     function installCurrent() {
       const dir = join(root, "releases", sha("a"));
-      write(join(dir, "ops", "caddy", "arvan-ips.txt"), "trusted_proxies static \\\n\t1.1.1.0/24 \\\n\t2.2.2.0/24\n");
+      mkdirSync(dir, { recursive: true });
       symlinkSync(dir, join(root, "current"));
     }
 
@@ -421,26 +420,10 @@ describe.skipIf(!available)("autodeploy poller", () => {
       expect((await run()).output).toBe("");
     });
 
-    it("warns when ops/caddy/arvan-ips.txt differs from Arvan's published list", async () => {
-      installCurrent();
-      write(join(root, "arvan.txt"), "1.1.1.0/24\n3.3.3.0/24\n");
-      const { output } = await run({ AUTODEPLOY_ARVAN_IPS_URL: `file://${join(root, "arvan.txt")}` });
-      expect(output).toContain("WARNING: ops/caddy/arvan-ips.txt differs");
-      expect(output).toContain("new: 3.3.3.0/24");
-      expect(output).toContain("removed: 2.2.2.0/24");
-    });
-
-    it("is quiet when the Arvan list matches", async () => {
-      installCurrent();
-      write(join(root, "arvan.txt"), "1.1.1.0/24\n2.2.2.0/24\n");
-      expect((await run({ AUTODEPLOY_ARVAN_IPS_URL: `file://${join(root, "arvan.txt")}` })).output).toBe("");
-    });
-
     it("relays certificate warnings from cert-status.sh", async () => {
       installCurrent();
       write(join(root, "releases", sha("a"), "scripts", "ops", "cert-status.sh"), "#!/usr/bin/env bash\necho 'WARNING: shop.test: certificate expires in 3 day(s)'\necho 'shop.test fine'\n", 0o755);
-      write(join(root, "arvan.txt"), "1.1.1.0/24\n2.2.2.0/24\n");
-      const { output } = await run({ AUTODEPLOY_ARVAN_IPS_URL: `file://${join(root, "arvan.txt")}` });
+      const { output } = await run();
       expect(output).toContain("WARNING: shop.test: certificate expires in 3 day(s)");
       expect(output).not.toContain("shop.test fine");
     });
