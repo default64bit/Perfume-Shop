@@ -26,6 +26,7 @@
     "db:check": "drizzle-kit check",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx server/database/seed.ts",
+    "brand:icons": "tsx scripts/brand/generate-peyda-icons.ts",
     "perf:seed": "tsx scripts/perf/seed-analytics-scale.ts",
     "perf:budget": "tsx scripts/perf/measure-analytics-budget.ts",
     "perf:chart-chunk": "tsx scripts/perf/check-chart-chunk.ts",

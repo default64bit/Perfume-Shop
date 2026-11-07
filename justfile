@@ -128,6 +128,10 @@ dev-reset:
     @confirm="${DEV_RESET_CONFIRM:-}"; if [ -z "$confirm" ]; then printf "This deletes ALL local volumes. Type 'perfume-shop' to continue: "; read -r confirm; fi; if [ "$confirm" != "perfume-shop" ]; then echo "Aborted; nothing was removed."; exit 1; fi
     docker compose --profile ops --profile edge down --volumes --remove-orphans
 
+# Regenerate the Peyda icons, favicon and header logo from docs/brand/peyda-logo-2000.webp (outputs are committed).
+brand-icons:
+    corepack pnpm brand:icons
+
 # Quality gates. `predeploy-check` is non-mutating and must never migrate/seed a production DB.
 lint:
     corepack pnpm lint
