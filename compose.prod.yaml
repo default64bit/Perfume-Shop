@@ -45,7 +45,6 @@ services:
     - 443:443/udp
     volumes:
     - ./Caddyfile:/etc/caddy/Caddyfile:ro
-    - ./ops/caddy/arvan-ips.txt:/etc/caddy/arvan-ips.txt:ro
     - caddy-data:/data
     - caddy-config:/config
     depends_on:

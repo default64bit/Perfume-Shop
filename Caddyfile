@@ -1,42 +1,24 @@
 {
 	email {$ACME_EMAIL}
 
-	# The app reads the leftmost X-Forwarded-For as the visitor address (OTP, contact form and phone-change rate limits).
-	# Only a peer inside the ArvanCloud ranges (ops/caddy/arvan-ips.txt, mounted into the container) is believed when it
-	# forwards a client address; with trusted_proxies_strict the header is read from the right, skipping trusted
-	# proxies, so a forged leading entry is ignored. Any other peer is treated as the client itself. Every
-	# reverse_proxy below then replaces X-Forwarded-For with this one verified address.
-	servers {
-		import /etc/caddy/arvan-ips.txt
-		client_ip_headers X-Forwarded-For
-		trusted_proxies_strict
-	}
+	# Certificates come from Let's Encrypt only, by Caddy's own HTTP-01 (port 80) and TLS-ALPN-01 (port 443) challenges:
+	# no DNS provider API or key, so every hostname must resolve directly to this VPS and ports 80/443 must be reachable
+	# from the CA's validation servers. Setting acme_ca makes it the only issuer (no ZeroSSL fallback). CADDY_ACME_CA
+	# (compose default: Let's Encrypt production) is set to the Let's Encrypt staging directory for the first issuance only;
+	# an empty value is a parse error rather than a silent fallback to Caddy's default issuers.
+	acme_ca {$CADDY_ACME_CA}
 }
 
-# Certificates use Caddy's own ACME challenges (HTTP-01 on port 80, TLS-ALPN-01 on port 443): no DNS provider API or
-# key is involved, so every hostname must resolve directly to this VPS (ArvanCloud CDN proxy off) and ports 80/443 must
-# be reachable from the CA's validation servers. Issuers are tried in order: Let's Encrypt, then ZeroSSL's ACME endpoint
-# (Caddy generates its EAB credentials from the global ACME_EMAIL). CADDY_ACME_CA (compose default: Let's Encrypt
-# production) is set to the Let's Encrypt staging directory for the first issuance only; ZeroSSL is not staged.
-(acme_certificates) {
-	tls {
-		issuer acme {
-			dir {$CADDY_ACME_CA}
-		}
-		issuer acme {
-			dir https://acme.zerossl.com/v2/DV90
-		}
-	}
-}
+# No proxy sits in front of Caddy, so no peer is trusted to forward a client address: {client_ip} is the TCP peer, and
+# every reverse_proxy below replaces any client-supplied X-Forwarded-For with it. The app reads the leftmost
+# X-Forwarded-For as the visitor address (OTP, contact form and phone-change rate limits).
 
 # The www hostname has its own certificate and permanently redirects to the apex, keeping path and query.
 www.{$SITE_DOMAIN} {
-	import acme_certificates
 	redir https://{$SITE_DOMAIN}{uri} 308
 }
 
 {$SITE_DOMAIN} {
-	import acme_certificates
 	encode zstd gzip
 	reverse_proxy app:3000 {
 		header_up X-Forwarded-For {client_ip}
@@ -44,7 +26,6 @@ www.{$SITE_DOMAIN} {
 }
 
 {$MEDIA_DOMAIN} {
-	import acme_certificates
 	@publicMedia {
 		method GET HEAD
 		path /{$NUXT_S3_PUBLIC_BUCKET}/*
@@ -60,7 +41,6 @@ www.{$SITE_DOMAIN} {
 }
 
 {$ERRORS_DOMAIN} {
-	import acme_certificates
 	encode zstd gzip
 	reverse_proxy glitchtip:8000 {
 		header_up X-Forwarded-For {client_ip}

@@ -9,7 +9,6 @@
 #   AUTODEPLOY_API_URL         https://api.github.com
 #   AUTODEPLOY_TOKEN_FILE      <root>/shared/github-deployments.token (mode 600; never on a command line)
 #   AUTODEPLOY_STATE_DIR       <root>/shared/.deploy (= DEPLOY_STATE_DIR of `just deploy`)
-#   AUTODEPLOY_ARVAN_IPS_URL   https://www.arvancloud.ir/en/ips.txt
 #   APP_IMAGE_REPO             ghcr.io/default64bit/perfume-shop
 set -uo pipefail
 
@@ -18,7 +17,6 @@ REPO="${AUTODEPLOY_REPO:-default64bit/Perfume-Shop}"
 API="${AUTODEPLOY_API_URL:-https://api.github.com}"
 TOKEN_FILE="${AUTODEPLOY_TOKEN_FILE:-${ROOT}/shared/github-deployments.token}"
 STATE_DIR="${AUTODEPLOY_STATE_DIR:-${ROOT}/shared/.deploy}"
-ARVAN_IPS_URL="${AUTODEPLOY_ARVAN_IPS_URL:-https://www.arvancloud.ir/en/ips.txt}"
 IMAGE_REPO="${APP_IMAGE_REPO:-ghcr.io/default64bit/perfume-shop}"
 RELEASES="${ROOT}/releases"
 ENV_FILE="${ROOT}/shared/.env"
@@ -231,7 +229,7 @@ tick() {
 days_until() { local epoch; epoch="$(date -d "$1" +%s 2> /dev/null)" || return 1; echo $(((epoch - $(date +%s)) / 86400)); }
 
 daily_checks() {
-  local today current="${ROOT}/current" days upstream line site media errors
+  local today current="${ROOT}/current" days line site media errors
   today="$(date -u +%F)"
   if [ "$(cat "${STATE_DIR}/daily-checks" 2> /dev/null)" = "${today}" ]; then return 0; fi
   printf '%s\n' "${today}" > "${STATE_DIR}/daily-checks"
@@ -246,18 +244,6 @@ daily_checks() {
     site="$(env_value SITE_DOMAIN)"; media="$(env_value MEDIA_DOMAIN)"; errors="$(env_value ERRORS_DOMAIN)"
     SITE_DOMAIN="${site}" MEDIA_DOMAIN="${media}" ERRORS_DOMAIN="${errors}" CADDY_ACME_CA="$(env_value CADDY_ACME_CA)" \
       bash "${current}/scripts/ops/cert-status.sh" 2> /dev/null | grep '^WARNING' | while IFS= read -r line; do log "${line}"; done
-  fi
-  if [ -f "${current}/ops/caddy/arvan-ips.txt" ]; then
-    upstream="${work}/arvan-ips.txt"
-    if curl -sS --max-time 30 -o "${upstream}" "${ARVAN_IPS_URL}" 2> /dev/null && [ -s "${upstream}" ]; then
-      grep -oE '[0-9a-fA-F.:]+/[0-9]+' "${upstream}" | sort -u > "${work}/arvan-upstream"
-      grep -oE '[0-9a-fA-F.:]+/[0-9]+' "${current}/ops/caddy/arvan-ips.txt" | sort -u > "${work}/arvan-local"
-      if ! cmp -s "${work}/arvan-upstream" "${work}/arvan-local"; then
-        log "WARNING: ops/caddy/arvan-ips.txt differs from ${ARVAN_IPS_URL} (new: $(comm -13 "${work}/arvan-local" "${work}/arvan-upstream" | tr '\n' ' ')removed: $(comm -23 "${work}/arvan-local" "${work}/arvan-upstream" | tr '\n' ' ')); update the file and release"
-      fi
-    else
-      log "warning: could not fetch ${ARVAN_IPS_URL} for the daily Arvan range check"
-    fi
   fi
 }
 
