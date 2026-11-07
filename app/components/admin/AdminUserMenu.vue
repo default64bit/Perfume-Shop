@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { IconBellCog, IconBuildingStore, IconCheck, IconLanguage, IconLogout, IconMoon, IconSun } from "@tabler/icons-vue";
+import { IconBellCog, IconBuildingStore, IconCheck, IconDownload, IconLanguage, IconLogout, IconMoon, IconSun } from "@tabler/icons-vue";
 import { toast } from "vue-sonner";
+import { useAdminInstall } from "~/composables/admin/useAdminInstall";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -21,6 +22,7 @@ const { user } = useAuthSession();
 const signOut = useSignOut();
 const { options } = useLocaleSwitch();
 const { isDark, setDark } = useAppearance();
+const install = useAdminInstall();
 const flags = { fa: "/flags/fa.png", en: "/flags/en.png" } as const;
 
 const settingsPath = computed(() => localizedPath("/admin/account/notifications", locale.value === "en" ? "en" : "fa"));
@@ -63,6 +65,9 @@ async function onSignOut() {
       <DropdownMenuSeparator />
       <DropdownMenuItem as-child>
         <NuxtLink :to="settingsPath"><IconBellCog aria-hidden="true" />{{ t("admin.shell.notificationSettings") }}</NuxtLink>
+      </DropdownMenuItem>
+      <DropdownMenuItem v-if="install.state.value === 'prompt'" data-slot="admin-install-item" @select="install.install()">
+        <IconDownload aria-hidden="true" />{{ t("admin.shell.installApp") }}
       </DropdownMenuItem>
       <DropdownMenuSub>
         <DropdownMenuSubTrigger data-slot="admin-language-trigger"><IconLanguage aria-hidden="true" />{{ t("language.switch.label") }}</DropdownMenuSubTrigger>

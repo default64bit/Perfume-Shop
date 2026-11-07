@@ -109,6 +109,9 @@ export function buildCsp(hashes: InlineHashes, options: CspOptions = {}): string
     ["img-src", ["'self'", "data:", ...(media ? [media] : [])]],
     ["media-src", ["'self'", ...(media ? [media] : [])]],
     ["object-src", ["'none'"]],
+    // The admin PWA: its manifest and per-locale service worker are same-origin (ADR-0034).
+    ["manifest-src", ["'self'"]],
+    ["worker-src", ["'self'"]],
     [
       "connect-src",
       ["'self'", ...(errorOrigin ? [errorOrigin] : []), ...(dev ? ["ws://localhost:*", "ws://127.0.0.1:*"] : [])],

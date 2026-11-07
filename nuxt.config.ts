@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import { SMS_TEMPLATE_CONFIG_KEYS } from "./shared/constants/notification-catalog";
 import { buildRouteRules } from "./shared/utils/route-rules";
+import { bundleAdminWorker } from "./scripts/admin-worker/bundle";
 
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
@@ -96,6 +97,8 @@ export default defineNuxtConfig({
     // Put the standard `/api/v1` error body (ADR-0015) in front of Nuxt's own error renderer, which
     // keeps answering every non-API request. Setting `nitro.errorHandler` directly would replace it.
     "nitro:config"(nitroConfig) {
+      // The admin service worker script, built from `shared/admin-worker/` (ADR-0034); the worker routes serve it.
+      nitroConfig.virtual = { ...nitroConfig.virtual, "#admin-worker-source": () => `export default ${JSON.stringify(bundleAdminWorker())};` };
       // Drop nuxt-auth-utils' own session routes; `server/api/_auth/session.*` answers 404 instead.
       nitroConfig.handlers = (nitroConfig.handlers ?? []).filter((handler) => handler?.route !== "/api/_auth/session");
       const apiHandler = fileURLToPath(new URL("./server/error-handler.ts", import.meta.url));

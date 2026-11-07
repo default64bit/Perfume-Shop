@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { useAdminLiveAlerts } from "~/composables/admin/useAdminLiveAlerts";
 import { useAdminNavCounts } from "~/composables/admin/useAdminNavCounts";
+import { useAdminPwa } from "~/composables/admin/useAdminPwa";
 import { adminDocumentTitle } from "~~/shared/utils/admin-live-inbox";
 
 // The admin shell on the default shadcn look. The sidebar state lives in the `sidebar_state` cookie,
@@ -14,6 +15,8 @@ const { t, locale } = useI18n();
 const { counts } = useAdminNavCounts(computed(() => true));
 // New items alert once per batch: toasts, the bell ring and the chime (admin-notifications spec "Live inbox").
 useAdminLiveAlerts();
+// This locale's manifest link and worker, the install prompt, and the app badge (admin-shell spec "Installable admin app").
+useAdminPwa(computed(() => counts.value.inboxUnread ?? 0));
 // A getter, so the head re-renders when the count or the locale changes (a template function alone is not tracked).
 useHead(() => {
   const unread = counts.value.inboxUnread ?? 0;

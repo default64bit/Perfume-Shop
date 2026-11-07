@@ -1209,7 +1209,8 @@
       "retry": "Retry",
       "forbiddenToast": "You no longer have permission to do that.",
       "menu": "Admin menu",
-      "notificationSettings": "Notification settings"
+      "notificationSettings": "Notification settings",
+      "installApp": "Install app"
     },
     "nav": {
       "groups": {
@@ -4101,6 +4102,13 @@
             "title": "Sound",
             "help": "A short chime when new notifications arrive while an admin page is open. It is skipped while your browser blocks audio.",
             "label": "Play a sound on this device"
+          },
+          "install": {
+            "title": "Install app",
+            "help": "Open Peyda Admin in its own window, like an app.",
+            "button": "Install Peyda Admin",
+            "hint": "Use the install icon in your browser's address bar",
+            "installed": "Installed app ✓"
           }
         }
       }

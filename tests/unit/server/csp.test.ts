@@ -61,6 +61,8 @@ describe("buildCsp", () => {
     expect(script).not.toContain("unsafe-eval");
     expect(script).toContain("'strict-dynamic'");
     expect(csp).toContain("script-src-attr 'none'");
+    expect(csp).toContain("worker-src 'self'");
+    expect(csp).toContain("manifest-src 'self'");
     expect(csp).toContain("style-src-attr 'unsafe-inline'");
   });
 
