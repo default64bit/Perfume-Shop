@@ -153,6 +153,9 @@ allow the same four rules there.
 **Verify:** `sudo ufw status verbose` shows `Status: active`, `Default: deny (incoming)` and exactly the four ALLOW
 rules (plus their v6 twins). `sudo fail2ban-client status sshd` shows the jail.
 
+After Docker is installed, also install the TCP MSS clamp (`ops/systemd/mss-clamp.service`, see `vps-runbook.md`
+section 1): the uplink MTU is 1400, and without the clamp HTTPS times out for visitors outside Iran.
+
 ## 7. DNS at ArvanCloud
 
 The domain is registered through Hostiran, but Hostiran's name servers (`ns1/ns2.hostiran.net`) host no zone for it.

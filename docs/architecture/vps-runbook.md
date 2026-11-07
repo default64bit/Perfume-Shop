@@ -31,7 +31,17 @@ Set the Arvan registry mirror and `live-restore` (containers keep running while 
 }
 ```
 
-Apply it with `sudo systemctl restart docker`, then check `docker info` for `Registry Mirrors` and `Live Restore Enabled: true`. Production pulls only from `ghcr.io/default64bit/perfume-shop/…` (release images and the `base/<name>` copies of `postgres`, `rustfs`, `glitchtip` and the Caddy build bases, pinned by digest), so the mirror is a fallback for anything else the host pulls.
+Apply it with `sudo systemctl restart docker`, then check `docker info` for `Registry Mirrors` and `Live Restore Enabled: true`. Production pulls only from `ghcr.io/default64bit/perfume-shop/…` (release images and the `base/<name>` copies of `postgres`, `rustfs`, `glitchtip` and `caddy`, pinned by digest), so the mirror is a fallback for anything else the host pulls.
+
+### TCP MSS clamp (`ops/systemd/mss-clamp.service`)
+
+The uplink `ens192` has MTU 1400 while the Docker bridges use 1500, so containers (Caddy included) advertise MSS 1460. Clients abroad then send full-size packets that are dropped upstream without a usable "fragmentation needed" reply: HTTPS times out from outside Iran (and through VPNs) while small plain-HTTP exchanges work, and container downloads can stall. Clamp the MSS of forwarded connections to the path MTU:
+
+```bash
+sudo install -m 644 ops/systemd/mss-clamp.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now mss-clamp.service
+```
+
+Check with `sudo iptables -t mangle -S FORWARD`: it lists `-j TCPMSS --clamp-mss-to-pmtu`. From abroad, `https://check-host.net/check-http?host=https://<SITE_DOMAIN>/` should answer from every node. Installed 2026-11-07 by hand; `just release-status` warns while the installed copy differs from the release's file, and the install command above replaces it.
 
 ## 2. DNS
 
