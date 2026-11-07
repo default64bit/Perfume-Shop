@@ -1,4 +1,3 @@
-- [] PWA and Web Push Notifications for admins.
 - [] Kanban view for moving orders in admin panel (different view from table view).
 
 - [] Map for users for their addresses.
