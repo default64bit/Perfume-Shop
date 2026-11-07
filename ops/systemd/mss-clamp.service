@@ -1,0 +1,17 @@
+# Clamps the TCP MSS of forwarded (Docker) connections to the path MTU. The VPS uplink (ens192) has MTU 1400 while
+# Docker bridges use 1500, so without this Caddy advertises MSS 1460: full-size packets from clients abroad are then
+# dropped upstream and the "fragmentation needed" ICMP never reaches them, so HTTPS (large TLS handshakes) times out
+# outside Iran while small plain-HTTP exchanges still work. Install: see docs/architecture/vps-runbook.md, section 1.
+[Unit]
+Description=Clamp TCP MSS of forwarded (Docker) traffic to the path MTU
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c "iptables -t mangle -C FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null || iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu"
+ExecStop=/usr/sbin/iptables -t mangle -D FORWARD -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu
+
+[Install]
+WantedBy=multi-user.target
