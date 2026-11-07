@@ -22,6 +22,11 @@ export const ADMIN_OPERATIONS: Record<string, AdminOperation> = {
   "PUT account/dashboard/chart-style": op("admin_dashboard_preferences.update", "admin_dashboard_preferences"),
   "PUT account/dashboard/ranges/:moduleKey": op("admin_dashboard_preferences.update", "admin_dashboard_preferences"),
   "PUT account/notification-settings": op("admin_notification_preference.update", "admin_notification_preference"),
+  "POST account/push-subscriptions": op("admin_push_subscription.create", "admin_push_subscription"),
+  "DELETE account/push-subscriptions": op("admin_push_subscription.delete", "admin_push_subscription"),
+  "DELETE account/push-subscriptions/:id": op("admin_push_subscription.delete", "admin_push_subscription", "id"),
+  // A test push is never audited as a success; only a refused attempt is recorded.
+  "POST account/push-subscriptions/:id/test": op("admin_push_subscription.test", "admin_push_subscription", "id"),
   "DELETE bottle-sizes/:id": op("bottle-size.delete", "bottle_size", "id"),
   "POST bottle-sizes/:id/disable": op("bottle-size.disable", "bottle_size", "id"),
   "POST bottle-sizes/:id/enable": op("bottle-size.enable", "bottle_size", "id"),

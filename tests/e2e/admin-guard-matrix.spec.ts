@@ -161,6 +161,11 @@ const ENDPOINTS: Endpoint[] = [
   { file: "account/dashboard/ranges/[moduleKey].put.ts", method: "PUT", url: "/account/dashboard/ranges/sales-summary", allowed: ["view-orders"] },
   { file: "account/notification-settings.get.ts", method: "GET", url: "/account/notification-settings", allowed: [], anyAdmin: true },
   { file: "account/notification-settings.put.ts", method: "PUT", url: "/account/notification-settings", allowed: [], anyAdmin: true },
+  { file: "account/push-subscriptions/index.get.ts", method: "GET", url: "/account/push-subscriptions", allowed: [], anyAdmin: true },
+  { file: "account/push-subscriptions/index.post.ts", method: "POST", url: "/account/push-subscriptions", allowed: [], anyAdmin: true },
+  { file: "account/push-subscriptions/index.delete.ts", method: "DELETE", url: "/account/push-subscriptions", allowed: [], anyAdmin: true },
+  { file: "account/push-subscriptions/[id].delete.ts", method: "DELETE", url: `/account/push-subscriptions/${ID}`, allowed: [], anyAdmin: true },
+  { file: "account/push-subscriptions/[id]/test.post.ts", method: "POST", url: `/account/push-subscriptions/${ID}/test`, allowed: [], anyAdmin: true },
   { file: "media/[id]/file.get.ts", method: "GET", url: `/media/${ID}/file`, allowed: ["view-products", BRANDS, NOTES, "manage-product-images", "manage-shop-content"] },
   // The upload is gated by the permission of the record it is for.
   { file: "media.post.ts", method: "POST", url: "/media?purpose=brand", allowed: [BRANDS] },

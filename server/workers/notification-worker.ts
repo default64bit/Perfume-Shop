@@ -5,6 +5,7 @@ import { Pool } from "pg";
 import * as schema from "../database/schema";
 import { purgeExpiredPayloads, processDue } from "../notifications/outbox";
 import { purgeContactMessages } from "../services/contact-message-retention.service";
+import { purgeStalePushSubscriptions } from "../services/push-subscription-retention.service";
 import { purgeOtpSendEvents } from "../services/otp-send-events-retention.service";
 import { createExpiryTick } from "./expiry-tick";
 import { createPushChannel } from "../notifications/push/channel";
@@ -124,6 +125,8 @@ while (!stopping) {
       if (contact.purged) log({ level: "info", event: "contact_message_purge", ...contact });
       const otpSends = await purgeOtpSendEvents({ db, now: () => new Date() });
       if (otpSends) log({ level: "info", event: "otp_send_event_purge", purged: otpSends });
+      const pushDevices = await purgeStalePushSubscriptions({ db, now: () => new Date() });
+      if (pushDevices) log({ level: "info", event: "push_subscription_purge", purged: pushDevices });
     }
   } catch (error) {
     log({ level: "error", event: "loop_error", message: error instanceof Error ? error.name : "error" });

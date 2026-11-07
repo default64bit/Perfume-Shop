@@ -1,4 +1,5 @@
 import type { Db, Tx } from "../database/types";
+import * as pushSubscriptions from "../repositories/admin-push-subscriptions.repository";
 import * as telegramBindings from "../repositories/admin-telegram-bindings.repository";
 import * as adminUsers from "../repositories/admin-users.repository";
 import * as users from "../repositories/users.repository";
@@ -53,6 +54,24 @@ async function invalidateTelegramBinding(tx: Tx, userId: string, reason: string,
 }
 
 /**
+ * Deletes every browser push device of the admin, in the same transaction as the Telegram invalidation, and audits
+ * each (label and language only: never the endpoint or keys).
+ */
+async function removePushSubscriptions(tx: Tx, userId: string, reason: string, request: AccountActionRequest) {
+  for (const device of await pushSubscriptions.deleteAllForAdmin(tx, userId)) {
+    await insertAuditEvent(tx, {
+      actorUserId: request.actor.userId,
+      action: "admin_push_subscription.delete",
+      entityType: "admin_push_subscription",
+      entityId: device.id,
+      outcome: "success",
+      changeSummary: { adminId: userId, deviceLabel: device.deviceLabel, localeScope: device.localeScope, reason },
+      correlationId: request.context.correlationId ?? null,
+    });
+  }
+}
+
+/**
  * Disables an account in one transaction: it can no longer sign in, every session is revoked so
  * access ends with the next request, an active admin Telegram binding is invalidated, and `user.disable`
  * is audited. Roles are kept. Accounts are never deleted in v1.
@@ -64,6 +83,7 @@ export async function disableAccount(userId: string, deps: { db: Db; now: () => 
     await users.setStatus(tx, userId, "disabled");
     const sessionsRevoked = await revokeAllSessions(userId, "account_disabled", { db: tx, now: deps.now });
     await invalidateTelegramBinding(tx, userId, "account_disabled", request, at);
+    await removePushSubscriptions(tx, userId, "account_disabled", request);
     return {
       result: undefined,
       audit: {
@@ -104,6 +124,7 @@ export async function demoteAccount(userId: string, deps: { db: Db; now: () => D
     await adminUsers.removeUserRoles(tx, userId, held.map((role) => role.id));
     const sessionsRevoked = await revokeAllSessions(userId, "admin_demoted", { db: tx, now: deps.now });
     await invalidateTelegramBinding(tx, userId, "admin_demoted", request, at);
+    await removePushSubscriptions(tx, userId, "admin_demoted", request);
     return {
       result: undefined,
       audit: {

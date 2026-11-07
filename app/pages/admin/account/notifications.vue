@@ -42,6 +42,8 @@ watch(
   },
   { immediate: true },
 );
+// The push card (devices, this-browser controls) arrives with the browser UI slice (#440); until then the API reports it and the page shows only the channels it has copy for.
+const visibleChannels = computed(() => settings.value?.channels.filter((channel) => channel.key !== "push") ?? []);
 const dirty = computed(() => Boolean(settings.value) && (messageLocale.value !== settings.value!.locale || settings.value!.channels.some((channel) => enabled.value[channel.key] !== channel.enabled)));
 
 /** Which of the card's four states a channel is in. */
@@ -77,7 +79,7 @@ async function submit() {
         <Skeleton class="h-28 w-full rounded-xl" />
       </div>
       <form v-else class="grid gap-4" novalidate @submit.prevent="submit">
-        <Card v-for="channel in settings.channels" :key="channel.key" :data-slot="`channel-${channel.key}`" role="group" :aria-labelledby="`channel-${channel.key}-title`">
+        <Card v-for="channel in visibleChannels" :key="channel.key" :data-slot="`channel-${channel.key}`" role="group" :aria-labelledby="`channel-${channel.key}-title`">
           <CardHeader>
             <div class="flex flex-wrap items-center justify-between gap-2">
               <CardTitle :id="`channel-${channel.key}-title`" class="text-base">{{ t(`admin.account.notifications.channels.${channel.key}`) }}</CardTitle>

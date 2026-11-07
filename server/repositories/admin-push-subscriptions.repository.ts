@@ -1,4 +1,4 @@
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, lt, sql } from "drizzle-orm";
 import type { Executor } from "../database/types";
 import { adminPushSubscriptions } from "../database/schema";
 import type { Locale } from "../../shared/constants/database-enums";
@@ -90,4 +90,36 @@ export async function markSuccess(db: Executor, id: string): Promise<void> {
 
 export async function markFailure(db: Executor, id: string): Promise<void> {
   await db.update(adminPushSubscriptions).set({ lastFailureAt: sql`now()` }).where(eq(adminPushSubscriptions.id, id));
+}
+
+/** The endpoint's current owner, or null: lets a subscribe say it moved a device from another admin (the owner id is audit-safe, the endpoint is not). */
+export async function ownerOfEndpoint(db: Executor, endpoint: string): Promise<string | null> {
+  const [row] = await db.select({ adminUserId: adminPushSubscriptions.adminUserId }).from(adminPushSubscriptions).where(eq(adminPushSubscriptions.endpoint, endpoint)).limit(1);
+  return row?.adminUserId ?? null;
+}
+
+/** Deletes the admin's own device by id; null when it is gone or belongs to someone else. */
+export async function deleteOwnedById(db: Executor, adminUserId: string, id: string): Promise<PushDevice | null> {
+  const [row] = await db.delete(adminPushSubscriptions).where(and(eq(adminPushSubscriptions.id, id), eq(adminPushSubscriptions.adminUserId, adminUserId))).returning(deviceColumns);
+  return row ?? null;
+}
+
+/** Deletes the admin's own device by endpoint ("this browser"); null when it is gone or belongs to someone else. */
+export async function deleteOwnedByEndpoint(db: Executor, adminUserId: string, endpoint: string): Promise<PushDevice | null> {
+  const [row] = await db.delete(adminPushSubscriptions).where(and(eq(adminPushSubscriptions.endpoint, endpoint), eq(adminPushSubscriptions.adminUserId, adminUserId))).returning(deviceColumns);
+  return row ?? null;
+}
+
+/** Deletes every device of an admin (disable and demote) and returns them, so each can be audited. */
+export async function deleteAllForAdmin(db: Executor, adminUserId: string): Promise<PushDevice[]> {
+  return db.delete(adminPushSubscriptions).where(eq(adminPushSubscriptions.adminUserId, adminUserId)).returning(deviceColumns);
+}
+
+/** Deletes the devices with no success since `cutoff` (from `created_at` when they never had one); returns how many. */
+export async function deleteStale(db: Executor, cutoff: Date): Promise<number> {
+  const rows = await db
+    .delete(adminPushSubscriptions)
+    .where(lt(sql`coalesce(${adminPushSubscriptions.lastSuccessAt}, ${adminPushSubscriptions.createdAt})`, cutoff))
+    .returning({ id: adminPushSubscriptions.id });
+  return rows.length;
 }

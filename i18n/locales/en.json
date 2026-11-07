@@ -4223,6 +4223,7 @@
         "telegramBindingRebind": "Telegram alerts reconnected",
         "telegramBindingStop": "Telegram alerts stopped",
         "telegramBindingInvalidate": "Telegram alerts disconnected",
+        "adminPushSubscriptionCreate": "Browser alerts device added",
         "adminPushSubscriptionDelete": "Browser alerts device removed"
       },
       "navLabel": "Previous and next audit events",

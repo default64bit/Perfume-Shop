@@ -75,3 +75,9 @@ export function resolvePushConfig(env: PushEnv = process.env): PushConfig {
   const state = killed ? "disabled" : anySet && errors.length === 0 ? "operational" : "not_configured";
   return { state, publicKey, privateKey, subject, errors };
 }
+
+/** The key a browser subscribes with, only while push is operational by configuration; null otherwise. Never the private key. */
+export function pushPublicKeyOf(env: PushEnv = process.env): string | null {
+  const config = resolvePushConfig(env);
+  return config.state === "operational" ? config.publicKey : null;
+}

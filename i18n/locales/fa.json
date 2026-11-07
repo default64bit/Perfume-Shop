@@ -4223,6 +4223,7 @@
         "telegramBindingRebind": "اتصال هشدارهای تلگرام دوباره برقرار شد",
         "telegramBindingStop": "هشدارهای تلگرام متوقف شد",
         "telegramBindingInvalidate": "اتصال هشدارهای تلگرام قطع شد",
+        "adminPushSubscriptionCreate": "دستگاه هشدار مرورگر افزوده شد",
         "adminPushSubscriptionDelete": "دستگاه هشدار مرورگر حذف شد"
       },
       "navLabel": "رویدادهای قبلی و بعدی",

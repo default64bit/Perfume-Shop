@@ -273,3 +273,8 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Shop content: FAQ tab (2026-11-03, spec `admin-shop-content` "FAQ tab")
 
 - `admin.shopContent.tabs.faq` and every key under `admin.shopContent.faq` (title, description, the question count, the empty state, column names, grip, Move menu and its announcement, actions, counter, the add/edit dialog, the delete confirmation and the toasts), and the four audit labels `admin.auditLog.actions.{faqCreate,faqUpdate,faqDelete,faqReorder}`. Every English string and all Persian strings are agent drafts awaiting owner approval.
+
+## Admin push subscriptions API (#439)
+
+- `PUSH_TEST_COPY.fa` in `shared/constants/admin-channels.ts` (the test push title and body) and the
+  `admin.auditLog.actions.adminPushSubscriptionCreate` label.
