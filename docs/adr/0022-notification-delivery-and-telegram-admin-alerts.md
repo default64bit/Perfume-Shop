@@ -25,6 +25,10 @@ Customer OTP is a separate authentication flow and is not routed through this no
 - **The bot is optional everywhere**, production included; missing or bad configuration makes the channel "not configured" and never blocks startup or readiness.
 - Details: `.specs/notifications/spec.md`, `.specs/telegram-bot/spec.md`, `.specs/admin-notifications/spec.md`.
 
+## Amendment (2026-11-07, wayfinder map GitHub #422)
+
+- **A second external admin channel, browser Web Push (`push`)**, implements the same `AdminNotificationChannel` contract; ADR-0034 records the decision. The contract's `addressFor` becomes `addressesFor` (a list), so a channel can fan out one outbox row per address (one per browser for push; Telegram keeps zero or one). The dedupe key becomes `<channel>:<notificationId>:<address>`. Push is optional everywhere, like Telegram: missing VAPID keys make it "not configured" and never block startup or readiness.
+
 ## Consequences
 
 - Payment, order, cancellation, refund, or review mutations are not rolled back because a channel is down.

@@ -248,9 +248,37 @@ The shop name is a placeholder until the owner supplies it: it uses the single s
 - **WHEN** an admin hovers or focuses a menu item
 - **THEN** a tooltip names the item (on the correct side for the direction) and each item keeps an accessible name
 
+### Requirement: Installable admin app
+
+Source: wayfinder map GitHub #422 ("How is the admin PWA scoped across /admin and /en/admin?" #432). ADR-0034.
+
+The admin surface is an installable web app **per locale**; the storefront has no manifest, no service worker and no install or push prompt.
+
+| | fa | en |
+|---|---|---|
+| Manifest | `/admin/manifest.webmanifest` | `/en/admin/manifest.webmanifest` |
+| `id`, `scope`, `start_url` | `/admin` | `/en/admin` |
+| `name` / `short_name` | «مدیریت پیدا» / «پیدا» | "Peyda Admin" / "Peyda" |
+| `lang`, `dir` | `fa`, `rtl` | `en`, `ltr` |
+| Service worker | `/admin/sw.js`, scope `/admin` | `/en/admin/sw.js`, scope `/en/admin` |
+
+Both: `display: "standalone"`, `background_color` and `theme_color` `#F6F0E9`, icons from the public `/icons/` set (192 and 512 `any`, 512 `maskable`). Scopes have no trailing slash so the dashboard URL itself is inside; each worker script is served with `Service-Worker-Allowed` naming its scope. Manifests and workers are served by **Nitro server routes behind the admin 404 gate** (never from `public/`); the manifest `<link>` carries `crossorigin="use-credentials"`. Every admin page links and registers only its own locale's pair. The worker has **no `fetch` handler and uses no Cache Storage**: admin pages and API data are never cached and the admin has no offline mode; the worker handles push, notification clicks and the app badge only. The CSP gains `worker-src 'self'` and `manifest-src 'self'`.
+
+Switching language inside an installed app leaves its scope (the browser shows its own URL strip); this is accepted. While the admin is open, the page keeps the app badge equal to the unread count (`navigator.setAppBadge` / `clearAppBadge` where supported) and prefixes the document title with the unread count in locale digits, for example `(3) Orders · Peyda Admin`; the title count covers Linux and Android, which show no app badge.
+
+#### Scenario: Storefront untouched
+
+- **WHEN** a visitor loads any storefront page
+- **THEN** no manifest link is present, no service worker is registered and no push or install prompt appears
+
+#### Scenario: Signed out
+
+- **WHEN** a signed-out visitor requests `/admin/manifest.webmanifest` or `/admin/sw.js`
+- **THEN** the response is the same plain 404 as any admin address
+
 ### Requirement: Top bar and user menu
 
-The user menu is a `DropdownMenu` on an `Avatar` trigger. It MUST show a name label from the session (`givenName`, `familyName`), falling back to a generic localized label when the given name is null, and these entries, each with a leading icon: **Notification settings** (`/admin/account/notifications`, `.specs/admin-notifications/spec.md`), **Language** (a submenu of the two languages), **Dark mode** (a checkbox item that keeps the menu open), **Back to shop** (a hard navigation to the localized `/`) and **Sign out**. Sign out posts `/api/v1/auth/logout` with an empty JSON body, then hard-navigates to the localized `/` and shows a sign-out confirmation toast there; on failure the admin stays signed in and an error toast is shown. There is no confirm dialog (sign-out is immediate, as in the storefront).
+The user menu is a `DropdownMenu` on an `Avatar` trigger. It MUST show a name label from the session (`givenName`, `familyName`), falling back to a generic localized label when the given name is null, and these entries, each with a leading icon: **Notification settings** (`/admin/account/notifications`, `.specs/admin-notifications/spec.md`), **Install app** (only when the browser has fired `beforeinstallprompt` and the admin is not running as the installed app; see "Installable admin app"), **Language** (a submenu of the two languages), **Dark mode** (a checkbox item that keeps the menu open), **Back to shop** (a hard navigation to the localized `/`) and **Sign out**. Sign out first removes this browser's push subscription, if any (unsubscribe in the browser and `DELETE` on the server; a failure there never blocks sign-out), then posts `/api/v1/auth/logout` with an empty JSON body, then hard-navigates to the localized `/` and shows a sign-out confirmation toast there; on failure the admin stays signed in and an error toast is shown. There is no confirm dialog (sign-out is immediate, as in the storefront).
 
 The language and theme controls are menu items in the user menu, not the shared `LanguageSwitch` and `AppearanceSwitch` components (a popover and a switch cannot sit inside a menu): language options are real links keeping path, query and hash, swapping only the `/en` prefix, as soft navigation within the admin surface; the Dark mode item is the shared two-state color-mode preference (`useAppearance`).
 
@@ -456,9 +484,9 @@ Groups with no visible item MUST NOT render (no empty headings). Every declared 
 
 ### Requirement: Nav items may show a queue count
 
-A nav item MAY declare an optional `countKey` (a member of a typed `AdminNavCountKey` union in `shared/`). The sidebar MUST render the shadcn `SidebarMenuBadge` for an item whose count is above zero: the number in the active locale's digits, capped at "99+", hidden while the sidebar is collapsed to icons (the shadcn default; no custom dot), and exposed to screen readers as part of the item's accessible name (for example "Reviews, 12 waiting for verification"). A count of zero, a missing key or a failed request shows no badge and never blocks the menu.
+A nav item MAY declare an optional `countKey` (a member of a typed `AdminNavCountKey` union in `shared/`). The sidebar MUST render the shadcn `SidebarMenuBadge` for an item whose count is above zero: the number in the active locale's digits, capped at "99+", hidden while the sidebar is collapsed to icons (the shadcn default; no custom dot), and exposed to screen readers as part of the item's accessible name (for example "Reviews, 12 waiting for verification"). A count of zero, a missing key or a first request that fails shows no badge and never blocks the menu; a later failed poll keeps the last good counts.
 
-Counts come from one endpoint, `GET /api/v1/admin/nav-counts`, never from the shared session read (`GET /api/v1/auth/session` also serves the storefront). It returns an object of the counts the actor may see; each queue key is computed and included only when the actor holds that queue's permission. Since the Orders effort it answers **any admin** and always includes `inboxUnread` (the bell's count, `.specs/admin-notifications/spec.md`), so the client calls it for every admin. It is `private, no-store` and Zod-validated. The client keeps it in one Vue Query query: fetched when the admin layout mounts, refetched on window focus and on admin navigation when older than 30 seconds, and invalidated by the feature mutations that change a count. It never polls.
+Counts come from one endpoint, `GET /api/v1/admin/nav-counts`, never from the shared session read (`GET /api/v1/auth/session` also serves the storefront). It returns an object of the counts the actor may see; each queue key is computed and included only when the actor holds that queue's permission. Since the Orders effort it answers **any admin** and always includes `inboxUnread` (the bell's count, `.specs/admin-notifications/spec.md`), so the client calls it for every admin. It is `private, no-store` and Zod-validated. It also returns `newest: { id, createdAt } | null`, the newest **unresolved** attention item the actor may see, which drives the live inbox (`.specs/admin-notifications/spec.md` "Live inbox"). The client keeps it in one Vue Query query: fetched when the admin layout mounts, refetched on window focus and on admin navigation when older than 30 seconds, invalidated by the feature mutations that change a count, and **polled every 20 seconds while the tab is visible** (`document.visibilityState === "visible"`; hidden tabs never poll; becoming visible refetches at once). A failed poll is silent, backs off (40 s, 80 s, then at most 2 minutes) and **keeps the last good counts**; a `401` opens the session-ended dialog and stops polling. (Amended by wayfinder map GitHub #422; this replaces "It never polls".)
 
 Registered counts:
 

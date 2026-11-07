@@ -265,11 +265,14 @@ _Avoid_: support ticket, inquiry, chat
 **Admin notification**: A persisted in-system notification pointing to an actionable order, cancellation request, payment reconciliation item, pending refund, or review moderation task. It always appears in the inbox of every admin allowed to act on it; external channels such as Telegram are additional and are not an authorization mechanism.
 _Avoid_: admin SMS, admin email
 
-**Admin notification channel**: A way besides the inbox that admin notifications reach an admin. Telegram is the only one in v1. Each admin turns each channel on or off for themselves; a channel the shop has not set up, has switched off, or that keeps failing receives nothing until it works again.
+**Admin notification channel**: A way besides the inbox that admin notifications reach an admin. Telegram and browser push are the v1 channels. Each admin turns each channel on or off for themselves; a channel the shop has not set up, has switched off, or that keeps failing receives nothing until it works again.
 _Avoid_: notification provider (for the admin's choice), subscription (for the on/off choice)
 
 **Telegram admin subscription**: A link between an active admin account and a Telegram sender/chat established only after ownership of the phone is verified and matches that admin's canonical phone. A raw typed phone number alone is not proof of ownership.
 _Avoid_: Telegram login
+
+**Admin push device**: One browser in which an admin has turned on push notifications for the admin panel. An admin may have several devices; each receives its own copy of every notification the admin may see, and a browser belongs to at most one admin at a time. Signing out in that browser removes it; a session simply expiring does not.
+_Avoid_: push token, installation
 
 **Customer order SMS**: An SMS notification for an agreed order/payment/refund state transition. It is distinct from authentication OTP SMS. Order-state SMS notifications are sent to the purchaser's verified account/sign-in phone, never automatically to the delivery recipient phone.
 _Avoid_: OTP notification
