@@ -14,7 +14,7 @@ revert_services="app notification-worker"
 compose_profiles="--profile edge"
 if [ "${DEPLOY_PROFILE_ARGS+set}" = "set" ]; then compose_profiles="${DEPLOY_PROFILE_ARGS}"; fi
 release_image_services="app notification-worker migrate seed storage-init"
-# The custom Caddy image is part of the release whenever Caddy is switched with it (not in the local dry run).
+# The pinned Caddy base image is pulled and verified whenever Caddy is switched with the release (not in the local dry run).
 case " ${release_services} " in *" caddy "*) release_image_services="${release_image_services} caddy" ;; esac
 
 rl_fail() { echo "$1" >&2; exit 1; }
@@ -28,7 +28,6 @@ rl_guards() {
   case "${SITE_DOMAIN}" in www.*) rl_fail "SITE_DOMAIN must be the apex hostname without a www. prefix: Caddy serves www.\${SITE_DOMAIN} as a redirect to it" ;; esac
   { [ -n "${MEDIA_DOMAIN:-}" ] && [ "${MEDIA_DOMAIN}" != "media.example.com" ] && [ -n "${ERRORS_DOMAIN:-}" ] && [ "${ERRORS_DOMAIN}" != "errors.example.com" ]; } || rl_fail "Set real MEDIA_DOMAIN and ERRORS_DOMAIN values before production deploy"
   { [ -n "${ACME_EMAIL:-}" ] && [ "${ACME_EMAIL}" != "admin@example.com" ]; } || rl_fail "Set ACME_EMAIL for Let's Encrypt certificate notifications"
-  [ -n "${ARVAN_API_KEY:-}" ] || rl_fail "Set ARVAN_API_KEY (ArvanCloud DNS API key, passed only to Caddy) for DNS-01 certificates"
   [ "${NUXT_PUBLIC_SITE_URL:-}" = "https://${SITE_DOMAIN}" ] || rl_fail "Set NUXT_PUBLIC_SITE_URL=https://${SITE_DOMAIN} in production .env"
   [ "${NUXT_PUBLIC_MEDIA_BASE_URL:-}" = "https://${MEDIA_DOMAIN}/${NUXT_S3_PUBLIC_BUCKET:-perfume-public}" ] || rl_fail "Set NUXT_PUBLIC_MEDIA_BASE_URL=https://${MEDIA_DOMAIN}/${NUXT_S3_PUBLIC_BUCKET:-perfume-public} in production .env"
 }

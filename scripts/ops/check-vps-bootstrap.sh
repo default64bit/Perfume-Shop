@@ -8,11 +8,8 @@ VPS_IP="${VPS_IP:-213.176.28.179}"
 SSH_TARGET="${SSH_TARGET:-peyda}"
 DOMAIN="${DOMAIN:-peydaperfume.com}"
 HOSTS=("${DOMAIN}" "www.${DOMAIN}" "media.${DOMAIN}" "errors.${DOMAIN}")
-# Hostnames deliberately served through the ArvanCloud CDN proxy (space-separated). Proxy mode per hostname is
-# decided in "Which certificate issuers and challenge does Caddy use?" (#387); the others are meant to point at the VPS.
-# Informational only: Caddy serves every hostname (www included) with the proxy on or off, so a hostname resolving to the
-# Arvan CDN is never a failure. List www.${DOMAIN} here when it is proxied.
-ARVAN_PROXIED="${ARVAN_PROXIED:-media.${DOMAIN}}"
+# Every hostname must resolve directly to the VPS (ArvanCloud CDN proxy off): Caddy obtains certificates with the
+# HTTP-01/TLS-ALPN-01 challenges, which need the CA to reach this host on ports 80/443.
 
 fails=0
 pass() { printf 'PASS  %s\n' "$1"; }
@@ -32,10 +29,7 @@ for host in "${HOSTS[@]}"; do
     else
       case "${answer}" in
         185.143.23[2-5].*)
-          case " ${ARVAN_PROXIED} " in
-            *" ${host} "*) pass "${host} is served through the Arvan CDN proxy (${answer% }) via ${name}, as intended" ;;
-            *) warn "${host} resolves to the Arvan CDN (${answer% }) via ${name}; the plan is proxy OFF for it (see #387)" ;;
-          esac ;;
+          fail "${host} resolves to the Arvan CDN (${answer% }) via ${name}; turn its proxy off (HTTP-01 certificates)" 7 ;;
         *) fail "${host} resolves to '${answer% }' via ${name}, expected only ${VPS_IP}" 7 ;;
       esac
     fi

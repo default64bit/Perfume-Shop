@@ -2,7 +2,7 @@
 
 Audience: the operator of the single production VPS. Design background: ADR-0020 and `local-development-deployment.md`. Images are built by CI and pulled from GHCR; nothing is built on the server.
 
-> **Being replaced (2026-11-03):** the GHCR-only image topology, Caddy DNS-01 behind the ArvanCloud CDN and Kavenegar SMS are specified in `.specs/deployment/spec.md` and `.specs/notifications/spec.md`; each build slice under GitHub issue #1 updates this runbook as it lands. Automatic deployment is section 7; the manual flow below stays available as the fallback. For the host's current setup state, follow `vps-bootstrap-checklist.md`.
+> **Being replaced (2026-11-03):** the GHCR-only image topology, Caddy certificates (HTTP-01 since 2026-11-07, CDN proxy off) and Kavenegar SMS are specified in `.specs/deployment/spec.md` and `.specs/notifications/spec.md`; each build slice under GitHub issue #1 updates this runbook as it lands. Automatic deployment is section 7; the manual flow below stays available as the fallback. For the host's current setup state, follow `vps-bootstrap-checklist.md`.
 
 ## 0. GitHub setup (once, before the first release)
 
@@ -35,11 +35,11 @@ Apply it with `sudo systemctl restart docker`, then check `docker info` for `Reg
 
 ## 2. DNS
 
-Point `SITE_DOMAIN`, `MEDIA_DOMAIN` and `ERRORS_DOMAIN` (three A records in the ArvanCloud DNS zone) at the VPS before the first deploy. The CDN proxy of each record may be on or off; certificates do not depend on it.
+Point `SITE_DOMAIN`, `MEDIA_DOMAIN` and `ERRORS_DOMAIN` (plus `www`; A records in the ArvanCloud DNS zone) at the VPS before the first deploy, each with the CDN proxy **off**: certificates are issued by HTTP-01/TLS-ALPN-01, which the CDN would intercept.
 
-Caddy obtains certificates with the DNS-01 challenge through ArvanCloud's DNS API, so no inbound HTTP-01 validation is needed. It runs the custom `caddy:<sha>` release image (stock Caddy 2.10.2 plus the `dns.providers.arvancloud` module, built by CI from `ops/caddy/Dockerfile`). Issuers are tried in order: Let's Encrypt, then ZeroSSL's ACME endpoint (Caddy generates the EAB credentials from `ACME_EMAIL`).
+Caddy obtains certificates with the HTTP-01 (port 80) and TLS-ALPN-01 (port 443) challenges; no DNS API key is involved, but the CA's validation servers abroad must reach ports 80/443. It runs the stock Caddy 2.10.2 image, pinned by digest in `ops/caddy/base-images.txt` and mirrored to GHCR `base/caddy`. Issuers are tried in order: Let's Encrypt, then ZeroSSL's ACME endpoint (Caddy generates the EAB credentials from `ACME_EMAIL`; unreachable from the VPS as of 2026-11-07).
 
-1. In the ArvanCloud panel create a machine user whose policy covers only this domain, with the DNS/Domain roles the module needs, and put its API key in `.env` as `ARVAN_API_KEY` (a UUID). Only the `caddy` service receives it, and `just deploy` refuses to run without it. An invalid key is rejected at Caddy start-up with an error that does not contain the key.
+1. Check that each hostname resolves to the VPS IP, not to Arvan's `185.143.` CDN addresses (`scripts/ops/check-vps-bootstrap.sh`).
 2. First issuance against Let's Encrypt staging: set `CADDY_ACME_CA=https://acme-staging-v02.api.letsencrypt.org/directory` in `.env`, deploy, and check `docker compose logs caddy` for a successful issuance. Then empty or remove `CADDY_ACME_CA` and deploy again; Caddy requests the real certificates. `just release-status` warns while the override is set.
 3. Renewal is automatic and starts at Caddy's default of one third of the certificate lifetime remaining (about 30 days before expiry for a 90-day certificate); the ACME Renewal Information (ARI) hint from the CA can only make it earlier. `just release-status` prints each hostname's certificate expiry, read through a loopback handshake with SNI, and warns under 14 days. Certificate state lives in the `caddy-data`/`caddy-config` volumes, so do not delete those volumes.
 
@@ -89,7 +89,7 @@ Every `just deploy` writes `last-result.env` (`SHA`, `OUTCOME`, `STEP`) in the s
 
 Merging to `master` queues a GitHub Deployment; a systemd timer on the VPS deploys the newest one and reports the result back (`.specs/deployment/spec.md`, "Automatic deployment"). GitHub never holds a credential to the VPS. Manual `just deploy`/`just rollback` never call GitHub and need no token.
 
-**Install (once, after `.env`, both registry/GitHub tokens, the Arvan key and DNS are in place; the timer is the last step).** The checklist `vps-bootstrap-checklist.md`, section 9, has the exact commands. In short:
+**Install (once, after `.env`, both registry/GitHub tokens and DNS are in place; the timer is the last step).** The checklist `vps-bootstrap-checklist.md`, section 9, has the exact commands. In short:
 
 1. Put `DEPLOY_STATE_DIR=/srv/perfume-shop/shared/.deploy` in `/srv/perfume-shop/shared/.env`.
 2. Create the fine-grained token (this repository only; Deployments read and write, plus the mandatory Metadata read) and store it in `/srv/perfume-shop/shared/github-deployments.token`, mode 600, owner `deploy`. It is read from that file only: never in `.env`, never on a command line, never in the journal.

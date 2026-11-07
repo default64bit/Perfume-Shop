@@ -8,7 +8,7 @@ Audience: the owner, setting up the production VPS for the first time. Tracked b
 | VPS | Hostiran, Mashhad, `213.176.28.179` |
 | Admin account | `kasra` (SSH key + `sudo` with password) |
 | Deploy account | `deploy` (system user, no login, owns `/srv/perfume-shop`) |
-| Domain | `peydaperfume.com` (registered via Hostiran; DNS served by ArvanCloud; CDN proxy on `media` only) |
+| Domain | `peydaperfume.com` (registered via Hostiran; DNS served by ArvanCloud; CDN proxy off for every hostname) |
 | Hostnames | `peydaperfume.com`, `www.peydaperfume.com`, `media.peydaperfume.com`, `errors.peydaperfume.com` |
 
 Each step ends with a **Verify** line. Everything is re-checked at the end by two scripts:
@@ -162,16 +162,14 @@ customers during international shutdowns, and from servers abroad, which Let's E
 1. In the Arvan panel, add the domain `peydaperfume.com` and use its **DNS** service.
 2. Add four **A** records, each with TTL 300 (raise it to 3600 once everything works). Set the **cloud/CDN
    proxy** per hostname as below. A proxied name resolves to Arvan's CDN addresses (`185.143.232.0/22`) instead of
-   the VPS. Only the public media host is proxied: it serves public images, which is what a CDN is good at. The
-   shop, `www` and `errors` carry sign-in codes, sessions and personal data, so they go straight to the VPS. The
-   final per-hostname proxy mode, and how Caddy gets certificates for it, are settled in "Which certificate issuers
-   and challenge does Caddy use?" (#387).
+   the VPS. Every hostname goes straight to the VPS with the proxy **off**: Caddy obtains certificates with the
+   HTTP-01/TLS-ALPN-01 challenges, which a proxy would intercept (owner decision 2026-11-07, decision log).
 
    | Name | Type | Value | Proxy |
    | --- | --- | --- | --- |
    | `@` (apex) | A | `213.176.28.179` | off |
    | `www` | A | `213.176.28.179` | off |
-   | `media` | A | `213.176.28.179` | on (CDN) |
+   | `media` | A | `213.176.28.179` | off |
    | `errors` | A | `213.176.28.179` | off |
 
 3. Arvan shows two name servers for the domain. In the Hostiran client area, open the domain's name-server settings
@@ -181,7 +179,7 @@ customers during international shutdowns, and from servers abroad, which Let's E
 
 **Verify (on your computer):** `dig +short NS peydaperfume.com @a.gtld-servers.net` lists Arvan's two name servers,
 and `dig +short peydaperfume.com @1.1.1.1` prints exactly `213.176.28.179` (and the same for `www` and `errors`).
-An answer starting with `185.143.` means the proxy is on: expected for `media`, a mistake for the others. Public resolvers can lag by a few
+An answer starting with `185.143.` means the proxy is on, which is a mistake for every hostname. Public resolvers can lag by a few
 minutes; the check script asks Google and Cloudflare.
 
 ## 8. Run the verification scripts
@@ -270,9 +268,9 @@ the API key and every Persian template name. Do this in the Kavenegar panel (you
 
 ---
 
-## 9. Automatic deployment (LAST step, after Docker, `.env`, tokens, Arvan key and DNS)
+## 9. Automatic deployment (LAST step, after Docker, `.env`, tokens and DNS)
 
-Do this only when the first manual path is ready: Docker and `just` installed (#385), `deploy` in the `docker` group and logged in to GHCR (`/srv/perfume-shop/.docker/config.json`), `/srv/perfume-shop/shared/.env` complete with `DEPLOY_STATE_DIR=/srv/perfume-shop/shared/.deploy`, the Arvan key, and DNS pointing at the VPS. Enabling the timer is the final step; the first release it finds deploys automatically.
+Do this only when the first manual path is ready: Docker and `just` installed (#385), `deploy` in the `docker` group and logged in to GHCR (`/srv/perfume-shop/.docker/config.json`), `/srv/perfume-shop/shared/.env` complete with `DEPLOY_STATE_DIR=/srv/perfume-shop/shared/.deploy`, and DNS pointing at the VPS (proxy off). Enabling the timer is the final step; the first release it finds deploys automatically.
 
 1. **GitHub token** (on github.com, as the repository owner): Settings, Developer settings, Fine-grained tokens. Repository access: only `default64bit/Perfume-Shop`. Permissions: Deployments read and write (Metadata read is added automatically). Choose an expiry (the poller and `just release-status` warn within 30 days of it). Paste it into the file below without echoing it, never into chat or a command line:
 

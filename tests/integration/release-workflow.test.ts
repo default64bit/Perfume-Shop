@@ -23,7 +23,7 @@ describe("release-images workflow", () => {
   });
 
   it("does not upload the layer cache from a self-hosted runner", () => {
-    expect(workflow.match(/cache-to: \$\{\{ inputs\.runner != 'self-hosted' && 'type=gha,scope=\w+,mode=max' \|\| '' \}\}/g)).toHaveLength(5);
+    expect(workflow.match(/cache-to: \$\{\{ inputs\.runner != 'self-hosted' && 'type=gha,scope=\w+,mode=max' \|\| '' \}\}/g)).toHaveLength(4);
     expect(workflow).not.toMatch(/cache-to: type=gha/);
   });
 
@@ -32,32 +32,14 @@ describe("release-images workflow", () => {
     expect(workflow).toMatch(/target: tools[\s\S]*?tags: \$\{\{ steps\.names\.outputs\.tools \}\}:\$\{\{ github\.sha \}\}/);
   });
 
-  it("builds the Caddy image from the mirrored base images, checks it, then pushes it tagged only by the commit SHA", () => {
-    expect(workflow).toContain('echo "caddy=${repo}/caddy"');
-    expect(workflow).toMatch(/file: ops\/caddy\/Dockerfile/);
-    expect(workflow).toMatch(/CADDY_BUILDER_IMAGE=\$\{\{ steps\.caddy-bases\.outputs\.builder \}\}/);
-    expect(workflow).toMatch(/CADDY_IMAGE=\$\{\{ steps\.caddy-bases\.outputs\.final \}\}/);
-    expect(workflow).toContain('scripts/ops/check-caddy-image.sh "caddy-candidate:${GITHUB_SHA}"');
-    expect(workflow).toMatch(/docker push "\$\{\{ steps\.names\.outputs\.caddy \}\}:\$\{GITHUB_SHA\}"/);
-    // Mirrored bases first, then build, check, push.
-    const order = ["copy-base-images.sh", "Resolve the Caddy build base images", "Build the Caddy image", "check-caddy-image.sh", "Push the Caddy image"].map((marker) => workflow.indexOf(marker));
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
-    expect(order.every((index) => index >= 0)).toBe(true);
+  it("builds no Caddy image: production runs the mirrored stock base image", () => {
+    expect(workflow).not.toMatch(/outputs\.caddy|ops\/caddy\/Dockerfile|check-caddy-image|caddy-candidate/);
+    expect(readFileSync("compose.prod.yaml", "utf8")).toMatch(/\/base\/caddy:[0-9.]+@sha256:[0-9a-f]{64}\n/);
   });
 
-  it("treats the release as existing only when app, tools and caddy images all exist, and aliases all three", () => {
-    expect(workflow).toMatch(/imagetools inspect "\$\{\{ steps\.names\.outputs\.caddy \}\}:\$\{GITHUB_SHA\}"/);
-    expect(workflow).toMatch(/for image in "\$\{\{ steps\.names\.outputs\.app \}\}" "\$\{\{ steps\.names\.outputs\.tools \}\}" "\$\{\{ steps\.names\.outputs\.caddy \}\}"; do/);
-  });
-
-  it("keeps the Caddy version in the Dockerfile equal to the pinned base image tag", () => {
-    const dockerfile = readFileSync("ops/caddy/Dockerfile", "utf8");
-    const bases = readFileSync("ops/caddy/base-images.txt", "utf8");
-    const version = /ARG CADDY_VERSION=v(\S+)/.exec(dockerfile)?.[1];
-    expect(version).toBeDefined();
-    expect(bases).toContain(`caddy:${version}@sha256:`);
-    expect(bases).toContain(`caddy:${version}-builder@sha256:`);
-    expect(dockerfile).toMatch(/LIBDNS_ARVANCLOUD_COMMIT=[0-9a-f]{40}/);
+  it("treats the release as existing only when app and tools images both exist, and aliases both", () => {
+    expect(workflow).toMatch(/imagetools inspect "\$\{\{ steps\.names\.outputs\.tools \}\}:\$\{GITHUB_SHA\}" > \/dev\/null 2>&1; then/);
+    expect(workflow).toMatch(/for image in "\$\{\{ steps\.names\.outputs\.app \}\}" "\$\{\{ steps\.names\.outputs\.tools \}\}"; do/);
   });
 
   it("never publishes a floating tag", () => {
@@ -74,8 +56,7 @@ describe("release-images workflow", () => {
     expect(workflow.match(/deployments: write/g)).toHaveLength(1);
     expect(workflow).not.toMatch(/secrets: inherit/);
     expect(workflow).not.toMatch(/secrets:\s*\|/);
-    // The only build arguments are the (public) Caddy base image references.
-    expect(workflow.match(/build-args:/g)).toHaveLength(1);
+    expect(workflow).not.toMatch(/build-args:/);
     expect(workflow.match(/secrets\.[A-Z_]+/g)).toEqual(["secrets.GITHUB_TOKEN"]);
   });
 
@@ -89,7 +70,6 @@ describe("release-images workflow", () => {
 describe("release-images workflow: GHCR first-push 403 retries", () => {
   // A new package's first push can be denied (write_package) until GHCR links it to the repository; a retry succeeds.
   it("retries the shell pushes through ghcr-retry.sh", () => {
-    expect(workflow).toMatch(/scripts\/ops\/ghcr-retry\.sh docker push "\$\{\{ steps\.names\.outputs\.caddy \}\}:\$\{GITHUB_SHA\}"/);
     expect(workflow).toMatch(/scripts\/ops\/ghcr-retry\.sh docker buildx imagetools create --tag "\$\{image\}:\$\{GITHUB_REF_NAME\}"/);
     expect(readFileSync("scripts/ops/copy-base-images.sh", "utf8")).toMatch(/scripts\/ops\/ghcr-retry\.sh docker buildx imagetools create --tag "\$dest" "\$ref"/);
   });
@@ -147,10 +127,10 @@ describe("copy-base-images.sh", () => {
   const list = spawnSync("scripts/ops/copy-base-images.sh", ["--list", prefix], { encoding: "utf8" });
   const pairs = list.stdout.trim().split("\n").map((line) => line.split(" ") as [string, string]);
 
-  it("covers every base-file image and the Caddy build bases, each pinned by digest", () => {
+  it("covers every base-file image and the Caddy base image, each pinned by digest", () => {
     expect(list.status).toBe(0);
     const sources = pairs.map(([source]) => source);
-    for (const image of ["postgres:18.6-bookworm", "rustfs/rustfs:1.0.1", "glitchtip/glitchtip:6.2.6", "caddy:2.10.2-builder", "caddy:2.10.2"]) {
+    for (const image of ["postgres:18.6-bookworm", "rustfs/rustfs:1.0.1", "glitchtip/glitchtip:6.2.6", "caddy:2.10.2"]) {
       expect(sources.some((source) => source.startsWith(`${image}@sha256:`))).toBe(true);
     }
     for (const source of sources) expect(source).toMatch(/@sha256:[0-9a-f]{64}$/);
@@ -158,8 +138,8 @@ describe("copy-base-images.sh", () => {
 
   it("copies to the destinations the production overlay pulls, with the same digest", () => {
     const prod = readFileSync("compose.prod.yaml", "utf8");
-    // The Caddy images are only build bases of the custom caddy:<sha> release image (#399), never run directly.
-    for (const [source, dest] of pairs.filter(([, d]) => !d.includes("/base/caddy:"))) {
+    expect(pairs.some(([, dest]) => dest.endsWith("/base/caddy:2.10.2"))).toBe(true);
+    for (const [source, dest] of pairs) {
       const digest = source.split("@")[1];
       expect(prod.includes(`/base/${dest.split("/base/")[1]}@${digest}`)).toBe(true);
     }

@@ -158,12 +158,10 @@ describe.skipIf(!available)("just deploy dry-run", () => {
       ["placeholder domain", { SITE_DOMAIN: "shop.example.com", NUXT_PUBLIC_SITE_URL: "https://shop.example.com" }, GOOD_A],
       ["www hostname as SITE_DOMAIN", { SITE_DOMAIN: "www.shop.test", NUXT_PUBLIC_SITE_URL: "https://www.shop.test" }, GOOD_A],
       ["mismatched public URL", { NUXT_PUBLIC_SITE_URL: "https://elsewhere.test" }, GOOD_A],
-      ["missing Arvan DNS API key", { ARVAN_API_KEY: "" }, GOOD_A],
     ];
     for (const [label, overrides, target] of cases) {
       const { status, output } = deploy(target, overrides);
       expect(status, label).not.toBe(0);
-      if (label === "missing Arvan DNS API key") expect(output).toContain("ARVAN_API_KEY");
       if (label === "www hostname as SITE_DOMAIN") expect(output).toContain("without a www. prefix");
     }
     expect(containers()).toBe("");

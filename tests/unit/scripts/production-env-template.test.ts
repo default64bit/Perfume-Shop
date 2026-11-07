@@ -68,7 +68,7 @@ function missing(required: string[]): string[] {
 describe("deploy/production.env.example coverage", () => {
   it("lists every variable checked by rl_guards", () => {
     const vars = guardVariables();
-    expect(vars).toEqual(expect.arrayContaining(["SITE_DOMAIN", "ARVAN_API_KEY", "ACME_EMAIL"]));
+    expect(vars).toEqual(expect.arrayContaining(["SITE_DOMAIN", "ACME_EMAIL"]));
     expect(missing(vars)).toEqual([]);
   });
 
@@ -80,7 +80,7 @@ describe("deploy/production.env.example coverage", () => {
 
   it("lists every variable interpolated by the production Compose stack", () => {
     const vars = composeVariables();
-    expect(vars).toEqual(expect.arrayContaining(["ARVAN_API_KEY", "CADDY_ACME_CA", "POSTGRES_PASSWORD"]));
+    expect(vars).toEqual(expect.arrayContaining(["CADDY_ACME_CA", "POSTGRES_PASSWORD"]));
     expect(missing(vars)).toEqual([]);
   });
 
