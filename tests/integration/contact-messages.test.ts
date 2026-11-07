@@ -316,7 +316,7 @@ dbSuite("contact messages", () => {
     const fake: AdminNotificationChannel = {
       key: "telegram",
       availability: () => "operational",
-      addressFor: async (_db, adminUserId) => addresses.get(adminUserId) ?? null,
+      addressesFor: async (_db, adminUserId) => { const address = addresses.get(adminUserId); return address ? [address] : []; },
       render: real.render,
       send: async (message) => {
         sent.push({ address: message.address, text: message.text, link: message.link ?? null });

@@ -81,6 +81,7 @@ export const AUDIT_ACTIONS = {
   "telegram-binding.rebind": { group: "system" },
   "telegram-binding.stop": { group: "system" },
   "telegram-binding.invalidate": { group: "system" },
+  "admin_push_subscription.delete": { group: "system" },
 } as const satisfies Record<string, { group: AuditGroup }>;
 export type KnownAuditAction = keyof typeof AUDIT_ACTIONS;
 

@@ -8,6 +8,8 @@ import { auditedTransaction, type AuditContext } from "./admin-audit.service";
 // An admin's own notification settings. Reads and writes touch only the actor's rows; the audit event names the
 // choices that changed and never an address or chat id.
 
+const SETTINGS_CHANNELS: readonly string[] = ["telegram"];
+
 export interface NotificationSettingsDeps {
   db: Db;
   channels: AdminChannelRegistry;
@@ -17,8 +19,10 @@ export async function getNotificationSettings({ db, channels }: NotificationSett
   const preferences = await preferencesOf(db, adminUserId);
   const result: NotificationSettings = { channels: [], locale: await messageLocaleOf(db, adminUserId) };
   for (const channel of channels) {
+    // The push channel joins the settings page with its own slice (the schema and page know only Telegram until then).
+    if (!SETTINGS_CHANNELS.includes(channel.key)) continue;
     const availability = await channelAvailability(db, channel);
-    const connected = (await channel.addressFor(db, adminUserId)) !== null;
+    const connected = (await channel.addressesFor(db, adminUserId)).length > 0;
     result.channels.push({
       key: channel.key,
       availability,

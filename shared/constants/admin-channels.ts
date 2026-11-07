@@ -4,7 +4,7 @@ import type { Locale } from "./database-enums";
 // inbox is the always-written base record and is not a channel. `sms` and `email` are reserved keys with no adapter
 // in v1: adding one is an adapter plus a registry entry, never a change to domain services or events.
 
-export const ADMIN_CHANNEL_KEYS = ["telegram"] as const;
+export const ADMIN_CHANNEL_KEYS = ["telegram", "push"] as const;
 export type AdminChannelKey = (typeof ADMIN_CHANNEL_KEYS)[number];
 export const RESERVED_ADMIN_CHANNEL_KEYS = ["sms", "email"] as const;
 

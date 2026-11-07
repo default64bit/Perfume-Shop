@@ -4221,7 +4221,8 @@
         "telegramBindingSubscribe": "هشدارهای تلگرام متصل شد",
         "telegramBindingRebind": "اتصال هشدارهای تلگرام دوباره برقرار شد",
         "telegramBindingStop": "هشدارهای تلگرام متوقف شد",
-        "telegramBindingInvalidate": "اتصال هشدارهای تلگرام قطع شد"
+        "telegramBindingInvalidate": "اتصال هشدارهای تلگرام قطع شد",
+        "adminPushSubscriptionDelete": "دستگاه هشدار مرورگر حذف شد"
       },
       "navLabel": "رویدادهای قبلی و بعدی",
       "previous": "قبلی",

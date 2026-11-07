@@ -55,6 +55,10 @@ backup-status tag="":
       corepack pnpm backup:status
     fi
 
+# Print a new VAPID key pair for the browser push channel (NUXT_VAPID_PUBLIC_KEY / NUXT_VAPID_PRIVATE_KEY). Prints only; writes nothing.
+vapid-keys:
+    @corepack pnpm exec web-push generate-vapid-keys
+
 # Generate a reviewable migration from the current Drizzle schema. Review the output; this does not apply it.
 db-generate name="schema-change":
     docker compose run --rm --no-deps app corepack pnpm exec drizzle-kit generate --name {{name}}

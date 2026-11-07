@@ -145,6 +145,13 @@ export default defineNuxtConfig({
     glitchtipServerDsn: "",
     // The bot is optional (telegram-bot spec "Configuration"); the channel and the worker read these same
     // NUXT_TELEGRAM_* variables from the environment, and bad values never block startup. No webhook secret: updates are polled.
+    // Browser push (notifications spec "Browser push channel for admins"); the channel and the worker read these same
+    // NUXT_VAPID_* variables from the environment. Server-only: nothing here is public. Bad values never block startup.
+    vapid: {
+      publicKey: "",
+      privateKey: "",
+      subject: "",
+    },
     telegram: {
       botToken: "",
       botUsername: "",

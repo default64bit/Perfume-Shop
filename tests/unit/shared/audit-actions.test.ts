@@ -20,7 +20,7 @@ const EXPECTED = [
   "faq.create", "faq.update", "faq.delete", "faq.reorder",
   "user.create", "user.update", "user.promote", "user.roles", "user.disable", "user.enable", "user.demote", "role.create", "role.update", "role.delete",
   "shop_settings.update_delivery", "shop_settings.update_gift_wrap", "shop_settings.update_tracking", "admin_notification_preference.update",
-  "telegram-binding.subscribe", "telegram-binding.rebind", "telegram-binding.stop", "telegram-binding.invalidate",
+  "telegram-binding.subscribe", "telegram-binding.rebind", "telegram-binding.stop", "telegram-binding.invalidate", "admin_push_subscription.delete",
 ];
 
 describe("audit action registry", () => {
@@ -29,14 +29,14 @@ describe("audit action registry", () => {
   const keys = Object.keys(AUDIT_ACTIONS) as KnownAuditAction[];
 
   it("holds exactly the keys the code writes", () => {
-    expect(EXPECTED).toHaveLength(75);
+    expect(EXPECTED).toHaveLength(76);
     expect([...keys].sort()).toEqual([...EXPECTED].sort());
   });
 
   it("gives every key one of the five groups with the specified counts", () => {
     for (const key of keys) expect(AUDIT_GROUPS, key).toContain(AUDIT_ACTIONS[key].group);
     const counts = Object.fromEntries(AUDIT_GROUPS.map((group) => [group, keys.filter((key) => AUDIT_ACTIONS[key].group === group).length]));
-    expect(counts).toEqual({ catalog: 21, sales: 15, merchandising: 21, people: 10, system: 8 });
+    expect(counts).toEqual({ catalog: 21, sales: 15, merchandising: 21, people: 10, system: 9 });
   });
 
   it("has a non-empty label in en.json and fa.json for every key, naming the key when one is missing", () => {

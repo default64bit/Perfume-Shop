@@ -30,7 +30,7 @@ dbSuite("admin notification channels", () => {
   const fake: AdminNotificationChannel = {
     key: "telegram",
     availability: () => channel.configured,
-    addressFor: async (_db, adminUserId) => channel.addresses.get(adminUserId) ?? null,
+    addressesFor: async (_db, adminUserId) => { const address = channel.addresses.get(adminUserId); return address ? [address] : []; },
     render: (type, tokens, locale) => `${type}|${locale}|${tokens.join(",")}`,
     send: async (message) => {
       channel.sent.push({ address: message.address, text: message.text });
@@ -54,7 +54,7 @@ dbSuite("admin notification channels", () => {
   /** An admin who can moderate reviews and is reachable on the fake channel. */
   async function moderator(options: { address?: string | null; permissions?: string[] } = {}) {
     const account = await access.admin({ permissions: (options.permissions ?? ["moderate-reviews"]) as never });
-    channel.addresses.set(account.id, options.address === undefined ? `chat-${account.id.slice(0, 6)}` : options.address);
+    channel.addresses.set(account.id, options.address === undefined ? `chat-${account.id}` : options.address);
     return account;
   }
 
@@ -82,7 +82,7 @@ dbSuite("admin notification channels", () => {
       expect(rowOf(a.id)).toMatchObject({ channel: "telegram", event_key: "review.awaiting_moderation", locale: "fa", recipient: channel.addresses.get(a.id), tokens: ["عطر", "Oud"], status: "queued", source_entity_type: "review", source_entity_id: reviewId });
       expect(rowOf(b.id)).toMatchObject({ locale: "en", recipient: channel.addresses.get(b.id) });
       const [notification] = await fx.q("SELECT id FROM notifications");
-      expect(rowOf(a.id).dedupe_key).toBe(`telegram:${notification.id}:${a.id}`);
+      expect(rowOf(a.id).dedupe_key).toBe(`telegram:${notification.id}:${channel.addresses.get(a.id)}`);
       expect(rowOf(a.id).notification_id).toBe(notification.id);
     });
 
@@ -308,7 +308,7 @@ dbSuite("admin notification settings", () => {
   const fake: AdminNotificationChannel = {
     key: "telegram",
     availability: () => "operational",
-    addressFor: async () => (bound ? "chat-1" : null),
+    addressesFor: async () => (bound ? ["chat-1"] : []),
     render: () => "",
     send: async () => ({ ok: true }),
     probe: async () => ({ ok: true }),

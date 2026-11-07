@@ -190,6 +190,13 @@
       "when": 1793609669448,
       "tag": "0026_analytics-report-indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1794062836174,
+      "tag": "0027_admin-push-subscriptions",
+      "breakpoints": true
     }
   ]
 }
