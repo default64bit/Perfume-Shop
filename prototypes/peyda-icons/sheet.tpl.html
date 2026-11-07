@@ -1,0 +1,75 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Peyda icon set prototype</title>
+<!-- PROTOTYPE (throwaway): Peyda icon candidates shown in context. ?variant=A|B|C|D, arrows or ←/→ to switch. -->
+<style>
+:root{--bg:#f4f4f5;--fg:#18181b;--muted:#71717a;--card:#fff;--line:#e4e4e7}
+@media (prefers-color-scheme:dark){:root{--bg:#09090b;--fg:#fafafa;--muted:#a1a1aa;--card:#18181b;--line:#27272a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif;padding:16px 16px 96px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));max-width:1200px;margin:16px auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:hidden}
+.lead{max-width:1200px;margin:0 auto}.muted{color:var(--muted)}
+.tabs{border-radius:8px 8px 0 0;padding:6px 6px 0;display:flex;gap:4px}.tab{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:8px 8px 0 0;font-size:12px;max-width:190px;white-space:nowrap;overflow:hidden}
+.tabs.light{background:#dee1e6}.tabs.light .tab.on{background:#fff;color:#202124}.tabs.light .tab{color:#45474a}
+.tabs.dark{background:#1f1f1f}.tabs.dark .tab.on{background:#3c3c3c;color:#e8eaed}.tabs.dark .tab{color:#9aa0a6}
+.tab img{width:16px;height:16px;flex:none}
+.bar{display:flex;align-items:center;gap:14px;padding:6px 12px;border-radius:8px;margin-top:10px}
+.bar.win{background:#202020}.bar.linux{background:#2b2b2b;justify-content:center}.bar.light{background:#f3f3f3;border:1px solid #ddd}
+.bar .ic{width:32px;height:32px;border-radius:6px;display:grid;place-items:center;position:relative}.bar .ic.big{width:44px;height:44px}
+.bar .ic img{width:100%;height:100%}.dot{width:22px;height:22px;border-radius:5px;background:#555}
+.pill{position:absolute;top:-4px;right:-6px;background:#d93025;color:#fff;font-size:10px;font-weight:700;border-radius:9px;padding:0 5px;line-height:16px}
+.home{display:flex;gap:18px;padding:18px;border-radius:12px;background:linear-gradient(135deg,#3b4a6b,#7a5c6e);justify-content:center}
+.app{display:flex;flex-direction:column;align-items:center;gap:6px;color:#fff;font-size:11px}.app img{width:60px;height:60px}
+.circle{border-radius:50%}.squircle{border-radius:28%}.square{border-radius:14%}
+.toast{display:flex;gap:12px;background:#2b2b2b;color:#fff;border-radius:8px;padding:12px;margin-top:4px}.toast img.app{width:36px;height:36px;border-radius:6px}
+.toast b{display:block;font-size:13px}.toast span{font-size:12px;color:#c8c8c8}
+.status{display:flex;align-items:center;gap:8px;background:#111;color:#fff;font-size:12px;padding:6px 12px;border-radius:8px;margin-top:10px}.status img{width:18px;height:18px}
+.side{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-top:8px}.side img{width:52px;height:52px;object-fit:contain}
+.dk img{filter:invert(1)}.side.dk{background:#18181b;color:#fafafa}
+.raw{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.raw figure{margin:0;text-align:center;font-size:11px;color:var(--muted)}.raw img{display:block;margin:0 auto 4px;background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/12px 12px}
+#sw{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;background:#111;color:#fff;border-radius:999px;padding:6px 8px;box-shadow:0 6px 24px rgba(0,0,0,.35);font-size:13px;z-index:9;max-width:calc(100vw - 32px)}
+#sw button{background:#333;color:#fff;border:0;border-radius:999px;width:32px;height:32px;font-size:16px;cursor:pointer}#sw span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style></head><body>
+<div class="lead"><h1>Peyda icon set: <span id="vname"></span></h1>
+<p class="muted">Throwaway prototype. Every image is generated from <code>docs/brand/peyda-logo-2000.webp</code>; small sizes are shown at real pixel size. Switch variants with the bar or ←/→.</p></div>
+<div class="grid">
+ <div class="card"><h2>Browser tab favicon (16 px)</h2>
+  <div class="tabs light"><div class="tab on"><img data-k="fav16"><span>(3) Orders · Peyda Admin</span></div><div class="tab"><span>Gmail</span></div></div>
+  <div class="tabs dark" style="margin-top:10px"><div class="tab on"><img data-k="fav16"><span>(3) Orders · Peyda Admin</span></div><div class="tab"><span>Docs</span></div></div>
+  <p class="muted">Same favicon on the storefront tab ("Peyda" / «پیدا»).</p></div>
+ <div class="card"><h2>Taskbar / dock (installed admin app)</h2>
+  <div class="bar win"><div class="dot"></div><div class="dot"></div><div class="ic"><img data-k="any192"><span class="pill">3</span></div><div class="dot"></div></div>
+  <div class="bar linux"><div class="dot"></div><div class="ic big"><img data-k="any192"></div><div class="dot"></div><div class="dot"></div></div>
+  <div class="bar light"><div class="dot" style="background:#bbb"></div><div class="ic"><img data-k="any192"></div><div class="dot" style="background:#bbb"></div></div>
+  <p class="muted">Windows dark (with badge), Linux dark dock (no badge on Linux), light taskbar.</p></div>
+ <div class="card"><h2>Phone home screen (maskable)</h2>
+  <div class="home"><div class="app"><img class="circle" data-k="mask512">Peyda</div><div class="app"><img class="squircle" data-k="mask512">Peyda</div><div class="app"><img class="square" data-k="apple180">Peyda</div></div>
+  <p class="muted">Android circle and squircle masks crop the maskable icon; iOS uses apple-touch-icon 180.</p></div>
+ <div class="card"><h2>Notifications</h2>
+  <div class="toast"><img class="app" data-k="any192"><div><b>Peyda Admin</b><span>Order ۱۰۰۰۰۷ is paid and waiting for processing</span></div></div>
+  <div class="status"><img data-k="badge96"><span>14:05</span><span style="margin-inline-start:auto">Android status bar badge (monochrome)</span></div></div>
+ <div class="card"><h2>Header logo (current vs new art)</h2>
+  <div class="side"><img id="old"><span>Now: <code>public/logo.webp</code> 200×200</span></div>
+  <div class="side"><img data-k="full"><span>New art (transparent, from 2000 px)</span></div>
+  <div class="side dk"><img data-k="full"><span>New art, dark mode (<code>dark:invert</code>)</span></div></div>
+ <div class="card" style="grid-column:1/-1"><h2>Raw files</h2><div class="raw" id="raw"></div></div>
+</div>
+<div id="sw"><button id="prev" aria-label="Previous variant">←</button><span id="lbl"></span><button id="next" aria-label="Next variant">→</button></div>
+<script>
+const DATA=__DATA__;
+const keys=Object.keys(DATA.variants);
+document.getElementById('old').src=DATA.oldLogo;
+function render(){
+  let v=new URLSearchParams(location.search).get('variant');if(!keys.includes(v))v=keys[0];
+  const d=DATA.variants[v];
+  document.getElementById('vname').textContent=v+' · '+d.name;document.getElementById('lbl').textContent=v+' ('+d.name+')';
+  document.querySelectorAll('img[data-k]').forEach(i=>{const k=i.dataset.k;i.src=k==='full'?DATA.fullArt:d[k]});
+  const raw=document.getElementById('raw');raw.innerHTML='';
+  [['any512',128],['any192',96],['mask512',128],['apple180',90],['fav48',48],['fav32',32],['fav16',16],['badge96',48]].forEach(([k,s])=>{const f=document.createElement('figure');f.innerHTML='<img width="'+s+'" height="'+s+'" src="'+d[k]+'">'+k;raw.append(f)});
+  return v;
+}
+function go(step){const cur=render();const i=(keys.indexOf(cur)+step+keys.length)%keys.length;const u=new URL(location);u.searchParams.set('variant',keys[i]);history.replaceState(null,'',u);render()}
+document.getElementById('prev').onclick=()=>go(-1);document.getElementById('next').onclick=()=>go(1);
+addEventListener('keydown',e=>{if(e.target.closest('input,textarea,[contenteditable]'))return;if(e.key==='ArrowLeft')go(-1);if(e.key==='ArrowRight')go(1)});
+render();
+</script></body></html>
