@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isMediaObjectKey, mediaImageUrl, mediaObjectKeyOf } from "../../../shared/utils/media-image";
+import { isMediaObjectKey, mediaImageSrc, mediaImageUrl, mediaObjectKeyOf } from "../../../shared/utils/media-image";
 
 const BASE = "https://media.example.com/perfume-public";
 
@@ -40,5 +40,21 @@ describe("mediaImageUrl", () => {
 
   it("names a fit only when both sides are set", () => {
     expect(mediaImageUrl("images/a.jpg", { width: 200, fit: "cover", format: "webp", quality: 75 })).toBe("/_media/images/a.jpg?w=200&f=webp&q=75");
+  });
+});
+
+describe("mediaImageSrc", () => {
+  it("turns a public media URL into a WebP variant at the asked size, cover when both sides are set", () => {
+    expect(mediaImageSrc(`${BASE}/images/a.jpg`, BASE, { width: 64, height: 80 })).toBe("/_media/images/a.jpg?w=64&h=80&fit=cover&f=webp&q=75");
+  });
+
+  it("keeps a named known format and quality, and falls back for unknown ones", () => {
+    expect(mediaImageSrc(`${BASE}/images/a.jpg`, BASE, { width: 64, format: "jpeg", quality: 60 })).toBe("/_media/images/a.jpg?w=64&f=jpeg&q=60");
+    expect(mediaImageSrc(`${BASE}/images/a.jpg`, BASE, { width: 64, format: "avif", quality: 500 })).toBe("/_media/images/a.jpg?w=64&f=webp&q=75");
+  });
+
+  it("returns any other source unchanged", () => {
+    expect(mediaImageSrc("blob:https://shop.example/1", BASE, { width: 64 })).toBe("blob:https://shop.example/1");
+    expect(mediaImageSrc("/api/v1/admin/media/1/file", BASE, { width: 64 })).toBe("/api/v1/admin/media/1/file");
   });
 });
