@@ -16,6 +16,7 @@ const card = (slug: string, over: Partial<ShopPerfumeCard> = {}): ShopPerfumeCar
   brand: { fa: "برند", en: "Brand" },
   notes: { fa: ["گل"], en: ["Rose"] },
   sizeMl: null,
+  rating: { average: null, count: 0 },
   ...over,
 });
 const cards = (...slugs: string[]) => slugs.map((slug) => card(slug));

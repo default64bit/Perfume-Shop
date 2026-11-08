@@ -13,7 +13,8 @@ const bilingual = z.object({ fa: z.string(), en: z.string() });
  * two note names per locale, and the selected size. `fromPriceToman` is the price the shopper pays
  * for the lowest enabled size, or for `sizeMl` when a valid `size` was requested (then `sizeMl` is
  * set). `listFromPriceToman` is that size's list price. `promotionPercentage` is the winning
- * Promotion, or null when the list price is what the shopper pays.
+ * Promotion, or null when the list price is what the shopper pays. `rating` is the verified-review
+ * summary (unrounded average, null when there is none), as on the perfume detail.
  */
 export const shopPerfumeCardSchema = perfumeCardSchema.extend({
   brand: bilingual,
@@ -24,6 +25,7 @@ export const shopPerfumeCardSchema = perfumeCardSchema.extend({
   sizeMl: z.number().int().positive().nullable(),
   listFromPriceToman: z.number().int().positive(),
   promotionPercentage: z.number().int().min(1).max(99).nullable(),
+  rating: z.object({ average: z.number().nullable(), count: z.number().int().nonnegative() }),
 });
 export type ShopPerfumeCard = z.infer<typeof shopPerfumeCardSchema>;
 

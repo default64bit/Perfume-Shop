@@ -11,6 +11,7 @@ import {
   perfumeSizePrices,
   perfumes,
   promotions,
+  reviews,
   scentNotes,
 } from "../database/schema";
 import { categoryMatchFor } from "../../shared/utils/catalog-categories";
@@ -250,6 +251,21 @@ export async function notesOfPerfumes(db: Executor, perfumeIds: string[]): Promi
     .groupBy(perfumeScentNotes.scentNoteId);
   const countOf = new Map(counts.map((row) => [row.noteId, row.count]));
   return links.map((link) => ({ ...link, publishedCount: countOf.get(link.noteId) ?? 0 }));
+}
+
+/** The verified-review summary of the given perfumes; a perfume with none is absent from the map. */
+export async function ratingsOfPerfumes(db: Executor, perfumeIds: string[]): Promise<Map<string, { average: number; count: number }>> {
+  if (perfumeIds.length === 0) return new Map();
+  const rows = await db
+    .select({
+      perfumeId: reviews.perfumeId,
+      average: sql<number>`avg(${reviews.ranking})::float8`,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(reviews)
+    .where(and(inArray(reviews.perfumeId, perfumeIds), eq(reviews.status, "verified")))
+    .groupBy(reviews.perfumeId);
+  return new Map(rows.map((row) => [row.perfumeId, { average: row.average, count: row.count }]));
 }
 
 /** The enabled bottle sizes in ml: the only sizes a `size` parameter may name. */
