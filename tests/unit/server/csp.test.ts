@@ -71,9 +71,9 @@ describe("buildCsp", () => {
   });
 
   it("adds the media origin to img-src and media-src only when configured", () => {
-    expect(csp).toContain("img-src 'self' data:;");
+    expect(csp).toContain("img-src 'self' data: blob:;");
     const withMedia = buildCsp(hashes, { mediaOrigin: "https://media.shop.example/bucket/" });
-    expect(withMedia).toContain("img-src 'self' data: https://media.shop.example;");
+    expect(withMedia).toContain("img-src 'self' data: blob: https://media.shop.example;");
     expect(withMedia).toContain("media-src 'self' https://media.shop.example;");
   });
 
