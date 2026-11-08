@@ -1266,7 +1266,8 @@
     "listView": {
       "label": "نمایش",
       "table": "جدول",
-      "cards": "کارت‌ها"
+      "cards": "کارت‌ها",
+      "board": "تابلو"
     },
     "table": {
       "previous": "قبلی",
@@ -3375,6 +3376,45 @@
       "empty": {
         "needsAction": "موردی نیازمند اقدام نیست",
         "all": "هنوز سفارشی ثبت نشده است"
+      },
+      "board": {
+        "label": "تابلوی سفارش‌ها",
+        "hint": "کارت را از نوار بالایش به ستون بعدی بکشید یا از دکمه‌اش استفاده کنید.",
+        "previous": "ستون‌های قبلی",
+        "next": "ستون‌های بعدی",
+        "dropHere": "اینجا رها کنید",
+        "empty": "سفارشی نیست",
+        "showMore": "نمایش بیشتر ({count})",
+        "loadError": "این ستون بارگیری نشد.",
+        "dragHandle": "سفارش {number} را به {state} بکشید",
+        "waitingLong": "معطل مانده",
+        "since": {
+          "pendingPayment": "ثبت {time}",
+          "paid": "پرداخت {time}",
+          "processing": "شروع پردازش {time}",
+          "shipped": "ارسال {time}",
+          "delivered": "تحویل {time}",
+          "cancelled": "لغو {time}",
+          "expired": "انقضا {time}",
+          "refunded": "بازپرداخت {time}"
+        },
+        "paymentWindow": "مهلت پرداخت",
+        "minutesLeft": "{count} دقیقه مانده",
+        "orderTitle": "سفارش {number}",
+        "lines": "اقلام برای بسته‌بندی",
+        "size": "{size} میل",
+        "moreLines": "و {count} قلم دیگر",
+        "items": "{count} قلم | {count} قلم",
+        "shipTo": "ارسال به",
+        "noTracking": "بدون کد رهگیری",
+        "refundPending": "بازپرداخت در انتظار",
+        "refundDetailsNeeded": "منتظر شماره کارت یا شبای مشتری",
+        "refundTo": {
+          "wallet": "به کیف پول",
+          "bankTransfer": "انتقال بانکی"
+        },
+        "moved": "سفارش {number} به {state} رفت",
+        "returned": "سفارش {number} به {state} برگشت"
       },
       "columns": {
         "order": "سفارش",

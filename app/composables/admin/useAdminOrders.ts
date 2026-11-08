@@ -1,8 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/vue-query";
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/vue-query";
 import type { OrderState } from "~~/shared/constants/database-enums";
 import type { AdminOrderDetail, FulfillmentTarget } from "~~/shared/schemas/admin-order-detail";
 import type { RefundMethod, RevealedDestination } from "~~/shared/schemas/admin-refunds";
 import type { AdminOrderList } from "~~/shared/schemas/admin-orders";
+import type { AdminOrderBoardColumn } from "~~/shared/schemas/admin-orders-board";
+import { moveCard } from "~~/shared/utils/order-board";
 import { ADMIN_NAV_COUNTS_KEY } from "./useAdminNavCounts";
 import { orderListApiQuery, type OrderListState } from "~~/shared/utils/order-list-url";
 
@@ -22,6 +24,61 @@ export function useAdminOrdersList(state: Ref<OrderListState>) {
     enabled: import.meta.client,
     retry: false,
   });
+}
+
+/** The Board's search and filters (the list's `q`, `from`, `to`, `flag`). */
+export type BoardFilters = Pick<OrderListState, "q" | "from" | "to" | "flag">;
+const boardQuery = (filters: BoardFilters) => Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined)) as Record<string, string>;
+export const adminOrderBoardKey = (state: OrderState, filters: BoardFilters) => [...ADMIN_ORDERS_KEY, "board", state, JSON.stringify(boardQuery(filters))] as const;
+
+/**
+ * One Board column (admin-orders spec "Board view"): 20 cards, then the next 20 on Show more. Refetched when the
+ * window regains focus and after the admin's own moves; never polled.
+ */
+export function useAdminOrderBoardColumn(state: OrderState, filters: Ref<BoardFilters>) {
+  return useInfiniteQuery({
+    queryKey: computed(() => adminOrderBoardKey(state, filters.value)),
+    queryFn: ({ pageParam }) => request(`${BASE}/board`, { query: { ...boardQuery(filters.value), state, offset: pageParam }, headers: { accept: "application/json" } }) as Promise<AdminOrderBoardColumn>,
+    initialPageParam: 0,
+    getNextPageParam: (last: AdminOrderBoardColumn) => last.nextOffset ?? undefined,
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: true,
+    enabled: import.meta.client,
+    retry: false,
+  });
+}
+
+type BoardData = InfiniteData<AdminOrderBoardColumn, number>;
+
+/**
+ * Moves a card between two cached columns at once (the optimistic part of a Board move) and returns how to undo it.
+ * The source loses the card from whichever page holds it; the target's first page gains it in column order.
+ */
+export function useOptimisticBoardMove() {
+  const queryClient = useQueryClient();
+  return (id: string, from: OrderState, to: OrderState, filters: BoardFilters): (() => void) => {
+    const sourceKey = adminOrderBoardKey(from, filters);
+    const targetKey = adminOrderBoardKey(to, filters);
+    const before = { source: queryClient.getQueryData<BoardData>(sourceKey), target: queryClient.getQueryData<BoardData>(targetKey) };
+    const card = before.source?.pages.flatMap((page) => page.items).find((item) => item.id === id);
+    if (!before.source || !card) return () => {};
+    const now = new Date().toISOString();
+    queryClient.setQueryData<BoardData>(sourceKey, {
+      ...before.source,
+      pages: before.source.pages.map((page) => ({ ...page, items: page.items.filter((item) => item.id !== id), total: Math.max(0, page.total - 1) })),
+    });
+    if (before.target) {
+      const [first, ...rest] = before.target.pages;
+      if (first) {
+        const { target } = moveCard([card], first.items, id, to, now);
+        queryClient.setQueryData<BoardData>(targetKey, { ...before.target, pages: [{ ...first, items: target, total: first.total + 1 }, ...rest.map((page) => ({ ...page, total: page.total + 1 }))] });
+      }
+    }
+    return () => {
+      queryClient.setQueryData(sourceKey, before.source);
+      queryClient.setQueryData(targetKey, before.target);
+    };
+  };
 }
 
 export const adminOrderKey = (id: string) => [...ADMIN_ORDERS_KEY, "one", id] as const;

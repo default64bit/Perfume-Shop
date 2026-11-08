@@ -1266,7 +1266,8 @@
     "listView": {
       "label": "View",
       "table": "Table",
-      "cards": "Cards"
+      "cards": "Cards",
+      "board": "Board"
     },
     "table": {
       "previous": "Previous",
@@ -3375,6 +3376,45 @@
       "empty": {
         "needsAction": "Nothing needs action",
         "all": "No orders yet"
+      },
+      "board": {
+        "label": "Orders board",
+        "hint": "Drag a card by its top bar to the next column, or use its button.",
+        "previous": "Previous columns",
+        "next": "Next columns",
+        "dropHere": "Drop here",
+        "empty": "No orders",
+        "showMore": "Show more ({count})",
+        "loadError": "Couldn't load this column.",
+        "dragHandle": "Drag order {number} to {state}",
+        "waitingLong": "Waiting long",
+        "since": {
+          "pendingPayment": "Placed {time}",
+          "paid": "Paid {time}",
+          "processing": "Started {time}",
+          "shipped": "Shipped {time}",
+          "delivered": "Delivered {time}",
+          "cancelled": "Cancelled {time}",
+          "expired": "Expired {time}",
+          "refunded": "Refunded {time}"
+        },
+        "paymentWindow": "Payment window",
+        "minutesLeft": "{count} min left",
+        "orderTitle": "Order {number}",
+        "lines": "Items to pack",
+        "size": "{size} ml",
+        "moreLines": "and {count} more",
+        "items": "{count} item | {count} items",
+        "shipTo": "Ship to",
+        "noTracking": "No tracking code",
+        "refundPending": "Refund pending",
+        "refundDetailsNeeded": "Waiting for the shopper's card or IBAN",
+        "refundTo": {
+          "wallet": "To wallet",
+          "bankTransfer": "Bank transfer"
+        },
+        "moved": "Order {number} moved to {state}",
+        "returned": "Order {number} is back in {state}"
       },
       "columns": {
         "order": "Order",
