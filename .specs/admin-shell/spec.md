@@ -380,6 +380,7 @@ The Brands, Scent notes, Occasions, Bottle sizes, Discounts (Codes and Promotion
 | FAQ (Shop content, added 2026-11-03) | Row card, one column | drag grip, the position in the media tile, the question, a two-line answer excerpt, updated date, Move menu and actions. The FAQ list is never paginated, so it has no footer in either view (`.specs/admin-shop-content/spec.md` "FAQ tab") |
 
 - RTL/LTR, digits, dates and both colour schemes follow the table; cards fit a 390 px screen without horizontal scrolling.
+- **Orders** uses the same switch with a different second view: **Table | Board** («جدول | تابلو»), with the same default and memory rules; the Board is specified in `.specs/admin-orders/spec.md` "Board view" (added 2026-11-08).
 
 #### Scenario: Switch to cards and back
 

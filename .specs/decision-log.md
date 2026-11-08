@@ -1403,3 +1403,20 @@ Reverses Round 19's "deployment is manual" and resolves the deferred SMS vendor.
 - **Testing.** A local fake push service for integration tests (decrypts payloads, answers error codes on demand); service-worker decisions in unit-tested pure modules; Playwright stubs `Notification`, `PushManager` and `beforeinstallprompt`; CI never contacts a real push service; real devices are checked once after deploy.
 - **Records.** ADR-0034 (new) and an ADR-0022 amendment; specs: notifications, admin-notifications, admin-shell; `CONTEXT.md` (Admin push device); `AGENTS.md`.
 
+
+## Admin Orders: Board view (confirmed by the owner 2026-11-08)
+
+Roadmap item "Kanban view for moving orders in admin panel"; grilled in one session (no wayfinder map), prototyped on branch `prototype/admin-orders-board` (never merged; rounds 1–3). Spec: `.specs/admin-orders/spec.md` "Board view".
+
+- **Switch and scope.** Orders gets **Table | Board** (no Cards view), the Table and card views switch pattern and memory rules (opens as Table, memory only). Columns: all 8 states in lifecycle order; only Paid, Processing and Shipped cards move, one step forward (`paid → processing → shipped → delivered`); no backward or skipped moves; Pending payment, Cancelled, Expired and Refunded never accept drops.
+- **Moves.** Processing at once with a toast; Shipped through the Mark shipped dialog (optional tracking code); Delivered through the confirm; cancelling snaps back. Optimistic with rollback; `409 invalid_transition` → "This order changed…" and refetch. A pending cancellation request locks the card (no grip, no button, lock note, Open request). View-only admins see the board read-only.
+- **Paging exception.** A column shows 20 cards with **Show more** (+20). Owner-accepted exception to "admin tables use Previous/Next": the Board is not a table and nested infinite scroll inside a carousel was rejected.
+- **Toolbar.** Search, Placed between and Flag apply to every column; the tabs and the State select are hidden on Board; their URL keys are kept for Table.
+- **Order in a column.** Paid and Processing oldest first; the rest newest first; no manual reordering (no stored position).
+- **Card design (round 2–3).** Following the owner's two references, lane style A won: plain lanes, header = the state's badge icon in the state colour + name + count. Card content depends on the state (spec table); products only on Paid and Processing (max 3 lines + "and N more"); two-line cards for Delivered, Expired, Refunded and plain Cancelled. Filled primary only for Needs action steps (Start processing, Complete the refund); Mark shipped / Mark delivered secondary.
+- **Waiting long (business rule, owner-confirmed).** Amber chip on a Paid order paid > 24 h ago and a Processing order in processing > 48 h.
+- **Drag handle (round 3).** The whole top bar of a full card (time in state + chips) is the drag handle, with a grip on movable cards; a quieter bar without grip on the others, so full cards share one layout. Anywhere else swipes the carousel (mouse or touch), so carousel swiping and DnD never collide; the action button is the non-drag alternative (replaces the earlier Move menu).
+- **Carousel.** shadcn-vue Carousel (Embla) with `@atlaskit/pragmatic-drag-and-drop` (already used by FAQ and Dashboard; ADR-0032). While dragging, holding near the board's edge or over Previous/Next slides one column about every 0.55 s. **Finding:** Embla calls `preventDefault()` on every `dragstart` inside its root (to stop image ghost drags), which silently cancels pragmatic's native drag; the board adds a capture-phase `dragstart` listener on an ancestor that neutralizes that only for drags started on a card handle.
+- **API.** One new read endpoint `GET /api/v1/admin/orders/board` (one column per request, 20 per page by `offset`) returning state-specific card fields; the list endpoint is unchanged.
+- **Freshness.** Refetch on window focus and after the admin's own moves; no polling.
+- **Copy** is draft and unapproved, like the rest of Admin Orders.

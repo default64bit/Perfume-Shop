@@ -104,6 +104,10 @@ Layers as for earlier efforts: unit, component, real-PostgreSQL integration (ski
 | A14 | Order detail | Next step card | Copy per state; disabled with link while a request is pending |
 | A15 | Admin orders | Guard matrix | Guest 401, shopper 403, missing key 403, with key 200; `no-store` |
 | A16 | Admin orders | Audit | `order.*` events with safe summaries |
+| A17 | Admin orders | Board columns | 8 states in order; per-column order, counts, Show more by 20; search/date/flag apply; tabs and State select hidden |
+| A18 | Admin orders | Board cards | Per-state content; Waiting long after 24 h paid / 48 h processing; two-line cards for Delivered, Expired, Refunded, plain Cancelled |
+| A19 | Admin orders | Board moves | Handle drag and button: one step forward only; Shipped dialog, Delivered confirm; illegal columns refuse; 409s refetch; blocked and view-only cards cannot move |
+| A20 | Admin orders | Board carousel | Swipe off the handle slides; edge and arrow hover slide during a drag; RTL and LTR |
 | X1 | Cancellation | Queue tabs, order and search | Pending oldest first with count; decided tabs newest first |
 | X2 | Cancellation | Approve | Order cancelled once; no refund row; SMS; attention resolved and refund item created |
 | X3 | Cancellation | Reject | Reason 5–300 shown verbatim; flag cleared; SMS without reason |
