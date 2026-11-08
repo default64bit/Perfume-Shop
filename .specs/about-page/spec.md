@@ -88,7 +88,7 @@ If About has never been saved, the page shows the shared empty-state component, 
 
 ### Requirement: Head and SEO
 
-The `<title>` is "About | {shop name}" using the existing site-name string; the meta description is the excerpt in the active language cut at a word boundary to 160 characters; `og:title`, `og:description` and, when a hero exists, `og:image` (an absolute public URL); a canonical URL and the reciprocal `hreflang` pair for `/about` and `/en/about`. No schema.org markup in v1.
+The `<title>` is "About | {site title}" using the site-title string (`nuxtSiteConfig.name`, see decision log "Site title"); the meta description is the excerpt in the active language cut at a word boundary to 160 characters; `og:title`, `og:description` and, when a hero exists, `og:image` (an absolute public URL); a canonical URL and the reciprocal `hreflang` pair for `/about` and `/en/about`. No schema.org markup in v1.
 
 #### Scenario: Long excerpt
 

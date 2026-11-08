@@ -15,9 +15,9 @@ const lead = computed(() => t("contact.page.lead"));
 
 useSeoMeta({
   titleTemplate: "%s",
-  title: () => `${t("contact.page.title")} | ${t("shop.name")}`,
+  title: () => `${t("contact.page.title")} | ${t("nuxtSiteConfig.name")}`,
   description: () => lead.value,
-  ogTitle: () => `${t("contact.page.title")} | ${t("shop.name")}`,
+  ogTitle: () => `${t("contact.page.title")} | ${t("nuxtSiteConfig.name")}`,
   ogDescription: () => lead.value,
 });
 useHead({ link: () => contactAlternates(site.url ?? "").map(({ hreflang, href }) => ({ rel: "alternate", hreflang, href })) });

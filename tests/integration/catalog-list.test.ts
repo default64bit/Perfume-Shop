@@ -42,6 +42,13 @@ async function note(nameEn: string, nameFa: string) {
 async function occasion(nameEn: string, nameFa: string) {
   return (await q("INSERT INTO occasions (name_fa, name_en) VALUES ($1,$2) RETURNING id", [nameFa, nameEn]))[0].id as string;
 }
+async function review(perfumeId: string, ranking: number, status: "pending" | "verified" | "rejected" | "hidden") {
+  const userId = await user();
+  await q(
+    "INSERT INTO reviews (user_id, perfume_id, ranking, body, status, verified_at, moderation_reason) VALUES ($1,$2,$3,'text',$4,$5,$6)",
+    [userId, perfumeId, ranking, status, status === "verified" ? new Date() : null, status === "rejected" || status === "hidden" ? "r" : null],
+  );
+}
 async function size(ml: number, enabled: boolean) {
   return (await q("INSERT INTO bottle_sizes (size_ml, enabled) VALUES ($1,$2) RETURNING id", [ml, enabled]))[0].id as string;
 }
@@ -159,7 +166,7 @@ suite("public catalog list", () => {
   }, 30_000);
   beforeEach(async () => {
     for (const table of ["order_items", "orders"]) await pool.query(`ALTER TABLE ${table} DISABLE TRIGGER ALL`);
-    for (const table of ["order_items", "orders", "favorites", "catalog_events"]) await pool.query(`DELETE FROM ${table}`);
+    for (const table of ["order_items", "orders", "favorites", "reviews", "catalog_events"]) await pool.query(`DELETE FROM ${table}`);
     for (const table of ["order_items", "orders"]) await pool.query(`ALTER TABLE ${table} ENABLE TRIGGER ALL`);
     await pool.query("DELETE FROM users");
     await pool.query("ALTER TABLE perfumes DISABLE TRIGGER ALL");
@@ -200,8 +207,24 @@ suite("public catalog list", () => {
       brand: { fa: "شانل", en: "Chanel" },
       notes: { fa: ["گل رز"], en: ["Rose"] },
       sizeMl: null,
+      rating: { average: null, count: 0 },
     });
     expect(page.items[0]).toMatchObject({ id: second.id, unavailable: true, fromPriceToman: 400_000, brand: { fa: "Plain", en: "Plain" }, notes: { fa: [], en: [] } });
+  });
+
+  it("carries each card's verified-review summary, ignoring pending, rejected and hidden reviews", async () => {
+    const b = await brand("B");
+    const rated = await perfume({ brandId: b, slug: "rated", prices: [[s10, 1000]] });
+    const unrated = await perfume({ brandId: b, slug: "unrated", prices: [[s10, 1000]] });
+    await review(rated.id, 5, "verified");
+    await review(rated.id, 4, "verified");
+    await review(rated.id, 1, "pending");
+    await review(rated.id, 1, "rejected");
+    await review(rated.id, 1, "hidden");
+    await review(unrated.id, 2, "pending");
+    const bySlug = new Map((await list()).items.map((item) => [item.slug, item]));
+    expect(bySlug.get("rated")!.rating).toEqual({ average: 4.5, count: 2 });
+    expect(bySlug.get("unrated")!.rating).toEqual({ average: null, count: 0 });
   });
 
   it("never lists drafts, archived or incomplete perfumes", async () => {

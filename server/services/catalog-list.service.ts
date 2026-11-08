@@ -51,7 +51,11 @@ export async function listPerfumes(deps: ListPerfumesDeps): Promise<CatalogListP
   const nextCursor = rows.length > CATALOG_PAGE_SIZE && last ? encodeCatalogCursor({ sort: state.sort, keys: last.keys, slug: last.slug, at: at.toISOString() }) : null;
 
   const ids = page.map((row) => row.id);
-  const [images, noteRows] = await Promise.all([menuRepository.cardImages(db, ids), repository.notesOfPerfumes(db, ids)]);
+  const [images, noteRows, ratings] = await Promise.all([
+    menuRepository.cardImages(db, ids),
+    repository.notesOfPerfumes(db, ids),
+    repository.ratingsOfPerfumes(db, ids),
+  ]);
   const notesByPerfume = Map.groupBy(noteRows, (row) => row.perfumeId);
 
   const items: ShopPerfumeCard[] = [];
@@ -75,6 +79,7 @@ export async function listPerfumes(deps: ListPerfumesDeps): Promise<CatalogListP
         en: ordered(notes, "en", CARD_NOTES_LIMIT).map((note) => note.nameEn),
       },
       sizeMl: state.size ?? null,
+      rating: ratings.get(row.id) ?? { average: null, count: 0 },
     });
   }
   return catalogListPageSchema.parse({

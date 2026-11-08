@@ -32,6 +32,9 @@
     },
     "backHome": "بازگشت به صفحه اصلی"
   },
+  "nuxtSiteConfig": {
+    "name": "عطر پیدا"
+  },
   "shop": {
     "name": "پیدا",
     "price": {

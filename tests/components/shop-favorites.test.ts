@@ -20,6 +20,7 @@ const card = (n: number): ShopPerfumeCard => ({
   brand: { fa: "برند", en: "Brand" },
   notes: { fa: ["گل"], en: ["Rose"] },
   sizeMl: null,
+  rating: { average: null, count: 0 },
 });
 const items = (count: number) => Array.from({ length: count }, (_, i) => card(i + 1));
 const props = (count: number) => ({

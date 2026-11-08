@@ -17,6 +17,7 @@ const card = (over: Partial<ShopPerfumeCard> = {}): ShopPerfumeCard => ({
   brand: { fa: "شانل", en: "Chanel" },
   notes: { fa: ["برگاموت", "لیمو"], en: ["Bergamot", "lemon"] },
   sizeMl: null,
+  rating: { average: null, count: 0 },
   ...over,
 });
 
@@ -34,21 +35,33 @@ describe("ShopProductCard", () => {
     await useNuxtApp().$i18n.setLocale("fa");
   });
 
-  it("shows brand, name, notes and the From price in Persian with Persian digits", async () => {
+  const priceText = (wrapper: Awaited<ReturnType<typeof mount>>) =>
+    wrapper
+      .get("[data-slot='shop-product-price']")
+      .findAll("p")
+      .map((line) => line.text())
+      .join(" ")
+      .trim();
+
+  it("shows brand, name, note chips and the From price in Persian with Persian digits", async () => {
     const wrapper = await mount(card());
-    const text = wrapper.text();
-    expect(text).toContain("شانل");
-    expect(text).toContain("ساعت برگاموت");
-    expect(text).toContain("برگاموت");
-    expect(text).toContain("لیمو");
-    expect(text).toContain("از ۱۸۰٬۰۰۰ تومان");
+    expect(wrapper.get("[data-slot='shop-product-brand']").text()).toBe("شانل");
+    expect(wrapper.get("[data-slot='shop-product-name']").text()).toBe("ساعت برگاموت");
+    expect(wrapper.findAll("[data-slot='shop-product-note']").map((chip) => chip.text())).toEqual(["برگاموت", "لیمو"]);
+    expect(priceText(wrapper)).toBe("از ۱۸۰٬۰۰۰ تومان");
   });
 
-  it("shows the same card in English with Western digits and a comma-joined notes line", async () => {
+  it("shows the same card in English with Western digits and one chip per note", async () => {
     const wrapper = await mount(card(), {}, "/en");
     expect(wrapper.text()).toContain("Chanel");
-    expect(wrapper.text()).toContain("Bergamot, lemon");
-    expect(wrapper.text()).toContain("From 180,000 Toman");
+    expect(wrapper.findAll("[data-slot='shop-product-note']").map((chip) => chip.text())).toEqual(["Bergamot", "lemon"]);
+    expect(priceText(wrapper)).toBe("From 180,000 Toman");
+  });
+
+  it("clamps the name to two lines and reserves both lines so every card has the same height", async () => {
+    const name = (await mount(card())).get("[data-slot='shop-product-name']");
+    expect(name.classes()).toEqual(expect.arrayContaining(["line-clamp-2", "min-h-10", "lg:min-h-12"]));
+    expect(name.get("a").attributes("title")).toBe("ساعت برگاموت");
   });
 
   it("links to the perfume page through the shared route helper, per locale, from the name", async () => {
@@ -61,10 +74,10 @@ describe("ShopProductCard", () => {
 
   it("shows the selected size's price with its ml instead of 'From' when a size was requested", async () => {
     const sized = await mount(card({ sizeMl: 30, fromPriceToman: 250_000 }), {}, "/en");
-    expect(sized.text()).toContain("30 ml · 250,000 Toman");
+    expect(priceText(sized)).toBe("30 ml 250,000 Toman");
     expect(sized.text()).not.toContain("From");
     const persian = await mount(card({ sizeMl: 30, fromPriceToman: 250_000 }));
-    expect(persian.text()).toContain("۳۰ میلی‌لیتر · ۲۵۰٬۰۰۰ تومان");
+    expect(priceText(persian)).toBe("۳۰ میلی‌لیتر ۲۵۰٬۰۰۰ تومان");
   });
 
   it("shows Unavailable and no price when a Promotion matches an unavailable perfume", async () => {
@@ -77,15 +90,16 @@ describe("ShopProductCard", () => {
 
   it("shows the promoted price, the struck list price and a left-to-right percentage", async () => {
     const english = await mount(card({ fromPriceToman: 140_000, listFromPriceToman: 200_000, promotionPercentage: 30 }), {}, "/en");
-    expect(english.text()).toContain("From");
-    expect(english.text()).toContain("140,000 Toman");
-    expect(english.get("[data-slot='list-price']").text()).toContain("200,000 Toman");
+    expect(priceText(english)).toContain("From");
+    expect(priceText(english)).toContain("140,000 Toman");
+    expect(english.get("[data-slot='list-price']").text()).toBe("200,000");
+    expect(english.get("[data-slot='list-price']").classes()).toContain("line-through");
     const pill = english.get("[data-slot='promotion-pill']");
     expect(pill.attributes("dir")).toBe("ltr");
     expect(pill.text()).toBe("-30%");
     const persian = await mount(card({ fromPriceToman: 140_000, listFromPriceToman: 200_000, promotionPercentage: 30 }));
-    expect(persian.text()).toContain("از");
-    expect(persian.text()).toContain("۱۴۰٬۰۰۰ تومان");
+    expect(priceText(persian)).toContain("از");
+    expect(priceText(persian)).toContain("۱۴۰٬۰۰۰ تومان");
     expect(persian.get("[data-slot='promotion-pill']").text()).toBe("-۳۰%");
   });
 
@@ -98,9 +112,34 @@ describe("ShopProductCard", () => {
     expect(wrapper.get("img").classes()).toContain("opacity-50");
   });
 
-  it("omits the notes line when the perfume has no notes for the locale", async () => {
+  it("omits the note chips when the perfume has no notes for the locale", async () => {
     const wrapper = await mount(card({ notes: { fa: [], en: [] } }));
     expect(wrapper.find("[data-slot='shop-product-notes']").exists()).toBe(false);
+  });
+
+  it("shows the one-decimal verified average and count, in the locale's digits, with an accessible label", async () => {
+    const english = await mount(card({ rating: { average: 4.25, count: 12 } }), {}, "/en");
+    const rating = english.get("[data-slot='shop-product-rating']");
+    expect(rating.text()).toContain("4.3");
+    expect(rating.text()).toContain("(12)");
+    expect(rating.get(".sr-only").text()).toBe("4.3 out of 5 stars, 12 verified");
+    const persian = await mount(card({ rating: { average: 4, count: 3 } }));
+    expect(persian.get("[data-slot='shop-product-rating']").text()).toContain("۴٫۰");
+    expect(persian.get("[data-slot='shop-product-rating']").text()).toContain("(۳)");
+  });
+
+  it("shows 'No ratings yet' when the perfume has no verified review", async () => {
+    const wrapper = await mount(card(), {}, "/en");
+    expect(wrapper.get("[data-slot='shop-product-rating']").text()).toBe("No ratings yet");
+  });
+
+  it("draws the open chip as decoration only, so the whole card stays one link", async () => {
+    const wrapper = await mount(card());
+    const chip = wrapper.get("[data-slot='shop-product-open']");
+    expect(chip.element.tagName).toBe("SPAN");
+    expect(chip.attributes("aria-hidden")).toBe("true");
+    expect(wrapper.findAll("a")).toHaveLength(1);
+    expect(wrapper.findAll("button").map((button) => button.attributes("data-slot"))).toEqual(["favorite"]);
   });
 
   it("renders the image with the locale alt text, falling back to the name, and its real dimensions", async () => {

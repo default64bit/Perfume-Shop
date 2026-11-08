@@ -20,6 +20,7 @@ const card = (slug: string): ShopPerfumeCard => ({
   brand: { fa: "برند", en: "Brand" },
   notes: { fa: ["گل"], en: ["Rose"] },
   sizeMl: null,
+  rating: { average: null, count: 0 },
 });
 const batch = (prefix: string, count: number, nextCursor: string | null, unknownIds: string[] = []): CatalogListPage => ({
   items: Array.from({ length: count }, (_, i) => card(`${prefix}-${String(i).padStart(2, "0")}`)),

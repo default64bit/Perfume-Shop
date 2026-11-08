@@ -125,15 +125,31 @@ Each item is the shared card (`id`, `slug`, `name` in both locales, `image`, `un
 
 - `brand`: the localized brand name in both locales (a brand without a Persian alias shows its English name in `fa`);
 - `notes`: at most 2 localized scent-note names per locale, ordered by the note's published-perfume count descending, then localized name ascending, then id (the schema has no per-perfume note order and v1 adds no admin note-ordering UI); the UI joins them with the locale's list separator;
-- `fromPriceToman` (lowest enabled-size price, integer Toman) and, when a valid `size` was requested, `sizeMl` with `fromPriceToman` holding that size's price. The card reads "From X" when `sizeMl` is null and "N ml · X" when it is not.
+- `fromPriceToman` (lowest enabled-size price, integer Toman) and, when a valid `size` was requested, `sizeMl` with `fromPriceToman` holding that size's price. The card's price row shows a small lead ("From" when `sizeMl` is null, "N ml" when it is not) above the bold amount with its currency;
+- `rating`: `{ average, count }`, the verified-review summary defined for the perfume detail (`average` unrounded and null when there is no verified review).
+
+The card (owner request 2026-11-08, decision log "Shop product card redesign") shows, top to bottom: a square photo, the brand on one line, the name clamped to two lines with an ellipsis, the notes as up to two chips on one row, the rating (a star, the one-decimal average in the locale's digits and "(count)", or "No ratings yet"), then the price row pinned to the bottom with a decorative primary arrow chip at its end. Each row keeps its height when its content is short or absent, so every card in the grid is the same height. The arrow chip is not a control: the name stays the card's only link (stretched over the card) and the favorite heart its only button.
 
 An unavailable perfume keeps its card (dimmed photo and name, red "Unavailable" in place of the price) and cannot be added to the cart from the grid.
 
-#### Scenario: Card notes line
+#### Scenario: Card notes chips
 
 - **GIVEN** a perfume has four scent notes
 - **WHEN** its card is rendered in `en`
-- **THEN** the notes line shows the two notes with the highest published-perfume counts, comma-separated
+- **THEN** the card shows two chips: the notes with the highest published-perfume counts
+
+#### Scenario: Card rating
+
+- **GIVEN** a perfume has verified reviews ranked 5 and 4 and a pending review ranked 1
+- **WHEN** its card is rendered in `en`
+- **THEN** the card shows "4.5" and "(2)", and the pending review is not counted
+- **AND** a perfume with no verified review shows "No ratings yet"
+
+#### Scenario: Equal card heights
+
+- **GIVEN** one perfume with a one-word name and no notes and another with a four-line name and two notes
+- **WHEN** both are in the same grid row
+- **THEN** both cards have the same height and the long name ends in an ellipsis after two lines
 
 ### Requirement: Sorts in the list endpoint
 
