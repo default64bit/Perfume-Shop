@@ -73,11 +73,21 @@ export async function processImage(input: Buffer, longestSide: number = OUTPUT_L
  */
 export async function renderImageVariant(input: Buffer, options: MediaImageOptions): Promise<{ buffer: Buffer; contentType: string }> {
   let pipeline = sharp(input, { failOn: "error", limitInputPixels: MAX_PIXELS });
-  if (options.width || options.height) {
+  let { width, height } = options;
+  const fit = options.fit ?? "cover";
+  if (width && height && fit === "cover") {
+    // A crop box larger than the original keeps its shape and shrinks to fit inside it, so the
+    // variant is the largest crop of that shape; `withoutEnlargement` alone would drop the crop.
+    const source = await pipeline.metadata();
+    const scale = Math.min(1, (source.width ?? width) / width, (source.height ?? height) / height);
+    width = Math.max(1, Math.round(width * scale));
+    height = Math.max(1, Math.round(height * scale));
+  }
+  if (width || height) {
     pipeline = pipeline.resize({
-      width: options.width,
-      height: options.height,
-      fit: options.fit ?? "cover",
+      width,
+      height,
+      fit,
       withoutEnlargement: true,
       background: { r: 255, g: 255, b: 255, alpha: options.format === "jpeg" ? 1 : 0 },
     });

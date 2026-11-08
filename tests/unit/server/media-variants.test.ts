@@ -32,6 +32,11 @@ describe("renderImageVariant", () => {
     expect(await sharp(small.buffer).metadata()).toMatchObject({ width: 300, height: 200 });
   });
 
+  it("gives the largest crop of the asked shape when the box is bigger than the original", async () => {
+    const { buffer } = await renderImageVariant(await photo(1254, 1254), { width: 1287, height: 1716, fit: "cover", format: "webp", quality: 75 });
+    expect(await sharp(buffer).metadata()).toMatchObject({ width: 941, height: 1254 });
+  });
+
   it("is much smaller than the stored original", async () => {
     const original = await sharp({ create: { width: 2400, height: 2400, channels: 3, noise: { type: "gaussian", mean: 128, sigma: 40 } } }).jpeg({ quality: 90 }).toBuffer();
     const { buffer } = await renderImageVariant(original, { width: 416, format: "webp", quality: 75 });
