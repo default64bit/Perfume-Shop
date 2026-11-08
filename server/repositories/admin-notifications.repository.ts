@@ -1,5 +1,6 @@
 import { and, count, desc, eq, inArray, isNull, lte, notExists, sql, type SQL } from "drizzle-orm";
 import type { Executor } from "../database/types";
+import type { InboxCursor } from "../../shared/utils/inbox-cursor";
 import { adminNotificationReads, notifications } from "../database/schema";
 import { ATTENTION_TYPES, type AttentionType } from "../../shared/constants/notification-catalog";
 import type { InboxTab } from "../../shared/schemas/admin-notifications";
@@ -20,6 +21,12 @@ const unreadBy = (adminUserId: string): SQL =>
 
 const readBy = (adminUserId: string): SQL =>
   sql`exists (select 1 from ${adminNotificationReads} where ${adminNotificationReads.notificationId} = ${notifications.id} and ${adminNotificationReads.adminUserId} = ${adminUserId})`;
+
+// The inbox order is `(createdAt, id)` at the precision a cursor can carry (milliseconds), so a cursor taken from a
+// row always sits at its own position: the database keeps microseconds, JavaScript and the wire do not.
+const createdMs = sql`date_trunc('milliseconds', ${notifications.createdAt})`;
+
+const afterCursor = (cursor: InboxCursor): SQL => sql`(${createdMs}, ${notifications.id}) > (${cursor.createdAt.toISOString()}::timestamptz, ${cursor.id}::uuid)`;
 
 export interface InboxRow {
   id: string;
@@ -44,11 +51,27 @@ export async function countUnread(db: Executor, adminUserId: string, permissions
   return row?.n ?? 0;
 }
 
+/** The newest unresolved item the admin may see, read or not: the live inbox's change marker. */
+export async function newestUnresolved(db: Executor, permissions: readonly string[]): Promise<{ id: string; createdAt: Date } | null> {
+  const [row] = await db
+    .select({ id: notifications.id, createdAt: createdMs.mapWith(notifications.createdAt) })
+    .from(notifications)
+    .where(and(visibleTo(permissions), isNull(notifications.resolvedAt)))
+    .orderBy(desc(createdMs), desc(notifications.id))
+    .limit(1);
+  return row ?? null;
+}
+
 export async function listInbox(
   db: Executor,
-  query: { adminUserId: string; permissions: readonly string[]; tab: InboxTab; type?: AttentionType; limit: number; offset: number },
+  query: { adminUserId: string; permissions: readonly string[]; tab: InboxTab; type?: AttentionType; limit: number; offset: number; after?: InboxCursor },
 ): Promise<{ rows: InboxRow[]; total: number }> {
-  const where = and(visibleTo(query.permissions), tabFilter(query.tab, query.adminUserId), query.type ? eq(notifications.type, query.type) : undefined);
+  const where = and(
+    visibleTo(query.permissions),
+    tabFilter(query.tab, query.adminUserId),
+    query.type ? eq(notifications.type, query.type) : undefined,
+    query.after ? afterCursor(query.after) : undefined,
+  );
   const [totalRow] = await db.select({ n: count() }).from(notifications).where(where);
   const rows = await db
     .select({
@@ -63,7 +86,7 @@ export async function listInbox(
     })
     .from(notifications)
     .where(where)
-    .orderBy(desc(notifications.createdAt), desc(notifications.id))
+    .orderBy(desc(createdMs), desc(notifications.id))
     .limit(query.limit)
     .offset(query.offset);
   return { rows: rows.map((row) => ({ ...row, type: row.type as AttentionType, tokens: row.tokens ?? [] })), total: totalRow?.n ?? 0 };

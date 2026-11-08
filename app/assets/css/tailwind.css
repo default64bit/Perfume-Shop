@@ -502,6 +502,33 @@ html[data-surface="storefront"] [data-slot="accordion-content"][data-state="clos
 }
 
 /*
+ * Live inbox bell (admin-notifications spec "Live inbox": Bell): a ~1 s ring and a badge pop once per batch.
+ * Only with no reduced-motion preference; the component also skips setting the flags under it.
+ */
+@keyframes admin-bell-ring {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(16deg); }
+  30% { transform: rotate(-14deg); }
+  45% { transform: rotate(10deg); }
+  60% { transform: rotate(-8deg); }
+  75% { transform: rotate(4deg); }
+}
+@keyframes admin-badge-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.5); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="inbox-bell"] [data-ringing="true"] {
+    transform-origin: 50% 10%;
+    animation: admin-bell-ring 1s ease-in-out;
+  }
+  [data-slot="inbox-bell"] [data-popping="true"] {
+    animation: admin-badge-pop 0.6s ease-out;
+  }
+}
+
+/*
  * Dashboard module colours (admin-dashboard spec "Colour and motion"): one named hue per module, read by the
  * module card for its tinted icon tile and faint glow. Each module slice adds its line. No inline styles.
  */

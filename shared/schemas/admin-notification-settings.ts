@@ -8,7 +8,7 @@ import type { AdminChannelKey, ChannelAvailability } from "../constants/admin-ch
 /** Strict: a reserved or unknown channel key (`sms`, `email`) is a validation error, not silently ignored. */
 export const notificationSettingsSaveSchema = z
   .object({
-    channels: z.object({ telegram: z.boolean().optional() }).strict(),
+    channels: z.object({ telegram: z.boolean().optional(), push: z.boolean().optional() }).strict(),
     locale: z.enum(LOCALES),
   })
   .strict();
@@ -30,5 +30,7 @@ export interface ChannelSettings {
 export interface NotificationSettings {
   channels: ChannelSettings[];
   locale: Locale;
+  /** The VAPID public key a browser subscribes with; present only when push is configured. */
+  vapidPublicKey?: string;
 }
 

@@ -303,9 +303,9 @@ dbSuite("cancellation requests", () => {
       const second = await file(b.buyer, b.order.id);
       await reject(a.reviewer, second.id);
       const actor = actorOf(a.reviewer.userId);
-      expect(await getNavCounts({ db: fx.db }, actor)).toEqual({ inboxUnread: expect.any(Number), ordersNeedingAction: 2, pendingCancellationRequests: 1 });
+      expect(await getNavCounts({ db: fx.db }, actor)).toEqual({ newest: expect.objectContaining({ id: expect.any(String) }), inboxUnread: expect.any(Number), ordersNeedingAction: 2, pendingCancellationRequests: 1 });
       expect((await list()).pendingCount).toBe(1);
-      expect(await getNavCounts({ db: fx.db }, actorOf(a.reviewer.userId, ["view-orders"]))).toEqual({ inboxUnread: expect.any(Number), ordersNeedingAction: 2 });
+      expect(await getNavCounts({ db: fx.db }, actorOf(a.reviewer.userId, ["view-orders"]))).toEqual({ newest: null, inboxUnread: expect.any(Number), ordersNeedingAction: 2 });
     });
 
     it("lists every request of the order newest first with who decided and the rejection reason", async () => {

@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AdminInboxItem from "~/components/admin/AdminInboxItem.vue";
 import { useAdminInboxPopover, useInboxMutations } from "~/composables/admin/useAdminInbox";
+import { alertPulse } from "~/composables/admin/useAdminLiveAlerts";
 import { useAdminNavCounts } from "~/composables/admin/useAdminNavCounts";
 import { formatNavCount } from "~~/shared/schemas/admin-nav-counts";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
@@ -33,21 +34,37 @@ const popover = useAdminInboxPopover(open, tab);
 const settingsPath = computed(() => localizedPath("/admin/account/notifications", digits.value));
 const { markAllRead } = useInboxMutations();
 const items = computed(() => popover.data.value?.items ?? []);
+
+// A new batch rings the bell for about a second and pops the badge (spec "Live inbox": Bell). With
+// `prefers-reduced-motion` nothing moves; the badge simply updates. The CSS also gates the animation, so a
+// preference change mid-session is honoured too.
+const RING_MS = 1000;
+const ringing = ref(false);
+let ringTimer: ReturnType<typeof setTimeout> | undefined;
+watch(alertPulse, async () => {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  clearTimeout(ringTimer);
+  ringing.value = false;
+  await nextTick(); // restart the animation when a second batch comes while the first still rings
+  ringing.value = true;
+  ringTimer = setTimeout(() => (ringing.value = false), RING_MS);
+});
+onBeforeUnmount(() => clearTimeout(ringTimer));
 </script>
 
 <template>
   <div data-slot="inbox-bell" class="flex items-center">
     <Button as-child variant="ghost" size="icon" :class="cn('relative md:hidden', bellClass)" :aria-label="label">
       <NuxtLink :to="pagePath" data-slot="inbox-bell-link">
-        <IconBell aria-hidden="true" />
-        <span v-if="badge" class="bg-primary text-primary-foreground absolute -end-1 -top-1 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-medium" data-slot="inbox-badge" aria-hidden="true">{{ badge }}</span>
+        <IconBell aria-hidden="true" :data-ringing="ringing" />
+        <span v-if="badge" :data-popping="ringing" class="bg-primary text-primary-foreground absolute -end-1 -top-1 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-medium" data-slot="inbox-badge" aria-hidden="true">{{ badge }}</span>
       </NuxtLink>
     </Button>
     <Popover v-model:open="open">
       <PopoverTrigger as-child>
         <Button type="button" variant="ghost" size="icon" :class="cn('relative max-md:hidden', bellClass)" :aria-label="label" data-slot="inbox-bell-button">
-          <IconBell aria-hidden="true" />
-          <span v-if="badge" class="bg-primary text-primary-foreground absolute -end-1 -top-1 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-medium" data-slot="inbox-badge" aria-hidden="true">{{ badge }}</span>
+          <IconBell aria-hidden="true" :data-ringing="ringing" />
+          <span v-if="badge" :data-popping="ringing" class="bg-primary text-primary-foreground absolute -end-1 -top-1 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-medium" data-slot="inbox-badge" aria-hidden="true">{{ badge }}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" class="bg-popover/70 supports-[backdrop-filter]:bg-popover/60 w-96 border-white/20 p-0 shadow-xl backdrop-blur-xl backdrop-saturate-150 dark:border-white/10" data-slot="inbox-popover">

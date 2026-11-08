@@ -5,6 +5,7 @@ import { getNavCounts } from "../../server/services/admin-nav-counts.service";
 import type { AdminActor } from "../../server/services/authorization";
 import { recordNotificationEvent, resolveAttention } from "../../server/services/notification-events.service";
 import { attentionDedupeKey } from "../../shared/constants/notification-catalog";
+import { encodeInboxCursor, parseInboxCursor } from "../../shared/utils/inbox-cursor";
 import { createAccessFactory } from "../fixtures/access-factory";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
 
@@ -165,8 +166,96 @@ dbSuite("admin inbox", () => {
       const plain = await admin("view-audit-log");
       const moderator = await admin("moderate-reviews");
       await review();
-      expect(await getNavCounts(deps(), plain)).toEqual({ inboxUnread: 0 });
-      expect(await getNavCounts(deps(), moderator)).toEqual({ inboxUnread: 1, pendingReviews: 0 });
+      expect(await getNavCounts(deps(), plain)).toEqual({ newest: null, inboxUnread: 0 });
+      expect(await getNavCounts(deps(), moderator)).toEqual({ newest: { id: expect.any(String), createdAt: expect.any(String) }, inboxUnread: 1, pendingReviews: 0 });
+    });
+
+    it("names the newest unresolved item the admin may see: read or not, never a resolved or invisible one", async () => {
+      const moderator = await admin("moderate-reviews");
+      const clerk = await admin("manage-order-fulfillment", "moderate-reviews");
+      expect((await getNavCounts(deps(), moderator)).newest).toBeNull();
+      await review();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      const orderId = await paidOrder();
+      const forModerator = (await getNavCounts(deps(), moderator)).newest!;
+      const forClerk = (await getNavCounts(deps(), clerk)).newest!;
+      expect(forClerk.id).not.toBe(forModerator.id); // the order is newer, and only the clerk may see it
+      expect(forClerk.id).toBe((await listInbox(deps(), clerk, { tab: "all", page: 1 })).items[0]!.id);
+      await setInboxRead(deps(), clerk, forClerk.id, true);
+      expect((await getNavCounts(deps(), clerk)).newest).toEqual(forClerk);
+      await resolveOrder(orderId);
+      expect((await getNavCounts(deps(), clerk)).newest).toEqual(forModerator);
+      expect((await getNavCounts(deps(), await admin())).newest).toBeNull();
+    });
+  });
+
+  describe("live inbox: the after cursor", () => {
+    const at = (id: string, createdAt: string) => fx.q("UPDATE notifications SET created_at = $2 WHERE id = $1", [id, createdAt]);
+    const open = async (actor: AdminActor, after?: string) =>
+      (await listInbox(deps(), actor, { tab: "open", page: 1, ...(after ? { after: parseInboxCursor(after)! } : {}) })).items.map((item) => item.id);
+    const all = async (actor: AdminActor) => (await listInbox(deps(), actor, { tab: "all", page: 1 })).items;
+
+    it("lists only the items after the cursor, newest first, and nothing after the newest", async () => {
+      const moderator = await admin("moderate-reviews");
+      for (let n = 0; n < 4; n += 1) {
+        await review();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      const items = await all(moderator); // newest first
+      expect(await open(moderator, encodeInboxCursor(items[3]!))).toEqual([items[0]!.id, items[1]!.id, items[2]!.id]);
+      expect(await open(moderator, encodeInboxCursor(items[1]!))).toEqual([items[0]!.id]);
+      expect(await open(moderator, encodeInboxCursor(items[0]!))).toEqual([]);
+    });
+
+    it("tells items with the same timestamp apart by id", async () => {
+      const moderator = await admin("moderate-reviews");
+      for (let n = 0; n < 3; n += 1) await review();
+      const created = (await all(moderator)).map((item) => item.id);
+      for (const id of created) await at(id, "2026-01-01T10:00:00.123Z");
+      const ordered = [...created].sort(); // equal timestamps: id order, ascending
+      const instant = "2026-01-01T10:00:00.123Z";
+      expect(await open(moderator, `${instant}_${ordered[0]}`)).toEqual([ordered[2], ordered[1]]);
+      expect(await open(moderator, `${instant}_${ordered[1]}`)).toEqual([ordered[2]]);
+      expect(await open(moderator, `${instant}_${ordered[2]}`)).toEqual([]);
+      expect(await open(moderator, `2026-01-01T10:00:00.122Z_${ordered[2]}`)).toEqual([ordered[2], ordered[1], ordered[0]]);
+    });
+
+    it("never returns an item as after its own cursor, whatever the database's sub-millisecond digits", async () => {
+      const moderator = await admin("moderate-reviews");
+      await review();
+      const [item] = await all(moderator);
+      await at(item!.id, "2026-01-01T10:00:00.123987Z");
+      const [stored] = await all(moderator);
+      expect(stored!.createdAt).toBe("2026-01-01T10:00:00.123Z");
+      expect(await open(moderator, encodeInboxCursor(stored!))).toEqual([]);
+      expect((await getNavCounts(deps(), moderator)).newest).toEqual({ id: item!.id, createdAt: "2026-01-01T10:00:00.123Z" });
+    });
+
+    it("scopes by permission: an item the admin may not see never appears after a cursor", async () => {
+      const moderator = await admin("moderate-reviews");
+      await review();
+      const [seen] = await all(moderator);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await paidOrder();
+      await paidOrder();
+      expect(await open(moderator, encodeInboxCursor(seen!))).toEqual([]);
+      const clerk = await admin("manage-order-fulfillment", "moderate-reviews");
+      expect(await open(clerk, encodeInboxCursor(seen!))).toHaveLength(2);
+    });
+
+    it("combines with the tab and counts the total after the cursor", async () => {
+      const moderator = await admin("moderate-reviews");
+      await review();
+      const [first] = await all(moderator);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await review();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await review();
+      const [newest] = await all(moderator);
+      await setInboxRead(deps(), moderator, newest!.id, true);
+      const unreadAfter = await listInbox(deps(), moderator, { tab: "unread", page: 1, after: parseInboxCursor(encodeInboxCursor(first!))! });
+      expect(unreadAfter.items).toHaveLength(1);
+      expect(unreadAfter.total).toBe(1);
     });
   });
 });

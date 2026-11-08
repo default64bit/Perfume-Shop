@@ -29,7 +29,7 @@ const SAVED: DashboardPreferences = {
 };
 
 registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: true, user: { givenName: "Sara", familyName: null, isAdmin: true, permissions: ["view-orders", "moderate-reviews"] } }));
-registerEndpoint("/api/v1/admin/nav-counts", () => ({ inboxUnread: 0 }));
+registerEndpoint("/api/v1/admin/nav-counts", () => ({ inboxUnread: 0, newest: null }));
 registerEndpoint("/api/v1/admin/account/dashboard", () => preferences);
 registerEndpoint("/api/v1/admin/account/dashboard/arrangement", {
   method: "PUT",

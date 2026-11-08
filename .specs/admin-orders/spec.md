@@ -4,7 +4,7 @@
 
 Phase: **v1**. This feature is included in the first release.
 
-Covers the admin **Orders** destination (`/admin/orders`, `/en/admin/orders`; nav key `orders`, page permission `view-orders`): the list with its Needs action queue, search and filters; the order **detail** page `/admin/orders/{orderId}` with its sections, timeline and fulfillment actions; the pre-shipment **delivery correction**; tracking codes; the price-free **packing slip**; and the `/api/v1/admin/orders*` API. The detail page also hosts panels whose rules live elsewhere: the cancellation request panel (`.specs/admin-cancellation-requests/spec.md`), the Refund panel (`.specs/refunds/spec.md`) and the Reconciliation panel (`.specs/admin-payment-reconciliation/spec.md`). Order rules are owned by `.specs/orders/spec.md`.
+Covers the admin **Orders** destination (`/admin/orders`, `/en/admin/orders`; nav key `orders`, page permission `view-orders`): the list with its Needs action queue, search and filters; the **Board** view (columns per state, drag-and-drop fulfillment moves); the order **detail** page `/admin/orders/{orderId}` with its sections, timeline and fulfillment actions; the pre-shipment **delivery correction**; tracking codes; the price-free **packing slip**; and the `/api/v1/admin/orders*` API. The detail page also hosts panels whose rules live elsewhere: the cancellation request panel (`.specs/admin-cancellation-requests/spec.md`), the Refund panel (`.specs/refunds/spec.md`) and the Reconciliation panel (`.specs/admin-payment-reconciliation/spec.md`). Order rules are owned by `.specs/orders/spec.md`.
 
 Source decisions: wayfinder map GitHub #213: Admin Orders: list and search contract (#222), Admin order detail: timeline and fulfillment actions (#223), Admin order detail prototype (#224, branch `prototype/admin-order-detail`, never merged), with inputs from Refunds (#226). Decision record: `.specs/decision-log.md` ("Checkout and Orders").
 
@@ -43,6 +43,80 @@ Reads are not audited and run **no lazy expiry**: an overdue pending order stays
 - **GIVEN** a paid order was cancelled by an approved request
 - **WHEN** an admin opens Orders
 - **THEN** it appears in Needs action with the Refund pending flag until it is refunded
+
+### Requirement: Board view
+
+*(Added 2026-11-08, owner-approved after the board prototype, branch `prototype/admin-orders-board`, never merged; decision log "Admin Orders: Board view".)*
+
+The Orders page offers a second view of the same orders: a **Board** with one column per order state, where a card moves to the next fulfillment state by drag and drop or by its action button.
+
+- **Switch:** the labelled single-choice toggle group of `.specs/admin-shell/spec.md` "Table and card views", reading **Table | Board** («جدول | تابلو»), at the end of the toolbar row. Every visit opens as Table; the choice is held in the page's memory only (never in the URL, browser storage or the server). Orders has no Cards view.
+- **Toolbar on Board:** search, Placed between and Flag apply to every column, with the same URL keys (`q`, `from`, `to`, `flag`, written with `replace`). The Needs action / All tabs and the State select are hidden (the columns are the states); `tab`, `state` and `page` stay in the URL untouched and apply again on Table. The analytics strip, the delivery-unconfigured alert and the page header stay.
+- **Columns:** the 8 states in lifecycle order: Pending payment, Paid, Processing, Shipped, Delivered, Cancelled, Expired, Refunded. A column header shows the state's badge icon in the state's colour (the icons and colours of "Status badges"), the state name and the number of matching orders. Paid and Processing list oldest first (`created_at`, `id` ascending); the other columns newest first. A column shows 20 cards, then a **Show more** button below them loads the next 20 (an explicit control, not infinite scrolling, and not Previous/Next: the admin table pagination rule does not apply to the Board). A column scrolls vertically inside the board's height.
+- **Carousel:** the columns sit in the shadcn-vue Carousel (Embla): fixed-width columns (about 320 px) on wide screens, as many as fit; one column at about 85 % of the width on phones so the next one peeks in; Previous and Next buttons above the board; right-to-left in `fa`. Swiping or dragging anywhere on the board except a card's top bar slides the carousel, with a mouse or a finger.
+- **Cards:** one per order, its content depending on the state:
+
+| State | Card |
+| --- | --- |
+| Pending payment | Top bar (time since placed, flags); order number; purchaser name; the payment window as a draining bar with "N min left", or "Deadline passed. It expires on the next check." once overdue; item count; payable total |
+| Paid | Top bar (time since paid, flags); order number; purchaser name; the lines to pack (image or the fixed placeholder, name in the admin's language, size, × quantity), at most 3 then "and N more"; item count, payment source, payable total; **Start processing** (filled) |
+| Processing | As Paid, plus the recipient name and active destination city and province; **Mark shipped** (secondary) |
+| Shipped | Top bar (time since shipped, flags); order number; purchaser name; recipient name, city and province; the tracking code (monospace, left to right) or "No tracking code"; item count, payment source, payable total; **Mark delivered** (secondary) |
+| Delivered | Two lines: order number and total; purchaser name, time since delivered, a gift icon when gift-wrapped |
+| Cancelled | With a refund to complete: top bar, order number, purchaser name, a "Refund pending" block with the amount, and **Complete the refund** (filled; holders of `issue-refunds`), or "Waiting for the shopper's card or IBAN" while bank details are missing. Otherwise two lines, as Delivered |
+| Expired | Two lines, as Delivered, faded |
+| Refunded | Two lines, as Delivered, plus where the money went ("To wallet" or "Bank transfer") |
+
+- **Top bar:** every full card (not the two-line ones) starts with a bar holding the time in the current state ("Paid 3 h ago"), a **Waiting long** chip (amber) on a Paid order paid more than 24 hours ago or a Processing order processing for more than 48 hours, and the flag chips (Gift wrap, Delivery corrected, Payment under review, Cancellation requested; the last is omitted when the lock note below says it). On a card the admin may move, the bar shows a grip and is the **drag handle**; on other full cards it is a quieter bar without the grip.
+- **Hierarchy:** the order number is the heading (15 px semibold); the purchaser name 13 px muted; details 12 px; chips 11 px. The state colour appears once per column (its header icon); cards use the neutral card surface. Only the steps of the Needs action queue (Start processing, Complete the refund) use the filled primary button.
+- **Opening an order:** the order number is a link covering the card (`/admin/orders/{id}`, or `/en/...`), so a click, a middle-click or Ctrl/Cmd-click works as a link; the top bar and the buttons sit above it.
+- **Moving a card:** an admin with `manage-order-fulfillment` may move a Paid, Processing or Shipped card **one step forward only**, by dragging its top bar or with its action button. While a card is dragged, the one legal column is outlined with "Drop here", the others are dimmed and refuse the drop, the card leaves a dashed slot behind and the pointer holds a tilted copy. Holding a dragged card near the board's start or end edge, or over the Previous or Next button, slides the carousel one column about every 0.55 s. A drop or a button press then runs the same action as the order page, through the same API:
+  - to **Processing**: at once, with the "Start processing" toast;
+  - to **Shipped**: the Mark shipped dialog with the optional tracking code;
+  - to **Delivered**: the Mark delivered confirm.
+  Cancelling a dialog leaves the card where it was. On success the card moves at once (optimistically), is briefly outlined in its new column, which slides into view, and the move is announced to screen readers; on failure it returns to its column. `409 invalid_transition` shows "This order changed. Here's its current status." and refetches the board; `409 cancellation_pending` shows the request-pending toast and refetches.
+- **Blocked cards:** a Paid or Processing order with a pending cancellation request cannot be dragged and has no action button; it shows a red note "A cancellation request is waiting. Decide it first." and, for holders of `review-cancellation-requests`, an **Open request** button to the order's cancellation request panel.
+- **Without `manage-order-fulfillment`:** the same board with no grips and no move buttons; cards still open their orders.
+- **Freshness:** the board is refetched when the window regains focus and after the admin's own moves; it is never polled.
+- **States:** a skeleton column set while loading; per-column inline error with Retry; "No orders" in an empty column; "No orders yet" (the page's empty state) when no order exists at all; "No orders match" with Clear filters when search or filters leave every column empty; Show more shows a spinner while loading and an inline Retry on failure.
+- **Accessibility:** the carousel is a labelled region with arrow-key navigation; each column is a labelled list; the action buttons are the keyboard and single-pointer alternative to dragging (WCAG 2.5.7); moves are announced through the live region.
+
+Reads are not audited and run no lazy expiry (as the list).
+
+#### Scenario: Drag a paid order to Processing
+
+- **GIVEN** an admin with `manage-order-fulfillment` on the Board and a Paid order without a pending cancellation request
+- **WHEN** they drag the card by its top bar onto the Processing column
+- **THEN** only the Processing column accepted the drop, the order moves to `processing` through the central transition, the card appears in Processing and the "Start processing" toast shows
+
+#### Scenario: Ship from the board
+
+- **GIVEN** a Processing card
+- **WHEN** the admin drops it on Shipped (or presses Mark shipped) and enters tracking code `RR123456789IR` in the dialog
+- **THEN** the order is shipped with that code, the shipped SMS is written in the transaction, and the card shows the code in the Shipped column
+- **WHEN** they instead cancel the dialog
+- **THEN** the card stays in Processing and nothing is sent
+
+#### Scenario: Illegal drop
+
+- **WHEN** an admin drags a Paid card over Shipped, Delivered or any column other than Processing
+- **THEN** that column is dimmed and refuses the drop, and releasing the card there changes nothing
+
+#### Scenario: Swipe the board
+
+- **WHEN** an admin presses on a card's lines (not its top bar) and swipes sideways
+- **THEN** the carousel slides and no card is dragged
+
+#### Scenario: Blocked by a cancellation request
+
+- **GIVEN** a Paid order with a pending cancellation request
+- **THEN** its card has no grip and no Start processing button, and shows the lock note with Open request
+
+#### Scenario: Another admin moved it first
+
+- **GIVEN** two admins see the same Paid card
+- **WHEN** the second admin drops it on Processing after the first already did
+- **THEN** the answer is `409 invalid_transition`, the card returns, "This order changed. Here's its current status." shows and the board refetches
 
 ### Requirement: Status badges
 
@@ -96,6 +170,7 @@ It follows the strip pattern of `.specs/admin-analytics/spec.md` ("Analytics str
 | Endpoint | Permission | Purpose |
 | --- | --- | --- |
 | `GET /api/v1/admin/orders?tab=&state=&q=&from=&to=&flag=&page=` | `view-orders` | List page envelope plus `needsActionCount`; items `{ id, orderNumber, createdAt, purchaserName, purchaserPhone, purchaserDisabled, itemCount, payableTotalToman, paymentSources, state, flags[] }` |
+| `GET /api/v1/admin/orders/board?state=&q=&from=&to=&flag=&offset=` | `view-orders` | One Board column: `{ state, items, total, nextOffset }`, 20 cards from `offset` (0, 20, …; `nextOffset` null at the end), in the column's order, with the list's search and filters. Each item has the list item's fields plus `stateSince` and, by state: up to 3 `lines` `{ nameFa, nameEn, sizeMl, quantity, imageUrl }` and `lineCount` (Paid, Processing); `destination` `{ recipientName, city, province }` from the active destination (Processing, Shipped); `paymentDeadline` (Pending payment); `trackingCode` (Shipped); `refund` `{ method, amountToman, detailsNeeded }` (Cancelled with a refund, Refunded) |
 | `GET /api/v1/admin/orders/{id}` | `view-orders` | Everything on the detail page plus server-computed `allowedActions` |
 | `POST /api/v1/admin/orders/{id}/transitions` | `manage-order-fulfillment` | `{ to, expectedState, trackingCode? }` |
 | `PUT /api/v1/admin/orders/{id}/tracking` | `manage-order-fulfillment` | `{ trackingCode \| null }` |

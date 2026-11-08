@@ -1204,11 +1204,19 @@
       "signOut": "Sign out",
       "signOutFailed": "Couldn't sign out. Please try again.",
       "toggleSidebar": "Toggle sidebar",
+      "appName": "Peyda Admin",
       "pageError": "This page failed to load.",
       "retry": "Retry",
       "forbiddenToast": "You no longer have permission to do that.",
       "menu": "Admin menu",
-      "notificationSettings": "Notification settings"
+      "notificationSettings": "Notification settings",
+      "installApp": "Install app",
+      "pushBanner": {
+        "message": "Get new-order alerts on this computer even when the admin is closed.",
+        "turnOn": "Turn on",
+        "notNow": "Not now",
+        "label": "Browser push"
+      }
     },
     "nav": {
       "groups": {
@@ -1258,7 +1266,8 @@
     "listView": {
       "label": "View",
       "table": "Table",
-      "cards": "Cards"
+      "cards": "Cards",
+      "board": "Board"
     },
     "table": {
       "previous": "Previous",
@@ -3368,6 +3377,45 @@
         "needsAction": "Nothing needs action",
         "all": "No orders yet"
       },
+      "board": {
+        "label": "Orders board",
+        "hint": "Drag a card by its top bar to the next column, or use its button.",
+        "previous": "Previous columns",
+        "next": "Next columns",
+        "dropHere": "Drop here",
+        "empty": "No orders",
+        "showMore": "Show more ({count})",
+        "loadError": "Couldn't load this column.",
+        "dragHandle": "Drag order {number} to {state}",
+        "waitingLong": "Waiting long",
+        "since": {
+          "pendingPayment": "Placed {time}",
+          "paid": "Paid {time}",
+          "processing": "Started {time}",
+          "shipped": "Shipped {time}",
+          "delivered": "Delivered {time}",
+          "cancelled": "Cancelled {time}",
+          "expired": "Expired {time}",
+          "refunded": "Refunded {time}"
+        },
+        "paymentWindow": "Payment window",
+        "minutesLeft": "{count} min left",
+        "orderTitle": "Order {number}",
+        "lines": "Items to pack",
+        "size": "{size} ml",
+        "moreLines": "and {count} more",
+        "items": "{count} item | {count} items",
+        "shipTo": "Ship to",
+        "noTracking": "No tracking code",
+        "refundPending": "Refund pending",
+        "refundDetailsNeeded": "Waiting for the shopper's card or IBAN",
+        "refundTo": {
+          "wallet": "To wallet",
+          "bankTransfer": "Bank transfer"
+        },
+        "moved": "Order {number} moved to {state}",
+        "returned": "Order {number} is back in {state}"
+      },
       "columns": {
         "order": "Order",
         "placed": "Placed",
@@ -4072,10 +4120,12 @@
           "degraded": "Temporarily unavailable"
         },
         "channels": {
-          "telegram": "Telegram"
+          "telegram": "Telegram",
+          "push": "Browser push"
         },
         "send": {
-          "telegram": "Send my notifications to Telegram"
+          "telegram": "Send my notifications to Telegram",
+          "push": "Send my notifications as push"
         },
         "notConnected": "Not connected",
         "connect": "Open the bot to connect",
@@ -4088,7 +4138,70 @@
         "save": "Save",
         "saving": "Saving…",
         "saved": "Notification settings saved.",
-        "saveFailed": "Couldn't save your settings. Please try again."
+        "saveFailed": "Couldn't save your settings. Please try again.",
+        "account": {
+          "title": "Your account",
+          "help": "Applies to every browser you use"
+        },
+        "device": {
+          "title": "This device",
+          "help": "Only this browser on this computer",
+          "sound": {
+            "title": "Sound",
+            "help": "A short chime when new notifications arrive while an admin page is open. It is skipped while your browser blocks audio.",
+            "label": "Play a sound on this device"
+          },
+          "install": {
+            "title": "Install app",
+            "help": "Open Peyda Admin in its own window, like an app.",
+            "button": "Install Peyda Admin",
+            "hint": "Use the install icon in your browser's address bar",
+            "installed": "Installed app ✓"
+          },
+          "push": {
+            "title": "Push here",
+            "help": "Get alerts on this computer even when the admin is closed.",
+            "on": "This browser: On",
+            "off": "This browser: Off",
+            "turnOn": "Turn on push here",
+            "turnOff": "Turn off here",
+            "test": "Send test notification",
+            "denied": "Notifications are blocked for this site.",
+            "deniedHelp": "Allow notifications for this site in your browser's site settings, then reload this page.",
+            "ios": "Add Peyda Admin to your Home Screen first.",
+            "iosHelp": "In Safari, tap Share, then Add to Home Screen. Then open the app from your Home Screen and turn push on there.",
+            "unsupported": "This browser can't receive push notifications.",
+            "unsupportedHelp": "Use Chrome, Edge, Firefox or Safari. Your inbox and Telegram still work.",
+            "degraded": "Push is temporarily unavailable since {time}. Your inbox still has everything.",
+            "toast": {
+              "on": "Push is on for this browser.",
+              "off": "Push is off for this browser.",
+              "dismissed": "Permission wasn't given, so push stays off.",
+              "onFailed": "Couldn't turn on push. Please try again.",
+              "offFailed": "Couldn't turn off push. Please try again.",
+              "testSent": "Test notification sent.",
+              "testRejected": "The push service no longer knows this browser. Turn push off and on again.",
+              "testUnavailable": "Push is unavailable right now. Try again later.",
+              "testRateLimited": "Wait a little before sending another test.",
+              "testFailed": "Couldn't send the test notification."
+            }
+          }
+        },
+        "push": {
+          "devices": {
+            "title": "Your devices",
+            "empty": "No devices yet. Turn on push from This device in a browser.",
+            "thisBrowser": "(this browser)",
+            "thisBrowserHelp": "Turn this browser off under This device.",
+            "lastNotified": "last notified {time}",
+            "never": "never",
+            "remove": "Remove",
+            "removeLabel": "Remove {device}",
+            "removed": "Device removed.",
+            "removeFailed": "Couldn't remove the device. Please try again.",
+            "loadError": "Couldn't load your devices."
+          }
+        }
       }
     },
     "notifications": {
@@ -4120,7 +4233,10 @@
       "loadingMore": "Loading more notifications…",
       "loadMoreError": "Couldn't load more notifications.",
       "loadMore": "Load more",
-      "endOfList": "You've reached the end."
+      "endOfList": "You've reached the end.",
+      "live": {
+        "summary": "{n} new notifications"
+      }
     },
     "auditLog": {
       "groups": {
@@ -4221,7 +4337,9 @@
         "telegramBindingSubscribe": "Telegram alerts connected",
         "telegramBindingRebind": "Telegram alerts reconnected",
         "telegramBindingStop": "Telegram alerts stopped",
-        "telegramBindingInvalidate": "Telegram alerts disconnected"
+        "telegramBindingInvalidate": "Telegram alerts disconnected",
+        "adminPushSubscriptionCreate": "Browser alerts device added",
+        "adminPushSubscriptionDelete": "Browser alerts device removed"
       },
       "navLabel": "Previous and next audit events",
       "previous": "Previous",

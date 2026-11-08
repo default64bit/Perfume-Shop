@@ -273,3 +273,20 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Shop content: FAQ tab (2026-11-03, spec `admin-shop-content` "FAQ tab")
 
 - `admin.shopContent.tabs.faq` and every key under `admin.shopContent.faq` (title, description, the question count, the empty state, column names, grip, Move menu and its announcement, actions, counter, the add/edit dialog, the delete confirmation and the toasts), and the four audit labels `admin.auditLog.actions.{faqCreate,faqUpdate,faqDelete,faqReorder}`. Every English string and all Persian strings are agent drafts awaiting owner approval.
+
+## Admin push subscriptions API (#439)
+
+- `PUSH_TEST_COPY.fa` in `shared/constants/admin-channels.ts` (the test push title and body) and the
+  `admin.auditLog.actions.adminPushSubscriptionCreate` label.
+
+## Live inbox alerts and the This device section (issue #436; spec `admin-notifications` "Live inbox", "Notification settings page")
+
+- `admin.account.notifications.account.*` and `admin.account.notifications.device.*`, and `admin.notifications.live.summary`. The spec quotes only "Your account", "Applies to every browser you use", "This device", "Only this browser on this computer", "Play a sound on this device" and "{n} new notifications" (with View all, which reuses `admin.notifications.viewAll`; the toast's Open reuses `admin.notifications.open`). The Sound card title and help line, and all the Persian («حساب شما», «این دستگاه», «پخش صدا روی این دستگاه», «{n} اعلان جدید» and the rest), are agent drafts awaiting owner approval.
+
+## Admin PWA shell (issue #437; spec `admin-shell` "Installable admin app", `admin-notifications` "Notification settings page")
+
+- `admin.shell.installApp` and `admin.account.notifications.device.install.*`. The spec quotes "Install Peyda Admin", "Use the install icon in your browser's address bar" and "Installed app ✓" in English only; the card title and help line and all the Persian («نصب برنامه», «نصب مدیریت پیدا», «از نماد نصب در نوار آدرس مرورگر استفاده کنید», «برنامه نصب شده است ✓») are agent drafts awaiting owner approval. The Persian manifest names «مدیریت پیدا» / «پیدا» are quoted in the spec.
+
+## Push in the browser (issue #440; spec `admin-notifications` "Notification settings page", "Push notification display and click")
+
+- `admin.account.notifications.channels.push`, `admin.account.notifications.send.push`, every key under `admin.account.notifications.push.devices` and `admin.account.notifications.device.push` (including `toast.*`), and every key under `admin.shell.pushBanner`. The spec quotes the English strings for "Browser push", "Send my notifications as push", "Your devices", "(this browser)", "last notified {time}", "never", "Remove", "Push here", "This browser: On / Off", "Turn on push here", "Send test notification", "Turn off here", the blocked, iOS and unsupported lines, the degraded line and the banner text with "Turn on" and "Not now". The help lines, the toasts, and all the Persian («اعلان مرورگر», «دستگاه‌های شما», «(این مرورگر)», «آخرین اعلان {time}», «هرگز», «حذف», «روشن کردن اعلان در این دستگاه», «حالا نه» and the rest) are agent drafts awaiting owner approval.

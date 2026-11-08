@@ -14,6 +14,9 @@ import AdminDayInput from "~/components/admin/AdminDayInput.vue";
 import AdminOrderFlagBadges from "~/components/admin/AdminOrderFlagBadges.vue";
 import AdminOrderStateBadge from "~/components/admin/AdminOrderStateBadge.vue";
 import AdminSearchInput from "~/components/admin/AdminSearchInput.vue";
+import AdminViewSwitch from "~/components/admin/AdminViewSwitch.vue";
+import type { AdminListView } from "~/components/admin/admin-list-view";
+import AdminOrdersBoard from "~/components/admin/orders-board/AdminOrdersBoard.vue";
 import { ADMIN_NAV_ICONS } from "~/components/admin/admin-nav-icons";
 import { useAdminOrdersList } from "~/composables/admin/useAdminOrders";
 import { useCheckoutStatus } from "~/composables/admin/useAdminShopSettings";
@@ -28,7 +31,8 @@ import { buildOrderListUrlQuery, hasOrderFilters, parseOrderListUrl, type OrderL
 
 // The admin Orders page (admin-orders spec "Orders list"): the Needs action queue and All, one search box,
 // Placed between and Flag filters, all in the URL and written with `replace`, 20 rows with Previous/Next.
-// A row is a link to the order's page. Reads are not audited and run no lazy expiry.
+// A row is a link to the order's page. Reads are not audited and run no lazy expiry. The Table | Board switch
+// (spec "Board view") shows the same orders as state columns; the choice is held in memory only.
 definePageMeta({ permission: "view-orders" });
 
 const { t, locale } = useI18n();
@@ -57,6 +61,9 @@ const applySearch = useDebounceFn((value: string) => setState({ q: value.trim() 
 watch(searchText, (value) => {
   if (value.trim() !== (state.value.q ?? "")) applySearch(value);
 });
+
+const view = ref<AdminListView>("table");
+const boardFilters = computed(() => ({ q: state.value.q, from: state.value.from, to: state.value.to, flag: state.value.flag }));
 
 const list = useAdminOrdersList(state);
 const total = computed(() => list.data.value?.total ?? 0);
@@ -126,7 +133,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminOrderListItem>[]>(() 
     <AdminAnalyticsStrip v-if="!noOrdersYet" strip-key="orders" :selectable="['awaitingProcessing']" @select="selectFigure" />
 
     <Tabs :model-value="state.tab" class="gap-4" @update:model-value="(value) => setState({ tab: String(value) as OrderListTab, state: undefined })">
-      <div class="overflow-x-auto">
+      <div v-if="view === 'table'" class="overflow-x-auto">
         <TabsList :aria-label="t('admin.orders.tabsLabel')">
           <TabsTrigger v-for="tab in ORDER_LIST_TABS" :key="tab" :value="tab">{{ tabLabel(tab) }}</TabsTrigger>
         </TabsList>
@@ -134,7 +141,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminOrderListItem>[]>(() 
 
       <div class="flex w-full flex-wrap items-center gap-2" role="search">
         <AdminSearchInput v-model="searchText" class="max-w-xs min-w-48 flex-1" :aria-label="t('admin.orders.searchLabel')" :placeholder="t('admin.orders.searchPlaceholder')" />
-        <Select v-if="state.tab === 'all'" :model-value="state.state ?? ANY" @update:model-value="(value) => setState({ state: value === ANY ? undefined : (String(value) as OrderState) })">
+        <Select v-if="view === 'table' && state.tab === 'all'" :model-value="state.state ?? ANY" @update:model-value="(value) => setState({ state: value === ANY ? undefined : (String(value) as OrderState) })">
           <SelectTrigger class="w-48" :aria-label="t('admin.orders.filters.state')"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem :value="ANY">{{ t("admin.orders.filters.anyState") }}</SelectItem>
@@ -153,9 +160,12 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminOrderListItem>[]>(() 
           </SelectContent>
         </Select>
         <Button v-if="hasFilters" type="button" variant="ghost" @click="clearFilters">{{ t("admin.orders.clearFilters") }}</Button>
+        <AdminViewSwitch v-model="view" alternate="board" />
       </div>
 
-      <TabsContent :value="state.tab" class="flex flex-col gap-4">
+      <AdminOrdersBoard v-if="view === 'board'" :filters="boardFilters" :has-filters="Boolean(state.q || state.from || state.to || state.flag)" @clear-filters="clearFilters" />
+
+      <TabsContent v-if="view === 'table'" :value="state.tab" class="flex flex-col gap-4">
         <div v-if="list.isError.value && !list.data.value" role="alert" class="flex flex-col items-start gap-3 rounded-lg border p-4">
           <p class="text-sm font-medium">{{ t("admin.orders.loadError") }}</p>
           <Button type="button" variant="outline" size="sm" @click="list.refetch()">{{ t("admin.shell.retry") }}</Button>

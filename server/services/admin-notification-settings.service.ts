@@ -11,14 +11,16 @@ import { auditedTransaction, type AuditContext } from "./admin-audit.service";
 export interface NotificationSettingsDeps {
   db: Db;
   channels: AdminChannelRegistry;
+  /** The push VAPID public key when push is configured (the handler reads it from the deployment configuration). */
+  pushPublicKey?: string | null;
 }
 
-export async function getNotificationSettings({ db, channels }: NotificationSettingsDeps, adminUserId: string): Promise<NotificationSettings> {
+export async function getNotificationSettings({ db, channels, pushPublicKey }: NotificationSettingsDeps, adminUserId: string): Promise<NotificationSettings> {
   const preferences = await preferencesOf(db, adminUserId);
   const result: NotificationSettings = { channels: [], locale: await messageLocaleOf(db, adminUserId) };
   for (const channel of channels) {
     const availability = await channelAvailability(db, channel);
-    const connected = (await channel.addressFor(db, adminUserId)) !== null;
+    const connected = (await channel.addressesFor(db, adminUserId)).length > 0;
     result.channels.push({
       key: channel.key,
       availability,
@@ -28,6 +30,7 @@ export async function getNotificationSettings({ db, channels }: NotificationSett
       connectUrl: connected ? null : (channel.connectUrl?.() ?? null),
     });
   }
+  if (pushPublicKey) result.vapidPublicKey = pushPublicKey;
   return result;
 }
 

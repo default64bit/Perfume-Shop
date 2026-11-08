@@ -23,7 +23,7 @@ const ATTENTION_ONLY: DashboardPreferences = {
 const hoursAgo = (n: number) => new Date(Date.now() - n * 3_600_000).toISOString();
 
 registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: true, user: { givenName: "Sara", familyName: null, isAdmin: true, permissions: ["view-orders"] } }));
-registerEndpoint("/api/v1/admin/nav-counts", () => ({ inboxUnread: 0 }));
+registerEndpoint("/api/v1/admin/nav-counts", () => ({ inboxUnread: 0, newest: null }));
 registerEndpoint("/api/v1/admin/account/dashboard", () => preferences);
 registerEndpoint("/api/v1/admin/analytics/modules/needs-attention", () => {
   moduleCalls += 1;

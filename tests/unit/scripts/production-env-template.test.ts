@@ -107,6 +107,7 @@ describe("deploy/production.env.example placeholders", () => {
     NUXT_PAYMENT_PROVIDER: /^zarinpal$/,
     NUXT_ZARINPAL_SANDBOX: /^false$/,
     NUXT_ADMIN_CHANNEL_TELEGRAM_ENABLED: /^(true|false)$/,
+    NUXT_ADMIN_CHANNEL_PUSH_ENABLED: /^(true|false)$/,
     NUXT_ZARINPAL_TIMEOUT_MS: /^\d+$/,
     NUXT_KAVENEGAR_TIMEOUT_MS: /^\d+$/,
     NUXT_REFUND_DESTINATION_ENCRYPTION_KEY_VERSION: /^\d+$/,

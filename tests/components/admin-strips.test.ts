@@ -36,7 +36,7 @@ const USERS: Strip = {
 };
 
 registerEndpoint("/api/v1/auth/session", () => ({ loggedIn: true, user: { givenName: "Sara", familyName: null, isAdmin: true, permissions } }));
-registerEndpoint("/api/v1/admin/nav-counts", () => ({ inboxUnread: 0 }));
+registerEndpoint("/api/v1/admin/nav-counts", () => ({ inboxUnread: 0, newest: null }));
 registerEndpoint("/api/v1/admin/account/dashboard", () => ({ modules: [], isDefault: true, ranges: {}, chartStyle: "soft", arrangementUpdatedAt: null, pickerModules: [] }));
 registerEndpoint("/api/v1/admin/shop-settings/status", () => ({ deliveryConfigured: true }));
 registerEndpoint("/api/v1/admin/options/roles", () => ({ items: [] }));

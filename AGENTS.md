@@ -181,8 +181,9 @@ At the end of a task, report:
 - A change to delivery fee, free-delivery threshold, or gift-wrap fee invalidates any unconsumed checkout quote built against older settings. Existing order snapshots stay immutable.
 - Cancellation requests for eligible paid/processing orders cannot be withdrawn by shoppers. A pending-payment order can be directly cancelled by its owner without an admin request/review workflow; if left unsettled and uncancelled, it expires at the server deadline.
 - Shoppers cannot edit/delete pending or verified reviews. Admins with `moderate-reviews` may hide verified reviews with a reason, retaining history and excluding them from public lists/averages.
-- Admin alerts use the persisted in-app inbox and an opt-in Telegram Bot. A typed phone number alone is not proof of Telegram account ownership; require the verified shared-contact identity or another challenge. Never send secrets/full refund destinations or unnecessary personal data to Telegram.
-- Transport failure (SMS or Telegram) must never roll back an order, payment, refund, content mutation, or other business state. Use idempotent notification events and report actual delivery/test status accurately.
+- Admin alerts use the persisted in-app inbox (polled every 20 s while visible; no SSE/WebSocket), an opt-in Telegram Bot and opt-in browser Web Push per admin device (ADR-0034). A typed phone number alone is not proof of Telegram account ownership; require the verified shared-contact identity or another challenge. Never send secrets/full refund destinations or unnecessary personal data to Telegram or push payloads.
+- The admin PWA is per locale (`/admin`, `/en/admin`), served behind the admin 404 gate; its service worker has no `fetch` handler and no cache. The storefront gets no manifest, service worker or push prompt.
+- Transport failure (SMS, Telegram or push) must never roll back an order, payment, refund, content mutation, or other business state. Use idempotent notification events and report actual delivery/test status accurately.
 
 ## Runtime, Justfile, Compose, and database setup (required)
 

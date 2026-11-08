@@ -5,8 +5,11 @@ import { Pool } from "pg";
 import * as schema from "../database/schema";
 import { purgeExpiredPayloads, processDue } from "../notifications/outbox";
 import { purgeContactMessages } from "../services/contact-message-retention.service";
+import { purgeStalePushSubscriptions } from "../services/push-subscription-retention.service";
 import { purgeOtpSendEvents } from "../services/otp-send-events-retention.service";
 import { createExpiryTick } from "./expiry-tick";
+import { createPushChannel } from "../notifications/push/channel";
+import { resolvePushConfig } from "../notifications/push/config";
 import { createTelegramChannel } from "../notifications/admin-channels";
 import { createBot } from "../notifications/telegram/bot";
 import { createBotApiClient } from "../notifications/telegram/client";
@@ -79,7 +82,10 @@ const telegram = resolveTelegramConfig();
 for (const message of telegram.errors) log({ level: "error", event: "config_error", channel: "telegram", message });
 const telegramClient = createBotApiClient({ token: telegram.token, apiBaseUrl: telegram.apiBaseUrl, proxyUrl: telegram.proxyUrl, timeoutMs: telegram.timeoutMs });
 const telegramPacer = createPacer();
-const channels = [createTelegramChannel(telegram, { client: telegramClient, pacer: telegramPacer })];
+// Push is optional too: bad VAPID settings are logged by key (never by value) and the channel is not configured.
+const push = resolvePushConfig();
+for (const message of push.errors) log({ level: "error", event: "config_error", channel: "push", message });
+const channels = [createTelegramChannel(telegram, { client: telegramClient, pacer: telegramPacer }), createPushChannel(push)];
 for (const channel of channels) {
   const state = channel.availability();
   if (state !== "operational") log({ level: "info", event: "admin_channel_unavailable", channel: channel.key, state });
@@ -119,6 +125,8 @@ while (!stopping) {
       if (contact.purged) log({ level: "info", event: "contact_message_purge", ...contact });
       const otpSends = await purgeOtpSendEvents({ db, now: () => new Date() });
       if (otpSends) log({ level: "info", event: "otp_send_event_purge", purged: otpSends });
+      const pushDevices = await purgeStalePushSubscriptions({ db, now: () => new Date() });
+      if (pushDevices) log({ level: "info", event: "push_subscription_purge", purged: pushDevices });
     }
   } catch (error) {
     log({ level: "error", event: "loop_error", message: error instanceof Error ? error.name : "error" });

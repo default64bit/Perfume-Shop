@@ -4,7 +4,7 @@ import type { Locale } from "./database-enums";
 // inbox is the always-written base record and is not a channel. `sms` and `email` are reserved keys with no adapter
 // in v1: adding one is an adapter plus a registry entry, never a change to domain services or events.
 
-export const ADMIN_CHANNEL_KEYS = ["telegram"] as const;
+export const ADMIN_CHANNEL_KEYS = ["telegram", "push"] as const;
 export type AdminChannelKey = (typeof ADMIN_CHANNEL_KEYS)[number];
 export const RESERVED_ADMIN_CHANNEL_KEYS = ["sms", "email"] as const;
 
@@ -26,3 +26,10 @@ export const CREDENTIAL_FAILURE = "credential_failure";
 export const DEFAULT_MESSAGE_LOCALE: Locale = "fa";
 
 export const isAdminChannelKey = (value: string): value is AdminChannelKey => (ADMIN_CHANNEL_KEYS as readonly string[]).includes(value);
+
+/** The fixed "Send test notification" push (notifications spec "Browser push channel for admins"), by message language. */
+export const PUSH_TEST_COPY: Record<Locale, { title: string; body: string }> = {
+  en: { title: "Peyda Admin", body: "Test notification from Peyda Admin" },
+  fa: { title: "مدیریت پیدا", body: "اعلان آزمایشی از مدیریت پیدا" },
+};
+export const PUSH_TEST_EVENT_KEY = "push.test";

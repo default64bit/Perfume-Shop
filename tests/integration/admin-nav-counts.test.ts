@@ -21,15 +21,15 @@ dbSuite("admin nav counts", () => {
     await fx.q("UPDATE users SET status = 'disabled' WHERE id = $1", [disabled.userId]);
     await factory.review({ perfumeId: draft.id, status: "pending" });
     for (const status of ["verified", "rejected", "hidden"] as const) await factory.review({ perfumeId, status });
-    expect(await getNavCounts({ db: fx.db }, actor("moderate-reviews"))).toEqual({ inboxUnread: 0, pendingReviews: 2 });
+    expect(await getNavCounts({ db: fx.db }, actor("moderate-reviews"))).toEqual({ newest: null, inboxUnread: 0, pendingReviews: 2 });
   });
 
   it("is zero, present, when nothing is waiting", async () => {
-    expect(await getNavCounts({ db: fx.db }, actor("moderate-reviews"))).toEqual({ inboxUnread: 0, pendingReviews: 0 });
+    expect(await getNavCounts({ db: fx.db }, actor("moderate-reviews"))).toEqual({ newest: null, inboxUnread: 0, pendingReviews: 0 });
   });
 
   it("omits a count the actor does not own the permission for", async () => {
     await factory.review({ perfumeId, status: "pending" });
-    expect(await getNavCounts({ db: fx.db }, actor("view-users"))).toEqual({ inboxUnread: 0 });
+    expect(await getNavCounts({ db: fx.db }, actor("view-users"))).toEqual({ newest: null, inboxUnread: 0 });
   });
 });

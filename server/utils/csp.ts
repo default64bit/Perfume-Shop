@@ -106,9 +106,14 @@ export function buildCsp(hashes: InlineHashes, options: CspOptions = {}): string
     ["font-src", ["'self'"]],
     ["form-action", ["'self'"]],
     ["frame-ancestors", ["'self'"]],
-    ["img-src", ["'self'", "data:", ...(media ? [media] : [])]],
+    // `blob:` is for previews of files the admin picked locally (catalog import thumbnails); only our own
+    // scripts can mint blob URLs, so it opens no new origin.
+    ["img-src", ["'self'", "data:", "blob:", ...(media ? [media] : [])]],
     ["media-src", ["'self'", ...(media ? [media] : [])]],
     ["object-src", ["'none'"]],
+    // The admin PWA: its manifest and per-locale service worker are same-origin (ADR-0034).
+    ["manifest-src", ["'self'"]],
+    ["worker-src", ["'self'"]],
     [
       "connect-src",
       ["'self'", ...(errorOrigin ? [errorOrigin] : []), ...(dev ? ["ws://localhost:*", "ws://127.0.0.1:*"] : [])],

@@ -94,7 +94,7 @@ export const CONTACT_MESSAGE_STATUSES = ["new", "handled"] as const;
 export type ContactMessageStatus = (typeof CONTACT_MESSAGE_STATUSES)[number];
 
 // Notifications and audit
-export const NOTIFICATION_CHANNELS = ["sms", "telegram"] as const;
+export const NOTIFICATION_CHANNELS = ["sms", "telegram", "push"] as const;
 // `skipped`: an admin-channel row closed at send time because the channel, the preference, the recipient or
 // the item no longer allows it (never a customer SMS).
 export const OUTBOX_STATUSES = ["queued", "claimed", "delivered", "failed", "skipped"] as const;

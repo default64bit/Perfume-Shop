@@ -61,6 +61,8 @@ describe("buildCsp", () => {
     expect(script).not.toContain("unsafe-eval");
     expect(script).toContain("'strict-dynamic'");
     expect(csp).toContain("script-src-attr 'none'");
+    expect(csp).toContain("worker-src 'self'");
+    expect(csp).toContain("manifest-src 'self'");
     expect(csp).toContain("style-src-attr 'unsafe-inline'");
   });
 
@@ -69,9 +71,9 @@ describe("buildCsp", () => {
   });
 
   it("adds the media origin to img-src and media-src only when configured", () => {
-    expect(csp).toContain("img-src 'self' data:;");
+    expect(csp).toContain("img-src 'self' data: blob:;");
     const withMedia = buildCsp(hashes, { mediaOrigin: "https://media.shop.example/bucket/" });
-    expect(withMedia).toContain("img-src 'self' data: https://media.shop.example;");
+    expect(withMedia).toContain("img-src 'self' data: blob: https://media.shop.example;");
     expect(withMedia).toContain("media-src 'self' https://media.shop.example;");
   });
 

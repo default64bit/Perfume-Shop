@@ -192,3 +192,27 @@ export const notificationChannelHealth = pgTable(
     check("notification_channel_health_failures_nonnegative", sql`${t.consecutiveFailures} >= 0`),
   ],
 );
+
+// One browser Web Push subscription per admin push device (.specs/notifications/spec.md "Browser push channel for
+// admins"). The endpoint is a capability URL: it is unique here, read only at send time, and never copied into the
+// outbox (whose `recipient` is this row's id), logs or audit. `device_label` is derived from the user agent, which is
+// not stored. Subscriptions outlive sessions; the retention job purges ones with no success for 90 days.
+export const adminPushSubscriptions = pgTable(
+  "admin_push_subscriptions",
+  {
+    id: uuidPk(),
+    adminUserId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    endpoint: text().notNull(),
+    p256dh: text().notNull(),
+    auth: text().notNull(),
+    // The locale of the service worker that subscribed (`/admin` = fa, `/en/admin` = en).
+    localeScope: localeEnum().notNull(),
+    deviceLabel: text().notNull(),
+    createdAt: createdAt(),
+    lastSuccessAt: timestamptz(),
+    lastFailureAt: timestamptz(),
+  },
+  (t) => [uniqueIndex("admin_push_subscriptions_endpoint_unique").on(t.endpoint), index("admin_push_subscriptions_admin_idx").on(t.adminUserId)],
+);

@@ -6,7 +6,7 @@ Phase: **v1**. This feature is included in the first release.
 
 ## Purpose
 
-Deliver customer-facing order SMS notifications and actionable admin notifications through the admin panel, an in-system notification inbox, and an opt-in Telegram Bot subscription. OTP SMS used for authentication remains governed by `.specs/authentication/spec.md` and is not an order notification.
+Deliver customer-facing order SMS notifications and actionable admin notifications through the admin panel, an in-system notification inbox, an opt-in Telegram Bot subscription, and opt-in browser push on each admin's devices. OTP SMS used for authentication remains governed by `.specs/authentication/spec.md` and is not an order notification.
 
 ## Requirements
 
@@ -162,13 +162,13 @@ One server helper, `recordNotificationEvent(tx, …)`, MUST insert the `notifica
 
 ### Requirement: Admin notification channels
 
-**In-app is the base record, not a provider:** every attention event always writes its `notifications` row, which is the inbox and the source of truth; admins cannot turn it off. **External channels** implement one `AdminNotificationChannel` contract registered in one typed list: `key` (`telegram` in v1; `sms` and `email` reserved and **out of scope in v1**), `availability()` → `operational | not_configured | disabled | degraded`, `addressFor(adminUserId)` → an address or `null` when the admin is unreachable, `render(eventKey, tokens, locale, link)`, `send(message)` → the existing `DeliveryResult` (which gains optional `retryAfterSeconds`). The worker dispatches by `channel` through the registry. A later admin SMS is one adapter wrapping `SmsProvider` plus templates and a registry entry; email is an `email` enum value plus an adapter; neither changes domain services or events.
+**In-app is the base record, not a provider:** every attention event always writes its `notifications` row, which is the inbox and the source of truth; admins cannot turn it off. **External channels** implement one `AdminNotificationChannel` contract registered in one typed list: `key` (`telegram` and `push` in v1; `sms` and `email` reserved and **out of scope in v1**), `availability()` → `operational | not_configured | disabled | degraded`, `addressesFor(adminUserId)` → the admin's addresses on that channel, empty when the admin is unreachable (Telegram: zero or one chat; push: one subscription id per **admin push device**), `render(eventKey, tokens, locale, link)`, `send(message)` → the existing `DeliveryResult` (which gains optional `retryAfterSeconds`). The worker dispatches by `channel` through the registry. A later admin SMS is one adapter wrapping `SmsProvider` plus templates and a registry entry; email is an `email` enum value plus an adapter; neither changes domain services or events.
 
 **Preferences:** `admin_notification_channel_preferences (admin_user_id, channel, enabled, updated_at)`, primary key `(admin_user_id, channel)`; a missing row means **on**. Each admin also has one **message language** (`fa` default, `en`) for all external channels. Changes are audited as `admin_notification_preference.update`. The settings page is in `.specs/admin-notifications/spec.md`.
 
-**Availability:** a channel is unavailable when (1) **not configured** (required config missing; never blocks startup or readiness), (2) **disabled** by the per-channel env kill switch (`NUXT_ADMIN_CHANNEL_TELEGRAM_ENABLED=false`, on restart), or (3) **degraded**: `notification_channel_health (channel, status, since, consecutive_failures, last_failure_category, next_probe_at)` trips after 10 consecutive transient failures across the channel, or at once on a credential failure; while degraded the worker probes every 5 minutes (Telegram `getMe`), and one success restores `operational`. Each change writes a structured log line and a GlitchTip event.
+**Availability:** a channel is unavailable when (1) **not configured** (required config missing; never blocks startup or readiness), (2) **disabled** by the per-channel env kill switch (`NUXT_ADMIN_CHANNEL_TELEGRAM_ENABLED=false`, `NUXT_ADMIN_CHANNEL_PUSH_ENABLED=false`, on restart), or (3) **degraded**: `notification_channel_health (channel, status, since, consecutive_failures, last_failure_category, next_probe_at)` trips after 10 consecutive transient failures across the channel, or at once on a credential failure; while degraded the worker probes every 5 minutes (Telegram `getMe`; push: a VAPID-signed empty push to a made-up FCM subscription that must answer `404`/`410`), and one success restores `operational`. Each change writes a structured log line and a GlitchTip event.
 
-**Fan-out:** at event commit, for each active admin holding the type's permission and each registered external channel, one outbox row is created only when the channel is operational, the admin's choice is on and the admin is reachable; the row stores `recipient_user_id`, the address snapshot and the admin's message language (dedupe `<channel>:<notificationId>:<adminUserId>`). At send time everything is re-checked, plus the item being unresolved and the address unchanged; any miss closes the row as **`skipped`** (`skipped_at`, category `channel_unavailable`, `preference_off`, `recipient_ineligible` or `resolved_before_send`). While a channel is unavailable, new events create no rows for it and rows already queued are closed at once as `skipped`/`channel_unavailable`; after recovery nothing is replayed. External admin messages carry at most three non-personal tokens and never a customer name, phone, address or refund destination; the deep link grants nothing without a session.
+**Fan-out:** at event commit, for each active admin holding the type's permission and each registered external channel, one outbox row is created only when the channel is operational, the admin's choice is on and the admin is reachable; one row per address, storing `recipient_user_id`, the address snapshot and the admin's message language (dedupe `<channel>:<notificationId>:<address>`). At send time everything is re-checked, plus the item being unresolved and the address still among the admin's `addressesFor`; any miss closes the row as **`skipped`** (`skipped_at`, category `channel_unavailable`, `preference_off`, `recipient_ineligible` or `resolved_before_send`). While a channel is unavailable, new events create no rows for it and rows already queued are closed at once as `skipped`/`channel_unavailable`; after recovery nothing is replayed. External admin messages carry at most three non-personal tokens and never a customer name, phone, address or refund destination; the deep link grants nothing without a session.
 
 **Customer SMS is never subject to channel health or skipping:** rows without `recipient_user_id` keep the five attempts, then terminal `failed`, visible in logs and GlitchTip.
 
@@ -183,6 +183,49 @@ One server helper, `recordNotificationEvent(tx, …)`, MUST insert the `notifica
 - **GIVEN** an admin with an active binding turned Telegram off
 - **WHEN** a paid order arrives
 - **THEN** their inbox shows it and no Telegram row is created for them
+
+### Requirement: Browser push channel for admins
+
+Source: wayfinder map GitHub #422. Measured from the production VPS and an admin's Chrome in Iran (#424): FCM, Mozilla and Apple push services are reachable with VAPID, free, with no proxy.
+
+The `push` channel delivers admin attention notifications as **browser Web Push** (RFC 8030/8291/8292, VAPID) to every **admin push device** of an admin, through the `web-push` library (3.6.x). It needs no Google, Firebase or Apple account.
+
+**Configuration:** `NUXT_VAPID_PUBLIC_KEY`, `NUXT_VAPID_PRIVATE_KEY` (secret) and `NUXT_VAPID_SUBJECT` (`mailto:` or `https:`). Missing or invalid values make the channel `not_configured`; they never block startup, readiness or deploys. The private key never reaches the browser, logs, audit payloads or outbox rows. No proxy setting exists.
+
+**Devices:** `admin_push_subscriptions (id uuid, admin_user_id, endpoint unique, p256dh, auth, locale_scope fa|en, device_label, created_at, last_success_at, last_failure_at)`. One row per browser; `device_label` is a short label derived from the user agent ("Chrome on Linux"); the raw user agent is not stored. Subscribing an endpoint that belongs to another admin moves the row to the new admin. A browser holds at most one subscription: subscribing through one locale's service worker first removes the other locale's (`.specs/admin-notifications/spec.md`). The endpoint is a capability URL: the outbox `recipient` is the subscription **id**, never the endpoint.
+
+**Lifecycle:** subscriptions **outlive sessions** (admin sessions end after 30 minutes idle). An explicit sign-out removes that browser's subscription first. Disabling or demoting an admin deletes all their subscriptions in the same transaction that invalidates their Telegram binding; a phone change has no effect. A subscription with no successful delivery for 90 days (from `created_at` when it never had one) is purged by the retention job. Subscribe and remove are audited as `admin_push_subscription.create` / `admin_push_subscription.delete` with the device label and locale scope, never the endpoint or keys.
+
+**Answers:** `201` = sent (updates `last_success_at`); `404`/`410` = `recipient_rejected`, deleting **that device only**; `429` = transient with `retryAfterSeconds`; `5xx`/network = transient; `401`/`403` = credential failure (the breaker trips at once); `400`/`413` = permanent failure of that message, keeping the subscription. One breaker covers the whole channel.
+
+**Payload:** encrypted (`aes128gcm`), rendered on the server from the shared per-type copy in the admin's message language: `{ notificationId, title, body, link, locale, dir, unread, mustShow }`, at most three non-personal tokens. `unread` is the admin's unread count at send time. `mustShow` is `true` for Apple (`web.push.apple.com`) endpoints. Headers: `Urgency: high`, `TTL: 43200` (12 h), `Topic` = the attention type (≤ 32 URL-safe characters) so an offline browser keeps only the newest push per type; when a push service rejects `Topic`, the push is sent without it. Resolving an item sends no push.
+
+#### Scenario: Two devices
+
+- **GIVEN** an admin with push on and two subscribed browsers
+- **WHEN** a paid order arrives
+- **THEN** two push outbox rows are created, one per subscription id, and each browser receives one notification
+
+#### Scenario: A device is gone
+
+- **GIVEN** an admin with two subscribed browsers
+- **WHEN** the push service answers `410` for one of them
+- **THEN** only that subscription is deleted and audited, and the other keeps receiving pushes
+
+#### Scenario: Rejected VAPID key
+
+- **WHEN** a push service answers `401`
+- **THEN** the push channel is `degraded` at once, queued push rows are `skipped`/`channel_unavailable`, and Telegram and customer SMS are unaffected
+
+#### Scenario: Shared computer
+
+- **GIVEN** a browser subscribed for admin A
+- **WHEN** admin A signs out there
+- **THEN** that browser's subscription is removed before the session ends, and it receives no further pushes
+
+### Requirement: Testing push without a real push service
+
+Integration tests subscribe with an endpoint pointing at a **local fake push service** (as the Telegram fake does), which decrypts the payload with the test subscription's keys to assert content and headers, and answers `404`/`410`/`429`/`401`/`5xx` on demand. The service worker's decisions (show or skip, `mustShow`, click routing, badge) live in pure modules with unit tests; the worker file stays thin. Playwright stubs `Notification`, `PushManager` and `beforeinstallprompt` with an init script. CI never contacts a real push service; real devices are checked once after deploy.
 
 ### Requirement: Telegram Bot configuration and security
 

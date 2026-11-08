@@ -291,12 +291,12 @@ dbSuite("admin contact messages: list", () => {
       await message();
       await message({ purged: true });
       await message({ handledMinute: 5 });
-      expect(await getNavCounts({ db: fx.db }, actor("manage-shop-content"))).toEqual({ inboxUnread: 0, newContactMessages: 2 });
-      expect(await getNavCounts({ db: fx.db }, actor("view-users"))).toEqual({ inboxUnread: 0 });
+      expect(await getNavCounts({ db: fx.db }, actor("manage-shop-content"))).toEqual({ newest: null, inboxUnread: 0, newContactMessages: 2 });
+      expect(await getNavCounts({ db: fx.db }, actor("view-users"))).toEqual({ newest: null, inboxUnread: 0 });
     });
 
     it("is present and zero for a holder when nothing is waiting", async () => {
-      expect(await getNavCounts({ db: fx.db }, actor("manage-shop-content"))).toEqual({ inboxUnread: 0, newContactMessages: 0 });
+      expect(await getNavCounts({ db: fx.db }, actor("manage-shop-content"))).toEqual({ newest: null, inboxUnread: 0, newContactMessages: 0 });
     });
   });
 });

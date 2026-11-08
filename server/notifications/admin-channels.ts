@@ -10,6 +10,8 @@ import type { DeliveryResult } from "./providers";
 import { createBotApiClient, type BotApiClient } from "./telegram/client";
 import { resolveTelegramConfig, type TelegramConfig, type TelegramEnv } from "./telegram/config";
 import { createPacer, type Pacer } from "./telegram/pacer";
+import { createPushChannel } from "./push/channel";
+import { resolvePushConfig, type PushEnv } from "./push/config";
 
 // The one contract every external admin channel implements (.specs/notifications/spec.md "Admin notification
 // channels"). The in-app inbox is not a channel: it is the base record every event writes. A later admin SMS or
@@ -26,6 +28,13 @@ export interface AdminChannelMessage {
   locale: Locale;
   /** The absolute sign-in-gated link to the item, or null when the site has no public URL to give. */
   link: string | null;
+  /** The inbox item the message is about; null for none. */
+  notificationId: string | null;
+}
+
+/** What a channel may need beyond the message when it sends (push reads its device and counts unread). */
+export interface AdminSendContext {
+  db: Db;
 }
 
 /** A message about the subscription itself (rebound, invalidated): no attention item, no preferences. */
@@ -39,11 +48,11 @@ export interface AdminNotificationChannel {
   readonly key: AdminChannelKey;
   /** Not configured (required config missing or bad) or disabled (the env kill switch); never throws. */
   availability(): ConfiguredAvailability;
-  /** The admin's address on this channel, or null when they are unreachable (no active binding). */
-  addressFor(db: Executor, adminUserId: string): Promise<string | null>;
+  /** The admin's addresses on this channel; empty when they are unreachable. Telegram: zero or one chat; push: one subscription id per device. */
+  addressesFor(db: Executor, adminUserId: string): Promise<string[]>;
   /** The message text for an attention event; at most the three non-personal tokens, plus the sign-in-gated link. */
   render(eventKey: AttentionType, tokens: readonly string[], locale: Locale, link: string | null): string;
-  send(message: AdminChannelMessage): Promise<DeliveryResult>;
+  send(message: AdminChannelMessage, context: AdminSendContext): Promise<DeliveryResult>;
   /** Sends one subscription system message; a channel without such messages leaves it out. */
   sendSystem?(message: AdminSystemMessage): Promise<DeliveryResult>;
   /** The recipient refused for good (a blocked bot, a missing chat): end the subscription at that address. */
@@ -109,9 +118,9 @@ export function createTelegramChannel(config: TelegramConfig, deps: TelegramChan
   return {
     key: "telegram",
     availability: () => config.state,
-    addressFor: async (db, adminUserId) => {
+    addressesFor: async (db, adminUserId) => {
       const chatId = await activeChatIdFor(db, adminUserId);
-      return chatId === null ? null : String(chatId);
+      return chatId === null ? [] : [String(chatId)];
     },
     // A bold title line and one detail line from the shared per-type copy; the link travels as a button, not as text.
     render: (eventKey, tokens, locale) => `<b>${escapeHtml(attentionTitle(eventKey, locale))}</b>\n${escapeHtml(renderAttentionText(eventKey, tokens, locale))}`,
@@ -131,8 +140,8 @@ export function createTelegramChannel(config: TelegramConfig, deps: TelegramChan
 // ---- Registry -------------------------------------------------------------------------------------------------
 
 /** The v1 registry from deployment configuration. Read in the app and in the worker alike, so both agree. */
-export function createAdminChannelRegistry(env: TelegramEnv = process.env): AdminChannelRegistry {
-  return [createTelegramChannel(resolveTelegramConfig(env))];
+export function createAdminChannelRegistry(env: TelegramEnv & PushEnv = process.env): AdminChannelRegistry {
+  return [createTelegramChannel(resolveTelegramConfig(env)), createPushChannel(resolvePushConfig(env))];
 }
 
 let current: AdminChannelRegistry | null = null;

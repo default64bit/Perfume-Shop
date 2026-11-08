@@ -26,7 +26,7 @@ export const SKIPPED_RETENTION_DAYS = DELIVERED_RETENTION_DAYS;
 export interface WorkerDeps {
   db: Db;
   sms: SmsProvider;
-  /** The external admin channels (Telegram in v1); defaults to the configured registry. */
+  /** The external admin channels (Telegram and push); defaults to the configured registry. */
   channels: AdminChannelRegistry;
   workerId: string;
   sendTimeoutMs?: number;
@@ -91,8 +91,8 @@ async function skipReason(row: OutboxRow, channel: AdminNotificationChannel | un
   const [recipient] = await findRecipients(deps.db, { permission: notification.requiredPermission, channel: channel.key, userId: row.recipientUserId });
   if (!recipient) return "recipient_ineligible";
   if (!recipient.enabled) return "preference_off";
-  const address = await channel.addressFor(deps.db, row.recipientUserId);
-  return address !== null && address === row.recipient ? null : "recipient_ineligible";
+  const addresses = await channel.addressesFor(deps.db, row.recipientUserId);
+  return row.recipient !== null && addresses.includes(row.recipient) ? null : "recipient_ineligible";
 }
 
 async function attemptAdmin(row: OutboxRow, channel: AdminNotificationChannel, deps: WorkerDeps): Promise<DeliveryResult> {
@@ -107,7 +107,7 @@ async function attemptAdmin(row: OutboxRow, channel: AdminNotificationChannel, d
   const link = path && deps.siteUrl ? `${deps.siteUrl.replace(/\/$/, "")}${localizedPath(path, locale)}` : null;
   try {
     const text = channel.render(type, tokens, locale, link);
-    return await withTimeout(channel.send({ address: row.recipient, text, eventKey: row.eventKey, locale, link }), deps.sendTimeoutMs ?? SEND_TIMEOUT_MS);
+    return await withTimeout(channel.send({ address: row.recipient, text, eventKey: row.eventKey, locale, link, notificationId: row.notificationId }, { db: deps.db }), deps.sendTimeoutMs ?? SEND_TIMEOUT_MS);
   } catch {
     return { ok: false, permanent: false, category: "provider_error" };
   }
