@@ -141,15 +141,19 @@ function onKeydownCapture(event: KeyboardEvent) {
                   <span
                     class="relative block aspect-3/4 overflow-hidden rounded-t-full rounded-b-2xl bg-white/10"
                   >
+                    <!-- The slide is a 3:4 box (basis 2/3, md 1/3, lg 1/5 of the panel), so each variant is
+                         cropped to 3:4 on the server: a square photo covering the box would otherwise be
+                         drawn a third wider than the requested width. -->
                     <NuxtImg
                       :src="slide.image.url"
                       :alt="altOf(slide)"
-                      :width="slide.image.width"
-                      :height="slide.image.height"
+                      :width="300"
+                      :height="400"
                       :loading="index === 0 ? 'eager' : 'lazy'"
                       :fetchpriority="index === 0 ? 'high' : undefined"
                       :preload="index === 0"
-                      sizes="sm:67vw md:34vw lg:256px"
+                      sizes="sm:67vw md:34vw lg:20vw"
+                      densities="x1 x2 x3"
                       class="size-full object-cover"
                       :class="slide.unavailable ? 'opacity-50' : ''"
                     />
