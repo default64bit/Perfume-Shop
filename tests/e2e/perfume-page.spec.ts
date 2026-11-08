@@ -45,6 +45,7 @@ test.afterAll(async () => {
 });
 test.beforeEach(async ({ context }) => {
   await context.route(`${SHOP_MEDIA_ORIGIN}/**`, (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
+  await context.route("**/_media/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
 });
 
 /** The page's `Product` structured data (the SEO module adds its own graph script beside it). */
@@ -57,6 +58,7 @@ test.describe("the dedicated perfume page", () => {
   test("renders content, the only h1 and the structured data on the server, before any JavaScript runs", async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     await context.route(`${SHOP_MEDIA_ORIGIN}/**`, (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
+    await context.route("**/_media/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
     const page = await context.newPage();
     await page.goto(`/en/perfume/${seed.slugs[0]}`);
     await expect(page.getByRole("heading", { level: 1, name: seed.names[0]!.en })).toBeVisible();

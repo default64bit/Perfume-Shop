@@ -24,6 +24,7 @@ test.afterAll(async () => {
 });
 test.beforeEach(async ({ context }) => {
   await context.route(`${SHOP_MEDIA_ORIGIN}/**`, (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
+  await context.route("**/_media/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
 });
 
 // The seed's facet rules (see ShopSeed): the expected result of a selection is computed from them here,
@@ -68,6 +69,7 @@ test.describe("the shop filter rail", () => {
   test("is server-rendered with every group, before any JavaScript runs", async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     await context.route(`${SHOP_MEDIA_ORIGIN}/**`, (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
+    await context.route("**/_media/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
     const page = await context.newPage();
     await page.goto(`/en/shop?occasion=${randomUUID()}`);
     await expect(rail(page)).toBeVisible();

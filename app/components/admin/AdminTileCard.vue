@@ -19,7 +19,7 @@ defineProps<{
   <article data-slot="tile-card" class="bg-card text-card-foreground ring-foreground/10 relative flex w-full min-w-0 flex-col overflow-hidden rounded-xl ring-1">
     <div :class="cn('relative flex h-28 items-center justify-center', !image && ADMIN_TINT_CLASS)" data-slot="tile-top">
       <template v-if="image">
-        <img :src="image.url" :alt="image.alt" loading="lazy" class="absolute inset-0 size-full object-cover" >
+        <NuxtImg :src="image.url" :alt="image.alt" loading="lazy" sizes="sm:100vw md:50vw lg:480px" class="absolute inset-0 size-full object-cover" />
         <div class="absolute inset-0 bg-black/45" aria-hidden="true" />
       </template>
       <span :class="cn('relative text-3xl font-semibold tabular-nums', image && 'text-white drop-shadow')">{{ headline }}</span>

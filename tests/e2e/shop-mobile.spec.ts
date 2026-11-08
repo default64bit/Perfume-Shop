@@ -26,6 +26,7 @@ test.afterAll(async () => {
 });
 test.beforeEach(async ({ context }) => {
   await context.route(`${SHOP_MEDIA_ORIGIN}/**`, (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
+  await context.route("**/_media/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
 });
 
 // Seed facets: gender cycles women, men, both from index 0 (the Men filter keeps men and unisex); every fifth perfume is unavailable.

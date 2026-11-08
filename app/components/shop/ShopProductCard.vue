@@ -67,7 +67,7 @@ const countText = computed(() => toLocaleDigits(String(props.perfume.rating.coun
         :height="perfume.image.height"
         :loading="priority ? 'eager' : 'lazy'"
         :fetchpriority="priority ? 'high' : undefined"
-        sizes="(min-width: 1024px) 416px, 50vw"
+        sizes="sm:50vw md:34vw lg:416px"
         class="size-full object-cover transition-transform duration-300 motion-safe:group-hover:scale-[1.03]"
         :class="perfume.unavailable ? 'opacity-50' : ''"
       />

@@ -149,6 +149,7 @@ function onKeydownCapture(event: KeyboardEvent) {
                       :loading="index === 0 ? 'eager' : 'lazy'"
                       :fetchpriority="index === 0 ? 'high' : undefined"
                       :preload="index === 0"
+                      sizes="sm:67vw md:34vw lg:256px"
                       class="size-full object-cover"
                       :class="slide.unavailable ? 'opacity-50' : ''"
                     />

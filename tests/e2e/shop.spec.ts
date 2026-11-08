@@ -28,6 +28,7 @@ test.afterAll(async () => {
 });
 test.beforeEach(async ({ context }) => {
   await context.route(`${SHOP_MEDIA_ORIGIN}/**`, (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
+  await context.route("**/_media/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
 });
 
 /**
@@ -50,6 +51,7 @@ test.describe("the shop page", () => {
   test("renders the first batch on the server, before any JavaScript runs", async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     await context.route(`${SHOP_MEDIA_ORIGIN}/**`, (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
+    await context.route("**/_media/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
     const page = await context.newPage();
     await page.goto(own("/shop"));
     await expect(page.getByRole("heading", { level: 1, name: "همه عطرها" })).toBeVisible();

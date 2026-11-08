@@ -83,6 +83,7 @@ test.beforeEach(async ({ context }) => {
   await configure(50_000, 1_000_000, 30_000);
   await pool.query("UPDATE wallet_accounts SET posted_balance_toman = 0, held_total_toman = 0 WHERE user_id IN (SELECT id FROM users WHERE phone_e164 = $1)", [SHOPPER_PHONE]);
   await context.route(`${SHOP_MEDIA_ORIGIN}/**`, (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
+  await context.route("**/_media/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
 });
 
 const DESKTOP = { width: 1440, height: 900 };

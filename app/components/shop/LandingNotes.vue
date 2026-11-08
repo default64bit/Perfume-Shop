@@ -29,8 +29,8 @@ const initialOf = (name: { fa: string; en: string }) => [...nameOf(name)][0] ?? 
             v-if="note.image"
             :src="note.image.url"
             :alt="altOf(note.image.alt)"
-            :width="note.image.width"
-            :height="note.image.height"
+            :width="32"
+            :height="32"
             loading="lazy"
             class="size-8 rounded-full object-cover"
           />

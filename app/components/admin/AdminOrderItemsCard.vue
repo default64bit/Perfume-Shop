@@ -18,7 +18,7 @@ const failed = reactive(new Set<number>());
     <CardContent>
       <ul class="divide-y">
         <li v-for="(line, index) in items" :key="index" class="flex items-center gap-3 py-3 first:pt-0 last:pb-0" data-slot="order-line">
-          <img v-if="line.imageUrl && !failed.has(index)" :src="line.imageUrl" alt="" class="bg-muted size-14 shrink-0 rounded-md object-cover" loading="lazy" @error="failed.add(index)">
+          <NuxtImg v-if="line.imageUrl && !failed.has(index)" :src="line.imageUrl" alt="" :width="56" :height="56" class="bg-muted size-14 shrink-0 rounded-md object-cover" loading="lazy" @error="failed.add(index)" />
           <div v-else class="bg-muted text-muted-foreground flex size-14 shrink-0 items-center justify-center rounded-md" role="img" :aria-label="t('admin.orders.detail.items.imageUnavailable')" data-slot="image-placeholder">
             <IconPhotoOff class="size-6" aria-hidden="true" />
           </div>

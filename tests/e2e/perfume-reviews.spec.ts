@@ -56,6 +56,7 @@ test.afterAll(async () => {
 });
 test.beforeEach(async ({ context }) => {
   await context.route(`${SHOP_MEDIA_ORIGIN}/**`, (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
+  await context.route("**/_media/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
 });
 
 const rows = (page: import("@playwright/test").Page) => page.locator("[data-slot='review']");
@@ -100,6 +101,7 @@ test.describe("reading reviews on the perfume page", () => {
   test("renders the reviews in the first HTML, before any JavaScript runs", async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     await context.route(`${SHOP_MEDIA_ORIGIN}/**`, (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
+    await context.route("**/_media/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
     const page = await context.newPage();
     await page.goto(`/en/perfume/${reviewed.slug}?cb=${Date.now()}`);
     await expect(rows(page)).toHaveCount(10);
