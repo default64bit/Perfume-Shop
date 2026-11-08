@@ -133,6 +133,93 @@ export async function listOrders(db: Executor, filter: OrderFilter, page: { offs
   return { rows: rows.map((row) => ({ ...row, orderNumber: Number(row.orderNumber) })), total: totalRow?.n ?? 0 };
 }
 
+export interface BoardLineRecord {
+  nameFa: string;
+  nameEn: string;
+  sizeMl: number;
+  quantity: number;
+  imageObjectKey: string | null;
+}
+
+export interface BoardCardRecord extends AdminOrderRecord {
+  stateSince: Date;
+  recipientGivenName: string | null;
+  recipientFamilyName: string | null;
+  deliveryCity: string;
+  deliveryProvince: string;
+  trackingCode: string | null;
+  paymentDeadline: Date | null;
+  lines: BoardLineRecord[] | null;
+  lineCount: number | null;
+  refundMethod: "wallet" | "bank_transfer" | null;
+  refundAmountToman: number | null;
+}
+
+const toDate = (value: unknown) => (value === null || value === undefined ? null : new Date(value as string));
+
+/**
+ * One Board column (admin-orders spec "Board view"): the orders in `state` matching the list's search and
+ * filters, Paid and Processing oldest first and the rest newest first, with what that state's card shows.
+ * The lines are read only for Paid and Processing. Read-only, like the list.
+ */
+export async function listBoardColumn(db: Executor, state: OrderState, filter: Omit<OrderFilter, "tab" | "state" | "oldestFirst">, page: { offset: number; limit: number }): Promise<{ rows: BoardCardRecord[]; total: number }> {
+  const where = and(...conditions({ ...filter, tab: "all", state }));
+  const oldestFirst = state === "paid" || state === "processing";
+  const order = oldestFirst ? [asc(orders.createdAt), asc(orders.id)] : [desc(orders.createdAt), desc(orders.id)];
+  const withLines = state === "paid" || state === "processing";
+  // The active destination: the latest correction, otherwise the checkout snapshot.
+  const latestCorrection = (column: string) =>
+    sql.raw(`(SELECT c.${column} FROM order_delivery_corrections c WHERE c.order_id = "orders"."id" ORDER BY c.created_at DESC, c.id DESC LIMIT 1)`);
+  const [rows, [totalRow]] = await Promise.all([
+    db
+      .select({
+        id: orders.id,
+        orderNumber: orders.orderNumber,
+        createdAt: orders.createdAt,
+        purchaserGivenName: orders.purchaserGivenName,
+        purchaserFamilyName: orders.purchaserFamilyName,
+        purchaserPhone: orders.purchaserPhoneSnapshot,
+        purchaserDisabled: sql<boolean>`${users.status} = 'disabled'`,
+        itemCount: sql<number>`(SELECT coalesce(sum(${orderItems.quantity}), 0)::int FROM ${orderItems} WHERE ${orderItems.orderId} = ${orders.id})`,
+        payableTotalToman: orders.payableTotalToman,
+        state: orders.state,
+        paidByWallet: sql<boolean>`${exists(sql`(SELECT 1 FROM ${walletLedgerEntries} WHERE ${walletLedgerEntries.orderId} = ${orders.id} AND ${walletLedgerEntries.type} = 'order_debit')`)}`,
+        paidAtBank: sql<boolean>`${exists(
+          sql`(SELECT 1 FROM ${paymentAttempts} INNER JOIN ${paymentIntents} ON ${paymentIntents.id} = ${paymentAttempts.intentId} WHERE ${paymentIntents.orderId} = ${orders.id} AND ${paymentAttempts.status} = 'succeeded')`,
+        )}`,
+        cancellationRequested: sql<boolean>`${hasPendingRequest()}`,
+        paymentUnderReview: sql<boolean>`${hasOpenCase()}`,
+        refundPending: sql<boolean>`${isRefundPending()}`,
+        refundDetailsNeeded: sql<boolean>`${needsRefundDetails()}`,
+        deliveryCorrected: sql<boolean>`${hasCorrection()}`,
+        giftWrap: orders.giftWrapSelected,
+        // The latest history row into the current state; the placed time when there is none (Pending payment).
+        stateSince: sql<Date>`coalesce((SELECT max(h.created_at) FROM order_state_history h WHERE h.order_id = ${orders.id} AND h.to_state = ${orders.state}), ${orders.createdAt})`.mapWith((value) => new Date(value as string)),
+        recipientGivenName: sql<string | null>`coalesce(${latestCorrection("recipient_given_name")}, ${orders.recipientGivenName})`,
+        recipientFamilyName: sql<string | null>`coalesce(${latestCorrection("recipient_family_name")}, ${orders.recipientFamilyName})`,
+        deliveryCity: sql<string>`coalesce(${latestCorrection("delivery_city")}, ${orders.deliveryCity})`,
+        deliveryProvince: sql<string>`coalesce(${latestCorrection("delivery_province")}, ${orders.deliveryProvince})`,
+        trackingCode: orders.trackingCode,
+        paymentDeadline: sql<Date | null>`(SELECT ${paymentIntents.deadlineAt} FROM ${paymentIntents} WHERE ${paymentIntents.orderId} = ${orders.id} AND ${paymentIntents.kind} = 'order' LIMIT 1)`.mapWith(toDate),
+        lines: withLines
+          ? sql<BoardLineRecord[]>`(SELECT coalesce(json_agg(json_build_object('nameFa', l.perfume_name_fa, 'nameEn', l.perfume_name_en, 'sizeMl', l.size_ml, 'quantity', l.quantity, 'imageObjectKey', l.image_object_key)), '[]'::json)
+              FROM (SELECT * FROM ${orderItems} WHERE ${orderItems.orderId} = ${orders.id} ORDER BY ${orderItems.perfumeNameEn}, ${orderItems.sizeMl}, ${orderItems.id} LIMIT 3) l)`
+          : sql<null>`NULL`,
+        lineCount: withLines ? sql<number>`(SELECT count(*)::int FROM ${orderItems} WHERE ${orderItems.orderId} = ${orders.id})` : sql<null>`NULL`,
+        refundMethod: sql<"wallet" | "bank_transfer" | null>`(SELECT ${orderRefunds.method} FROM ${orderRefunds} WHERE ${orderRefunds.orderId} = ${orders.id} LIMIT 1)`,
+        refundAmountToman: sql<number | null>`(SELECT ${orderRefunds.amountToman} FROM ${orderRefunds} WHERE ${orderRefunds.orderId} = ${orders.id} LIMIT 1)`.mapWith((value) => (value === null ? null : Number(value))),
+      })
+      .from(orders)
+      .innerJoin(users, eq(users.id, orders.userId))
+      .where(where)
+      .orderBy(...order)
+      .limit(page.limit)
+      .offset(page.offset),
+    db.select({ n: count() }).from(orders).where(where),
+  ]);
+  return { rows: rows.map((row) => ({ ...row, orderNumber: Number(row.orderNumber) })), total: totalRow?.n ?? 0 };
+}
+
 export interface NeedsActionParts {
   /** Paid orders now cancelled and waiting for their refund to be completed. */
   refundsAwaitingCompletion: number;
