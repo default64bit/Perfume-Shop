@@ -3,7 +3,8 @@
 // Question: what should the kanban look like, and does a shadcn (Embla) carousel keep sliding while a
 // card is dragged? Columns are the 8 states in order; only the one legal next column accepts a drop.
 // Processing applies at once, Shipped asks for the optional tracking code, Delivered asks to confirm.
-import type { EmblaCarouselType } from "embla-carousel";
+import type { UnwrapRefCarouselApi } from "@/components/ui/carousel/interface";
+type EmblaCarouselType = NonNullable<UnwrapRefCarouselApi>;
 import { combine } from "@atlaskit/pragmatic-drag-and-drop/combine";
 import { dropTargetForElements, monitorForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { announce } from "@atlaskit/pragmatic-drag-and-drop-live-region";
@@ -16,9 +17,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { PrototypeBoardVariant } from "~/composables/admin/usePrototypeBoardVariant";
 import type { OrderState } from "~~/shared/constants/database-enums";
-import type { AdminOrderListItem, OrderFilterFlag } from "~~/shared/schemas/admin-orders";
+import type { OrderFilterFlag } from "~~/shared/schemas/admin-orders";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
-import { BOARD_STATES, makeMockOrders, NEXT_STATE, OLDEST_FIRST } from "./orders-board-mock";
+import { BOARD_STATES, makeMockOrders, NEXT_STATE, OLDEST_FIRST, type BoardOrder } from "./orders-board-mock";
 import OrdersBoardColumn from "./OrdersBoardColumn.vue";
 
 const props = defineProps<{ variant: PrototypeBoardVariant; canFulfill: boolean; q?: string; flag?: OrderFilterFlag }>();
@@ -26,9 +27,9 @@ const { t, locale } = useI18n();
 const fa = computed(() => locale.value !== "en");
 const camel = (value: string) => value.replace(/[-_]([a-z])/g, (_, letter: string) => letter.toUpperCase());
 const stateLabel = (state: OrderState) => t(`admin.orders.states.${camel(state)}`);
-const num = (order: AdminOrderListItem) => toLocaleDigits(String(order.orderNumber), fa.value ? "fa" : "en");
+const num = (order: BoardOrder) => toLocaleDigits(String(order.orderNumber), fa.value ? "fa" : "en");
 
-const orders = ref<AdminOrderListItem[]>(makeMockOrders());
+const orders = ref<BoardOrder[]>(makeMockOrders());
 const filtered = computed(() => {
   const q = props.q?.trim().toLowerCase();
   return orders.value.filter((order) => {
@@ -38,7 +39,7 @@ const filtered = computed(() => {
   });
 });
 const byState = computed(() => {
-  const map = Object.fromEntries(BOARD_STATES.map((s) => [s, [] as AdminOrderListItem[]])) as Record<OrderState, AdminOrderListItem[]>;
+  const map = Object.fromEntries(BOARD_STATES.map((s) => [s, [] as BoardOrder[]])) as Record<OrderState, BoardOrder[]>;
   for (const order of filtered.value) map[order.state].push(order);
   for (const state of BOARD_STATES) {
     const asc = OLDEST_FIRST.includes(state);
@@ -49,13 +50,15 @@ const byState = computed(() => {
 
 // --- moving ------------------------------------------------------------------------------------
 const highlightedId = ref<string | null>(null);
-const shipTarget = ref<AdminOrderListItem | null>(null);
-const deliverTarget = ref<AdminOrderListItem | null>(null);
+const shipTarget = ref<BoardOrder | null>(null);
+const deliverTarget = ref<BoardOrder | null>(null);
 const trackingCode = ref("");
 const trackingError = computed(() => (trackingCode.value.trim() && !/^[A-Za-z0-9-]{1,50}$/.test(trackingCode.value.trim()) ? (fa.value ? "فقط حروف، رقم یا خط تیره (حداکثر ۵۰)" : "Letters, digits or hyphens only (up to 50)") : ""));
 
-function apply(order: AdminOrderListItem, to: OrderState) {
+function apply(order: BoardOrder, to: OrderState) {
   order.state = to;
+  order.stateSince = new Date().toISOString();
+  if (to === "shipped") order.trackingCode = trackingCode.value.trim() || null;
   highlightedId.value = order.id;
   setTimeout(() => highlightedId.value === order.id && (highlightedId.value = null), 2000);
   const text = fa.value ? `سفارش ${num(order)} به ${stateLabel(to)} رفت` : `Order ${num(order)} moved to ${stateLabel(to)}`;
@@ -63,7 +66,7 @@ function apply(order: AdminOrderListItem, to: OrderState) {
   announce(text);
   scrollToState(to);
 }
-function requestMove(order: AdminOrderListItem) {
+function requestMove(order: BoardOrder) {
   const to = NEXT_STATE[order.state];
   if (!to) return;
   if (to === "processing") apply(order, to);
@@ -85,7 +88,7 @@ function onDrop(id: string) {
   const order = orders.value.find((o) => o.id === id);
   if (order) requestMove(order);
 }
-function open(order: AdminOrderListItem) {
+function open(order: BoardOrder) {
   toast(fa.value ? `باز کردن سفارش ${num(order)}` : `Would open order ${num(order)}`, { description: `/admin/orders/${order.id}` });
 }
 
@@ -197,7 +200,7 @@ onBeforeUnmount(() => {
       </div>
       <div ref="viewport">
         <CarouselContent class="-ms-3 py-1">
-          <CarouselItem v-for="state in BOARD_STATES" :key="state" class="basis-[85%] ps-3 sm:basis-[300px]">
+          <CarouselItem v-for="state in BOARD_STATES" :key="state" class="basis-[85%] ps-3 sm:basis-[320px]">
             <OrdersBoardColumn
               :state="state"
               :orders="byState[state]"
