@@ -103,10 +103,9 @@ const carouselOpts = computed(() => ({
   align: "start" as const,
   containScroll: "trimSnaps" as const,
   direction: fa.value ? ("rtl" as const) : ("ltr" as const),
-  // A mouse drag that starts on a card is a card drag, not a carousel swipe; touch keeps swiping (a long
-  // press starts the card drag and cancels Embla's pointer).
-  watchDrag: (_api: EmblaCarouselType, event: MouseEvent | TouchEvent) =>
-    event.type.startsWith("touch") || !(event.target as Element | null)?.closest("[data-board-card]"),
+  // A press on a card's top bar (the drag handle) is a card drag; anywhere else swipes the carousel, with a
+  // mouse or a finger.
+  watchDrag: (_api: EmblaCarouselType, event: MouseEvent | TouchEvent) => !(event.target as Element | null)?.closest("[data-drag-handle]"),
 }));
 function scrollToState(state: OrderState) {
   const index = BOARD_STATES.indexOf(state);
@@ -128,9 +127,9 @@ const startZone = (direction: "prev" | "next") => {
 let cleanup: (() => void) | undefined;
 // Embla cancels every `dragstart` inside its root (to stop image ghost drags), which would kill the card's
 // native drag before pragmatic (bound on `document`) sees it. This ancestor capture listener runs first and
-// makes preventDefault a no-op for card drags only.
+// makes preventDefault a no-op for drags that start on a card's handle only.
 function keepCardDrag(event: DragEvent) {
-  if ((event.target as Element | null)?.closest?.("[data-board-card]")) event.preventDefault = () => {};
+  if ((event.target as Element | null)?.closest?.("[data-drag-handle]")) event.preventDefault = () => {};
 }
 onMounted(() => {
   viewport.value?.addEventListener("dragstart", keepCardDrag, true);
@@ -187,7 +186,7 @@ onBeforeUnmount(() => {
     <Carousel :opts="carouselOpts" class="flex flex-col gap-3" :aria-label="fa ? 'تابلوی سفارش‌ها' : 'Orders board'" @init-api="(value) => (api = value)">
       <div class="flex items-center gap-2">
         <p class="text-muted-foreground text-sm">
-          {{ canFulfill ? (fa ? "کارت را به ستون بعدی بکشید یا از منوی «انتقال» استفاده کنید." : "Drag a card to the next column, or use its Move menu.") : (fa ? "فقط مشاهده" : "View only") }}
+          {{ canFulfill ? (fa ? "کارت را از نوار بالایش به ستون بعدی بکشید یا از دکمه‌اش استفاده کنید." : "Drag a card by its top bar to the next column, or use its button.") : (fa ? "فقط مشاهده" : "View only") }}
         </p>
         <div class="ms-auto flex gap-1">
           <span ref="prevZone" class="inline-flex rounded-full p-1" :class="dragFrom ? 'bg-primary/10 ring-primary/40 ring-1' : ''">
@@ -204,7 +203,6 @@ onBeforeUnmount(() => {
             <OrdersBoardColumn
               :state="state"
               :orders="byState[state]"
-              :variant="variant"
               :can-fulfill="canFulfill"
               :drag-from="dragFrom"
               :highlighted-id="highlightedId"

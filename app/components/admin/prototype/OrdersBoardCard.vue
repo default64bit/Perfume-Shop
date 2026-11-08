@@ -1,12 +1,12 @@
 <script setup lang="ts">
 // PROTOTYPE (throwaway, branch prototype/admin-orders-board): one order card. Its body depends on the state:
 // the work-queue states (Paid, Processing) show what to pack and the next action; Shipped shows tracking;
-// Pending payment shows the deadline; Delivered, Cancelled, Expired and Refunded stay short. The whole card is
-// the drag source with a tilted preview; the order number is a stretched link; the action button is the
-// non-drag way to move the card.
+// Pending payment shows the deadline; Delivered, Cancelled, Expired and Refunded stay short. The card's top bar
+// is the drag handle (round 3: the rest of the card swipes the carousel and the number opens the order); the
+// preview is a tilted copy of the whole card; the action button is the non-drag way to move the card.
 import { draggable } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { setCustomNativeDragPreview } from "@atlaskit/pragmatic-drag-and-drop/element/set-custom-native-drag-preview";
-import { ArrowLeft, ArrowRight, CircleAlert, Clock, Gift, Lock, MapPin, Package, Truck } from "@lucide/vue";
+import { ArrowLeft, ArrowRight, CircleAlert, Clock, Gift, GripHorizontal, Lock, MapPin, Package, Truck } from "@lucide/vue";
 import { Button } from "@/components/ui/button";
 import type { OrderState } from "~~/shared/constants/database-enums";
 import type { OrderRowFlag } from "~~/shared/schemas/admin-orders";
@@ -88,18 +88,21 @@ const moreLines = computed(() => props.order.lines.length - visibleLines.value.l
 
 // --- drag ----------------------------------------------------------------------------------------
 const root = ref<HTMLElement | null>(null);
+const handle = ref<HTMLElement | null>(null);
 const dragging = ref(false);
 let cleanup: (() => void) | undefined;
 function register() {
   cleanup?.();
   cleanup = undefined;
-  if (!root.value || !movable.value) return;
+  if (!root.value || !handle.value || !movable.value) return;
+  const card = root.value;
+  // Only the top bar is draggable; the preview still shows the whole card.
   cleanup = draggable({
-    element: root.value,
+    element: handle.value,
     getInitialData: () => ({ kind: "order-card", id: props.order.id, state: props.order.state }),
     // The picked-up card is a tilted, lifted copy; the card itself stays behind as a dashed slot.
-    onGenerateDragPreview: ({ nativeSetDragImage, location, source }) => {
-      const rect = source.element.getBoundingClientRect();
+    onGenerateDragPreview: ({ nativeSetDragImage, location }) => {
+      const rect = card.getBoundingClientRect();
       const pad = 24;
       setCustomNativeDragPreview({
         nativeSetDragImage,
@@ -107,7 +110,7 @@ function register() {
         render: ({ container }) => {
           const frame = document.createElement("div");
           frame.style.padding = `${pad}px`;
-          const clone = source.element.cloneNode(true) as HTMLElement;
+          const clone = card.cloneNode(true) as HTMLElement;
           clone.style.width = `${rect.width}px`;
           clone.style.transform = `rotate(${fa.value ? -3 : 3}deg)`;
           clone.style.boxShadow = "0 18px 40px -12px rgb(0 0 0 / 0.45)";
@@ -139,7 +142,7 @@ const open = (event: MouseEvent) => {
     :class="[
       dragging ? 'border-foreground/25 bg-transparent border-dashed shadow-none' : 'shadow-xs',
       highlighted ? 'ring-primary ring-2' : '',
-      movable ? 'cursor-grab active:cursor-grabbing hover:border-foreground/20 hover:shadow-md' : '',
+      movable ? 'hover:border-foreground/20 hover:shadow-md' : '',
       state === 'expired' ? 'opacity-70' : '',
     ]"
   >
@@ -162,21 +165,30 @@ const open = (event: MouseEvent) => {
       </div>
 
       <!-- Full card -->
-      <div v-else class="grid gap-3 p-3.5">
-        <div v-if="chips.length || late" class="flex flex-wrap items-center gap-1">
-          <span v-if="late" class="bg-status-pending text-status-pending-foreground inline-flex h-5 items-center gap-1 rounded-full px-2 text-[11px] font-medium">
-            <Clock class="size-3" aria-hidden="true" />{{ L("معطل مانده", "Waiting long") }}
-          </span>
-          <span v-for="flag in chips" :key="flag" class="inline-flex h-5 items-center gap-1 rounded-full px-2 text-[11px] font-medium" :class="CHIP[flag]">
-            <Gift v-if="flag === 'gift-wrap'" class="size-3" aria-hidden="true" />{{ t(`admin.orders.flags.${camel(flag)}`) }}
+      <div v-else>
+        <!-- Top bar: how long in this state and the flags; on a movable card it is the drag handle. -->
+        <div
+          ref="handle"
+          :data-drag-handle="movable ? '' : undefined"
+          class="relative z-10 flex flex-wrap items-center gap-1.5 rounded-t-xl border-b px-3.5 py-2"
+          :class="movable ? 'bg-muted/50 hover:bg-muted cursor-grab active:cursor-grabbing transition-colors' : 'bg-muted/25'"
+          :title="movable ? L('برای جابه‌جایی بکشید', 'Drag to move') : undefined"
+        >
+          <GripHorizontal v-if="movable" class="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+          <span class="text-muted-foreground text-xs whitespace-nowrap">{{ since }}</span>
+          <span class="ms-auto flex flex-wrap justify-end gap-1">
+            <span v-if="late" class="bg-status-pending text-status-pending-foreground inline-flex h-5 items-center gap-1 rounded-full px-2 text-[11px] font-medium">
+              <Clock class="size-3" aria-hidden="true" />{{ L("معطل مانده", "Waiting long") }}
+            </span>
+            <span v-for="flag in chips" :key="flag" class="inline-flex h-5 items-center gap-1 rounded-full px-2 text-[11px] font-medium" :class="CHIP[flag]">
+              <Gift v-if="flag === 'gift-wrap'" class="size-3" aria-hidden="true" />{{ t(`admin.orders.flags.${camel(flag)}`) }}
+            </span>
           </span>
         </div>
 
+      <div class="grid gap-3 p-3.5">
         <div class="grid gap-0.5">
-          <div class="flex items-baseline gap-2">
-            <a :href="`/admin/orders/${order.id}`" draggable="false" class="text-[15px] font-semibold tabular-nums after:absolute after:inset-0 after:content-['']" @click="open">{{ L("سفارش", "Order") }} {{ number }}</a>
-            <span class="text-muted-foreground ms-auto text-xs whitespace-nowrap">{{ since }}</span>
-          </div>
+          <a :href="`/admin/orders/${order.id}`" draggable="false" class="text-[15px] font-semibold tabular-nums after:absolute after:inset-0 after:content-['']" @click="open">{{ L("سفارش", "Order") }} {{ number }}</a>
           <p class="text-muted-foreground truncate text-[13px]">{{ order.purchaserName }}</p>
         </div>
 
@@ -247,6 +259,7 @@ const open = (event: MouseEvent) => {
         </Button>
         <Button v-else-if="locked && canFulfill" type="button" size="sm" variant="outline" class="relative z-10 w-full" @click="emit('open')">{{ L("بررسی درخواست", "Open request") }}</Button>
         <Button v-else-if="refundPending" type="button" size="sm" class="relative z-10 w-full" @click="emit('open')">{{ L("انجام بازپرداخت", "Complete the refund") }}</Button>
+      </div>
       </div>
     </div>
   </article>

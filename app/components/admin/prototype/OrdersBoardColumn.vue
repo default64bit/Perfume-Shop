@@ -1,10 +1,12 @@
 <script setup lang="ts">
 // PROTOTYPE (throwaway, branch prototype/admin-orders-board): one state column. It is a drop target only for
 // a card whose one legal next state is this column; 20 cards at first, then Show more.
-// A: plain lane with a coloured dot header (first reference). B: tinted, outlined lane (second reference).
+// Round 3 (owner's pick): the plain lane of the first reference, its header led by the state's icon in the
+// state's colour.
+import { CircleCheck, CircleX, Clock, Hourglass, Package, PackageCheck, Truck, Undo2 } from "@lucide/vue";
+import type { Component } from "vue";
 import { dropTargetForElements } from "@atlaskit/pragmatic-drag-and-drop/element/adapter";
 import { Button } from "@/components/ui/button";
-import type { PrototypeBoardVariant } from "~/composables/admin/usePrototypeBoardVariant";
 import type { OrderState } from "~~/shared/constants/database-enums";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { NEXT_STATE, type BoardOrder } from "./orders-board-mock";
@@ -13,7 +15,6 @@ import OrdersBoardCard from "./OrdersBoardCard.vue";
 const props = defineProps<{
   state: OrderState;
   orders: BoardOrder[];
-  variant: PrototypeBoardVariant;
   canFulfill: boolean;
   /** The state of the card being dragged, if any. */
   dragFrom: OrderState | null;
@@ -33,26 +34,16 @@ const legal = computed(() => props.dragFrom !== null && NEXT_STATE[props.dragFro
 const illegal = computed(() => props.dragFrom !== null && props.dragFrom !== props.state && !legal.value);
 const over = ref(false);
 
-// Whole class names so the Tailwind scanner sees each one.
-const DOT: Record<OrderState, string> = {
-  pending_payment: "bg-status-pending-foreground",
-  paid: "bg-status-paid-foreground",
-  processing: "bg-status-processing-foreground",
-  shipped: "bg-status-shipped-foreground",
-  delivered: "bg-status-delivered-foreground",
-  cancelled: "bg-status-cancelled-foreground",
-  expired: "bg-status-expired-foreground",
-  refunded: "bg-status-refunded-foreground",
-};
-const LANE: Record<OrderState, string> = {
-  pending_payment: "bg-status-pending/35 border-status-pending-foreground/25",
-  paid: "bg-status-paid/35 border-status-paid-foreground/25",
-  processing: "bg-status-processing/35 border-status-processing-foreground/25",
-  shipped: "bg-status-shipped/35 border-status-shipped-foreground/25",
-  delivered: "bg-status-delivered/35 border-status-delivered-foreground/25",
-  cancelled: "bg-status-cancelled/35 border-status-cancelled-foreground/25",
-  expired: "bg-status-expired/35 border-status-expired-foreground/25",
-  refunded: "bg-status-refunded/35 border-status-refunded-foreground/25",
+// The same icons as the state badge; whole class names so the Tailwind scanner sees each one.
+const HEAD: Record<OrderState, { icon: Component; tone: string }> = {
+  pending_payment: { icon: Clock, tone: "text-status-pending-foreground" },
+  paid: { icon: CircleCheck, tone: "text-status-paid-foreground" },
+  processing: { icon: Package, tone: "text-status-processing-foreground" },
+  shipped: { icon: Truck, tone: "text-status-shipped-foreground" },
+  delivered: { icon: PackageCheck, tone: "text-status-delivered-foreground" },
+  cancelled: { icon: CircleX, tone: "text-status-cancelled-foreground" },
+  expired: { icon: Hourglass, tone: "text-status-expired-foreground" },
+  refunded: { icon: Undo2, tone: "text-status-refunded-foreground" },
 };
 
 const root = ref<HTMLElement | null>(null);
@@ -80,15 +71,15 @@ onBeforeUnmount(() => cleanup?.());
     :aria-label="t(`admin.orders.states.${camel(state)}`)"
     class="flex h-full flex-col rounded-2xl border transition-[opacity,box-shadow,background-color]"
     :class="[
-      variant === 'B' ? LANE[state] : 'bg-muted/30 border-transparent',
+      'bg-muted/30 border-transparent',
       legal ? 'ring-primary/70 ring-2 ring-offset-2 ring-offset-background' : '',
       legal && over ? 'bg-primary/10' : '',
       illegal ? 'opacity-40' : '',
     ]"
   >
     <header class="flex items-center gap-2 px-3.5 pt-3.5 pb-3">
-      <span v-if="variant === 'A'" class="size-2 shrink-0 rounded-full" :class="DOT[state]" aria-hidden="true" />
-      <h2 class="font-semibold" :class="variant === 'B' ? 'text-base' : 'text-sm'">{{ t(`admin.orders.states.${camel(state)}`) }}</h2>
+      <component :is="HEAD[state].icon" class="size-4 shrink-0" :class="HEAD[state].tone" aria-hidden="true" />
+      <h2 class="text-sm font-semibold">{{ t(`admin.orders.states.${camel(state)}`) }}</h2>
       <span class="text-muted-foreground text-sm tabular-nums">{{ toLocaleDigits(String(orders.length), digits) }}</span>
       <span v-if="legal" class="bg-primary text-primary-foreground ms-auto rounded-full px-2 py-0.5 text-[11px] font-medium">{{ fa ? "اینجا رها کنید" : "Drop here" }}</span>
     </header>
