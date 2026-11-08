@@ -3,7 +3,9 @@
 // prefetched on the server so every section that comes from it is in the shared-cached HTML.
 // Sections arrive ticket by ticket; the ones not built yet are simply absent, never placeholders.
 const landing = useLandingFeed();
-const { locale } = useI18n();
+const { locale, t } = useI18n();
+// The home page's title is the site title alone; without it the SEO module derives "En" from the `/en` path.
+useSeoMeta({ titleTemplate: "%s", title: () => t("nuxtSiteConfig.name") });
 const hero = computed(() => landing.section("hero"));
 // A failed section renders nothing; Notes and FAQ also omit themselves when empty.
 const notes = computed(() => {

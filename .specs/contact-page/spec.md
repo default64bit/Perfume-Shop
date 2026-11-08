@@ -154,7 +154,7 @@ A link from an order carries `?order=<digits>` (digits only, otherwise ignored).
 
 ### Requirement: Head and SEO
 
-The `<title>` is "Contact | {shop name}"; the meta description is the lead sentence; `og:title` and `og:description`; a canonical URL and the reciprocal `hreflang` pair; the page is indexable (a URL with `?order=` is canonicalised to the plain page); no schema.org markup in v1.
+The `<title>` is "Contact | {site title}" (`nuxtSiteConfig.name`, see decision log "Site title"); the meta description is the lead sentence; `og:title` and `og:description`; a canonical URL and the reciprocal `hreflang` pair; the page is indexable (a URL with `?order=` is canonicalised to the plain page); no schema.org markup in v1.
 
 ### Requirement: Hydration, accessibility and theme
 

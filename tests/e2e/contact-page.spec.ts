@@ -307,7 +307,7 @@ test.describe("head and caching", () => {
       const response = await request.get(fresh(path));
       const html = await response.text();
       expect(response.headers()["cache-control"] ?? "", path).not.toMatch(/private|no-store/);
-      expect(html).toMatch(lang === "en" ? /<title>Contact \| Peyda<\/title>/ : /<title>[^<|]+ \| [^<|]+<\/title>/);
+      expect(html).toMatch(lang === "en" ? /<title>Contact \| Peyda-Perfumes<\/title>/ : /<title>[^<|]+ \| [^<|]+<\/title>/);
       expect(html).toMatch(/<meta[^>]+property="og:title"/);
       expect(html).toMatch(/<meta[^>]+property="og:description"/);
       expect(html).toMatch(/<meta[^>]+name="description"/);

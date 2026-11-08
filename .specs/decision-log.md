@@ -1420,3 +1420,9 @@ Roadmap item "Kanban view for moving orders in admin panel"; grilled in one sess
 - **API.** One new read endpoint `GET /api/v1/admin/orders/board` (one column per request, 20 per page by `offset`) returning state-specific card fields; the list endpoint is unchanged.
 - **Freshness.** Refetch on window focus and after the admin's own moves; no polling.
 - **Copy** is draft and unapproved, like the rest of Admin Orders.
+
+## Site title (confirmed by the owner 2026-11-08)
+
+- **Problem.** No site name was configured, so pages without their own title template (perfume detail, shop, cart and others) rendered the SEO module's default `%s | %siteName` literally, e.g. "Aurora Scents Pharaoh | %siteName".
+- **Decision.** Document titles and `og:site_name` end in the site title "Peyda-Perfumes" (`en`). It lives in the one i18n key `nuxtSiteConfig.name`, which `nuxt-site-config` reads per locale. The Persian value «عطر پیدا» is an agent draft awaiting owner approval.
+- **Titles only.** The shop name `shop.name` ("Peyda" / «پیدا») stays as is for the logo wordmark, admin header and other UI; the storefront-shell rule that the shop name comes from exactly one key still holds. About and Contact build "<page> | {site title}" from the same `nuxtSiteConfig.name` key.

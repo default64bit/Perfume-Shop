@@ -32,6 +32,9 @@
     },
     "backHome": "Back to home"
   },
+  "nuxtSiteConfig": {
+    "name": "Peyda-Perfumes"
+  },
   "shop": {
     "name": "Peyda",
     "price": {

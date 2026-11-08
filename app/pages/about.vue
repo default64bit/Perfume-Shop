@@ -21,7 +21,7 @@ onServerPrefetch(async () => {
   if (unpublished.value && event) setResponseStatus(event, 404);
 });
 
-const title = computed(() => `${t("about.page.title")} | ${t("shop.name")}`);
+const title = computed(() => `${t("about.page.title")} | ${t("nuxtSiteConfig.name")}`);
 useSeoMeta({
   titleTemplate: "%s",
   title,

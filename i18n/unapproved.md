@@ -290,3 +290,7 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Push in the browser (issue #440; spec `admin-notifications` "Notification settings page", "Push notification display and click")
 
 - `admin.account.notifications.channels.push`, `admin.account.notifications.send.push`, every key under `admin.account.notifications.push.devices` and `admin.account.notifications.device.push` (including `toast.*`), and every key under `admin.shell.pushBanner`. The spec quotes the English strings for "Browser push", "Send my notifications as push", "Your devices", "(this browser)", "last notified {time}", "never", "Remove", "Push here", "This browser: On / Off", "Turn on push here", "Send test notification", "Turn off here", the blocked, iOS and unsupported lines, the degraded line and the banner text with "Turn on" and "Not now". The help lines, the toasts, and all the Persian («اعلان مرورگر», «دستگاه‌های شما», «(این مرورگر)», «آخرین اعلان {time}», «هرگز», «حذف», «روشن کردن اعلان در این دستگاه», «حالا نه» and the rest) are agent drafts awaiting owner approval.
+
+## Site title (decision log "Site title", 2026-11-08)
+
+- `nuxtSiteConfig.name`: the owner chose "Peyda-Perfumes" for English; the Persian «عطر پیدا» is an agent draft awaiting owner approval.
