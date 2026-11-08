@@ -54,7 +54,7 @@ const altOf = (image: PerfumeDetail["images"][number]) => image.alt[lang.value] 
               :height="image.height"
               :loading="index === 0 ? 'eager' : 'lazy'"
               :fetchpriority="index === 0 ? 'high' : undefined"
-              sizes="(min-width: 1024px) 560px, 100vw"
+              sizes="sm:100vw lg:560px"
               class="aspect-square size-full object-cover"
             />
           </CarouselItem>
@@ -82,7 +82,7 @@ const altOf = (image: PerfumeDetail["images"][number]) => image.alt[lang.value] 
             :class="index === current ? 'border-shop-ink' : 'border-transparent opacity-70 hover:opacity-100'"
             @click="api?.scrollTo(index)"
           >
-            <NuxtImg :src="image.url" alt="" width="144" height="144" loading="lazy" class="size-full object-cover" />
+            <NuxtImg :src="image.url" alt="" width="72" height="72" loading="lazy" class="size-full object-cover" />
           </button>
         </CarouselItem>
       </CarouselContent>

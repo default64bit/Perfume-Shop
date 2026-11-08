@@ -119,6 +119,7 @@ v-if="ticker.length > 0" data-slot="offers-ticker" class="bg-shop-surface text-s
                     :width="offer.image.width"
                     :height="offer.image.height"
                     loading="lazy"
+                    sizes="sm:100vw md:50vw lg:640px"
                     class="absolute inset-0 size-full object-cover"
                   />
                   <span aria-hidden="true" class="absolute inset-0 bg-linear-to-t from-black/70 via-black/30 to-transparent" />

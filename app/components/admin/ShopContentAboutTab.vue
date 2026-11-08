@@ -244,7 +244,7 @@ const ID = (path: string) => aboutFieldId(path);
               </div>
               <div v-if="hero" class="grid justify-items-center gap-1.5" data-slot="arch-preview-block">
                 <div class="bg-muted aspect-[3/4] w-40 overflow-hidden rounded-t-full rounded-b-[2rem] border" data-slot="arch-preview">
-                  <img :src="hero.previewUrl" alt="" class="size-full object-cover">
+                  <NuxtImg :src="hero.previewUrl" alt="" :width="160" :height="213" class="size-full object-cover" />
                 </div>
                 <p class="text-muted-foreground max-w-40 text-center text-xs">{{ t("admin.shopContent.about.hero.preview") }}</p>
               </div>

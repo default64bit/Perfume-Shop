@@ -24,10 +24,22 @@ Product, category, about and contact pages MUST be server-rendered (Nuxt SSR) fo
 
 Images MUST go through `@nuxt/image` with responsive sizing. `@nuxt/image` is declared in `package.json`. Dependency installation, lockfile generation, and compatibility still require verification in the complete repository before implementation or release.
 
+**Implementation.** The public bucket holds one processed object per image (admin-media spec), so the storefront resizes it on request. The default `@nuxt/image` provider is the app's own `media` provider (`app/providers/media.ts`): it recognises a public media URL by the runtime `public.mediaBaseUrl` (handed over by `app/plugins/media-image.ts`) and points it at `/_media/<object key>?w=&h=&fit=&f=&q=`; any other source is left unchanged. The `/_media` route reads the object from the public bucket with the app's S3 identity (never an outbound fetch of a URL), resizes it without enlargement, re-encodes it (WebP by default, quality 75), keeps the result in a bounded in-process LRU (64 MiB), and answers `Cache-Control: public, max-age=31536000, immutable`, which is safe because public keys are random and never rewritten. Only plain public keys, sides of 1–2400 px, the formats `webp`/`jpeg`/`png` and the sharp fit names are accepted; anything else is a plain-text `400`, a missing object a plain-text `404`. There is no IPX route. Every `<NuxtImg>` states the size it is shown at: a fixed `width`/`height` for fixed boxes, or a `sizes` value in `@nuxt/image` syntax (`sm:50vw md:34vw lg:416px`, never an HTML media-query string, and starting at `sm:` because a bare first value yields a 1 px candidate).
+
 #### Scenario: A product image is rendered
 
 - **WHEN** a product image is shown
 - **THEN** it is delivered through `@nuxt/image` with responsive sizing
+
+#### Scenario: A card image is requested at its shown size
+
+- **WHEN** a catalog card shows a 2400 px stored image about 416 CSS px wide
+- **THEN** the browser receives a WebP variant from `/_media` near that width (or twice it on a high-density screen), not the stored original
+
+#### Scenario: A variant request is out of bounds
+
+- **WHEN** `/_media` is asked for a key outside the public namespace, a side over 2400 px or an unknown option
+- **THEN** it answers `400` with a plain-text body and reads nothing from storage
 
 ### Requirement: Paginated and indexed lists
 

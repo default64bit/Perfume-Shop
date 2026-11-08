@@ -32,6 +32,7 @@ const altOf = (card: PerfumeCard) => (locale.value === "en" ? card.image.alt.en 
         :width="perfume.image.width"
         :height="perfume.image.height"
         loading="lazy"
+        :sizes="large ? 'sm:100vw md:67vw lg:400px' : 'sm:50vw md:34vw lg:280px'"
         class="rounded-shop-card w-full flex-1 object-cover"
         :class="[large ? 'aspect-4/5 lg:aspect-auto lg:min-h-80' : 'aspect-4/3', perfume.unavailable ? 'opacity-50' : '']"
       />

@@ -264,13 +264,16 @@ async function confirmDelete() {
         <template #default="{ item }">
           <AdminRowCard :title="item.nameEn" :subtitle="item.nameFa ?? t('admin.brands.noAlias')" :facts="brandFacts(item)">
             <template #media>
-              <img
+              <NuxtImg
                 v-if="item.image"
                 :src="item.image.url"
                 :alt="locale === 'en' ? item.image.altEn : item.image.altFa"
+                :width="item.image.width"
+                :height="item.image.height"
                 loading="lazy"
+                sizes="40px"
                 class="size-10 object-contain"
-              >
+              />
               <component :is="ADMIN_NAV_ICONS.brands" v-else class="text-muted-foreground size-5" aria-hidden="true" />
             </template>
             <template #actions>

@@ -187,7 +187,7 @@ onBeforeUnmount(() => cleanup?.());
 
           <ul v-if="card.lines?.length" class="grid gap-2" :aria-label="t('admin.orders.board.lines')" data-slot="board-lines">
             <li v-for="(line, index) in card.lines" :key="index" class="flex items-center gap-2.5">
-              <img v-if="line.imageUrl && !brokenImages.has(index)" :src="line.imageUrl" alt="" loading="lazy" draggable="false" class="bg-muted size-9 shrink-0 rounded-md object-cover" @error="brokenImages = new Set([...brokenImages, index])">
+              <NuxtImg v-if="line.imageUrl && !brokenImages.has(index)" :src="line.imageUrl" alt="" :width="36" :height="36" loading="lazy" draggable="false" class="bg-muted size-9 shrink-0 rounded-md object-cover" @error="brokenImages = new Set([...brokenImages, index])" />
               <div v-else class="bg-muted text-muted-foreground flex size-9 shrink-0 items-center justify-center rounded-md"><Package class="size-4" aria-hidden="true" /></div>
               <div class="grid min-w-0 flex-1">
                 <span class="truncate text-[13px] font-medium" dir="auto">{{ lineName(line) }}</span>

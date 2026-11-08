@@ -135,8 +135,8 @@ function clear() {
                 v-if="note.image"
                 :src="note.image.url"
                 :alt="altOf(note.image.alt)"
-                :width="note.image.width"
-                :height="note.image.height"
+                :width="28"
+                :height="28"
                 loading="lazy"
                 class="size-7 rounded-full object-cover"
               />
@@ -163,7 +163,7 @@ function clear() {
             >
               <!-- The logo sits on a light plate so a dark logo stays legible on the inverse fill and in dark mode (inferred; not drawn). -->
               <span v-if="brand.image" class="grid h-9 w-24 place-items-center rounded-md bg-white">
-                <NuxtImg :src="brand.image.url" alt="" :width="brand.image.width" :height="brand.image.height" loading="lazy" class="max-h-9 w-auto max-w-24 object-contain" />
+                <NuxtImg :src="brand.image.url" alt="" :width="brand.image.width" :height="brand.image.height" loading="lazy" sizes="96px" class="max-h-9 w-auto max-w-24 object-contain" />
               </span>
               <span v-else data-slot="brand-text" class="grid h-9 w-24 place-items-center text-center text-sm break-words">{{ nameOf(brand.name) }}</span>
               <span v-if="brand.image" class="max-w-24 truncate">{{ nameOf(brand.name) }}</span>

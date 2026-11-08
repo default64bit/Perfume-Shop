@@ -74,7 +74,7 @@ test.afterAll(async () => {
   await pool?.end();
 });
 test.beforeEach(async ({ page }) => {
-  await page.route(`**/${HERO_KEY}`, (route) => route.fulfill({ status: 200, contentType: "image/png", body: PNG }));
+  await page.route(`**/${HERO_KEY}*`, (route) => route.fulfill({ status: 200, contentType: "image/png", body: PNG }));
   await seed();
 });
 
@@ -188,7 +188,7 @@ test.describe("hero image", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route(`**/${HERO_KEY}`, async (route) => {
+    await page.route(`**/${HERO_KEY}*`, async (route) => {
       await held;
       await route.fulfill({ status: 200, contentType: "image/png", body: PNG });
     });

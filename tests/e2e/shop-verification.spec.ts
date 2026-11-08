@@ -51,6 +51,7 @@ test.afterAll(async () => {
 test.beforeEach(async ({ context }) => {
   await removeUser();
   await context.route(`${SHOP_MEDIA_ORIGIN}/**`, (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
+  await context.route("**/_media/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: SVG }));
 });
 
 const DESKTOP = { width: 1440, height: 900 };

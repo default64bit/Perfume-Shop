@@ -798,12 +798,14 @@ async function submit() {
                   <span
                     class="bg-muted text-muted-foreground flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full"
                   >
-                    <img
+                    <NuxtImg
                       v-if="choice.imageUrl"
                       :src="choice.imageUrl"
                       alt=""
+                      :width="24"
+                      :height="24"
                       class="size-full object-cover"
-                    >
+                    />
                     <IconPhoto v-else class="size-3.5" aria-hidden="true" />
                   </span>
                   <span class="min-w-0 truncate text-sm">{{ nameOf(choice) }}</span>
@@ -870,13 +872,15 @@ async function submit() {
                       <span
                         class="bg-muted text-muted-foreground flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md"
                       >
-                        <img
+                        <NuxtImg
                           v-if="choice.imageUrl"
                           :src="choice.imageUrl"
                           alt=""
+                          :width="40"
+                          :height="40"
                           class="size-full object-cover"
                           loading="lazy"
-                        >
+                        />
                         <IconPhoto v-else class="size-5" aria-hidden="true" />
                       </span>
                       <span class="min-w-0 flex-1 truncate text-sm">{{

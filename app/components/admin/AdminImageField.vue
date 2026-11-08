@@ -115,7 +115,7 @@ onBeforeUnmount(() => controller?.abort());
     <!-- Ready -->
     <div v-else-if="modelValue" class="grid gap-3 rounded-lg border p-3">
       <div class="flex items-center gap-3">
-        <img :src="modelValue.previewUrl" :alt="t('admin.media.field.previewAlt')" class="bg-muted size-16 shrink-0 rounded-md object-cover">
+        <NuxtImg :src="modelValue.previewUrl" :alt="t('admin.media.field.previewAlt')" :width="64" :height="64" class="bg-muted size-16 shrink-0 rounded-md object-cover" />
         <div class="min-w-0 flex-1 text-sm">
           <p v-if="modelValue.name" class="truncate font-medium" dir="ltr">{{ modelValue.name }}</p>
           <p v-if="modelValue.type && modelValue.size" class="text-muted-foreground text-xs" dir="ltr">{{ modelValue.type }} · {{ sizeText(modelValue.size) }}</p>

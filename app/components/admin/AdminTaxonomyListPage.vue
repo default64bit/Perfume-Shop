@@ -292,13 +292,16 @@ async function confirmDelete() {
             :footer="`${t(`${ns}.columns.updated`)} · ${formatDate(item.updatedAt, digitLocale)}`"
           >
             <template v-if="ui.imagePurpose" #media>
-              <img
+              <NuxtImg
                 v-if="item.image"
                 :src="item.image.url"
                 :alt="locale === 'en' ? item.image.altEn : item.image.altFa"
+                :width="item.image.width"
+                :height="item.image.height"
                 loading="lazy"
+                sizes="40px"
                 class="bg-muted size-10 shrink-0 rounded-md object-contain"
-              >
+              />
               <div v-else class="bg-muted size-10 shrink-0 rounded-md" aria-hidden="true" />
             </template>
             <template #actions>

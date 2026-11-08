@@ -228,6 +228,7 @@ const panelState = computed(() => {
                       :width="brand.image.width"
                       :height="brand.image.height"
                       loading="lazy"
+                      sizes="176px"
                       class="max-h-12 w-auto object-contain"
                     />
                     <span v-else class="font-medium">{{
@@ -250,8 +251,8 @@ const panelState = computed(() => {
                       v-if="note.image"
                       :src="note.image.url"
                       :alt="altOf(note.image.alt, '')"
-                      :width="note.image.width"
-                      :height="note.image.height"
+                      :width="64"
+                      :height="64"
                       loading="lazy"
                       class="size-16 rounded-full object-cover"
                     />
@@ -272,6 +273,7 @@ const panelState = computed(() => {
                       :width="perfume.image.width"
                       :height="perfume.image.height"
                       loading="lazy"
+                      sizes="232px"
                       class="rounded-shop-card aspect-4/3 w-full object-cover"
                     />
                     <span class="font-medium">{{ nameOf(perfume.name) }}</span>

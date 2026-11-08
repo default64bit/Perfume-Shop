@@ -1,5 +1,6 @@
 import sharp, { type Metadata } from "sharp";
 import { DomainError, notDecodable, tooLarge, tooManyPixels, unsupportedType } from "./domain-errors";
+import type { MediaImageOptions } from "../../shared/utils/media-image";
 
 export type ImageMime = "image/jpeg" | "image/png" | "image/webp";
 
@@ -63,4 +64,26 @@ export async function processImage(input: Buffer, longestSide: number = OUTPUT_L
   } catch {
     throw notDecodable();
   }
+}
+
+/**
+ * One storefront variant of a stored image (seo-and-performance "Responsive images"): resized to the
+ * requested box (never enlarged) and re-encoded, WebP by default. The input is an already processed
+ * public object, so its type, size and metadata were checked at upload.
+ */
+export async function renderImageVariant(input: Buffer, options: MediaImageOptions): Promise<{ buffer: Buffer; contentType: string }> {
+  let pipeline = sharp(input, { failOn: "error", limitInputPixels: MAX_PIXELS });
+  if (options.width || options.height) {
+    pipeline = pipeline.resize({
+      width: options.width,
+      height: options.height,
+      fit: options.fit ?? "cover",
+      withoutEnlargement: true,
+      background: { r: 255, g: 255, b: 255, alpha: options.format === "jpeg" ? 1 : 0 },
+    });
+  }
+  if (options.format === "jpeg") pipeline = pipeline.flatten({ background: "#ffffff" }).jpeg({ quality: options.quality, mozjpeg: true });
+  else if (options.format === "png") pipeline = pipeline.png({ compressionLevel: 9 });
+  else pipeline = pipeline.webp({ quality: options.quality, effort: 4 });
+  return { buffer: await pipeline.toBuffer(), contentType: `image/${options.format}` };
 }

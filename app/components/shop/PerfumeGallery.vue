@@ -52,7 +52,7 @@ const altOf = (image: PerfumeDetail["images"][number]) => image.alt[lang.value] 
             :height="image.height"
             :loading="index === 0 ? 'eager' : 'lazy'"
             :fetchpriority="index === 0 ? 'high' : undefined"
-            sizes="(min-width: 1024px) 400px, 100vw"
+            sizes="sm:100vw lg:400px"
             class="aspect-square size-full object-cover"
           />
         </CarouselItem>

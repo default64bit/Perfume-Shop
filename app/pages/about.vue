@@ -93,7 +93,7 @@ const bodyClass = [
             class="border-shop-line bg-shop-soft aspect-3/4 w-full overflow-hidden rounded-t-[999px] rounded-b-4xl border motion-safe:transition-[clip-path] motion-safe:duration-1100 motion-safe:ease-out"
             :class="headerReveal.armed.value ? (headerReveal.revealed.value ? 'motion-safe:[clip-path:inset(0)]' : 'motion-safe:[clip-path:inset(100%_0_0_0)]') : ''"
           >
-            <img :src="about.hero.url" :alt="about.hero.alt" :width="about.hero.width" :height="about.hero.height" loading="eager" fetchpriority="high" decoding="async" class="size-full object-cover" >
+            <NuxtImg :src="about.hero.url" :alt="about.hero.alt" :width="about.hero.width" :height="about.hero.height" sizes="384px" loading="eager" fetchpriority="high" decoding="async" class="size-full object-cover" />
           </div>
         </div>
         <p v-else data-slot="about-excerpt" class="text-shop-muted max-w-md text-xl leading-9 whitespace-pre-line lg:pt-14">{{ about.excerpt }}</p>

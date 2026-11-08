@@ -54,6 +54,16 @@ export default defineNuxtConfig({
     "shadcn-nuxt",
   ],
 
+  // Every <NuxtImg> of shop media is resized and re-encoded (WebP) at the size it is shown, by the
+  // app's own `/_media` route (seo-and-performance "Responsive images"). The media origin is a runtime
+  // setting, so the provider reads it at runtime instead of a build-time `domains` list; no IPX route.
+  image: {
+    provider: "media",
+    providers: {
+      media: { provider: "~/providers/media" },
+    },
+  },
+
   // Light/dark is owned by @nuxtjs/color-mode alone (ADR-0024): a static pre-paint script reads
   // localStorage and sets `dark` on <html>. No cookie, so cached HTML never varies per visitor.
   colorMode: {
