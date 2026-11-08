@@ -32,8 +32,13 @@ export default defineNuxtConfig({
 
   css: ["~/assets/css/tailwind.css"],
 
+  // Git worktrees live under `.claude/worktrees/` inside the checkout, each with its own nuxt.config, .env,
+  // .nuxt and node_modules. The Compose dev server mounts the whole checkout, so without this it scans and
+  // watches them, restarts when one is created, and can hang on "Build output was removed. Reloading Nuxt".
+  ignore: [".claude/**"],
   vite: {
     plugins: [tailwindcss()],
+    server: { watch: { ignored: ["**/.claude/**"] } },
   },
 
   modules: [
