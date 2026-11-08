@@ -59,3 +59,32 @@ export function mediaImageQuery(options: MediaImageOptions): string {
 export function mediaImageUrl(key: string, options: MediaImageOptions): string {
   return `${MEDIA_IMAGE_PATH}/${key}?${mediaImageQuery(options)}`;
 }
+
+const pick = <T extends string>(allowed: readonly T[], value: unknown): T | undefined =>
+  allowed.includes(value as T) ? (value as T) : undefined;
+
+/** The modifiers `<NuxtImg>` passes to its provider (width and height already parsed to numbers). */
+export interface MediaImageModifiers {
+  width?: number;
+  height?: number;
+  fit?: string;
+  format?: string;
+  quality?: string | number;
+}
+
+/**
+ * The URL `<NuxtImg>` should load for `src`: a `/_media` variant for a public media URL (WebP unless
+ * another known format is named, cover when both sides are set), or `src` itself for anything else.
+ */
+export function mediaImageSrc(src: string, mediaBaseUrl: string, modifiers: MediaImageModifiers): string {
+  const key = mediaObjectKeyOf(src, mediaBaseUrl);
+  if (!key) return src;
+  const quality = Number(modifiers.quality);
+  return mediaImageUrl(key, {
+    width: modifiers.width || undefined,
+    height: modifiers.height || undefined,
+    fit: pick<MediaImageFit>(MEDIA_IMAGE_FITS, modifiers.fit) ?? "cover",
+    format: pick<MediaImageFormat>(MEDIA_IMAGE_FORMATS, modifiers.format) ?? "webp",
+    quality: Number.isInteger(quality) && quality >= 1 && quality <= 100 ? quality : MEDIA_IMAGE_DEFAULT_QUALITY,
+  });
+}
