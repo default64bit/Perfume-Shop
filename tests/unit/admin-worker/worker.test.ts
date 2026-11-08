@@ -37,7 +37,7 @@ describe("the built worker script", () => {
     expect(source).not.toMatch(/\bcaches\b|CacheStorage|\bcache\.(put|add|match)/);
   });
 
-  it("runs in a worker-like global, listening for install and activate only", () => {
+  it("runs in a worker-like global, listening for install, activate, push and notificationclick only", () => {
     const types: string[] = [];
     const self = {
       addEventListener: (type: string) => void types.push(type),
@@ -45,7 +45,7 @@ describe("the built worker script", () => {
       clients: { claim: async () => undefined },
     };
     runInContext(source, createContext({ self }));
-    expect(types).toEqual(["install", "activate"]);
+    expect(types).toEqual(["install", "activate", "push", "notificationclick"]);
   });
 
   it("contains no absolute paths of the build machine", () => {

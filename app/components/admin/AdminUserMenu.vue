@@ -2,6 +2,7 @@
 import { IconBellCog, IconBuildingStore, IconCheck, IconDownload, IconLanguage, IconLogout, IconMoon, IconSun } from "@tabler/icons-vue";
 import { toast } from "vue-sonner";
 import { useAdminInstall } from "~/composables/admin/useAdminInstall";
+import { removeThisBrowserPush } from "~/composables/admin/useAdminPush";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -35,6 +36,8 @@ const name = computed(() => [user.value?.givenName, user.value?.familyName].filt
 const backToShop = () => navigateTo(home.value, { external: true });
 
 async function onSignOut() {
+  // This browser stops receiving pushes first, while the session can still authorize it. Never blocks or fails sign-out.
+  await removeThisBrowserPush().catch(() => undefined);
   try {
     await signOut.mutateAsync();
   } catch {

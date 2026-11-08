@@ -1210,7 +1210,13 @@
       "forbiddenToast": "You no longer have permission to do that.",
       "menu": "Admin menu",
       "notificationSettings": "Notification settings",
-      "installApp": "Install app"
+      "installApp": "Install app",
+      "pushBanner": {
+        "message": "Get new-order alerts on this computer even when the admin is closed.",
+        "turnOn": "Turn on",
+        "notNow": "Not now",
+        "label": "Browser push"
+      }
     },
     "nav": {
       "groups": {
@@ -4074,10 +4080,12 @@
           "degraded": "Temporarily unavailable"
         },
         "channels": {
-          "telegram": "Telegram"
+          "telegram": "Telegram",
+          "push": "Browser push"
         },
         "send": {
-          "telegram": "Send my notifications to Telegram"
+          "telegram": "Send my notifications to Telegram",
+          "push": "Send my notifications as push"
         },
         "notConnected": "Not connected",
         "connect": "Open the bot to connect",
@@ -4109,6 +4117,49 @@
             "button": "Install Peyda Admin",
             "hint": "Use the install icon in your browser's address bar",
             "installed": "Installed app ✓"
+          },
+          "push": {
+            "title": "Push here",
+            "help": "Get alerts on this computer even when the admin is closed.",
+            "on": "This browser: On",
+            "off": "This browser: Off",
+            "turnOn": "Turn on push here",
+            "turnOff": "Turn off here",
+            "test": "Send test notification",
+            "denied": "Notifications are blocked for this site.",
+            "deniedHelp": "Allow notifications for this site in your browser's site settings, then reload this page.",
+            "ios": "Add Peyda Admin to your Home Screen first.",
+            "iosHelp": "In Safari, tap Share, then Add to Home Screen. Then open the app from your Home Screen and turn push on there.",
+            "unsupported": "This browser can't receive push notifications.",
+            "unsupportedHelp": "Use Chrome, Edge, Firefox or Safari. Your inbox and Telegram still work.",
+            "degraded": "Push is temporarily unavailable since {time}. Your inbox still has everything.",
+            "toast": {
+              "on": "Push is on for this browser.",
+              "off": "Push is off for this browser.",
+              "dismissed": "Permission wasn't given, so push stays off.",
+              "onFailed": "Couldn't turn on push. Please try again.",
+              "offFailed": "Couldn't turn off push. Please try again.",
+              "testSent": "Test notification sent.",
+              "testRejected": "The push service no longer knows this browser. Turn push off and on again.",
+              "testUnavailable": "Push is unavailable right now. Try again later.",
+              "testRateLimited": "Wait a little before sending another test.",
+              "testFailed": "Couldn't send the test notification."
+            }
+          }
+        },
+        "push": {
+          "devices": {
+            "title": "Your devices",
+            "empty": "No devices yet. Turn on push from This device in a browser.",
+            "thisBrowser": "(this browser)",
+            "thisBrowserHelp": "Turn this browser off under This device.",
+            "lastNotified": "last notified {time}",
+            "never": "never",
+            "remove": "Remove",
+            "removeLabel": "Remove {device}",
+            "removed": "Device removed.",
+            "removeFailed": "Couldn't remove the device. Please try again.",
+            "loadError": "Couldn't load your devices."
           }
         }
       }

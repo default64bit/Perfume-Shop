@@ -12,11 +12,11 @@ import { adminDocumentTitle } from "~~/shared/utils/admin-live-inbox";
 const { t, locale } = useI18n();
 
 // The tab title is "(unread) Page · Peyda Admin": the bell's count in the locale's digits, no prefix at 0, so a background tab shows new work.
-const { counts } = useAdminNavCounts(computed(() => true));
+const { counts, refetchNow } = useAdminNavCounts(computed(() => true));
 // New items alert once per batch: toasts, the bell ring and the chime (admin-notifications spec "Live inbox").
 useAdminLiveAlerts();
 // This locale's manifest link and worker, the install prompt, and the app badge (admin-shell spec "Installable admin app").
-useAdminPwa(computed(() => counts.value.inboxUnread ?? 0));
+useAdminPwa(computed(() => counts.value.inboxUnread ?? 0), refetchNow);
 // A getter, so the head re-renders when the count or the locale changes (a template function alone is not tracked).
 useHead(() => {
   const unread = counts.value.inboxUnread ?? 0;
@@ -31,6 +31,7 @@ useHead(() => {
     <AdminSidebar />
     <SidebarInset>
       <AdminTopBar />
+      <AdminPushBanner />
       <!-- SidebarInset already renders the page's <main>; this is its focus target for the skip link. -->
       <div id="admin-main" tabindex="-1" class="flex-1 p-6 outline-none">
         <NuxtErrorBoundary>

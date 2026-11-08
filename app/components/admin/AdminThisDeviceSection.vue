@@ -3,13 +3,14 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
+import AdminPushHereCard from "~/components/admin/AdminPushHereCard.vue";
 import { useAdminInstall } from "~/composables/admin/useAdminInstall";
 import { useAdminSoundPreference } from "~/composables/admin/useAdminSoundPreference";
 
 // "This device" on the Notification settings page (admin-notifications spec "Notification settings page"): choices
 // about this browser on this computer only. Every control applies at once and is stored in the browser, never in
-// the Save form. Rows are independent cards in the order the spec lists them (Push here, Sound, Install); the Push
-// here (#440) and Install (#437) slices add their own card at the marked place and never touch the Sound card.
+// the Save form. Rows are independent cards in the order the spec lists them (Push here, Sound, Install); Push here
+// and Install are cards of their own and never touch the Sound card.
 const { t } = useI18n();
 const sound = useAdminSoundPreference();
 const install = useAdminInstall();
@@ -22,7 +23,8 @@ const install = useAdminInstall();
       <p class="text-muted-foreground text-sm">{{ t("admin.account.notifications.device.help") }}</p>
     </div>
 
-    <!-- Extension point: Push here (#440) goes above the Sound card. -->
+    <!-- Push here: this browser's push (hidden when push is not configured in this shop). -->
+    <AdminPushHereCard />
 
     <Card data-slot="device-sound" role="group" aria-labelledby="device-sound-title">
       <CardHeader>
