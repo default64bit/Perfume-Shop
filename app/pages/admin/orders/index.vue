@@ -20,6 +20,11 @@ import { useCheckoutStatus } from "~/composables/admin/useAdminShopSettings";
 import { ORDER_STATES, type OrderState } from "~~/shared/constants/database-enums";
 import { ADMIN_PAGE_SIZE } from "~~/shared/schemas/admin-list";
 import { ORDER_FILTER_FLAGS, ORDER_LIST_TABS, type AdminOrderListItem, type OrderFilterFlag, type OrderListTab } from "~~/shared/schemas/admin-orders";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { IconLayoutKanban, IconTable } from "@tabler/icons-vue";
+import OrdersBoardPrototype from "~/components/admin/prototype/OrdersBoardPrototype.vue";
+import PrototypeVariantBar from "~/components/admin/prototype/PrototypeVariantBar.vue";
+import { usePrototypeBoardVariant } from "~/composables/admin/usePrototypeBoardVariant";
 import { formatDateTime } from "~~/shared/utils/format-date";
 import { formatPhoneForDisplay, toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { localizedPath } from "~~/shared/utils/locale-path";
@@ -82,6 +87,15 @@ const tabLabel = (tab: OrderListTab) =>
 const ANY = "any";
 const camel = (value: string) => value.replace(/[-_]([a-z])/g, (_, letter: string) => letter.toUpperCase());
 
+// PROTOTYPE (throwaway, branch prototype/admin-orders-board): Table | Board switch, held in memory.
+const view = ref<"table" | "board">("board");
+const boardVariant = usePrototypeBoardVariant();
+const protoCanFulfill = ref(true);
+const chooseView = (next: unknown) => {
+  if (next === "table" || next === "board") view.value = next;
+};
+const selectedToggle = "data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary/90 data-[state=on]:hover:text-primary-foreground";
+
 // --- the table -------------------------------------------------------------------------------
 const NuxtLink = resolveComponent("NuxtLink");
 const paymentLabel = (item: AdminOrderListItem) => {
@@ -126,7 +140,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminOrderListItem>[]>(() 
     <AdminAnalyticsStrip v-if="!noOrdersYet" strip-key="orders" :selectable="['awaitingProcessing']" @select="selectFigure" />
 
     <Tabs :model-value="state.tab" class="gap-4" @update:model-value="(value) => setState({ tab: String(value) as OrderListTab, state: undefined })">
-      <div class="overflow-x-auto">
+      <div v-if="view === 'table'" class="overflow-x-auto">
         <TabsList :aria-label="t('admin.orders.tabsLabel')">
           <TabsTrigger v-for="tab in ORDER_LIST_TABS" :key="tab" :value="tab">{{ tabLabel(tab) }}</TabsTrigger>
         </TabsList>
@@ -134,7 +148,7 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminOrderListItem>[]>(() 
 
       <div class="flex w-full flex-wrap items-center gap-2" role="search">
         <AdminSearchInput v-model="searchText" class="max-w-xs min-w-48 flex-1" :aria-label="t('admin.orders.searchLabel')" :placeholder="t('admin.orders.searchPlaceholder')" />
-        <Select v-if="state.tab === 'all'" :model-value="state.state ?? ANY" @update:model-value="(value) => setState({ state: value === ANY ? undefined : (String(value) as OrderState) })">
+        <Select v-if="view === 'table' && state.tab === 'all'" :model-value="state.state ?? ANY" @update:model-value="(value) => setState({ state: value === ANY ? undefined : (String(value) as OrderState) })">
           <SelectTrigger class="w-48" :aria-label="t('admin.orders.filters.state')"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem :value="ANY">{{ t("admin.orders.filters.anyState") }}</SelectItem>
@@ -153,9 +167,15 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminOrderListItem>[]>(() 
           </SelectContent>
         </Select>
         <Button v-if="hasFilters" type="button" variant="ghost" @click="clearFilters">{{ t("admin.orders.clearFilters") }}</Button>
+        <ToggleGroup type="single" variant="outline" class="ms-auto shrink-0" :aria-label="t('admin.listView.label')" :model-value="view" @update:model-value="chooseView">
+          <ToggleGroupItem value="table" :class="selectedToggle"><IconTable aria-hidden="true" />{{ t("admin.listView.table") }}</ToggleGroupItem>
+          <ToggleGroupItem value="board" :class="selectedToggle"><IconLayoutKanban aria-hidden="true" />{{ locale === "en" ? "Board" : "تابلو" }}</ToggleGroupItem>
+        </ToggleGroup>
       </div>
 
-      <TabsContent :value="state.tab" class="flex flex-col gap-4">
+      <OrdersBoardPrototype v-if="view === 'board'" :variant="boardVariant" :can-fulfill="protoCanFulfill" :q="state.q" :flag="state.flag" />
+
+      <TabsContent v-if="view === 'table'" :value="state.tab" class="flex flex-col gap-4">
         <div v-if="list.isError.value && !list.data.value" role="alert" class="flex flex-col items-start gap-3 rounded-lg border p-4">
           <p class="text-sm font-medium">{{ t("admin.orders.loadError") }}</p>
           <Button type="button" variant="outline" size="sm" @click="list.refetch()">{{ t("admin.shell.retry") }}</Button>
@@ -175,5 +195,6 @@ const columns = computed<ColumnDef<DataTableFeatures, AdminOrderListItem>[]>(() 
         </div>
       </TabsContent>
     </Tabs>
+    <PrototypeVariantBar v-if="view === 'board'" v-model:can-fulfill="protoCanFulfill" />
   </div>
 </template>
