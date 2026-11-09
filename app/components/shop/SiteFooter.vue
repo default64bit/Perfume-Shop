@@ -15,8 +15,8 @@ const linkClass = "hover:text-shop-ink underline-offset-4 hover:underline";
 </script>
 
 <template>
-  <footer data-slot="site-footer" :aria-label="t('footer.label')" class="bg-shop-surface border-shop-line text-shop-muted border-t text-[15px]">
-    <div class="px-shop-page mx-auto max-w-[calc(1312px+2*var(--spacing-shop-page))] py-10">
+  <footer data-slot="site-footer" :aria-label="t('footer.label')" class="bg-shop-surface border-shop-line text-shop-muted border-t text-[15px] max-lg:pb-[calc(var(--shop-dock-clearance)+env(safe-area-inset-bottom))]">
+    <div class="px-shop-page mx-auto max-w-[calc(1312px+2*var(--spacing-shop-page))] pt-10 pb-4 lg:pb-10">
       <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
         <div class="max-w-sm">
           <NuxtLink :to="routes.about()" :prefetch="false" class="text-shop-ink font-semibold">{{ t("footer.aboutTitle") }}</NuxtLink>

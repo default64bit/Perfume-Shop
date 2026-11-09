@@ -64,13 +64,27 @@ for (const path of ["/", "/en"]) {
 
     test("the tab bar never covers page content", async ({ page }) => {
       await gotoHydrated(page, path);
-      const bar = await page.locator('[data-slot="mobile-tab-bar"]').boundingBox();
-      const main = page.locator("main");
-      const padding = await main.evaluate((node) => parseFloat(getComputedStyle(node).paddingBottom));
-      // 95 px as drawn (plus the safe-area inset, which is 0 in a desktop browser)
+      const bar = page.locator('[data-slot="mobile-tab-bar"]');
+      const footer = page.locator('[data-slot="site-footer"]');
+      const padding = await footer.evaluate((node) => parseFloat(getComputedStyle(node).paddingBottom));
+      // The footer ends with room for the bar: 95 px as drawn (plus the safe-area inset, 0 here).
       expect(padding).toBeGreaterThanOrEqual(95);
-      expect(bar!.y + bar!.height).toBeLessThanOrEqual(MOBILE.height);
-      expect(bar!.height + 16).toBeLessThanOrEqual(padding + 1);
+      // Scrolled to the very end, the footer's last row (language and theme) sits above the bar.
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const settings = await footer.getByRole("group").last().boundingBox();
+      const box = await bar.boundingBox();
+      expect(box!.y + box!.height).toBeLessThanOrEqual(MOBILE.height);
+      expect(settings!.y + settings!.height).toBeLessThanOrEqual(box!.y);
+    });
+
+    test("the tab bar steps aside while a text field has focus, so the keyboard leaves it room", async ({ page }) => {
+      await gotoHydrated(page, path);
+      const bar = page.locator('[data-slot="mobile-tab-bar"]');
+      await expect(bar).toBeVisible();
+      await page.getByRole("combobox").focus();
+      await expect(bar).toBeHidden();
+      await page.getByRole("combobox").blur();
+      await expect(bar).toBeVisible();
     });
   });
 }

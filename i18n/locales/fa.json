@@ -4586,7 +4586,8 @@
       "retry": "تلاش دوباره",
       "resultCount": "{count} پیشنهاد موجود است",
       "fromPrice": "از {price} تومان",
-      "unavailable": "ناموجود"
+      "unavailable": "ناموجود",
+      "close": "انصراف"
     }
   },
   "profile": {

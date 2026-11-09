@@ -64,9 +64,9 @@ function onKeydownCapture(event: KeyboardEvent) {
 </script>
 
 <template>
-  <section class="px-4 md:px-6 lg:pt-4" aria-labelledby="landing-hero-title">
+  <section class="px-4 pt-4 md:px-6" aria-labelledby="landing-hero-title">
     <div
-      class="bg-shop-inverse text-shop-inverse-ink rounded-shop-panel shadow-xl relative overflow-hidden px-4 py-12 text-center md:px-16 md:py-16"
+      class="bg-shop-inverse text-shop-inverse-ink rounded-shop-panel shadow-xl relative overflow-hidden px-4 pt-6 pb-8 text-center md:px-16 md:py-16"
     >
       <p
         class="rounded-shop-pill mx-auto inline-block border border-current/25 px-3 py-1 text-xs"
@@ -75,24 +75,24 @@ function onKeydownCapture(event: KeyboardEvent) {
       </p>
       <h1
         id="landing-hero-title"
-        class="mx-auto mt-6 max-w-2xl text-4xl leading-tight font-semibold text-balance md:text-5xl"
+        class="mx-auto mt-3 max-w-2xl text-[1.75rem] leading-tight font-semibold text-balance md:mt-6 md:text-5xl"
       >
         {{ t("landing.hero.headline") }}
       </h1>
-      <p class="mx-auto mt-4 max-w-xl text-sm opacity-75 md:text-base">
+      <p class="mx-auto mt-2 max-w-xl text-[13px] leading-snug opacity-75 md:mt-4 md:text-base md:leading-normal">
         {{ t("landing.hero.subline") }}
       </p>
       <NuxtLink
         data-slot="hero-cta"
         :to="routes.shopPopular()"
-        class="bg-shop-inverse-ink text-shop-inverse rounded-shop-pill focus-visible:ring-shop-inverse-ink mt-8 inline-flex h-10.25 items-center justify-center px-6 text-sm font-medium outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-shop-inverse"
+        class="bg-shop-inverse-ink text-shop-inverse rounded-shop-pill focus-visible:ring-shop-inverse-ink mt-4 inline-flex h-10.25 items-center justify-center px-6 text-sm font-medium outline-none hover:opacity-90 md:mt-8 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-shop-inverse"
       >
         {{ t("landing.hero.cta") }}
       </NuxtLink>
 
       <div
         v-if="status === 'ok' && slides.length > 0"
-        class="relative mt-12"
+        class="relative mt-6 md:mt-12"
         @keydown.capture="onKeydownCapture"
       >
         <div

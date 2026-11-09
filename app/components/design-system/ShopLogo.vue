@@ -16,8 +16,8 @@ const routes = useShopRoutes();
     >
       {{ t("shop.name").charAt(0) }}
     </span> -->
-    <img src="/logo.webp" alt="logo" class="size-16 dark:invert-100" />
-    <img src="/logo-text.svg" :alt="t('shop.name')" class="h-14 pt-3 w-auto dark:invert-100" />
+    <img src="/logo.webp" alt="logo" class="size-11 lg:size-16 dark:invert-100" />
+    <img src="/logo-text.svg" :alt="t('shop.name')" class="h-10 w-auto pt-2 lg:h-14 lg:pt-3 dark:invert-100" />
     <!-- <span class="text-shop-ink text-3xl font-bold">{{ t("shop.name") }}</span> -->
   </NuxtLink>
 </template>

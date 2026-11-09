@@ -352,6 +352,41 @@ test.describe("landing search", () => {
     void page;
   });
 
+  test("on a phone the search takes the screen: page blurred, field at the top, suggestions below, Cancel closes it", async ({ page }) => {
+    await page.setViewportSize(MOBILE);
+    await open(page, "/en");
+    await hydrateEverything(page);
+    const panel = page.locator('[data-slot="search-panel"]');
+    await box(page).focus();
+    await expect(panel).toHaveAttribute("data-expanded", "true");
+    await expect(page.locator('[data-slot="search-backdrop"]')).toBeVisible();
+    // Pinned to the top of the screen, whatever the page scroll was.
+    expect((await box(page).boundingBox())!.y).toBeLessThan(40);
+    await expect(page.locator('[data-slot="mobile-tab-bar"]')).toBeHidden();
+    // Inputs are at least 16 px, so iOS does not zoom the page on focus.
+    expect(await box(page).evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(16);
+    await box(page).pressSequentially("lemon", { delay: 40 });
+    const listbox = page.getByRole("listbox");
+    await expect(listbox).toBeVisible();
+    // The suggestions stay inside the visible area (they scroll when the keyboard leaves less room).
+    const listBox = await listbox.boundingBox();
+    expect(listBox!.y + listBox!.height).toBeLessThanOrEqual(MOBILE.height);
+    await page.locator('[data-slot="search-close"]').click();
+    await expect(panel).not.toHaveAttribute("data-expanded", "true");
+    await expect(page.locator('[data-slot="search-backdrop"]')).toHaveCount(0);
+    await expect(box(page)).not.toBeFocused();
+    await expect(page.locator('[data-slot="mobile-tab-bar"]')).toBeVisible();
+  });
+
+  test("on desktop the search stays in place", async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await open(page, "/en");
+    await hydrateEverything(page);
+    await box(page).focus();
+    await expect(page.locator('[data-slot="search-panel"]')).not.toHaveAttribute("data-expanded", "true");
+    await expect(page.locator('[data-slot="search-backdrop"]')).toHaveCount(0);
+  });
+
   test("works as a plain form before JavaScript: GET /shop?q=", async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();
