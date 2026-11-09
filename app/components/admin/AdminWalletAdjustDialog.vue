@@ -9,7 +9,7 @@ import AdminPriceInput from "~/components/admin/AdminPriceInput.vue";
 import { availableTomanOf, useAdjustWallet } from "~/composables/admin/useAdminWallets";
 import { ADJUSTMENT_MAX_TOMAN, ADJUSTMENT_MIN_TOMAN, ADJUSTMENT_REASON_MAX, ADJUSTMENT_REASON_MIN, type AdminWalletDetail } from "~~/shared/schemas/admin-wallets";
 import { parseApiError } from "~~/shared/utils/api-error-client";
-import { formatPhoneForDisplay, toLocaleDigits } from "~~/shared/utils/locale-digits";
+import { formatPhoneForDisplay, isolateLtr, toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { formatToman } from "~~/shared/utils/mega-menu";
 
 // The two-step wallet adjustment (admin-wallets spec "Wallet adjustment"). Step one collects the
@@ -46,7 +46,8 @@ const amountToman = computed(() => (amount.value ? Number(amount.value) : 0));
 const trimmedReason = computed(() => reason.value.trim());
 const signed = computed(() => (direction.value === "credit" ? amountToman.value : -amountToman.value));
 const name = computed(() => [props.wallet.user.givenName, props.wallet.user.familyName].filter(Boolean).join(" ") || t("admin.wallets.noName"));
-const phone = computed(() => formatPhoneForDisplay(props.wallet.user.phoneE164, digits.value));
+// Isolated: it is interpolated into the summary sentence, where RTL would reverse its digit groups.
+const phone = computed(() => isolateLtr(formatPhoneForDisplay(props.wallet.user.phoneE164, digits.value)));
 const after = computed(() => ({ balance: props.wallet.postedBalanceToman + signed.value, spendable: props.wallet.availableToman + signed.value }));
 const reasonCounter = computed(() => t("admin.wallets.adjust.counter", { count: toLocaleDigits(String(reason.value.length), digits.value), max: toLocaleDigits(String(ADJUSTMENT_REASON_MAX), digits.value) }));
 const insufficient = (available: number) => t("admin.wallets.adjust.errors.insufficient", { amount: formatToman(available, digits.value) });

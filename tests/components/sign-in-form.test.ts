@@ -91,7 +91,8 @@ describe("sign-in form", () => {
     expect(codeInput(wrapper).exists()).toBe(true);
     const last = headings().at(-1)!;
     expect(last.title).toBe("کد را وارد کنید");
-    expect(last.description).toContain("۰۹۱۲ ۰۰۰ ۰۰۰۰");
+    // Isolated left-to-right, so the RTL sentence shows the groups in order (not "۰۰۰۰ ۰۰۰ ۰۹۱۲").
+    expect(last.description).toContain("\u2066۰۹۱۲ ۰۰۰ ۰۰۰۰\u2069");
     // The form body no longer repeats them.
     expect(wrapper.find("h3").exists()).toBe(false);
   });

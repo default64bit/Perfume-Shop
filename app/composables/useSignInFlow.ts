@@ -3,7 +3,7 @@ import { useIntervalFn } from "@vueuse/core";
 import { toast } from "vue-sonner";
 import { parseApiError } from "~~/shared/utils/api-error-client";
 import { classifyRequestError, classifyVerifyError } from "~~/shared/utils/sign-in-errors";
-import { formatPhoneForDisplay, toLocaleDigits } from "~~/shared/utils/locale-digits";
+import { formatPhoneForDisplay, isolateLtr, toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { normalizeDigits, normalizeIranianMobile } from "~~/shared/utils/phone";
 import type { SessionPayload } from "~~/shared/utils/session-state";
 import { parseSavedStep, type SavedStep as SavedStepState } from "~~/shared/utils/sign-in-step";
@@ -85,7 +85,8 @@ export function useSignInFlow() {
   const resendSeconds = computed(() => Math.max(0, Math.ceil((resendAt.value - tick.value) / 1000)));
   const rateLimitedNow = computed(() => rateLimitedUntil.value !== null && tick.value < rateLimitedUntil.value);
   const rateLimitedMinutes = computed(() => Math.max(1, Math.ceil((retryAfter.value ?? 60) / 60)));
-  const phoneForDisplay = computed(() => (phone.value ? formatPhoneForDisplay(phone.value, digitLocale.value) : ""));
+  // Isolated: it is interpolated into the "code sent to" sentence, where RTL would reverse its digit groups.
+  const phoneForDisplay = computed(() => (phone.value ? isolateLtr(formatPhoneForDisplay(phone.value, digitLocale.value)) : ""));
 
   const requestMutation = useMutation({
     mutationFn: (payload: { phone: string; locale: string }) => postJson<OtpRequestResponse>("/api/v1/auth/otp/request", payload),

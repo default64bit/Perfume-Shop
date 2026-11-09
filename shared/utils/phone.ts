@@ -9,8 +9,9 @@ export function normalizeDigits(input: string): string {
   });
 }
 
-// Whitespace, dashes, dots and parentheses are allowed between digits; nothing else is.
-const SEPARATORS = /[\s\-.()‌‏‎]/g;
+// Whitespace, dashes, dots and parentheses are allowed between digits; nothing else is. Invisible direction
+// marks (ZWNJ, LRM/RLM and the isolates LRI/RLI/FSI/PDI a copied display number carries) are ignored.
+const SEPARATORS = /[\s\-.()‌‏‎\u2066-\u2069]/g;
 
 /**
  * The one phone normalizer, shared by the browser and the server (authentication spec).

@@ -3,7 +3,7 @@ import { useIntervalFn } from "@vueuse/core";
 import { toast } from "vue-sonner";
 import type { AccountResponse } from "~~/shared/schemas/account";
 import type { PhoneChangeVerifyResponse } from "~~/shared/schemas/phone-change";
-import { formatPhoneForDisplay, toLocaleDigits } from "~~/shared/utils/locale-digits";
+import { formatPhoneForDisplay, isolateLtr, toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { normalizeDigits, normalizeIranianMobile } from "~~/shared/utils/phone";
 import { parseApiError } from "~~/shared/utils/api-error-client";
 import { classifyPhoneChangeRequestError, classifyPhoneChangeVerifyError } from "~~/shared/utils/phone-change-errors";
@@ -53,7 +53,8 @@ export function usePhoneChange(open: Ref<boolean>, currentPhone: Ref<string>) {
 
   const normalized = computed(() => normalizeIranianMobile(phoneInput.value));
   const phoneDisplay = computed(() => toLocaleDigits(phoneInput.value, digits.value));
-  const phoneForDisplay = computed(() => (phone.value ? formatPhoneForDisplay(phone.value, digits.value) : ""));
+  // Isolated: it is interpolated into the "code sent to" sentence, where RTL would reverse its digit groups.
+  const phoneForDisplay = computed(() => (phone.value ? isolateLtr(formatPhoneForDisplay(phone.value, digits.value)) : ""));
   /** Shown at once, while typing: the account already has this number. */
   const isCurrent = computed(() => normalized.value !== null && normalized.value === currentPhone.value);
   const phoneInvalid = computed(() => phoneTouched.value && (phoneInput.value.trim() === "" || normalized.value === null));
