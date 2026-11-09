@@ -101,6 +101,8 @@
       "filters": {
         "label": "Filters",
         "clearAll": "Clear all",
+        "prev": "Previous {group}",
+        "next": "More {group}",
         "category": {
           "title": "Category",
           "women": "Women",

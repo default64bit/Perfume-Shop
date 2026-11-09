@@ -39,7 +39,7 @@ The panel MUST offer these groups, each multi-select with OR inside a group and 
 - **Price**: see "Price range".
 - **Available only**: a switch writing `available=1` (absent when off). Its helper copy reads "Unavailable perfumes stay listed." when off and "Unavailable perfumes are hidden." when on, as drawn.
 
-Notes and Brands are horizontally scrolling rows, as the clipped Figma frames imply, and load every note and brand that has at least one published perfume. There is no search box inside a group in v1 and no bottle-size control: `size` remains a price basis in the URL/API contract only. The panel sits at the inline-start of the results column (right in `fa`), 300 px wide on desktop, and mirrors in RTL.
+Notes and Brands are single-row carousels with prev/next controls (owner request 2026-11-09; the clipped Figma frames imply a scrolling row), long names truncated so no option overflows the panel, and load every note and brand that has at least one published perfume. Each group's title carries an icon, and while the group has a selection its title text and icon take the group's own accent colour. There is no search box inside a group in v1 and no bottle-size control: `size` remains a price basis in the URL/API contract only. The panel sits at the inline-start of the results column (right in `fa`), 300 px wide on desktop, and mirrors in RTL.
 
 #### Scenario: Two values in one group
 

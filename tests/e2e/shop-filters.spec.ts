@@ -104,10 +104,18 @@ test.describe("the shop filter rail", () => {
     expect(en.rail.x).toBeLessThan(en.results.x);
   });
 
-  test("shows Notes and Brands as horizontally scrolling rows", async ({ page }) => {
+  test("shows Notes and Brands as carousels inside the rail, without a scrollbar or overflow", async ({ page }) => {
     await visit(page, "/en/shop");
+    const railBox = (await rail(page).boundingBox())!;
     for (const slot of ["shop-notes-row", "shop-brands-row"]) {
-      await expect(page.locator(`[data-slot='${slot}']`)).toHaveCSS("overflow-x", "auto");
+      const row = page.locator(`[data-slot='${slot}']`);
+      await expect(row.locator("[data-slot='filter-carousel-prev']")).toBeDisabled();
+      await expect(row.locator("[data-slot='filter-carousel-next']")).toBeVisible();
+      const box = (await row.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(railBox.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(railBox.x + railBox.width);
+      // No native scroll container: the carousel moves the track instead.
+      expect(await row.evaluate((node) => [...node.querySelectorAll("*")].some((el) => ["auto", "scroll"].includes(getComputedStyle(el).overflowX)))).toBe(false);
     }
   });
 

@@ -148,6 +148,13 @@
   --color-shop-tint-rose: var(--shop-tint-rose);
   --color-shop-tint-sage: var(--shop-tint-sage);
   --color-shop-tint-lavender: var(--shop-tint-lavender);
+  --color-shop-accent-lavender: var(--shop-accent-lavender);
+  --color-shop-accent-rose: var(--shop-accent-rose);
+  --color-shop-accent-sage: var(--shop-accent-sage);
+  --color-shop-accent-amber: var(--shop-accent-amber);
+  --color-shop-accent-sky: var(--shop-accent-sky);
+  --color-shop-accent-mint: var(--shop-accent-mint);
+  --color-shop-accent-peach: var(--shop-accent-peach);
   --color-shop-popover: var(--shop-popover);
   --color-shop-popover-foreground: var(--shop-popover-foreground);
   --color-shop-card-foreground: var(--shop-card-foreground);
@@ -321,6 +328,15 @@ html[data-surface="storefront"] {
   --shop-tint-rose: #f5d9d6;
   --shop-tint-sage: #d9e8d8;
   --shop-tint-lavender: #e3dff3;
+  /* Inferred (not in Figma): text/icon accents that colour code an active shop filter group's title.
+     Each is AA (>= 4.5:1) on `surface`, `soft` and `bg` in its mode. */
+  --shop-accent-lavender: #6b4fbb;
+  --shop-accent-rose: #b4415a;
+  --shop-accent-sage: #3a7247;
+  --shop-accent-amber: #8a5b00;
+  --shop-accent-sky: #2f6aa8;
+  --shop-accent-mint: #1c7064;
+  --shop-accent-peach: #a54a18;
   --shop-popover: var(--shop-surface);
   --shop-popover-foreground: var(--shop-ink);
   --shop-card-foreground: var(--shop-ink);
@@ -388,6 +404,13 @@ html[data-surface="storefront"].dark {
   --shop-tint-rose: #3d2826;
   --shop-tint-sage: #24332a;
   --shop-tint-lavender: #2c2940;
+  --shop-accent-lavender: #b9a8f0;
+  --shop-accent-rose: #f2a0b0;
+  --shop-accent-sage: #9ccfa6;
+  --shop-accent-amber: #e6c06a;
+  --shop-accent-sky: #9cc3ef;
+  --shop-accent-mint: #86d3c4;
+  --shop-accent-peach: #f2b08a;
   --shop-secondary: #2a2a2a;
   --shop-destructive: #f0b4ae;
   /* `success` itself is AA on the dark surfaces. */
