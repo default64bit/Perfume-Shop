@@ -54,6 +54,16 @@ The first region is a hero card containing a fixed badge, headline, subline and 
 
 Directly below the hero the landing MUST show a search box that follows `.specs/catalog-browsing/spec.md` ("Landing search suggestions"). Typing shows an inline suggestion panel; the final option always navigates to the catalog search result page (`/shop?q=`).
 
+Below `lg` the search takes the screen while it is in use (owner request 2026-11-09): focusing the field blurs the page behind it, pins the field to the top of the visible viewport with a Cancel button beside it, and lists the suggestions below it within the room the on-screen keyboard leaves (the list scrolls inside that room). Cancel, Escape, a tap on the blurred page or a navigation closes it and returns the field to its place. The field stays the same element throughout, so focus and the keyboard are kept. Desktop is unchanged.
+
+#### Scenario: Searching on a phone
+
+- **GIVEN** a phone-width viewport on the landing page
+- **WHEN** the shopper focuses the search field and types
+- **THEN** the page behind is blurred, the field sits at the top of the screen, the tab bar is hidden, and the suggestions appear below the field without reaching past the visible viewport
+- **WHEN** the shopper taps Cancel
+- **THEN** the overlay closes, the field returns to its place in the page, loses focus, and the tab bar returns
+
 ### Requirement: Popular section
 
 The Popular section has a fixed localized eyebrow and heading and four single-select tabs: **Women** (gender women or both), **Men** (men or both), **Cold** (temperature cold) and **Warm** (temperature warm). Women is the default. Each tab lists up to 7 perfumes from `PopularRanking.top(7, filter)` (see catalog-browsing); a perfume with a Popular score of 0 is not eligible and nothing is padded.

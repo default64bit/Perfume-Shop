@@ -402,6 +402,25 @@ html[data-surface="storefront"] body {
   font-family: var(--shop-font-sans);
 }
 
+/*
+ * Below `lg` the floating tab bar covers the bottom of the viewport, and on the cart and checkout
+ * pages a sticky Checkout bar floats above it. The footer ends with this much room so its last row
+ * (the language and theme switches) scrolls clear of both.
+ */
+html[data-surface="storefront"] {
+  --shop-dock-clearance: 95px;
+}
+html[data-surface="storefront"]:has([data-slot="cart-sticky-bar"], [data-slot="checkout-sticky-bar"]) {
+  --shop-dock-clearance: 175px;
+}
+
+/* On phones and tablets a field under 16 px makes iOS zoom the page when the field gets focus. */
+@media (max-width: 1023.98px), (pointer: coarse) {
+  html[data-surface="storefront"] :is(input, textarea, select) {
+    font-size: max(16px, 1em);
+  }
+}
+
 html {
   color-scheme: light;
 }

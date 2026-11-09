@@ -294,3 +294,7 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Site title (decision log "Site title", 2026-11-08)
 
 - `nuxtSiteConfig.name`: the owner chose "Peyda-Perfumes" for English; the Persian «عطر پیدا» is an agent draft awaiting owner approval.
+
+## Mobile landing search (storefront mobile polish, 2026-11-09)
+
+- `landing.search.close`: the Cancel button that closes the full-screen search on phones. The Persian «انصراف» reuses the wording already used for other Cancel actions but is an agent draft awaiting owner approval.

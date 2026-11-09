@@ -29,10 +29,10 @@ const empty = computed(() => ready.value && cart.lines.length === 0);
 </script>
 
 <template>
-  <div data-page="cart" class="px-shop-page mx-auto max-w-[calc(1312px+2*var(--spacing-shop-page))] pt-4 pb-10 lg:pt-0 max-lg:pb-28">
+  <div data-page="cart" class="px-shop-page mx-auto max-w-[calc(1312px+2*var(--spacing-shop-page))] pt-4 pb-10 lg:pt-0">
     <h1 class="text-shop-ink mb-6 text-2xl font-semibold">{{ t("cart.title") }}</h1>
 
-    <div v-if="!ready" data-slot="cart-page-loading" aria-busy="true" class="grid gap-6 lg:grid-cols-[1fr_24rem]">
+    <div v-if="!ready" data-slot="cart-page-loading" aria-busy="true" class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
       <p class="sr-only" role="status">{{ t("cart.page.loading") }}</p>
       <Skeleton class="rounded-shop-panel h-72 w-full" />
       <Skeleton class="rounded-shop-panel h-56 w-full max-lg:hidden" />
@@ -53,7 +53,7 @@ const empty = computed(() => ready.value && cart.lines.length === 0);
     </EmptyState>
     </div>
 
-    <div v-else class="grid items-start gap-6 lg:grid-cols-[1fr_24rem]">
+    <div v-else class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
       <section data-slot="cart-card" aria-labelledby="cart-card-title" class="bg-shop-surface border-shop-line rounded-shop-panel flex flex-col gap-4 border p-6">
         <div class="flex items-baseline justify-between gap-3">
           <h2 id="cart-card-title" class="text-shop-ink text-lg font-semibold">{{ t("cart.page.cartTitle") }}</h2>

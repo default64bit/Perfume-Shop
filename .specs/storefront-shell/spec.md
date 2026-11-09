@@ -163,7 +163,7 @@ Choosing Sign out first opens a confirmation dialog (Cancel and a destructive Si
 
 ### Requirement: Mobile top bar and tab bar
 
-Below `lg`, `MobileTopBar` MUST show the logo only, as drawn in Figma; it has no cart control and no language or theme switches (those are in the footer). `MobileTabBar` MUST be a floating 358 × 67 px pill as drawn, respecting the bottom safe-area inset, with four tabs in order: Home (`/`), Shop (`/shop`), Cart (`/cart`), and Login (button, opens the dialog with no intent) for guests or Profile (`/profile`) for signed-in users. While the session is unknown (cached pages) the fourth tab shows a fixed icon and a reserved-width label skeleton. Page content gets bottom padding that clears the bar (95 px as drawn plus the safe-area inset). On mobile there is no mega menu and no cart popover; the Shop tab goes straight to `/shop`. The Cart tab goes to the `/cart` page once it exists; until then (shop-page effort) it opens a bottom cart drawer with the same content as the desktop dropdown, see `.specs/shop-page/spec.md`.
+Below `lg`, `MobileTopBar` MUST show the logo only, as drawn in Figma; it has no cart control and no language or theme switches (those are in the footer). `MobileTabBar` MUST be a floating 358 × 67 px pill as drawn, respecting the bottom safe-area inset, with four tabs in order: Home (`/`), Shop (`/shop`), Cart (`/cart`), and Login (button, opens the dialog with no intent) for guests or Profile (`/profile`) for signed-in users. While the session is unknown (cached pages) the fourth tab shows a fixed icon and a reserved-width label skeleton. The footer, which ends every page, gets bottom padding that clears the bar (95 px as drawn plus the safe-area inset), and more on the cart and checkout pages, where a sticky Checkout bar floats above the tab bar, so the footer's last row (language and theme switches) can always be scrolled clear of both. While a text field has focus (the on-screen keyboard is up) the tab bar, and the checkout page's sticky bar, are hidden so the field has room; they return when the field loses focus. On mobile there is no mega menu and no cart popover; the Shop tab goes straight to `/shop`. The Cart tab goes to the `/cart` page once it exists; until then (shop-page effort) it opens a bottom cart drawer with the same content as the desktop dropdown, see `.specs/shop-page/spec.md`.
 
 Tab bar items are links except Login, which is a `<button>`. The tab bar is a `nav` with its own `aria-label`.
 
@@ -176,6 +176,11 @@ Tab bar items are links except Login, which is a `<button>`. The tab bar is a `n
 
 - **WHEN** a signed-in user is on `/profile/orders`
 - **THEN** the fourth tab reads Profile and is active
+
+#### Scenario: Typing on a phone
+
+- **WHEN** a text field on any storefront page gets focus below `lg`
+- **THEN** the tab bar is hidden, and it returns when the field loses focus
 
 #### Scenario: Reserved route not built yet
 
@@ -513,7 +518,7 @@ Per ADR-0017 (Playwright + axe for critical flows, component and unit tests else
 
 1. The shell adds no scrolled/hide-on-scroll behavior (Figma draws none).
 2. Header hover/pressed use `soft` and opacity dimming; `--shop-ring` equals `ink` (inferred, recorded in the token spec).
-3. The mobile tab bar height and the 95 px content bottom padding follow Figma and add the safe-area inset.
+3. The mobile tab bar height and the 95 px footer bottom padding follow Figma and add the safe-area inset (175 px on the cart and checkout pages, which add a sticky Checkout bar).
 4. Footer blurb, tagline and every empty-state string start from Figma's English draft; Persian wording is drafted and unapproved until the owner signs off (map fog "Owner copy approval").
 5. The i18n key catalog is created during implementation from the strings named in this spec; its approval is tracked separately.
 6. `/shop`, `/about`, `/contact`, `/cart`, `/profile` are reserved routes; pages that do not exist yet answer the normal 404. `/about` and `/contact` are SEO pages (shared-cached `swr: 60`, both locales) specified in `.specs/about-page/spec.md` and `.specs/contact-page/spec.md`; the route-rule table gains a `contact` entry next to `about`.
@@ -521,5 +526,6 @@ Per ADR-0017 (Playwright + axe for critical flows, component and unit tests else
 8. Figma's `line` border contrast (1.17:1 light, 1.38:1 dark against `bg`) is kept as drawn and listed as an open design item for the owner in the component inventory.
 9. The cart badge shows the total bottle count capped at "99+" (decided in `.specs/shop-page/spec.md`).
 10. The "Unavailable" label on a menu Popular card reuses the catalog's existing localized unavailable label.
+11. Storefront form fields are at least 16 px below `lg` and on touch screens, so iOS does not zoom the page when one gets focus, and no storefront page scrolls sideways at any width (owner request 2026-11-09).
 
 No product question remains open for this spec.

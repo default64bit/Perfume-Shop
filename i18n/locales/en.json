@@ -4586,7 +4586,8 @@
       "retry": "Retry",
       "resultCount": "{count} suggestions available",
       "fromPrice": "From {price} Toman",
-      "unavailable": "Unavailable"
+      "unavailable": "Unavailable",
+      "close": "Cancel"
     }
   },
   "profile": {

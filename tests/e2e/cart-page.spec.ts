@@ -187,6 +187,19 @@ test.describe("cart page (phone)", () => {
     const summaryBox = (await page.locator("[data-slot='cart-summary']").boundingBox())!;
     expect(summaryBox.y).toBeGreaterThan(cardBox.y + cardBox.height - 1);
   });
+
+  test("never scrolls sideways, even with a long perfume name, and the footer clears both bars", async ({ page }) => {
+    const long = { fa: "عطری با نامی بسیار بسیار طولانی که در یک خط جا نمی‌شود", en: "A perfume with a very very long name that cannot fit on one line" };
+    await seedCart(page, [{ ...cartLine(0, 1), name: long }, cartLine(1, 2)]);
+    await gotoHydrated(page, "/en/cart");
+    await expect(lines(page)).toHaveCount(2);
+    const widths = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+    expect(widths[0]).toBeLessThanOrEqual(widths[1]);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const settings = (await page.locator("[data-slot='site-footer']").getByRole("group").last().boundingBox())!;
+    const barBox = (await page.locator("[data-slot='cart-sticky-bar']").boundingBox())!;
+    expect(settings.y + settings.height).toBeLessThanOrEqual(barBox.y);
+  });
 });
 
 for (const [locale, prefix] of [["fa", ""], ["en", "/en"]] as const) {

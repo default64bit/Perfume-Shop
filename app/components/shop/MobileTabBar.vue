@@ -8,6 +8,8 @@ const routes = useShopRoutes();
 const dialog = useSignInDialog();
 const { state } = useAuthSession();
 const error = useError();
+// Hidden while a text field has focus, so the on-screen keyboard leaves the field room.
+const { open: keyboardOpen } = useSoftKeyboard();
 
 const active = computed(() => (error.value ? null : activeTab(route.path)));
 const tabClass = (isActive: boolean) => [
@@ -18,6 +20,7 @@ const tabClass = (isActive: boolean) => [
 
 <template>
   <nav
+    v-show="!keyboardOpen"
     :aria-label="t('nav.mobile')"
     data-slot="mobile-tab-bar"
     class="bg-shop-popover border-shop-line rounded-shop-pill shadow-shop-md fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 mx-auto flex h-16.75 max-w-89.5 items-center gap-1 border p-1.5"

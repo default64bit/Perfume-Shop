@@ -38,18 +38,20 @@ watch(
 );
 
 const lang = computed(() => (locale.value === "en" ? "en" : "fa"));
+// The bar steps aside while a field has focus, like the tab bar, so the keyboard leaves the field room.
+const { open: keyboardOpen } = useSoftKeyboard();
 const barTotal = computed(() => (ctx.quote.value ? t("cart.dropdown.price", { price: formatToman(ctx.quote.value.payableTotalToman, lang.value) }) : ""));
 </script>
 
 <template>
-  <div data-page="checkout" class="px-shop-page mx-auto max-w-[calc(1312px+2*var(--spacing-shop-page))] pt-4 pb-10 lg:pt-0 max-lg:pb-36">
+  <div data-page="checkout" class="px-shop-page mx-auto max-w-[calc(1312px+2*var(--spacing-shop-page))] pt-4 pb-10 lg:pt-0">
     <NuxtLink :to="routes.cart()" data-slot="checkout-back" class="text-shop-muted hover:text-shop-ink focus-visible:ring-shop-ring mb-4 inline-flex items-center gap-1 rounded-sm text-sm outline-none focus-visible:ring-2">
       <IconChevronLeft aria-hidden="true" :size="16" class="rtl:rotate-180" />
       {{ t("checkout.back") }}
     </NuxtLink>
     <h1 class="sr-only">{{ t("checkout.title") }}</h1>
 
-    <div v-if="!ctx.ready.value" data-slot="checkout-loading" aria-busy="true" class="grid gap-6 lg:grid-cols-[1fr_24rem]">
+    <div v-if="!ctx.ready.value" data-slot="checkout-loading" aria-busy="true" class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
       <p class="sr-only" role="status">{{ t("checkout.loading") }}</p>
       <div class="flex flex-col gap-6">
         <Skeleton class="rounded-shop-panel h-72 w-full" />
@@ -66,7 +68,7 @@ const barTotal = computed(() => (ctx.quote.value ? t("cart.dropdown.price", { pr
         <ShopButton variant="outline" data-slot="checkout-retry" @click="quoteApi.retry()">{{ t("checkout.errors.retry") }}</ShopButton>
       </div>
 
-      <div class="grid items-start gap-6 lg:grid-cols-[1fr_24rem]">
+      <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
         <div class="flex flex-col gap-6">
           <CheckoutDetailsCard />
           <CheckoutRecipientCard v-if="ctx.form.sendToOther" />
@@ -80,6 +82,7 @@ const barTotal = computed(() => (ctx.quote.value ? t("cart.dropdown.price", { pr
 
       <!-- Below lg: the total and the submit button stay in reach above the tab bar. -->
       <div
+        v-show="!keyboardOpen"
         data-slot="checkout-sticky-bar"
         class="bg-shop-popover border-shop-line rounded-shop-panel shadow-shop-md fixed inset-x-4 bottom-[calc(max(1rem,env(safe-area-inset-bottom))+4.1875rem+0.5rem)] z-30 mx-auto flex max-w-89.5 items-center justify-between gap-3 border p-3 lg:hidden"
       >
