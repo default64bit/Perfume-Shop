@@ -298,3 +298,7 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Mobile landing search (storefront mobile polish, 2026-11-09)
 
 - `landing.search.close`: the Cancel button that closes the full-screen search on phones. The Persian «انصراف» reuses the wording already used for other Cancel actions but is an agent draft awaiting owner approval.
+
+## Enamad seal (footer, 2026-11-09)
+
+- `footer.enamad`: the alt text of the Enamad trust-seal badge. «نماد اعتماد الکترونیکی» is Enamad's own name for the seal; the English line is an agent draft. Both await owner approval.

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { enamadSeal, enamadSealImageUrl, enamadSealPageUrl } from "~~/shared/utils/enamad";
+
 // Footer landmark (storefront-shell spec, "Footer"). Optional parts come from the site-info feed and
 // collapse without placeholders; while the feed is pending they render fixed-size skeletons. The
 // language and theme switches live in the base row and never depend on site-info.
@@ -12,6 +14,10 @@ const visibility = siteInfo.visibility;
 const loading = siteInfo.isLoading;
 const social = computed(() => siteInfo.info.value?.links?.social ?? []);
 const linkClass = "hover:text-shop-ink underline-offset-4 hover:underline";
+// Enamad trust seal: Enamad serves the badge only to the registered domain, and `referrerpolicy="origin"`
+// (as in Enamad's own snippet) sends it that domain. Unconfigured, nothing renders.
+const runtime = useRuntimeConfig().public;
+const seal = enamadSeal(runtime.enamadSealId, runtime.enamadSealCode);
 </script>
 
 <template>
@@ -21,6 +27,17 @@ const linkClass = "hover:text-shop-ink underline-offset-4 hover:underline";
         <div class="max-w-sm">
           <NuxtLink :to="routes.about()" :prefetch="false" class="text-shop-ink font-semibold">{{ t("footer.aboutTitle") }}</NuxtLink>
           <p class="mt-2">{{ t("footer.aboutBlurb") }}</p>
+          <a
+            v-if="seal"
+            data-slot="footer-enamad"
+            :href="enamadSealPageUrl(seal)"
+            target="_blank"
+            rel="noopener"
+            referrerpolicy="origin"
+            class="focus-visible:ring-shop-ring ring-offset-shop-surface mt-4 inline-block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+          >
+            <img :src="enamadSealImageUrl(seal)" :alt="t('footer.enamad')" referrerpolicy="origin" :code="seal.code" class="h-auto max-w-32" loading="lazy" >
+          </a>
         </div>
 
         <nav :aria-label="t('footer.shop')">

@@ -47,6 +47,29 @@ describe("site footer, header and mobile bar", () => {
     expect(wrapper.text()).not.toMatch(/undefined|null|placeholder/i);
   });
 
+  it("shows no Enamad seal when none is configured", async () => {
+    const wrapper = await mount(SiteFooter);
+    expect(wrapper.find('[data-slot="footer-enamad"]').exists()).toBe(false);
+  });
+
+  it("shows the configured Enamad seal under the about text, linked to its verification page with the origin referrer", async () => {
+    const config = useRuntimeConfig().public;
+    Object.assign(config, { enamadSealId: "8610566", enamadSealCode: "AbC123" });
+    try {
+      const wrapper = await mount(SiteFooter);
+      const link = wrapper.get('a[data-slot="footer-enamad"]');
+      expect(link.attributes("href")).toBe("https://trustseal.enamad.ir/?id=8610566&Code=AbC123");
+      expect(link.attributes("target")).toBe("_blank");
+      expect(link.attributes("referrerpolicy")).toBe("origin");
+      const image = link.get("img");
+      expect(image.attributes("src")).toBe("https://trustseal.enamad.ir/logo.aspx?id=8610566&Code=AbC123");
+      expect(image.attributes("referrerpolicy")).toBe("origin");
+      expect(image.attributes("alt")).toBeTruthy();
+    } finally {
+      Object.assign(config, { enamadSealId: "", enamadSealCode: "" });
+    }
+  });
+
   it("with data present shows FAQ, Contact (a link to the page, not a dialog) and Social (safe links)", async () => {
     siteInfo = {
       contact: { phone: "02112345678", email: "hi@shop.test", hours: { fa: "ساعت", en: "9-5" } },
