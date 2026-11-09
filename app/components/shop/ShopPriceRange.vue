@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { IconCash } from "@tabler/icons-vue";
+import { filterTitleClass, filterTitleIconClass } from "~/utils/filter-title";
 import { formatToman } from "~~/shared/utils/mega-menu";
 import { PRICE_STEP } from "~~/shared/utils/shop-filters";
 
@@ -6,7 +8,8 @@ import { PRICE_STEP } from "~~/shared/utils/shop-filters";
 // bounds, with the current low and high amounts below it. Knob moves show at once; the URL commit is
 // reported once, 300 ms after the last move. A new `range` from the URL (Clear all, Back) replaces the
 // knobs and drops a pending commit.
-const props = defineProps<{ bounds: { min: number; max: number }; range: [number, number] }>();
+// `active`: a price limit is set, which colour codes the title (mint accent) like the other filter groups.
+const props = defineProps<{ bounds: { min: number; max: number }; range: [number, number]; active?: boolean }>();
 const emit = defineEmits<{ commit: [range: [number, number]] }>();
 
 const DEBOUNCE_MS = 300;
@@ -43,7 +46,7 @@ onBeforeUnmount(cancel);
 
 <template>
   <div data-slot="shop-price" class="flex flex-col gap-3">
-    <p class="text-shop-ink text-sm font-medium">{{ t("shop.catalog.filters.price.title") }}</p>
+    <p data-slot="price-title" :class="filterTitleClass(!!active, 'text-shop-accent-mint')" :data-active="active || undefined"><IconCash aria-hidden="true" :class="filterTitleIconClass(!!active)" />{{ t("shop.catalog.filters.price.title") }}</p>
     <ShopSlider
       :model-value="draft"
       :min="bounds.min"

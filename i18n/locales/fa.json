@@ -101,6 +101,8 @@
       "filters": {
         "label": "فیلترها",
         "clearAll": "پاک‌کردن همه",
+        "prev": "{group}ی قبلی",
+        "next": "{group}ی بیشتر",
         "category": {
           "title": "دسته‌بندی",
           "women": "زنانه",

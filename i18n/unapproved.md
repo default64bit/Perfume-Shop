@@ -302,3 +302,7 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Enamad seal (footer, 2026-11-09)
 
 - `footer.enamad`: the alt text of the Enamad trust-seal badge. «نماد اعتماد الکترونیکی» is Enamad's own name for the seal; the English line is an agent draft. Both await owner approval.
+
+## Filter carousels (shop filters, 2026-11-09)
+
+- `shop.catalog.filters.prev` and `shop.catalog.filters.next`: the accessible names of the Notes and Brands carousel arrows ("Previous {group}", "More {group}"). English and Persian are agent drafts awaiting owner approval.

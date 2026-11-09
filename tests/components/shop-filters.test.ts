@@ -156,6 +156,24 @@ describe("shop filter rail", () => {
       expect(wrapper.get("#shop-available-help").text()).toBe("Unavailable perfumes are hidden.");
     });
 
+    it("colour codes the title of every group that has a selection, each with its own accent", async () => {
+      const wrapper = await mount(`/en/shop?gender=men&brand=${BRAND_B}&available=1&priceMin=10000`);
+      const title = (id: string) => wrapper.get(`aside[data-slot='shop-filters'] #${id}`);
+      expect(title("shop-filter-category").classes()).toContain("text-shop-accent-lavender");
+      expect(title("shop-filter-brands").classes()).toContain("text-shop-accent-sky");
+      expect(title("shop-available-label").classes()).toContain("text-shop-accent-peach");
+      expect(wrapper.get("aside[data-slot='shop-filters'] [data-slot='price-title']").classes()).toContain("text-shop-accent-mint");
+      for (const id of ["shop-filter-temperature", "shop-filter-occasion", "shop-filter-notes"]) {
+        expect(title(id).attributes("data-active")).toBeUndefined();
+        expect(title(id).classes().some((name) => name.startsWith("text-shop-accent"))).toBe(false);
+      }
+    });
+
+    it("shows no coloured title when nothing is selected", async () => {
+      const wrapper = await mount("/en/shop");
+      expect(wrapper.findAll("aside[data-slot='shop-filters'] [data-active]")).toHaveLength(0);
+    });
+
     it("adds two values of one group to the URL and removes one again, replacing the history entry", async () => {
       const wrapper = await mount("/en/shop");
       const before = window.history.length;
