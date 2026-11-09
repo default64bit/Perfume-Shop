@@ -279,30 +279,6 @@ const facts = computed(() =>
           </div>
         </div>
 
-        <div
-          v-if="selectedSize && !detail.unavailable"
-          data-slot="perfume-price"
-          class="flex items-center gap-4"
-        >
-          <span
-            class="text-shop-ink text-3xl font-semibold tabular-nums lg:text-4xl"
-            >{{ price(selectedSize.priceToman) }}</span
-          >
-          <div v-if="promoted" class="flex flex-col items-start mb-2.5">
-            <bdi
-              dir="ltr"
-              data-slot="promotion-pill"
-              class="bg-shop-tint-rose text-shop-destructive rounded-shop-pill inline-block rotate-12 px-2.5 py-1 leading-4 font-extrabold"
-              >-{{ num(detail.promotion!.percentage) }}%</bdi
-            >
-            <span
-              data-slot="list-price"
-              class="text-shop-muted text-base line-through tabular-nums"
-              >{{ price(selectedSize.listPriceToman) }}</span
-            >
-          </div>
-        </div>
-
         <p
           data-slot="perfume-description"
           class="text-shop-ink max-w-prose text-[15px] leading-relaxed whitespace-pre-line"
@@ -349,6 +325,31 @@ const facts = computed(() =>
             </label>
           </div>
         </fieldset>
+
+        <!-- Below the sizes, where the eye already is when a size is picked, so the price change is seen. -->
+        <div
+          v-if="selectedSize && !detail.unavailable"
+          data-slot="perfume-price"
+          class="flex items-center gap-4"
+        >
+          <span
+            class="text-shop-ink text-3xl font-semibold tabular-nums lg:text-4xl"
+            >{{ price(selectedSize.priceToman) }}</span
+          >
+          <div v-if="promoted" class="flex flex-col items-start mb-2.5">
+            <bdi
+              dir="ltr"
+              data-slot="promotion-pill"
+              class="bg-shop-tint-rose text-shop-destructive rounded-shop-pill inline-block rotate-12 px-2.5 py-1 leading-4 font-extrabold"
+              >-{{ num(detail.promotion!.percentage) }}%</bdi
+            >
+            <span
+              data-slot="list-price"
+              class="text-shop-muted text-base line-through tabular-nums"
+              >{{ price(selectedSize.listPriceToman) }}</span
+            >
+          </div>
+        </div>
 
         <div
           data-slot="perfume-actions"
