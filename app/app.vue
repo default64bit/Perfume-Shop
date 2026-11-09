@@ -8,6 +8,10 @@ const { surface, direction } = useRootAttributes();
 const colorMode = useColorMode();
 useFontPreload();
 
+// Enamad (Iran's e-commerce trust seal) verifies the site through this meta tag; blank config omits it.
+const enamadCode = useRuntimeConfig().public.enamadCode;
+if (enamadCode) useHead({ meta: [{ name: "enamad", content: enamadCode }] });
+
 // While the product dialog is open the address is the perfume's, but the page behind it stays the
 // one it was opened from (so its batches, scroll offset and filters are untouched): the router's
 // route is replaced by the stored background route for display. Closed on the server and at hydration.
