@@ -53,6 +53,14 @@ describe("PerfumePageView", () => {
     expect(wrapper.get("[data-slot='perfume-price']").text()).toContain("450,000");
   });
 
+  it("places the price below the description and the size pills, just above the quantity and Add to cart", async () => {
+    const wrapper = await mountView(detail());
+    const order = [...wrapper.element.querySelectorAll("[data-slot]")]
+      .map((node) => node.getAttribute("data-slot"))
+      .filter((slot) => ["perfume-description", "perfume-sizes", "perfume-price", "perfume-actions"].includes(slot!));
+    expect(order).toEqual(["perfume-description", "perfume-sizes", "perfume-price", "perfume-actions"]);
+  });
+
   it("puts the promotion tag above the struck list price, in a column beside the price, rotated 12 degrees", async () => {
     const promoted = detail({
       promotion: { id: "pr1", percentage: 20 },
