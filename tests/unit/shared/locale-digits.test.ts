@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { parseApiError } from "~~/shared/utils/api-error-client";
-import { formatPhoneForDisplay, toLocaleDigits } from "~~/shared/utils/locale-digits";
+import { formatPhoneForDisplay, isolateLtr, toLocaleDigits } from "~~/shared/utils/locale-digits";
+import { normalizeIranianMobile } from "~~/shared/utils/phone";
 
 describe("toLocaleDigits", () => {
   it("shows Persian digits in fa and Western digits in en, whatever script came in", () => {
@@ -19,6 +20,16 @@ describe("formatPhoneForDisplay", () => {
   });
   it("leaves an unexpected value readable", () => {
     expect(formatPhoneForDisplay("+12025550123", "en")).toBe("+12025550123");
+  });
+});
+
+describe("isolateLtr", () => {
+  it("wraps text in left-to-right isolate marks so RTL text cannot reverse its digit groups", () => {
+    expect(isolateLtr("۰۹۱۲ ۳۴۵ ۶۷۸۹")).toBe("\u2066۰۹۱۲ ۳۴۵ ۶۷۸۹\u2069");
+    expect(isolateLtr("")).toBe("");
+  });
+  it("leaves a copied, isolated display number valid for the phone normalizer", () => {
+    expect(normalizeIranianMobile(isolateLtr(formatPhoneForDisplay("+989123456789", "fa")))).toBe("+989123456789");
   });
 });
 
