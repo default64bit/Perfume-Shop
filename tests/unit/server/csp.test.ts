@@ -77,6 +77,12 @@ describe("buildCsp", () => {
     expect(withMedia).toContain("media-src 'self' https://media.shop.example;");
   });
 
+  it("adds extra image origins (the Enamad seal) to img-src only", () => {
+    const withSeal = buildCsp(hashes, { imageOrigins: ["https://trustseal.enamad.ir"] });
+    expect(withSeal).toContain("img-src 'self' data: blob: https://trustseal.enamad.ir;");
+    expect(withSeal).not.toMatch(/(script|connect|media)-src[^;]*trustseal/);
+  });
+
   it("only mentions reporting when an error-tracking endpoint is configured", () => {
     expect(csp).not.toContain("report-uri");
     expect(csp).toContain("connect-src 'self';");

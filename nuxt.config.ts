@@ -213,6 +213,9 @@ export default defineNuxtConfig({
       glitchtipDsn: "",
       // Enamad (Iran's e-commerce trust seal) verification code, rendered as `<meta name="enamad">`. Blank omits the tag.
       enamadCode: "",
+      // Enamad trust-seal badge in the footer (id and code from the seal's embed snippet). Blank omits the badge.
+      enamadSealId: "",
+      enamadSealCode: "",
     },
   },
 

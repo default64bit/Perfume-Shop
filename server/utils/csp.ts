@@ -16,6 +16,8 @@ export interface InlineHashes {
 export interface CspOptions {
   /** Origin of the media/CDN host (`public.mediaBaseUrl`), if configured. */
   mediaOrigin?: string;
+  /** Extra image origins (the Enamad trust-seal badge, only when a seal is configured). */
+  imageOrigins?: string[];
   /** GlitchTip origin, only when a DSN is configured. */
   errorOrigin?: string;
   /** GlitchTip security endpoint, only when a DSN is configured. */
@@ -108,7 +110,7 @@ export function buildCsp(hashes: InlineHashes, options: CspOptions = {}): string
     ["frame-ancestors", ["'self'"]],
     // `blob:` is for previews of files the admin picked locally (catalog import thumbnails); only our own
     // scripts can mint blob URLs, so it opens no new origin.
-    ["img-src", ["'self'", "data:", "blob:", ...(media ? [media] : [])]],
+    ["img-src", ["'self'", "data:", "blob:", ...(media ? [media] : []), ...(options.imageOrigins ?? [])]],
     ["media-src", ["'self'", ...(media ? [media] : [])]],
     ["object-src", ["'none'"]],
     // The admin PWA: its manifest and per-locale service worker are same-origin (ADR-0034).
