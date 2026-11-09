@@ -75,6 +75,23 @@ rl_release_dir() {
   if [[ "$1" =~ ^[0-9a-f]{40}$ ]] && [ -d "${parent}/$1" ]; then echo "${parent}/$1"; else echo "${here}"; fi
 }
 
+# Pulls only the release images the host does not have yet. Every release image is immutable (a commit-SHA tag or
+# a digest pin), so one already present is the right one. Skipping it keeps a flaky registry answer (GHCR has
+# answered "not found" for a pinned image it holds) from delaying a deploy that needs nothing new from it.
+rl_pull_missing() {
+  local service image missing=()
+  for service in ${release_image_services}; do
+    image="$(docker compose --profile ops ${compose_profiles} config --images "${service}")"
+    if docker image inspect "${image}" > /dev/null 2>&1; then
+      echo "Already present, not pulled: ${image}"
+    else
+      missing+=("${service}")
+    fi
+  done
+  [ "${#missing[@]}" -gt 0 ] || return 0
+  docker compose --profile ops ${compose_profiles} pull "${missing[@]}"
+}
+
 # Every image of the release must exist locally (pull happens first; compose `pull` can skip some images).
 rl_verify_images() {
   docker compose --profile ops ${compose_profiles} config --images ${release_image_services} | sort -u | xargs -r -n1 docker image inspect > /dev/null

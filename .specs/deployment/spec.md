@@ -105,7 +105,7 @@ One Docker-based workflow for both environments, driven only by `just` recipes:
 Ordered, fail-fast steps; the failing step is named in the error:
 1. Guard: `APP_ENV=production`, `DEPLOY_APPROVED=YES`, host deploy lock acquired, required env present, real (non-placeholder) `SITE_DOMAIN`/`MEDIA_DOMAIN`/`ERRORS_DOMAIN`/`ACME_EMAIL`, `NUXT_PUBLIC_SITE_URL` and `NUXT_PUBLIC_MEDIA_BASE_URL` matching HTTPS domains, not run as a context that could build images.
 2. Non-blocking `backup-status` warning.
-3. Resolve and record previous SHA (from the release-state file); pull the target SHA images for app and tools. Registry or missing-tag failure aborts with nothing changed.
+3. Resolve and record previous SHA (from the release-state file); pull the target SHA images for app and tools. Registry or missing-tag failure aborts with nothing changed. A release image already on the host is not pulled again: every release image is immutable (a commit-SHA tag or a digest pin), and skipping it keeps an intermittent GHCR "not found" for an image it holds (seen on the VPS 2026-11-08/09) from delaying a deploy that needs nothing new from it.
 4. Run `migrate`, then `seed`, then `storage-init` as one-shot jobs using the target tools image. Any failure aborts; the previous release keeps running; the DB is never rolled back.
 5. Update `app` and `notification-worker` to the target tag; wait for the app health check; then bring up/update Caddy (`edge` profile).
 6. Best-effort monitoring DB init and GlitchTip start (warning-only).

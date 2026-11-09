@@ -226,7 +226,7 @@ deploy sha:
     step="lock"; rl_lock
     previous_sha="$(rl_current_sha)"
     export APP_IMAGE_TAG="{{sha}}"
-    step="pull images"; docker compose --profile ops ${compose_profiles} pull ${release_image_services}
+    step="pull images"; rl_pull_missing
     step="verify images"; rl_verify_images
     step="backup-status"; just backup-status "{{sha}}"
     step="migrate"; docker compose --profile ops run --rm migrate
@@ -259,7 +259,7 @@ rollback sha:
     release_image_services="${release_image_services% caddy}"
     live_sha="$(rl_current_sha)"
     export APP_IMAGE_TAG="{{sha}}"
-    step="pull images"; docker compose --profile ops ${compose_profiles} pull ${release_image_services}
+    step="pull images"; rl_pull_missing
     step="verify images"; rl_verify_images
     step="switch and verify"
     trap - ERR
