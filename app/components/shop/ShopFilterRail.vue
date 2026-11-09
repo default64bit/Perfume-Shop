@@ -88,7 +88,7 @@ function clear() {
         {{ t("shop.catalog.filters.clearAll") }}
       </button>
 
-      <section role="group" :aria-labelledby="idFor('category')" class="flex flex-col gap-4">
+      <section role="group" :aria-labelledby="idFor('category')" class="flex flex-col gap-2">
         <p :id="idFor('category')" :class="titleClass('category')" :data-active="active.category || undefined"><IconGenderBigender aria-hidden="true" :class="iconClass('category')" />{{ t("shop.catalog.filters.category.title") }}</p>
         <div class="flex flex-wrap gap-2">
           <button
@@ -105,7 +105,7 @@ function clear() {
         </div>
       </section>
 
-      <section role="group" :aria-labelledby="idFor('temperature')" class="flex flex-col gap-4">
+      <section role="group" :aria-labelledby="idFor('temperature')" class="flex flex-col gap-2">
         <p :id="idFor('temperature')" :class="titleClass('temperature')" :data-active="active.temperature || undefined"><IconTemperature aria-hidden="true" :class="iconClass('temperature')" />{{ t("shop.catalog.filters.temperature.title") }}</p>
         <div class="flex flex-wrap gap-2">
           <button
@@ -123,7 +123,7 @@ function clear() {
       </section>
 
       <template v-if="status === 'ready' && options">
-        <section v-if="options.occasions.length" role="group" :aria-labelledby="idFor('occasion')" class="flex flex-col gap-4">
+        <section v-if="options.occasions.length" role="group" :aria-labelledby="idFor('occasion')" class="flex flex-col gap-2">
           <p :id="idFor('occasion')" :class="titleClass('occasion')" :data-active="active.occasion || undefined"><IconCalendarEvent aria-hidden="true" :class="iconClass('occasion')" />{{ t("shop.catalog.filters.occasion") }}</p>
           <div class="flex flex-wrap gap-2">
             <button
@@ -141,7 +141,7 @@ function clear() {
           </div>
         </section>
 
-        <section v-if="options.notes.length" role="group" :aria-labelledby="idFor('notes')" class="flex flex-col gap-4">
+        <section v-if="options.notes.length" role="group" :aria-labelledby="idFor('notes')" class="flex flex-col gap-2">
           <p :id="idFor('notes')" :class="titleClass('notes')" :data-active="active.notes || undefined"><IconFlask aria-hidden="true" :class="iconClass('notes')" />{{ t("shop.catalog.filters.notes") }}</p>
           <ShopFilterCarousel data-slot="shop-notes-row" :items="options.notes" :item-key="(note) => note.id" :label="t('shop.catalog.filters.notes')">
             <template #default="{ item: note }">
@@ -170,7 +170,7 @@ function clear() {
           </ShopFilterCarousel>
         </section>
 
-        <section v-if="options.brands.length" role="group" :aria-labelledby="idFor('brands')" class="flex flex-col gap-4">
+        <section v-if="options.brands.length" role="group" :aria-labelledby="idFor('brands')" class="flex flex-col gap-2">
           <p :id="idFor('brands')" :class="titleClass('brands')" :data-active="active.brands || undefined"><IconTag aria-hidden="true" :class="iconClass('brands')" />{{ t("shop.catalog.filters.brands") }}</p>
           <ShopFilterCarousel data-slot="shop-brands-row" :items="options.brands" :item-key="(brand) => brand.id" :label="t('shop.catalog.filters.brands')">
             <template #default="{ item: brand }">
