@@ -36,7 +36,7 @@ const seal = enamadSeal(runtime.enamadSealId, runtime.enamadSealCode);
             referrerpolicy="origin"
             class="focus-visible:ring-shop-ring ring-offset-shop-surface mt-4 inline-block rounded-md outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
           >
-            <img :src="enamadSealImageUrl(seal)" :alt="t('footer.enamad')" referrerpolicy="origin" :code="seal.code" class="h-auto max-w-32" loading="lazy" >
+            <img :src="enamadSealImageUrl(seal)" :alt="t('footer.enamad')" referrerpolicy="origin" :code="seal.code" class="h-auto max-w-20" loading="lazy" >
           </a>
         </div>
 
