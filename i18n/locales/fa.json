@@ -163,7 +163,8 @@
         "back": "فروشگاه",
         "backLabel": "بازگشت به فروشگاه",
         "breadcrumb": "مسیر صفحه",
-        "quantity": "تعداد"
+        "quantity": "تعداد",
+        "unitTimes": "{price} × {count}"
       },
       "attributes": {
         "separator": " · "

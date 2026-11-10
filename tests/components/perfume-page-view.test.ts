@@ -74,6 +74,24 @@ describe("PerfumePageView", () => {
     expect(pill.classes()).toContain("rotate-12");
   });
 
+  it("shows the unit price times the quantity above the total, and multiplies the struck list price too", async () => {
+    const promoted = detail({
+      promotion: { id: "pr1", percentage: 20 },
+      sizes: [{ ml: 10, priceToman: 144_000, listPriceToman: 180_000 }],
+    });
+    const wrapper = await mountView(promoted);
+    const price = () => wrapper.get("[data-slot='perfume-price']");
+    expect(price().get("[data-slot='perfume-unit-price']").text()).toBe("144,000 Toman × 1");
+    expect(price().get("[data-slot='perfume-total']").text()).toBe("144,000 Toman");
+
+    const plus = wrapper.get("[data-slot='perfume-quantity']").findAll("button")[1]!;
+    await plus.trigger("click");
+    await plus.trigger("click");
+    expect(price().get("[data-slot='perfume-unit-price']").text()).toBe("144,000 Toman × 3");
+    expect(price().get("[data-slot='perfume-total']").text()).toBe("432,000 Toman");
+    expect(price().get("[data-slot='list-price']").text()).toBe("540,000 Toman");
+  });
+
   it("shows no promotion tag when no promotion applies", async () => {
     const wrapper = await mountView(detail());
     expect(wrapper.find("[data-slot='promotion-pill']").exists()).toBe(false);

@@ -163,7 +163,8 @@
         "back": "Shop",
         "backLabel": "Back to the shop",
         "breadcrumb": "Breadcrumb",
-        "quantity": "Quantity"
+        "quantity": "Quantity",
+        "unitTimes": "{price} × {count}"
       },
       "attributes": {
         "separator": " · "
