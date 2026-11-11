@@ -83,6 +83,7 @@ jobs:
           target: runtime
           push: true
           tags: ${{ steps.names.outputs.app }}:${{ github.sha }}
+          build-args: GITHUB_SHA=${{ github.sha }}
           cache-from: type=gha,scope=runtime
           cache-to: ${{ inputs.runner != 'self-hosted' && 'type=gha,scope=runtime,mode=max' || '' }}
       - name: Build and push runtime image (retry once after a failed push)
@@ -96,6 +97,7 @@ jobs:
           target: runtime
           push: true
           tags: ${{ steps.names.outputs.app }}:${{ github.sha }}
+          build-args: GITHUB_SHA=${{ github.sha }}
           cache-from: type=gha,scope=runtime
           cache-to: ${{ inputs.runner != 'self-hosted' && 'type=gha,scope=runtime,mode=max' || '' }}
       - name: Build and push tools image
@@ -108,6 +110,7 @@ jobs:
           target: tools
           push: true
           tags: ${{ steps.names.outputs.tools }}:${{ github.sha }}
+          build-args: GITHUB_SHA=${{ github.sha }}
           cache-from: type=gha,scope=tools
           cache-to: ${{ inputs.runner != 'self-hosted' && 'type=gha,scope=tools,mode=max' || '' }}
       - name: Build and push tools image (retry once after a failed push)
@@ -121,6 +124,7 @@ jobs:
           target: tools
           push: true
           tags: ${{ steps.names.outputs.tools }}:${{ github.sha }}
+          build-args: GITHUB_SHA=${{ github.sha }}
           cache-from: type=gha,scope=tools
           cache-to: ${{ inputs.runner != 'self-hosted' && 'type=gha,scope=tools,mode=max' || '' }}
       - name: Alias the version tag to the SHA image digest

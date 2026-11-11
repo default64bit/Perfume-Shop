@@ -9,8 +9,11 @@ RUN corepack enable
 FROM base AS build
 COPY . .
 RUN corepack pnpm install --frozen-lockfile
-RUN corepack pnpm exec nuxt prepare
-RUN corepack pnpm build
+# After install, so the dependency layer stays cached across commits. The SHA is public (the image tag);
+# it is not persisted into the tools or runtime images. Empty locally, which keeps assets at /_nuxt/.
+ARG GITHUB_SHA
+RUN GITHUB_SHA="$GITHUB_SHA" corepack pnpm exec nuxt prepare \
+  && GITHUB_SHA="$GITHUB_SHA" corepack pnpm build
 
 # Development image: dependencies baked in, source is bind-mounted by compose.dev.yaml and node_modules lives in a
 # named volume. Runs as the unprivileged node user (uid 1000) so files written to the bind mount stay user-owned.

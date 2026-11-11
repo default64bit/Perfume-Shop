@@ -8,7 +8,11 @@ import { CHART_CHUNK_BUDGET_BYTES, gzipBytes } from "./analytics-perf-lib";
 //
 //   pnpm build && pnpm perf:chart-chunk
 
-const dir = process.argv[2] ?? ".output/public/_nuxt";
+const root = process.argv[2] ?? ".output/public/_nuxt";
+// A release build nests bundles under /_nuxt/<commit sha>/ (clientBuildAssetsDir). A local build does not.
+const entries = readdirSync(root, { withFileTypes: true });
+const nested = entries.find((entry) => entry.isDirectory() && /^[0-9a-f]{40}$/.test(entry.name));
+const dir = entries.some((entry) => entry.isFile() && entry.name.endsWith(".js")) || !nested ? root : join(root, nested.name);
 const MARKER = "_chartjs";
 const files = readdirSync(dir).filter((name) => name.endsWith(".js"));
 const contents = new Map(files.map((name) => [name, readFileSync(join(dir, name))]));

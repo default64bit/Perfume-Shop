@@ -56,7 +56,9 @@ describe("release-images workflow", () => {
     expect(workflow.match(/deployments: write/g)).toHaveLength(1);
     expect(workflow).not.toMatch(/secrets: inherit/);
     expect(workflow).not.toMatch(/secrets:\s*\|/);
-    expect(workflow).not.toMatch(/build-args:/);
+    // The commit SHA is public. It is the only build arg, so each release's bundles land under /_nuxt/<sha>/.
+    expect(workflow.match(/build-args: GITHUB_SHA=\$\{\{ github\.sha \}\}/g)).toHaveLength(4);
+    expect(workflow).not.toMatch(/build-args: (?!GITHUB_SHA=\$\{\{ github\.sha \}\})/);
     expect(workflow.match(/secrets\.[A-Z_]+/g)).toEqual(["secrets.GITHUB_TOKEN"]);
   });
 
