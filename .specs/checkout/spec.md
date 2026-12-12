@@ -20,6 +20,8 @@ Let a signed-in shopper turn the browser cart into one order whose total they ha
 
 ## Requirements
 
+Order payment starts, continuations and callbacks follow the original-gateway rule in the payments spec. An order without a recorded attempt uses the active gateway on its first start.
+
 ### Requirement: Cart page
 
 `/cart` (`noindex`; the server renders the page frame, the browser-local lines render on the client) MUST use a checkout-style two-column layout:
@@ -121,7 +123,7 @@ The result page is private and uncached; it reads `GET /api/v1/me/orders/{id}/pa
 
 ### Requirement: Continue payment and cancel
 
-- **Continue payment:** `POST /api/v1/me/orders/{id}/payment/redirect` → `{ redirectUrl }` while `canContinue` (pending, deadline in the future, fewer than 3 redirects, current attempt not in verification, unknown or succeeded). It reuses the hold and reservation, extends the deadline by 10 minutes and supersedes the previous attempt. Errors `409 order_not_payable`, `409 order_redirect_limit`.
+- **Continue payment:** `POST /api/v1/me/orders/{id}/payment/redirect` → `{ redirectUrl }` while `canContinue` (pending, deadline in the future, below the gateway’s redirect limit, current attempt not in verification, unknown or succeeded). It reuses the hold and reservation, extends the deadline by 10 minutes and supersedes the previous attempt. Errors `409 order_not_payable` and `409 order_redirect_limit`. An unavailable original gateway returns `503 payment_unavailable` without issuing a redirect.
 - **Cancel order:** `POST /api/v1/me/orders/{id}/cancel` (owner only; confirm "Cancel this order? Funds on hold go back to your wallet."). One transaction: order → `cancelled` (actor `user`), intent → `cancelled`, current attempt → `superseded`, hold and reservation released. `409 payment_in_progress` ("We're confirming a payment for this order. Try again in a minute.") while a verification is claimed without an outcome; `409 order_not_cancellable` when the order is not `pending_payment`. It frees one of the three open-order slots. The answer is `200 { "status": "cancelled" }` (`private, no-store`); a redirected attempt that never reached an outcome keeps its `no_callback` case, as at expiry. The result card offers **Cancel order** (behind the confirm) only on `not_completed` outcomes while `canCancel` is true, shows "We're confirming a payment for this order. Try again in a minute." on `payment_in_progress`, and re-reads the order after any answer but a failed request.
 
 Every shopper order read and action (orders list and detail, result page, continue, cancel) runs lazy expiry first.
@@ -165,7 +167,7 @@ Figma file `CC2UAvtrSVZeDoH9pWni5m`: `Checkout / Light` `106:4383`, `/ Another p
 
 ## Out of scope
 
-A gift message; a "don't use my wallet" option; automatic resubmission; payment polling; shipping-provider integration; any provider other than Zarinpal.
+A gift message; a "don't use my wallet" option; automatic resubmission; payment polling; shipping-provider integration; any provider other than Zarinpal or standard Zibal IPG.
 
 ## Verification and acceptance
 

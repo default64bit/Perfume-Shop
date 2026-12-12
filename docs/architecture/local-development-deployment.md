@@ -90,3 +90,7 @@ Set `SITE_DOMAIN`, `MEDIA_DOMAIN`, `ERRORS_DOMAIN`, `ACME_EMAIL`, and matching p
 ## Honest limitations for the current handoff archive
 
 The ZIP currently contains specs and selected project/configuration files, not the complete app source tree or lockfile. Vitest is kept on major v4 to match `@nuxt/test-utils` v4 peer compatibility; do not upgrade either independently without reviewing their peer requirements. The toolchain commands and Compose services express the approved contracts, but a full dependency install, Nuxt build, Compose validation, migrations, tests, and end-to-end flows must be run from the full repository once the missing implementation files and `pnpm-lock.yaml` are present. Do not claim those checks passed based on this handoff archive alone.
+
+## Payment gateway switches
+
+Changing NUXT_PAYMENT_PROVIDER affects payments with no recorded attempt. Keep the original gateway credentials available server-side through settlement or expiry, completion of in-flight verification, and accounting for outstanding links. Apply the same rule during rollback. Missing credentials block a continuation and uncertain receipts require individual reconciliation. Enable Zibal only once its adapter and production settings are available.

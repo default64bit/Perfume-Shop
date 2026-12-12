@@ -9,8 +9,8 @@ import { resolveAuthSession } from "./auth-session";
 import { useDb } from "./db";
 
 /** The provider and the server-owned callback URL (from the site URL, never a request Host); throws when no provider can be built. */
-function payment(): RedirectDeps {
-  const provider = usePaymentProvider();
+function payment(providerName?: string): RedirectDeps {
+  const provider = usePaymentProvider(providerName);
   const siteUrl = useRuntimeConfig().public.siteUrl.replace(/\/+$/, "");
   return { provider, callbackUrl: `${siteUrl}/api/v1/payments/callback/${provider.name}`, now: () => new Date() };
 }

@@ -210,3 +210,7 @@ Ordered, fail-fast steps; the failing step is named in the error:
 - This spec changes ADR-0020's "build" step (builds happen in CI, not on the VPS) and the `docs/architecture/local-development-deployment.md` "just deploy builds selected commit images" statement; both must be edited as part of the work. Per AGENTS.md precedence, record the change in `.specs/decision-log.md`.
 - Existing compose has `app` publishing `127.0.0.1:3000`, loopback `postgres`/`rustfs` ports, and Caddy on 80/443/UDP 443; keep these exposure rules.
 - Verification honesty: Compose validation, image builds, registry push/pull, dry-run and VPS steps must only be reported as passed when actually executed.
+
+## Payment gateway switches
+
+Changing NUXT_PAYMENT_PROVIDER affects payments with no recorded attempt. Keep the original gateway credentials available server-side through settlement or expiry, completion of in-flight verification, and accounting for outstanding links. Apply the same rule during rollback. Missing credentials block a continuation and uncertain receipts require individual reconciliation. Enable Zibal only once its adapter and production settings are available.

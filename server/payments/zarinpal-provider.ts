@@ -19,6 +19,14 @@ const DESCRIPTION_MAX = 500;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
 
+/** Parse a return even when the terminal credentials are unavailable for verification. */
+export function parseZarinpalCallback(query: Record<string, unknown>): ParsedCallback | null {
+  const authority = query.Authority;
+  if (typeof authority !== "string" || !AUTHORITY.test(authority)) return null;
+  const status = query.Status;
+  return { authority, reported: status === "OK" ? "ok" : status === "NOK" ? "nok" : "unknown" };
+}
+
 /** The hosted payment page for an authority, built from the configured host only, never from input. */
 export const startPayUrl = (authority: string, sandbox: boolean): string => `${sandbox ? HOSTS.sandbox : HOSTS.production}/pg/StartPay/${authority}`;
 
@@ -124,12 +132,7 @@ export function createZarinpalProvider(settings: ZarinpalSettings, deps: { fetch
       return { ok: true, provider: "zarinpal", authority, redirectUrl: startPayUrl(authority, settings.sandbox) };
     },
 
-    parseCallback(query: Record<string, unknown>): ParsedCallback | null {
-      const authority = query?.Authority;
-      if (typeof authority !== "string" || !AUTHORITY.test(authority)) return null;
-      const status = query.Status;
-      return { authority, reported: status === "OK" ? "ok" : status === "NOK" ? "nok" : "unknown" };
-    },
+    parseCallback: parseZarinpalCallback,
 
     async verify(request: VerifyRequest): Promise<PaymentResult> {
       if (typeof request.authority !== "string" || !AUTHORITY.test(request.authority)) return outcome(request, "unknown", "unmatched");

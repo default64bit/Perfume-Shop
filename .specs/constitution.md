@@ -100,9 +100,7 @@ States are specified in `.specs/orders/spec.md`.
 ### V. Payment Provider Abstraction
 
 All gateway calls MUST go through an internal payment-provider interface. Route
-handlers and components MUST NOT call a gateway API directly. v1 has one
-implementation; the interface exists so later gateways can be added without
-touching checkout or order code.
+handlers and components MUST NOT call a gateway API directly. V1 supports Zarinpal and standard Zibal IPG. The operator selects one gateway for new payments. The first recorded attempt fixes the gateway for that payment.
 
 Verification, idempotent callbacks, currency units, secrets, and PCI scope are
 specified in `.specs/payments/spec.md`.
@@ -292,7 +290,7 @@ Detailed requirements live in `.specs/shop-content/spec.md` and `.specs/notifica
 | Design source        | Figma, through the Figma MCP server                                                                      |
 | Client state         | Pinia stores for shared client state                                                                     |
 | Frontend structure   | Nuxt composables for reused logic; Suspense per data region                                              |
-| Payments             | One v1 gateway behind the payment-provider interface (Principle V); details in `.specs/payments/spec.md` |
+| Payments             | Zarinpal and Zibal behind the payment-provider interface (Principle V); details in `.specs/payments/spec.md` |
 | Hosting              | Self-hosted Docker container(s) on a VPS                                                                 |
 | Testing              | Vitest (unit and server routes), Playwright (end to end)                                                 |
 

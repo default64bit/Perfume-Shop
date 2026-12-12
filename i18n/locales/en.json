@@ -505,6 +505,7 @@
       "tryAgain": "Try again",
       "continuePayment": "Continue payment",
       "continueErrors": {
+        "unavailable": "The original payment gateway is unavailable. If you already paid, contact the shop before trying again.",
         "startFailed": "Couldn't start the payment. Nothing was charged.",
         "failed": "We couldn't reach the bank. Nothing was charged. Try again.",
         "notPayable": "This order can't be paid any more."
@@ -4769,6 +4770,7 @@
           "tooLarge": "The largest amount is {max} Toman.",
           "openLimit": "You already have {count} payments waiting. Finish one, or wait for it to expire, before adding more.",
           "rateLimited": "Too many top-ups started. Try again in about {minutes} minutes.",
+          "unavailable": "The original payment gateway is unavailable. If you already paid, contact the shop before trying again.",
           "startFailed": "Couldn't start the payment. Nothing was charged. Try again.",
           "network": "We couldn't reach the server. Please try again.",
           "failed": "Something went wrong. Please try again."
@@ -4929,6 +4931,7 @@
         "errors": {
           "changed": "This order changed. Here's its current status.",
           "failed": "That didn't work. Try again.",
+          "unavailable": "The original payment gateway is unavailable. If you already paid, contact the shop before trying again.",
           "startFailed": "Couldn't start the payment. Nothing was charged.",
           "inProgress": "We're confirming a payment for this order. Try again in a minute."
         },

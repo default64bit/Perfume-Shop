@@ -16,7 +16,7 @@ const props = defineProps<{
   outcome: PaymentOutcomeResponse & { orderId: string };
   refreshing?: boolean;
   continuing?: boolean;
-  continueError?: "startFailed" | "failed" | "notPayable" | null;
+  continueError?: "startFailed" | "unavailable" | "failed" | "notPayable" | null;
   cancelling?: boolean;
   cancelError?: "inProgress" | "notCancellable" | "failed" | null;
   /** The shopper just cancelled this order: the polite live region says so. */

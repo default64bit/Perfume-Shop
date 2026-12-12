@@ -14,7 +14,7 @@ const { t, locale } = useI18n();
 const actions = useTopupActions();
 // One row at a time is being sent to the bank; a row's failure stays on that row until it is retried.
 const busyId = ref<string | null>(null);
-const rowError = ref<Record<string, "notOpen" | "startFailed" | "network" | "failed">>({});
+const rowError = ref<Record<string, "notOpen" | "unavailable" | "startFailed" | "network" | "failed">>({});
 
 async function onContinue(id: string) {
   if (busyId.value) return;

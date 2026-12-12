@@ -353,7 +353,7 @@ describe.each(["en", "fa"] as const)("Continue payment on pending rows (%s)", (l
 
   it.each([
     [502, "payment_start_failed", "start_failed"],
-    [503, "payment_unavailable", "start_failed"],
+    [503, "payment_unavailable", "unavailable"],
     [500, "internal_error", "failed"],
   ])("shows %s %s on that row only and lets the shopper retry", async (status, code, key) => {
     wallet = balance([pending(), pending({ id: OTHER, amountToman: 100_000 })]);

@@ -34,7 +34,7 @@ const description = computed(() => (order.value ? formatDate(order.value.created
 
 const confirming = ref(false);
 const contactOpen = ref(false);
-const error = ref<"changed" | "failed" | "startFailed" | "inProgress" | null>(null);
+const error = ref<"changed" | "failed" | "unavailable" | "startFailed" | "inProgress" | null>(null);
 const step = ref<"detail" | "request" | "refund">("detail");
 const refundError = ref<"failed" | null>(null);
 const refundFieldErrors = ref<Record<string, string[]>>({});
@@ -86,6 +86,7 @@ async function continuePayment() {
   error.value = null;
   const outcome = await payment.start();
   if (outcome.status === "not_payable") await changed();
+  else if (outcome.status === "unavailable") error.value = "unavailable";
   else if (outcome.status === "start_failed") error.value = "startFailed";
   else if (outcome.status === "failed") error.value = "failed";
 }

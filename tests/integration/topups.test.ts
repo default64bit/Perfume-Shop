@@ -50,7 +50,7 @@ dbSuite("wallet top-ups", () => {
 
   const deps = (): TopupDeps => ({ db: fx.db, provider, callbackUrl: CALLBACK, now: () => clock });
   const create = (userId: string, amountToman = 150_000, locale: "fa" | "en" = "fa") => createTopup({ userId, amountToman, locale }, deps());
-  const proceed = (userId: string, intentId: string) => continueTopup({ userId, intentId }, deps());
+  const proceed = (userId: string, intentId: string) => continueTopup({ userId, intentId }, { ...deps(), payment: deps });
   const advance = (minutes: number) => {
     clock = new Date(clock.getTime() + minutes * 60_000);
   };

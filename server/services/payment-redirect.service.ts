@@ -17,6 +17,8 @@ export interface RedirectDeps {
   now: () => Date;
 }
 
+export type ResolveRedirect = (providerName?: string) => RedirectDeps;
+
 export interface RedirectIntent {
   id: string;
   amountToman: number;
@@ -33,11 +35,22 @@ export interface RedirectOptions {
   cancelIntentOnFirstFailure: boolean;
 }
 
-export type Started = { ok: true; redirectUrl: string } | { ok: false };
+export type Started = { ok: true; redirectUrl: string } | { ok: false; unavailable?: true };
 
-export async function startRedirect(tx: Executor, deps: RedirectDeps, intent: RedirectIntent, options: RedirectOptions): Promise<Started> {
+export async function startRedirect(tx: Executor, payment: ResolveRedirect, intent: RedirectIntent, options: RedirectOptions): Promise<Started> {
   const sequence = intent.redirectCount + 1;
-  const existing = await repository.findAttemptBySequence(tx, intent.id, sequence);
+  const first = await repository.findAttemptBySequence(tx, intent.id, 1);
+  const existing = sequence === 1 ? first : await repository.findAttemptBySequence(tx, intent.id, sequence);
+  let deps: RedirectDeps;
+  try {
+    deps = payment(first?.provider);
+  } catch {
+    return { ok: false, ...(first ? { unavailable: true } : {}) };
+  }
+  // The attempt lock serializes gateway selection. Never reopen a row with a different adapter.
+  if ((first && first.provider !== deps.provider.name) || (existing && existing.provider !== deps.provider.name)) {
+    return { ok: false, unavailable: true };
+  }
   let attemptId: string;
   if (existing) {
     // Only a failed try can sit at the next number (a redirected one would have counted).
@@ -55,8 +68,8 @@ export async function startRedirect(tx: Executor, deps: RedirectDeps, intent: Re
     result = { ok: false, provider: deps.provider.name, diagnostic: "provider_error" satisfies PaymentDiagnostic };
   }
 
-  if (!result.ok) {
-    await repository.markFailed(tx, attemptId, result.diagnostic);
+  if (!result.ok || result.provider !== deps.provider.name) {
+    await repository.markFailed(tx, attemptId, result.ok ? "unmatched" : result.diagnostic);
     if (sequence === 1 && options.cancelIntentOnFirstFailure) await repository.cancelIntent(tx, intent.id);
     return { ok: false };
   }

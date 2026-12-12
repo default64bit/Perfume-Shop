@@ -25,6 +25,7 @@ export type TopupContinueOutcome =
   /** The top-up is over, belongs to nobody, or has no redirect left: the wallet is refreshed. */
   | { status: "not_open" }
   | { status: "start_failed" }
+  | { status: "unavailable" }
   | { status: "unauthenticated" }
   | { status: "network" }
   | { status: "failed" };
@@ -76,7 +77,8 @@ export function useTopupActions() {
         void refreshWallet();
         return { status: "not_open" };
       }
-      if (parsed.code === "payment_start_failed" || parsed.code === "payment_unavailable") return { status: "start_failed" };
+      if (parsed.code === "payment_unavailable") return { status: "unavailable" };
+      if (parsed.code === "payment_start_failed") return { status: "start_failed" };
       return { status: "failed" };
     }
   }

@@ -4,7 +4,7 @@ import { paymentDeadline } from "../../shared/utils/payment-deadline";
 import type { CheckoutOrderRequest, OrderCreatedResponse } from "../../shared/schemas/checkout-order";
 import type { CheckoutQuoteRequest } from "../../shared/schemas/checkout-quote";
 import * as repository from "../repositories/checkout-order.repository";
-import { startRedirect, type RedirectDeps } from "./payment-redirect.service";
+import { startRedirect, type ResolveRedirect } from "./payment-redirect.service";
 import { insertStateHistory } from "../repositories/order-transitions.repository";
 import * as users from "../repositories/users.repository";
 import * as ledger from "../repositories/wallet-ledger.repository";
@@ -41,7 +41,7 @@ export interface PlaceOrderDeps {
    * that cannot be built (not configured) only matters when a payment has to start: it then reads as a
    * start failure and the order stays pending.
    */
-  payment?: () => RedirectDeps;
+  payment?: ResolveRedirect;
 }
 
 export interface PlacedOrder {
@@ -212,17 +212,12 @@ export async function placeOrder(deps: PlaceOrderDeps, input: CheckoutOrderReque
  * tries again from the result page.
  */
 async function withFirstRedirect(deps: PlaceOrderDeps, order: OrderCreatedResponse, locale: "fa" | "en"): Promise<OrderCreatedResponse> {
-  let redirectDeps: RedirectDeps;
-  try {
-    if (!deps.payment) throw new Error("no payment provider");
-    redirectDeps = deps.payment();
-  } catch {
-    return { ...order, paymentStartFailed: true };
-  }
+  const payment = deps.payment;
+  if (!payment) return { ...order, paymentStartFailed: true };
   const started = await deps.db.transaction(async (tx) => {
     const intent = await repository.lockOrderIntent(tx, order.orderId);
-    if (!intent) return { ok: false as const };
-    return startRedirect(tx, redirectDeps, intent, { keyPrefix: "order", description: locale === "fa" ? "پرداخت سفارش" : "Order payment", cancelIntentOnFirstFailure: false });
+    if (!intent || intent.status !== "open" || intent.redirectCount !== 0 || intent.deadlineAt <= (deps.now?.() ?? new Date())) return { ok: false as const };
+    return startRedirect(tx, payment, intent, { keyPrefix: "order", description: locale === "fa" ? "پرداخت سفارش" : "Order payment", cancelIntentOnFirstFailure: false });
   });
   return started.ok ? { ...order, redirectUrl: started.redirectUrl } : { ...order, paymentStartFailed: true };
 }

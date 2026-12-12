@@ -27,9 +27,11 @@ import { raiseCaseAttention } from "./reconciliation-attention.service";
 // A crash between 1 and 3 leaves a claimed attempt without an outcome: it is never re-verified (the
 // expiry service gives it an `unknown` case).
 
+export type CallbackProvider = Pick<PaymentProvider, "name" | "parseCallback"> & Partial<Pick<PaymentProvider, "verify">>;
+
 export interface TopupCallbackDeps {
   db: Db;
-  provider: PaymentProvider;
+  provider: CallbackProvider;
   now: () => Date;
   /** Told when recording an outcome fails after the single verification was taken (never with provider data). */
   onSettlementError?: (error: unknown, context: { intentId: string; attemptId: string }) => void;
@@ -49,9 +51,10 @@ const locationFor = (intent: repository.CallbackIntent | null) => {
 };
 
 /** A verified success is acceptable only when every identity the application expects matches. */
-function isMatchedSuccess(result: PaymentResult, expected: { intentId: string; attemptId: string; authority: string; amountToman: number }): result is PaymentResult & { providerReference: string } {
+function isMatchedSuccess(result: PaymentResult, expected: { provider: string; intentId: string; attemptId: string; authority: string; amountToman: number }): result is PaymentResult & { providerReference: string } {
   return (
     result.status === "succeeded" &&
+    result.provider === expected.provider &&
     result.intentId === expected.intentId &&
     result.attemptId === expected.attemptId &&
     result.authority === expected.authority &&
@@ -74,7 +77,7 @@ async function classify(tx: Tx, deps: TopupCallbackDeps, callback: { authority: 
   const done: Claim = { kind: "done", intent };
   const attempt = (await repository.loadAttempt(tx, found.id))!; // re-read under the lock
   const at = deps.now();
-  const caseFor = (reason: "superseded_success") =>
+  const caseFor = (reason: "superseded_success" | "unknown") =>
     repository.openCase(tx, { paymentIntentId: intent.id, paymentAttemptId: attempt.id, intentKind: intent.kind, expectedAmountToman: attempt.amountToman, reason }).then((opened) => raiseCaseAttention(tx, opened));
 
   // A verification was already started for this attempt: a duplicate or parallel callback. The first
@@ -89,11 +92,19 @@ async function classify(tx: Tx, deps: TopupCallbackDeps, callback: { authority: 
   const orderEnded = intent.kind === "order" && (intent.status !== "open" || at >= intent.deadlineAt);
   if (attempt.status === "superseded" || attempt.status === "failed" || attempt.status === "cancelled" || !attempt.isCurrent || orderEnded) {
     await repository.markCallbackReceived(tx, attempt.id, at);
-    if (callback.reported === "ok") await caseFor("superseded_success");
+    if (callback.reported === "ok") await caseFor(deps.provider.verify ? "superseded_success" : "unknown");
     return done;
   }
 
   if (callback.reported === "unknown") return done; // not a processable callback: nothing is claimed or recorded
+
+  if (!deps.provider.verify) {
+    if (await repository.claimVerification(tx, attempt.id, at)) {
+      await repository.setAttemptOutcome(tx, attempt.id, { status: "unknown", safeResponseCode: "provider_error" });
+      await caseFor("unknown");
+    }
+    return done;
+  }
 
   if (callback.reported === "nok") {
     // The gateway reports a definitive failure: the attempt is failed, final and unverified. The
@@ -113,7 +124,7 @@ async function settle(tx: Tx, deps: TopupCallbackDeps, claim: Extract<Claim, { k
   const { attempt } = claim;
   const open = (reason: repository.ReconciliationReason) =>
     repository.openCase(tx, { paymentIntentId: intent.id, paymentAttemptId: attempt.id, intentKind: intent.kind, expectedAmountToman: attempt.amountToman, reason }).then((opened) => raiseCaseAttention(tx, opened));
-  const expected = { intentId: intent.id, attemptId: attempt.id, authority: attempt.authority!, amountToman: attempt.amountToman };
+  const expected = { provider: attempt.provider, intentId: intent.id, attemptId: attempt.id, authority: attempt.authority!, amountToman: attempt.amountToman };
 
   if (result.status === "failed" || result.status === "cancelled") {
     // A definitive failure of this attempt. The intent stays open; a failed attempt never fails it.
@@ -204,6 +215,14 @@ async function settleOrder(tx: Tx, intent: repository.CallbackIntent, at: Date):
  * for a provider problem and always answers with where to send the shopper; the page then asks the server
  * for the outcome. Safe to deliver any number of times, even concurrently.
  */
+export function handleGatewayReturn(name: string | undefined, query: Record<string, unknown>, deps: Omit<TopupCallbackDeps, "provider"> & {
+  resolveProvider: (name: string) => CallbackProvider | null;
+}): Promise<CallbackRedirect> {
+  const provider = name ? deps.resolveProvider(name) : null;
+  if (!provider || provider.name !== name) return Promise.resolve({ location: locationFor(null) });
+  return handlePaymentCallback(query, { ...deps, provider });
+}
+
 export async function handlePaymentCallback(query: Record<string, unknown>, deps: TopupCallbackDeps): Promise<CallbackRedirect> {
   const redirect = await processCallback(query, deps);
   // Lazily, after the callback was recorded (so a NOK or a taken verification never gets a no_callback
@@ -218,12 +237,14 @@ async function processCallback(query: Record<string, unknown>, deps: TopupCallba
 
   const claim = await deps.db.transaction((tx) => classify(tx, deps, callback));
   if (claim.kind === "done") return { location: locationFor(claim.intent), intentId: claim.intent?.id ?? null };
+  const verify = deps.provider.verify;
+  if (!verify) throw new Error("Verification requires an available payment provider");
 
   // The one verification: outside any transaction, never retried. An adapter never throws, but if one
   // does the answer is simply unknown.
   let result: PaymentResult;
   try {
-    result = await deps.provider.verify({ intentId: claim.intent.id, attemptId: claim.attempt.id, authority: claim.attempt.authority!, amountToman: claim.attempt.amountToman });
+    result = await verify.call(deps.provider, { intentId: claim.intent.id, attemptId: claim.attempt.id, authority: claim.attempt.authority!, amountToman: claim.attempt.amountToman });
   } catch {
     result = { status: "unknown", provider: deps.provider.name, intentId: claim.intent.id, attemptId: claim.attempt.id, authority: claim.attempt.authority!, providerReference: null, amountToman: null, diagnostic: "provider_error" };
   }
