@@ -472,7 +472,9 @@
       "announce": "Order placed",
       "pending": {
         "title": "Checking your payment...",
-        "body": "We're waiting for the bank. Refresh to see the latest."
+        "body": "We're waiting for the bank. Refresh to see the latest.",
+        "bodyWithDeadline": "We're waiting for the bank (until {time}). Refresh to see the latest.",
+        "singleLink": "Pay by {time}. Return to your original bank tab if it is still open, or cancel this order and start a fresh checkout."
       },
       "refresh": "Refresh",
       "ended": {
@@ -493,11 +495,12 @@
       "notCompleted": {
         "title": "Payment not completed",
         "body": "Pay by {time}",
+        "noRetry": "No new payment link can be issued for this order. Cancel it or wait until {time} for it to expire, then start a fresh checkout.",
         "over": "This order can't be paid any more."
       },
       "underReview": {
         "title": "We couldn't confirm the payment yet",
-        "body": "The shop will check it. Nothing more is needed from you."
+        "body": "The shop will check it. Please do not pay again while we review this payment."
       },
       "replaced": {
         "title": "This payment link was replaced",
@@ -4728,7 +4731,8 @@
         "waiting": "Waiting for payment",
         "until": "until {time}",
         "review": "Under review",
-        "reviewNote": "We are confirming this payment. Nothing is added until it is verified.",
+        "reviewNote": "We are confirming this payment. Please do not pay again while we review it; nothing is added until it is verified.",
+        "singleLinkNote": "Return to your original bank tab if it is still open, or wait until the deadline for this payment to expire.",
         "deadline": "Deadline {time}"
       },
       "transactions": {
@@ -4785,8 +4789,8 @@
       },
       "result": {
         "succeeded": "Payment received. {amount} Toman was added to your wallet.",
-        "notCompleted": "The payment wasn't completed. Nothing was added to your wallet.",
-        "underReview": "We couldn't confirm your payment yet. Nothing is added until it is verified; it is listed under Pending payments.",
+        "notCompleted": "The payment wasn't completed. Nothing was added to your wallet. You can start a separate top-up if you still want to add balance.",
+        "underReview": "We couldn't confirm your payment yet. Please do not pay again while the shop reviews it; it is listed under Pending payments.",
         "late": "Your payment reached us after the time limit. It wasn't added automatically; the shop will review it.",
         "replaced": "That payment link was replaced by a newer one. If you were charged for it, the amount is returned to you automatically.",
         "pending": "We're still waiting for the bank's answer. Check back in a few minutes.",

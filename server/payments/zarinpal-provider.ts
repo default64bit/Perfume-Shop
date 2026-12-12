@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TOPUP_LIMITS } from "../../shared/constants/payments";
+import { PAYMENT_MAX_REDIRECTS, TOPUP_LIMITS } from "../../shared/constants/payments";
 import type { ZarinpalSettings } from "./config";
 import { isTomanAmount, type InitiateRequest, type InitiateResult, type ParsedCallback, type PaymentDiagnostic, type PaymentProvider, type PaymentResult, type VerifyRequest } from "./types";
 
@@ -108,7 +108,7 @@ export function createZarinpalProvider(settings: ZarinpalSettings, deps: { fetch
 
   return {
     name: "zarinpal",
-    capabilities: { minAmountToman: minToman, maxAmountToman: maxToman, invalidatesSupersededAuthority: false },
+    capabilities: { minAmountToman: minToman, maxAmountToman: maxToman, invalidatesSupersededAuthority: false, maxRedirects: PAYMENT_MAX_REDIRECTS },
 
     async initiate(request: InitiateRequest): Promise<InitiateResult> {
       if (!isTomanAmount(request.amountToman) || request.amountToman < minToman || request.amountToman > maxToman || !isHttpUrl(request.callbackUrl)) {

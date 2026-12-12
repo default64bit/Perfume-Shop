@@ -35,6 +35,8 @@ export interface PendingTopupRow {
   deadlineAt: Date;
   underReview: boolean;
   redirectCount: number;
+  /** The gateway fixed by the first recorded attempt, or null before any attempt exists. */
+  provider: string | null;
   /** The current attempt's single verification is taken and its payment has not definitively failed. */
   verifying: boolean;
 }
@@ -75,6 +77,7 @@ export async function pendingTopups(db: Executor, userId: string, now: Date): Pr
       deadlineAt: paymentIntents.deadlineAt,
       underReview: sql<boolean>`${exists(openCase)}`,
       redirectCount: paymentIntents.redirectCount,
+      provider: sql<string | null>`(SELECT ${paymentAttempts.provider} FROM ${paymentAttempts} WHERE ${paymentAttempts.intentId} = ${paymentIntents.id} AND ${paymentAttempts.sequence} = 1 LIMIT 1)`,
       verifying: sql<boolean>`${exists(verifying)}`,
     })
     .from(paymentIntents)

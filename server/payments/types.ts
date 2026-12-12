@@ -37,6 +37,11 @@ export interface PaymentCapabilities {
    * capture money must say so here and the application then allows only one redirect.
    */
   invalidatesSupersededAuthority: boolean;
+  /**
+   * Maximum issued hosted-payment links for one order or wallet top-up. Zarinpal permits up to 3;
+   * single-link gateways such as standard Zibal IPG declare 1 (ADR-0021 fallback).
+   */
+  maxRedirects: number;
 }
 
 export interface InitiateRequest {

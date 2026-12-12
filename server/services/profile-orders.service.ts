@@ -127,7 +127,14 @@ const DATE_STATES: Partial<Record<OrderState, StatusDateKey>> = { shipped: "ship
  * correction, else the snapshot), tracking, the summary, the transactions, the status dates, the open or
  * latest cancellation request, and the server-computed flags the dialog's actions follow.
  */
-export async function getProfileOrder({ db, userId, orderId, mediaBaseUrl, now = () => new Date() }: Base & { orderId: string }): Promise<OrderDetail> {
+export async function getProfileOrder({
+  db,
+  userId,
+  orderId,
+  mediaBaseUrl,
+  now = () => new Date(),
+  maxRedirects,
+}: Base & { orderId: string; maxRedirects?: (provider: string | null) => number }): Promise<OrderDetail> {
   // Scoped to the owner's order: a stranger's id expires nothing.
   await expireDueIntents({ db, now }, { userId, orderId });
   const order = await repository.findOrder(db, userId, orderId);
@@ -149,7 +156,7 @@ export async function getProfileOrder({ db, userId, orderId, mediaBaseUrl, now =
   const refund = refunds.get(order.id);
   const underReview = payment?.underReview ?? false;
   const paymentLabel = derivePaymentLabel({ state: order.state, paidAt: order.paidAt, underReview, refund: refund ? { method: refund.method, completed: refund.completedAt !== null, hasDestination: refund.hasDestination } : null });
-  const derived = deriveOutcome({ state: order.state, paidAt: order.paidAt, payment }, now());
+  const derived = deriveOutcome({ state: order.state, paidAt: order.paidAt, payment }, now(), maxRedirects);
   const waiting = order.state === "pending_payment" && payment?.intentStatus === "open";
 
   const transactions: OrderTransaction[] = [];

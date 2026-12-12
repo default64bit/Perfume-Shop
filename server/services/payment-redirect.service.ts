@@ -35,7 +35,7 @@ export interface RedirectOptions {
   cancelIntentOnFirstFailure: boolean;
 }
 
-export type Started = { ok: true; redirectUrl: string } | { ok: false; unavailable?: true };
+export type Started = { ok: true; redirectUrl: string } | { ok: false; unavailable?: true; limitReached?: true };
 
 export async function startRedirect(tx: Executor, payment: ResolveRedirect, intent: RedirectIntent, options: RedirectOptions): Promise<Started> {
   const sequence = intent.redirectCount + 1;
@@ -50,6 +50,10 @@ export async function startRedirect(tx: Executor, payment: ResolveRedirect, inte
   // The attempt lock serializes gateway selection. Never reopen a row with a different adapter.
   if ((first && first.provider !== deps.provider.name) || (existing && existing.provider !== deps.provider.name)) {
     return { ok: false, unavailable: true };
+  }
+  // Enforce the provider's own redirect cap under the intent lock (1 for single-link gateways, up to 3 for Zarinpal).
+  if (intent.redirectCount >= deps.provider.capabilities.maxRedirects) {
+    return { ok: false, limitReached: true };
   }
   let attemptId: string;
   if (existing) {

@@ -877,5 +877,65 @@ dbSuite("paying an order at the bank", () => {
       // Only the current attempt is a candidate: the first two were superseded long before.
       expect((await casesOf(order.orderId)).map((row) => row.reason)).toEqual(["no_callback"]);
     });
+
+    it("single-link provider: failed start consumes no redirect, concurrent retries issue at most one link, and definitive failure keeps order cancellable", async () => {
+      await fund(300_000);
+      const singleState = createMockGatewayState();
+      const innerSingle = createMockPaymentProvider(singleState, undefined, { maxRedirects: 1 });
+      let failFirst = true;
+      let issuedCalls = 0;
+      const singleProvider: PaymentProvider = {
+        ...innerSingle,
+        name: "single_link",
+        async initiate(req) {
+          issuedCalls += 1;
+          if (failFirst) {
+            failFirst = false;
+            return { ok: false, provider: "single_link", diagnostic: "timeout" };
+          }
+          return innerSingle.initiate(req);
+        },
+      };
+      const singlePayment = () => ({ provider: singleProvider, callbackUrl: CALLBACK, now: () => clock });
+      const singleOutcome = (orderId: string) => getPaymentOutcome({ db: fx.db, userId, orderId, now: () => clock, maxRedirects: () => 1 });
+
+      // First start fails: no redirect consumed, deadline stays +15 min, wallet hold stays intact, retryable
+      const token = (await quote()).token!;
+      const placed = await placeOrder({ db: fx.db, userId, now: () => clock, newToken, payment: singlePayment }, { ...request(), token });
+      expect(placed.order.paymentStartFailed).toBe(true);
+      const intentAfterFail = await intentRow(placed.order.orderId);
+      expect(intentAfterFail.redirect_count).toBe(0);
+      expect(intentAfterFail.deadline_at).toEqual(minutes(15));
+      expect(await walletRow()).toMatchObject({ held_total_toman: "300000" });
+      expect(await singleOutcome(placed.order.orderId)).toMatchObject({ outcome: "not_completed", startFailed: true, canContinue: true, canCancel: true });
+
+      // Two concurrent retries race under the intent lock: exactly one succeeds, deadline extends once to +25 min
+      const [r1, r2] = await Promise.allSettled([
+        continueOrderPayment({ db: fx.db, userId, orderId: placed.order.orderId, payment: singlePayment, now: () => clock }),
+        continueOrderPayment({ db: fx.db, userId, orderId: placed.order.orderId, payment: singlePayment, now: () => clock }),
+      ]);
+      const ok = [r1, r2].filter((r) => r.status === "fulfilled");
+      const rej = [r1, r2].filter((r): r is PromiseRejectedResult => r.status === "rejected");
+      expect(ok).toHaveLength(1);
+      expect(rej).toHaveLength(1);
+      expect(rej[0]!.reason).toMatchObject({ statusCode: 409, data: { code: "order_redirect_limit" } });
+      expect(issuedCalls).toBe(2);
+      const intentIssued = await intentRow(placed.order.orderId);
+      expect(intentIssued.redirect_count).toBe(1);
+      expect(intentIssued.deadline_at).toEqual(minutes(25));
+      expect(await singleOutcome(placed.order.orderId)).toMatchObject({ outcome: "pending", canContinue: false, canCancel: true });
+
+      // Another retry after issuance (or after a lost response) is refused without extending deadline
+      expect(await failure(continueOrderPayment({ db: fx.db, userId, orderId: placed.order.orderId, payment: singlePayment, now: () => clock }))).toMatchObject({
+        statusCode: 409,
+        data: { code: "order_redirect_limit" },
+      });
+      expect((await intentRow(placed.order.orderId)).deadline_at).toEqual(minutes(25));
+
+      // Cancel still releases the hold so the shopper can start a fresh checkout
+      await cancel(placed.order.orderId);
+      expect((await orderRow(placed.order.orderId)).state).toBe("cancelled");
+      expect(await walletRow()).toMatchObject({ held_total_toman: "0" });
+    });
   });
 });

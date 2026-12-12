@@ -390,4 +390,35 @@ dbSuite("wallet top-ups", () => {
       expect(attempt.verified_at).toBeNull();
     });
   });
+
+  describe("single-link provider policy", () => {
+    it("allows one issued link per top-up, extends deadline once to 25 minutes, and blocks concurrent/repeat starts", async () => {
+      const userId = await fx.user();
+      const singleState = createMockGatewayState();
+      const single = createMockPaymentProvider(singleState, undefined, { maxRedirects: 1 });
+      const created = await createTopup({ userId, amountToman: 50_000, locale: "fa" }, { db: fx.db, provider: single, callbackUrl: CALLBACK, now: () => clock });
+      expect(created.redirectUrl).toBeTruthy();
+
+      const intent = await intentRow(created.id);
+      expect(intent.redirect_count).toBe(1);
+      expect(intent.deadline_at).toEqual(minutes(25));
+
+      // Wallet read reports canContinue: false for the single-link top-up
+      const read = await getWallet({ db: fx.db, userId, now: () => clock, topupLimits: { minToman: 1_000, maxToman: 100_000_000 }, maxRedirects: () => 1 });
+      expect(read.pendingTopups).toMatchObject([{ id: created.id, state: "waiting", canContinue: false }]);
+
+      // Concurrent continue attempts are both refused with topup_redirect_limit; no second link or deadline extension
+      const payment = () => ({ provider: single, callbackUrl: CALLBACK, now: () => clock });
+      const results = await Promise.allSettled([
+        continueTopup({ userId, intentId: created.id }, { db: fx.db, now: () => clock, payment }),
+        continueTopup({ userId, intentId: created.id }, { db: fx.db, now: () => clock, payment }),
+      ]);
+      for (const res of results) {
+        expect(res.status).toBe("rejected");
+        expect((res as PromiseRejectedResult).reason).toMatchObject({ statusCode: 409, data: { code: "topup_redirect_limit" } });
+      }
+      expect(singleState.payments.size).toBe(1);
+      expect((await intentRow(created.id)).deadline_at).toEqual(minutes(25));
+    });
+  });
 });

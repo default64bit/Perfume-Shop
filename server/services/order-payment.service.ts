@@ -46,6 +46,7 @@ export async function continueOrderPayment({ db, userId, orderId, payment, now =
     return startRedirect(tx, payment, intent, { keyPrefix: "order", description: intent.locale === "fa" ? "پرداخت سفارش" : "Order payment", cancelIntentOnFirstFailure: false });
   });
   if (!outcome.ok) {
+    if (outcome.limitReached) throw orderRedirectLimit();
     if (outcome.unavailable) throw new DomainError(503, "Service Unavailable", "payment_unavailable");
     throw startFailed();
   }

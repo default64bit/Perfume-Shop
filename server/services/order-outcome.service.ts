@@ -34,7 +34,11 @@ export interface DerivedOutcome {
  * rule of the cancel endpoint: a waiting order with its payment still open and no verification in flight
  * (a recorded outcome, an unknown one included, does not stop a cancel).
  */
-export function deriveOutcome(facts: OutcomeFacts, now: Date): DerivedOutcome {
+export function deriveOutcome(
+  facts: OutcomeFacts,
+  now: Date,
+  maxRedirects: number | ((provider: string | null) => number) = PAYMENT_MAX_REDIRECTS,
+): DerivedOutcome {
   const { state, paidAt, payment } = facts;
   if (paidAt) return { outcome: "paid", canContinue: false, canCancel: false, startFailed: false };
   if (state !== "pending_payment") return { outcome: "ended", canContinue: false, canCancel: false, startFailed: false };
@@ -43,7 +47,8 @@ export function deriveOutcome(facts: OutcomeFacts, now: Date): DerivedOutcome {
   const failed = payment.currentAttemptStatus === null || payment.currentAttemptStatus === "failed" || payment.currentAttemptStatus === "cancelled";
   const inProgress = payment.currentAttemptClaimed && !failed;
   const live = payment.intentStatus === "open" && payment.deadlineAt > now;
-  const canContinue = live && payment.redirectCount < PAYMENT_MAX_REDIRECTS && !inProgress;
+  const limit = typeof maxRedirects === "function" ? maxRedirects(payment.provider ?? null) : maxRedirects;
+  const canContinue = live && payment.redirectCount < limit && !inProgress;
   const startFailed = payment.redirectCount === 0 && failed;
   const canCancel = payment.intentStatus === "open" && !(payment.currentAttemptClaimed && payment.currentAttemptStatus === "redirected");
 
@@ -60,13 +65,25 @@ export function deriveOutcome(facts: OutcomeFacts, now: Date): DerivedOutcome {
  * exist, is `404`). The wallet-paid order has no intent. Lazy expiry runs first (checkout spec "Continue
  * payment and cancel"), so an order past its time reads as ended.
  */
-export async function getPaymentOutcome({ db, userId, orderId, now = () => new Date() }: { db: Db; userId: string; orderId: string; now?: () => Date }): Promise<PaymentOutcomeResponse> {
+export async function getPaymentOutcome({
+  db,
+  userId,
+  orderId,
+  now = () => new Date(),
+  maxRedirects = PAYMENT_MAX_REDIRECTS,
+}: {
+  db: Db;
+  userId: string;
+  orderId: string;
+  now?: () => Date;
+  maxRedirects?: number | ((provider: string | null) => number);
+}): Promise<PaymentOutcomeResponse> {
   // Scoped to the owner's order: a stranger's id expires nothing.
   await expireDueIntents({ db, now }, { userId, orderId });
   const order = await repository.findOwnedOrder(db, userId, orderId);
   if (!order) throw notFound();
   const [items, walletToman, payment] = await Promise.all([repository.listItems(db, order.id), repository.walletPaid(db, order.id), repository.readPaymentState(db, order.id)]);
-  const derived = deriveOutcome({ state: order.state, paidAt: order.paidAt, payment }, now());
+  const derived = deriveOutcome({ state: order.state, paidAt: order.paidAt, payment }, now(), maxRedirects);
   return {
     outcome: derived.outcome,
     orderNumber: order.orderNumber,

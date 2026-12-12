@@ -1,3 +1,4 @@
+import { PAYMENT_MAX_REDIRECTS } from "../../shared/constants/payments";
 import { GATEWAY_LIMITS, type GatewayLimits } from "../../shared/utils/checkout-pricing";
 import { resolvePaymentProvider } from "../payments";
 import type { PaymentProvider } from "../payments/types";
@@ -18,5 +19,19 @@ export function usePaymentLimits(): GatewayLimits {
     return { minToman: minAmountToman, maxToman: maxAmountToman };
   } catch {
     return { ...GATEWAY_LIMITS };
+  }
+}
+
+/**
+ * Maximum issued links for a payment's gateway: Zibal allows 1, Zarinpal allows 3, and any other
+ * configured provider reads its declared `capabilities.maxRedirects`.
+ */
+export function maxRedirectsFor(providerName?: string | null): number {
+  if (providerName === "zibal") return 1;
+  if (providerName === "zarinpal") return PAYMENT_MAX_REDIRECTS;
+  try {
+    return usePaymentProvider(providerName ?? undefined).capabilities.maxRedirects;
+  } catch {
+    return PAYMENT_MAX_REDIRECTS;
   }
 }

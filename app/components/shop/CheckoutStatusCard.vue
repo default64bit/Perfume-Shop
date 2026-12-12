@@ -44,15 +44,24 @@ const body = computed(() => {
     const bank = props.outcome.payableTotalToman - props.outcome.walletToman;
     return bank > 0 ? t("checkout.result.paidMixed", { wallet: amount(props.outcome.walletToman), bank: amount(bank) }) : t("checkout.result.paidInFull");
   }
+  if (kind.value === "pending") {
+    if (deadline.value && !props.outcome.canContinue) return t("checkout.result.pending.singleLink", { time: deadline.value });
+    if (deadline.value) return t("checkout.result.pending.bodyWithDeadline", { time: deadline.value });
+    return t("checkout.result.pending.body");
+  }
   if (kind.value === "notStarted") return props.outcome.canContinue && deadline.value ? t("checkout.result.notStarted.body", { time: deadline.value }) : t("checkout.result.notStarted.bodyOver");
-  if (kind.value === "notCompleted") return props.outcome.canContinue && deadline.value ? t("checkout.result.notCompleted.body", { time: deadline.value }) : t("checkout.result.notCompleted.over");
+  if (kind.value === "notCompleted") {
+    if (props.outcome.canContinue && deadline.value) return t("checkout.result.notCompleted.body", { time: deadline.value });
+    if (props.outcome.canCancel && deadline.value) return t("checkout.result.notCompleted.noRetry", { time: deadline.value });
+    return t("checkout.result.notCompleted.over");
+  }
   return t(`checkout.result.${kind.value}.body`);
 });
 const title = computed(() => (paid.value ? t("checkout.result.title") : t(`checkout.result.${kind.value}.title`)));
 const failure = computed(() => (props.continueError ? t(`checkout.result.continueErrors.${props.continueError}`) : null));
 const cancelFailure = computed(() => (props.cancelError ? t(`checkout.result.cancelErrors.${props.cancelError}`) : null));
 const cancelOpen = ref(false);
-const canCancel = computed(() => props.outcome.canCancel && (kind.value === "notStarted" || kind.value === "notCompleted"));
+const canCancel = computed(() => props.outcome.canCancel && (kind.value === "pending" || kind.value === "notStarted" || kind.value === "notCompleted"));
 const announcement = computed(() => (paid.value ? t("checkout.result.announce") : props.cancelled ? t("checkout.result.cancelledAnnounce") : ""));
 const canTry = computed(() => props.outcome.canContinue && (kind.value === "notStarted" || kind.value === "notCompleted"));
 const itemName = (item: PaymentOutcomeResponse["items"][number]) => (lang.value === "en" ? item.perfumeNameEn : item.perfumeNameFa) || item.perfumeNameFa;
@@ -97,6 +106,7 @@ const outlineLink = `${linkBase} bg-shop-surface text-shop-ink border-shop-line 
       </template>
       <template v-else-if="kind === 'pending'">
         <ShopButton data-slot="result-refresh" :loading="refreshing" @click="emit('refresh')">{{ t("checkout.result.refresh") }}</ShopButton>
+        <ShopButton v-if="canCancel" variant="outline" data-slot="result-cancel" :loading="cancelling" @click="cancelOpen = true">{{ t("checkout.result.cancelOrder") }}</ShopButton>
         <NuxtLink :to="routes.order(outcome.orderId)" data-slot="result-view-order" :class="outlineLink">{{ t("checkout.result.viewOrder") }}</NuxtLink>
       </template>
       <template v-else-if="kind === 'notStarted' || kind === 'notCompleted'">

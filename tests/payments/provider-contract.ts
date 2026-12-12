@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PAYMENT_MAX_REDIRECTS } from "../../shared/constants/payments";
 import { PAYMENT_RESULT_KEYS, type InitiateRequest, type PaymentProvider, type PaymentResult } from "../../server/payments/types";
 
 /** The ways a payment can end, as an adapter's test driver must be able to arrange them. */
@@ -47,10 +48,11 @@ export function describeProviderContract(name: string, makeDriver: () => Contrac
       it("has a stable lower-case name and declares integer Toman limits and the supersession capability", () => {
         const { provider } = makeDriver();
         expect(provider.name).toMatch(/^[a-z][a-z0-9_-]*$/);
-        const { minAmountToman, maxAmountToman, invalidatesSupersededAuthority } = provider.capabilities;
+        const { minAmountToman, maxAmountToman, invalidatesSupersededAuthority, maxRedirects } = provider.capabilities;
         expect(Number.isSafeInteger(minAmountToman) && minAmountToman > 0).toBe(true);
         expect(Number.isSafeInteger(maxAmountToman) && maxAmountToman >= minAmountToman).toBe(true);
         expect(typeof invalidatesSupersededAuthority).toBe("boolean");
+        expect(Number.isSafeInteger(maxRedirects) && maxRedirects >= 1 && maxRedirects <= PAYMENT_MAX_REDIRECTS).toBe(true);
       });
     });
 

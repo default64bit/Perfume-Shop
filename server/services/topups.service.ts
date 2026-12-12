@@ -88,6 +88,7 @@ export async function continueTopup(args: { userId: string; intentId: string }, 
     return redirect(tx, deps.payment, intent);
   });
   if (!outcome.ok) {
+    if (outcome.limitReached) throw new DomainError(409, "Conflict", "topup_redirect_limit");
     if (outcome.unavailable) throw new DomainError(503, "Service Unavailable", "payment_unavailable");
     throw startFailed();
   }

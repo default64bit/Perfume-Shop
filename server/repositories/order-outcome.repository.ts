@@ -45,6 +45,8 @@ export interface PaymentState {
   intentStatus: "open" | "settled" | "expired" | "cancelled";
   deadlineAt: Date;
   redirectCount: number;
+  /** The gateway fixed by the first recorded attempt, or null before any attempt exists. */
+  provider: string | null;
   /** The current attempt's status, or null when it has none (the provider could not start the first one). */
   currentAttemptStatus: string | null;
   /** The current attempt's single verification was taken. */
@@ -63,21 +65,29 @@ export async function readPaymentState(db: Executor, orderId: string): Promise<P
     .where(and(eq(paymentIntents.orderId, orderId), eq(paymentIntents.kind, "order")))
     .limit(1);
   if (!intent) return undefined;
-  const [attempt] = await db
-    .select({ status: paymentAttempts.status, verificationStartedAt: paymentAttempts.verificationStartedAt })
-    .from(paymentAttempts)
-    .where(and(eq(paymentAttempts.intentId, intent.id), eq(paymentAttempts.isCurrent, true)))
-    .limit(1);
-  const cases = await db
-    .select({ reason: paymentReconciliationCases.reason })
-    .from(paymentReconciliationCases)
-    .where(and(eq(paymentReconciliationCases.paymentIntentId, intent.id), eq(paymentReconciliationCases.status, "open")));
+  const [[attempt], [firstAttempt], cases] = await Promise.all([
+    db
+      .select({ provider: paymentAttempts.provider, status: paymentAttempts.status, verificationStartedAt: paymentAttempts.verificationStartedAt })
+      .from(paymentAttempts)
+      .where(and(eq(paymentAttempts.intentId, intent.id), eq(paymentAttempts.isCurrent, true)))
+      .limit(1),
+    db
+      .select({ provider: paymentAttempts.provider })
+      .from(paymentAttempts)
+      .where(and(eq(paymentAttempts.intentId, intent.id), eq(paymentAttempts.sequence, 1)))
+      .limit(1),
+    db
+      .select({ reason: paymentReconciliationCases.reason })
+      .from(paymentReconciliationCases)
+      .where(and(eq(paymentReconciliationCases.paymentIntentId, intent.id), eq(paymentReconciliationCases.status, "open"))),
+  ]);
   const reasons = new Set(cases.map((row) => row.reason));
   return {
     intentId: intent.id,
     intentStatus: intent.status,
     deadlineAt: intent.deadlineAt,
     redirectCount: intent.redirectCount,
+    provider: firstAttempt?.provider ?? attempt?.provider ?? null,
     currentAttemptStatus: attempt?.status ?? null,
     currentAttemptClaimed: Boolean(attempt?.verificationStartedAt),
     underReview: reasons.has("unknown") || reasons.has("amount_mismatch") || reasons.has("late_success"),
