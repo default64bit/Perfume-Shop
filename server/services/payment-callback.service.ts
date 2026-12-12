@@ -27,7 +27,7 @@ import { raiseCaseAttention } from "./reconciliation-attention.service";
 // A crash between 1 and 3 leaves a claimed attempt without an outcome: it is never re-verified (the
 // expiry service gives it an `unknown` case).
 
-export type CallbackProvider = Pick<PaymentProvider, "name" | "parseCallback"> & Partial<Pick<PaymentProvider, "verify">>;
+export type CallbackProvider = Pick<PaymentProvider, "name" | "parseCallback"> & Partial<Pick<PaymentProvider, "verify" | "capabilities">>;
 
 export interface TopupCallbackDeps {
   db: Db;
@@ -69,26 +69,32 @@ type Claim =
   | { kind: "verify"; intent: repository.CallbackIntent; attempt: repository.CallbackAttempt; receivedAt: Date };
 
 /** Step 1: classify the callback under the intent's lock and claim the single verification when one is due. */
-async function classify(tx: Tx, deps: TopupCallbackDeps, callback: { authority: string; reported: "ok" | "nok" | "unknown" }): Promise<Claim> {
+async function classify(tx: Tx, deps: TopupCallbackDeps, callback: { authority: string; reported: "ok" | "nok" | "unknown"; attemptId?: string }): Promise<Claim> {
   const found = await repository.findAttemptByAuthority(tx, deps.provider.name, callback.authority);
-  if (!found) return { kind: "done", intent: null };
+  if (!found || (callback.attemptId && found.id !== callback.attemptId)) return { kind: "done", intent: null };
   const intent = await repository.lockIntent(tx, found.intentId);
   if (!intent) return { kind: "done", intent: null };
   const done: Claim = { kind: "done", intent };
   const attempt = (await repository.loadAttempt(tx, found.id))!; // re-read under the lock
   const at = deps.now();
   const caseFor = (reason: "superseded_success" | "unknown") =>
-    repository.openCase(tx, { paymentIntentId: intent.id, paymentAttemptId: attempt.id, intentKind: intent.kind, expectedAmountToman: attempt.amountToman, reason }).then((opened) => raiseCaseAttention(tx, opened));
+    repository.openCase(tx, { paymentIntentId: intent.id, paymentAttemptId: attempt.id, intentKind: intent.kind, expectedAmountToman: attempt.amountToman, reason }).then((opened) => raiseCaseAttention(tx, opened, attempt.provider));
 
   // A verification was already started for this attempt: a duplicate or parallel callback. The first
-  // one owns the outcome, so nothing is verified, recorded or opened again.
-  if (attempt.verificationStartedAt) return done;
+  // one owns the outcome, so nothing is verified again. If a later success signal arrives after an
+  // early failed/cancelled outcome, open/retain an individual reconciliation case without a second call.
+  if (attempt.verificationStartedAt) {
+    if (callback.reported === "ok" && (attempt.status === "failed" || attempt.status === "cancelled")) {
+      await caseFor("unknown");
+    }
+    return done;
+  }
 
   // Superseded by a newer redirect, or already failed by a NOK: recorded, never verified, never
   // settles. A success reported on it is somebody's money on a dead link, so it goes to manual
   // reconciliation.
   // An order's payment that reached us at or after its deadline (or once it ended) is never verified either:
-  // the gateway returns an unverified payment by itself, and a reported success is for an admin to see.
+  // a reported success is recorded for manual reconciliation.
   const orderEnded = intent.kind === "order" && (intent.status !== "open" || at >= intent.deadlineAt);
   if (attempt.status === "superseded" || attempt.status === "failed" || attempt.status === "cancelled" || !attempt.isCurrent || orderEnded) {
     await repository.markCallbackReceived(tx, attempt.id, at);
@@ -106,9 +112,9 @@ async function classify(tx: Tx, deps: TopupCallbackDeps, callback: { authority: 
     return done;
   }
 
-  if (callback.reported === "nok") {
-    // The gateway reports a definitive failure: the attempt is failed, final and unverified. The
-    // intent stays open for the remaining redirects.
+  if (callback.reported === "nok" && !deps.provider.capabilities?.verifyOnFailure) {
+    // Zarinpal reports a definitive failure on NOK: the attempt is failed, final and unverified.
+    // Gateways with unsigned failure signals (`verifyOnFailure: true`, e.g. Zibal) proceed to claim one verification.
     await repository.markCallbackReceived(tx, attempt.id, at);
     await repository.setAttemptOutcome(tx, attempt.id, { status: "failed", safeResponseCode: "provider_failed" });
     return done;
@@ -123,7 +129,7 @@ async function settle(tx: Tx, deps: TopupCallbackDeps, claim: Extract<Claim, { k
   const intent = (await repository.lockIntent(tx, claim.intent.id))!;
   const { attempt } = claim;
   const open = (reason: repository.ReconciliationReason) =>
-    repository.openCase(tx, { paymentIntentId: intent.id, paymentAttemptId: attempt.id, intentKind: intent.kind, expectedAmountToman: attempt.amountToman, reason }).then((opened) => raiseCaseAttention(tx, opened));
+    repository.openCase(tx, { paymentIntentId: intent.id, paymentAttemptId: attempt.id, intentKind: intent.kind, expectedAmountToman: attempt.amountToman, reason }).then((opened) => raiseCaseAttention(tx, opened, attempt.provider));
   const expected = { provider: attempt.provider, intentId: intent.id, attemptId: attempt.id, authority: attempt.authority!, amountToman: attempt.amountToman };
 
   if (result.status === "failed" || result.status === "cancelled") {

@@ -46,7 +46,7 @@ export async function endPendingOrder(tx: Tx, input: EndPendingOrderInput): Prom
   await intents.supersedeCurrent(tx, intent.id);
   for (const candidate of candidates) {
     const reason = candidate.verificationStarted ? "unknown" : "no_callback";
-    await raiseCaseAttention(tx, await expiry.openExpiryCase(tx, { intentId: intent.id, intentKind: "order", attemptId: candidate.attemptId, amountToman: candidate.amountToman, reason }));
+    await raiseCaseAttention(tx, await expiry.openExpiryCase(tx, { intentId: intent.id, intentKind: "order", attemptId: candidate.attemptId, amountToman: candidate.amountToman, reason }), candidate.provider);
     if (reason === "unknown") summary.unknownCases += 1;
     else summary.noCallbackCases += 1;
   }

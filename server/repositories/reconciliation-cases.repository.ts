@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, inArray, isNotNull, sql, type SQL } from "dr
 import { alias, type PgColumn } from "drizzle-orm/pg-core";
 import type { Executor } from "../database/types";
 import { orders, paymentAttempts, paymentIntents, paymentReconciliationCases, refundDestinations, users } from "../database/schema";
-import { LOW_RISK_REASONS, NEEDS_REVIEW_REASONS, type ReconciliationReason, type ReconciliationResolution, type ReconciliationSubjectFilter, type ReconciliationTab } from "../../shared/schemas/admin-reconciliation";
+import { BULK_DISMISSIBLE_PROVIDERS, LOW_RISK_REASONS, type ReconciliationReason, type ReconciliationResolution, type ReconciliationSubjectFilter, type ReconciliationTab } from "../../shared/schemas/admin-reconciliation";
 
 // The reconciliation cases of the admin queue and the Sheet (admin-payment-reconciliation spec). Reads never
 // write. Locks are taken in one order everywhere: the payment intent row, then the order row, then the case
@@ -14,7 +14,9 @@ const fullName = (given: PgColumn, family: PgColumn) => sql<string | null>`nulli
 
 /** The subject is still live (an order waiting for payment, a top-up still open), so its case cannot be resolved yet. */
 const liveSql = sql<boolean>`(${paymentIntents.kind} = 'order' AND ${orders.state} = 'pending_payment') OR (${paymentIntents.kind} = 'wallet_topup' AND ${paymentIntents.status} = 'open')`;
-const lowRiskSql = sql`${c.reason} IN (${sql.join(LOW_RISK_REASONS.map((reason) => sql`${reason}`), sql`, `)})`;
+const bulkProviderSql = sql`${paymentAttempts.provider} IN (${sql.join(BULK_DISMISSIBLE_PROVIDERS.map((provider) => sql`${provider}`), sql`, `)})`;
+const lowRiskSql = sql`(${c.reason} IN (${sql.join(LOW_RISK_REASONS.map((reason) => sql`${reason}`), sql`, `)}) AND ${bulkProviderSql})`;
+const needsReviewSql = sql`NOT (${lowRiskSql})`;
 
 export interface CaseFilter {
   tab: ReconciliationTab;
@@ -60,6 +62,7 @@ export interface CaseRow {
   userPhone: string;
   expectedAmountToman: number;
   authority: string | null;
+  provider: string;
   subjectState: string;
   live: boolean;
   resolution: ReconciliationResolution | null;
@@ -80,6 +83,7 @@ const listColumns = {
   userPhone: users.phoneE164,
   expectedAmountToman: c.expectedAmountToman,
   authority: paymentAttempts.authority,
+  provider: paymentAttempts.provider,
   subjectState: sql<string>`coalesce(${orders.state}::text, ${paymentIntents.status}::text)`,
   live: liveSql,
   resolution: c.resolution,
@@ -130,7 +134,11 @@ export async function listCases(db: Executor, filter: CaseFilter, page: { offset
 
 /** Open needs-review cases: the tab label and the nav badge, whatever the filters. */
 export async function countNeedsReview(db: Executor): Promise<number> {
-  const [row] = await db.select({ n: count() }).from(c).where(and(eq(c.status, "open"), inArray(c.reason, [...NEEDS_REVIEW_REASONS])));
+  const [row] = await db
+    .select({ n: count() })
+    .from(c)
+    .innerJoin(paymentAttempts, eq(paymentAttempts.id, c.paymentAttemptId))
+    .where(and(eq(c.status, "open"), needsReviewSql));
   return row?.n ?? 0;
 }
 
@@ -139,12 +147,17 @@ export async function oldestNeedsReviewSince(db: Executor): Promise<Date | null>
   const [row] = await db
     .select({ at: sql<Date | null>`min(${c.openedAt})`.mapWith((value) => (value === null ? null : new Date(value as string))) })
     .from(c)
-    .where(and(eq(c.status, "open"), inArray(c.reason, [...NEEDS_REVIEW_REASONS])));
+    .innerJoin(paymentAttempts, eq(paymentAttempts.id, c.paymentAttemptId))
+    .where(and(eq(c.status, "open"), needsReviewSql));
   return row?.at ?? null;
 }
 
 export async function countLowRisk(db: Executor): Promise<number> {
-  const [row] = await db.select({ n: count() }).from(c).where(and(eq(c.status, "open"), inArray(c.reason, [...LOW_RISK_REASONS])));
+  const [row] = await db
+    .select({ n: count() })
+    .from(c)
+    .innerJoin(paymentAttempts, eq(paymentAttempts.id, c.paymentAttemptId))
+    .where(and(eq(c.status, "open"), lowRiskSql));
   return row?.n ?? 0;
 }
 
@@ -224,14 +237,16 @@ export interface CaseContext {
   intentKind: "order" | "wallet_topup";
   orderId: string | null;
   userId: string;
+  provider: string;
 }
 
-/** Which intent, order and shopper a case belongs to (an unlocked read: the caller then locks in the agreed order). */
+/** Which intent, order, shopper and gateway a case belongs to (an unlocked read: the caller then locks in the agreed order). */
 export async function caseContext(db: Executor, caseId: string): Promise<CaseContext | undefined> {
   const [row] = await db
-    .select({ caseId: c.id, intentId: c.paymentIntentId, intentKind: c.intentKind, orderId: paymentIntents.orderId, userId: paymentIntents.userId })
+    .select({ caseId: c.id, intentId: c.paymentIntentId, intentKind: c.intentKind, orderId: paymentIntents.orderId, userId: paymentIntents.userId, provider: paymentAttempts.provider })
     .from(c)
     .innerJoin(paymentIntents, eq(paymentIntents.id, c.paymentIntentId))
+    .innerJoin(paymentAttempts, eq(paymentAttempts.id, c.paymentAttemptId))
     .where(eq(c.id, caseId))
     .limit(1);
   return row;

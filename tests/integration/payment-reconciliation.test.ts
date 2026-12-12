@@ -552,5 +552,38 @@ dbSuite("payment reconciliation", () => {
       const raised = await fx.q("SELECT type, required_permission, source_entity_id, tokens, dedupe_key FROM notifications");
       expect(raised).toEqual([{ type: "reconciliation.needs_review", required_permission: "resolve-payment-reconciliation", source_entity_id: unknown.id, tokens: ["unknown", "250000"], dedupe_key: `attention:case:${unknown.id}` }]);
     });
+
+    it("excludes uncertain Zibal no_callback and superseded_success cases from bulk dismissal and counts them as needs-review", async () => {
+      const reviewer = await admin();
+      const userId = await shared.user();
+      const past = new Date(Date.now() - 3 * 3_600_000);
+      const intentId = (await fx.q("INSERT INTO payment_intents (kind, user_id, amount_toman, locale, status, deadline_at, redirect_count, created_at) VALUES ('wallet_topup',$1,250000,'fa','open',$2,1,$3) RETURNING id", [userId, past, new Date(past.getTime() - 900_000)]))[0].id as string;
+      const attemptId = await shared.attempt({ intentId, amountToman: 250_000, status: "redirected" });
+      await fx.q("UPDATE payment_attempts SET provider = 'zibal', redirected_at = $2 WHERE id = $1", [attemptId, past]);
+
+      await expireDueIntents({ db: fx.db, now: () => new Date() });
+      const [zibalCase] = await fx.q("SELECT id, reason FROM payment_reconciliation_cases WHERE payment_attempt_id = $1", [attemptId]);
+      expect(zibalCase.reason).toBe("no_callback");
+
+      // Listed as needs-review (not low-risk) and raises admin attention
+      const listed = await listReconciliationCases({ db: fx.db }, { tab: "open", subject: "all", page: 1 });
+      expect(listed.needsReviewCount).toBe(1);
+      expect(listed.lowRiskCount).toBe(0);
+      expect(listed.items[0]).toMatchObject({ id: zibalCase.id, provider: "zibal", reason: "no_callback" });
+
+      // Bulk dismissal refuses the Zibal case with 409 case_not_low_risk
+      await expect(
+        bulkNoFunds(
+          { db: fx.db },
+          reviewer,
+          auditContext(reviewer),
+          { caseIds: [zibalCase.id], evidenceReference: "ZB-CHECK", reason: "Attempted bulk close" },
+        ),
+      ).rejects.toMatchObject({ statusCode: 409, data: { code: "case_not_low_risk", caseId: zibalCase.id } });
+
+      // Individual audited resolution still works once with merchant evidence
+      await resolve(reviewer, zibalCase.id, { resolution: "wallet_credit", confirmedAmountToman: 250_000 });
+      await expect(resolve(reviewer, zibalCase.id, { resolution: "wallet_credit", confirmedAmountToman: 250_000 })).rejects.toMatchObject({ statusCode: 409, data: { code: "case_already_resolved" } });
+    });
   });
 });

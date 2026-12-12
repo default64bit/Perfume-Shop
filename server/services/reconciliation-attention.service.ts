@@ -8,7 +8,11 @@ import { recordNotificationEvent } from "./notification-events.service";
  * in the opening transaction. The likely-returned-automatically cases (`no_callback`, `superseded_success`) raise
  * nothing. The item's key names the case, so an upgrade or a repeat never writes a second one.
  */
-export async function raiseCaseAttention(tx: Tx, opened: { id: string; reason: ReconciliationReason; expectedAmountToman: number } | undefined): Promise<void> {
-  if (!opened || !isNeedsReview(opened.reason)) return;
+export async function raiseCaseAttention(
+  tx: Tx,
+  opened: { id: string; reason: ReconciliationReason; expectedAmountToman: number } | undefined,
+  provider?: string | null,
+): Promise<void> {
+  if (!opened || !isNeedsReview(opened.reason, provider)) return;
   await recordNotificationEvent(tx, { kind: "attention", type: "reconciliation.needs_review", ids: { caseId: opened.id }, tokens: { caseType: opened.reason, amount: opened.expectedAmountToman } });
 }

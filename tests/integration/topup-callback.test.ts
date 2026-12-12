@@ -662,4 +662,55 @@ dbSuite("top-up callback and settlement", () => {
       expect(await fx.q("SELECT 1 FROM wallet_accounts")).toEqual([]);
     });
   });
+
+  describe("unsigned callback policy (verifyOnFailure + attemptId correlation)", () => {
+    it("verifies an unsigned failure signal once, rejects mismatched attemptId, and never triggers a second verify on later signals", async () => {
+      const userId = await fx.user();
+      const state = createMockGatewayState();
+      const base = createMockPaymentProvider(state, undefined, { maxRedirects: 1, verifyOnFailure: true });
+      const verified: VerifyRequest[] = [];
+      const simZibal: PaymentProvider = {
+        ...base,
+        name: "zibal",
+        parseCallback(query) {
+          const authority = typeof query.trackId === "string" ? query.trackId : null;
+          const attemptId = typeof query.orderId === "string" ? query.orderId : undefined;
+          if (!authority) return null;
+          return { authority, reported: query.success === "1" ? "ok" : query.success === "0" ? "nok" : "unknown", attemptId };
+        },
+        async verify(req) {
+          verified.push(req);
+          return base.verify(req);
+        },
+      };
+
+      const created = await createTopup({ userId, amountToman: 75_000, locale: "fa" }, { db: fx.db, provider: simZibal, callbackUrl: "https://shop.test/api/v1/payments/callback/zibal", now: () => clock });
+      const authority = authorityOf(created.redirectUrl);
+      const [attempt] = await attempts(created.id);
+
+      // Mismatched attemptId is ignored without consuming verification
+      await handlePaymentCallback({ trackId: authority, success: "0", orderId: "wrong-attempt-id" }, { db: fx.db, provider: simZibal, now: () => clock });
+      expect(verified).toHaveLength(0);
+
+      // Matching unsigned failure signal (success=0) triggers exactly one verification (simulated as success -> credits once)
+      state.script(authority, "success");
+      await Promise.all([
+        handlePaymentCallback({ trackId: authority, success: "0", orderId: attempt!.id }, { db: fx.db, provider: simZibal, now: () => clock }),
+        handlePaymentCallback({ trackId: authority, success: "1", orderId: attempt!.id }, { db: fx.db, provider: simZibal, now: () => clock }),
+      ]);
+      expect(verified).toHaveLength(1);
+      expect(await wallet(userId)).toMatchObject({ posted_balance_toman: "75000" });
+
+      // If an early failure verified as failed and a later success signal arrives, open one unknown case without a second verify
+      const created2 = await createTopup({ userId, amountToman: 50_000, locale: "fa" }, { db: fx.db, provider: simZibal, callbackUrl: "https://shop.test/api/v1/payments/callback/zibal", now: () => clock });
+      const auth2 = authorityOf(created2.redirectUrl);
+      const [attempt2] = await attempts(created2.id);
+      state.script(auth2, "failed");
+      await handlePaymentCallback({ trackId: auth2, success: "0", orderId: attempt2!.id }, { db: fx.db, provider: simZibal, now: () => clock });
+      expect(verified).toHaveLength(2);
+      await handlePaymentCallback({ trackId: auth2, success: "1", orderId: attempt2!.id }, { db: fx.db, provider: simZibal, now: () => clock });
+      expect(verified).toHaveLength(2);
+      expect(await cases(created2.id)).toMatchObject([{ reason: "unknown", status: "open" }]);
+    });
+  });
 });

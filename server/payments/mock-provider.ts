@@ -83,17 +83,18 @@ export function createInertMockPaymentProvider(): PaymentProvider {
 export function createMockPaymentProvider(
   state: MockGatewayState = sharedMockGatewayState,
   random: () => string = () => Math.random().toString(36).slice(2, 10),
-  limits?: { minToman?: number; maxToman?: number; maxRedirects?: number },
+  limits?: { minToman?: number; maxToman?: number; maxRedirects?: number; verifyOnFailure?: boolean },
 ): PaymentProvider & { state: MockGatewayState } {
   let issued = 0;
   const minToman = limits?.minToman ?? TOPUP_LIMITS.minToman;
   const maxToman = limits?.maxToman ?? TOPUP_LIMITS.maxToman;
   const maxRedirects = limits?.maxRedirects ?? PAYMENT_MAX_REDIRECTS;
+  const verifyOnFailure = limits?.verifyOnFailure ?? false;
 
   return {
     name: "mock",
     state,
-    capabilities: { minAmountToman: minToman, maxAmountToman: maxToman, invalidatesSupersededAuthority: false, maxRedirects },
+    capabilities: { minAmountToman: minToman, maxAmountToman: maxToman, invalidatesSupersededAuthority: false, maxRedirects, ...(verifyOnFailure ? { verifyOnFailure: true } : {}) },
 
     async initiate(request: InitiateRequest): Promise<InitiateResult> {
       const refuse = (): InitiateResult => ({ ok: false, provider: "mock", diagnostic: "invalid_request" });

@@ -71,6 +71,7 @@ const toItem = (row: repository.CaseRow): ReconciliationListItem => ({
   customer: { userId: row.userId, name: row.userName ?? "", phone: row.userPhone },
   expectedAmountToman: row.expectedAmountToman,
   authority: row.authority,
+  provider: row.provider,
   subjectState: row.subjectState,
   live: row.live,
   resolution: row.resolution,
@@ -306,7 +307,7 @@ export async function bulkNoFunds(deps: ReconciliationDeps, actor: AdminActor, c
     const audits: AuditEntry[] = [];
     for (const ctx of contexts) {
       const { locked } = await lockResolvable(tx, actor, ctx, true);
-      if (!isLowRisk(locked.reason)) throw caseNotLowRisk(ctx.caseId);
+      if (!isLowRisk(locked.reason, ctx.provider)) throw caseNotLowRisk(ctx.caseId);
       await repository.markResolved(tx, ctx.caseId, { resolution: "no_funds_received", resolvedBy: actor.userId, evidenceReference: body.evidenceReference, resolutionReason: body.reason });
       await resolveAttention(tx, keyOf(ctx.caseId));
       audits.push({

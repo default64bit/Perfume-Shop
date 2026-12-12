@@ -42,6 +42,11 @@ export interface PaymentCapabilities {
    * single-link gateways such as standard Zibal IPG declare 1 (ADR-0021 fallback).
    */
   maxRedirects: number;
+  /**
+   * Whether an unsigned failure callback signal (`reported === "nok"`) must still trigger the
+   * attempt's single server-side verification (true for standard Zibal IPG, false for Zarinpal).
+   */
+  verifyOnFailure?: boolean;
 }
 
 export interface InitiateRequest {
@@ -67,6 +72,8 @@ export interface ParsedCallback {
   authority: string;
   /** What the browser says happened: `ok`, `nok` (the gateway reports a definitive failure), or `unknown`. */
   reported: "ok" | "nok" | "unknown";
+  /** Optional opaque attempt ID carried by the callback (e.g. Zibal `orderId`); when present, must match the stored attempt ID. */
+  attemptId?: string;
 }
 
 export interface VerifyRequest {
