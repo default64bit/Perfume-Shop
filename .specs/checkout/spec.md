@@ -74,9 +74,12 @@ The page MUST keep one live quote, refreshed with `POST /api/v1/me/checkout/quot
 
 ### Requirement: Gateway limits on the split
 
-- A bank remainder of 1 to 999 Toman makes the wallet contribute less so exactly 1,000 Toman goes to the bank (hold = payable − 1,000).
-- A bank remainder above 100,000,000 Toman rejects the quote with `gateway_amount_too_large` ("Bank payments are limited to 100,000,000 Toman per order.").
-- A payable total under 1,000 Toman that the wallet cannot fully cover is `order_amount_too_small`.
+The active gateway's inclusive limits default to 1,000–100,000,000 Toman, and a gateway adapter may declare a lower effective ceiling. Both the live quote response (`gatewayLimits: { minToman, maxToman }`) and limit-rejection errors expose the effective limits so the checkout summary shows accurate localized guidance and inline errors.
+
+- A fully wallet-funded order settles without a gateway, including totals below the minimum.
+- A bank remainder of 1 to 999 Toman (when the total is at least 1,000) makes the wallet contribute less so exactly 1,000 Toman goes to the bank (hold = payable − 1,000), preserving the exact order total.
+- A bank remainder above the effective ceiling rejects the quote and order creation with `gateway_amount_too_large` before any order, hold, discount reservation or redirect is created (higher totals are accepted when the wallet brings the bank portion within the ceiling).
+- A payable total under 1,000 Toman that the wallet cannot fully cover is rejected with `order_amount_too_small`.
 
 ### Requirement: Order creation
 

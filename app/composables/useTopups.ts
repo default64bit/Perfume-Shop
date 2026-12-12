@@ -53,6 +53,7 @@ export function useTopupActions() {
       if (parsed.network) return { status: "network" };
       if (parsed.status === 400) {
         const code = parseFieldErrors(error).amountToman?.[0];
+        if (code === "too_small" || code === "too_large") void refreshWallet();
         return { status: "invalid", error: code === "too_small" ? "too_small" : code === "too_large" ? "too_large" : "required" };
       }
       if (parsed.code === "topup_open_limit") {

@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/vue-query";
 import type { CheckoutQuote } from "~~/shared/schemas/checkout-quote";
-import { parseApiError } from "~~/shared/utils/api-error-client";
+import { parseApiError, parseGatewayLimits } from "~~/shared/utils/api-error-client";
 import { buildQuoteRequest, type CheckoutFormState } from "~~/shared/utils/checkout-form";
 import { useCartStore } from "~/stores/cart";
 
@@ -83,10 +83,13 @@ export function useCheckoutQuote(form: CheckoutFormState, enabled: Ref<boolean>)
   onBeforeUnmount(() => clearTimeout(expiry));
 
   const parsed = computed(() => (query.error.value ? parseApiError(query.error.value) : null));
+  const refusal = computed<QuoteFailure | null>(() => (query.isError.value && parsed.value?.code ? (FAILURES[parsed.value.code] ?? null) : null));
   const failure = computed<QuoteFailure | null>(() => {
+    if (refusal.value) return refusal.value;
     if (!parsed.value || query.data.value) return null;
-    return (parsed.value.code && FAILURES[parsed.value.code]) || "server";
+    return "server";
   });
+  const failureLimits = computed(() => (query.error.value ? parseGatewayLimits(query.error.value) : null));
   watch(
     () => query.error.value,
     (error) => {
@@ -95,7 +98,7 @@ export function useCheckoutQuote(form: CheckoutFormState, enabled: Ref<boolean>)
   );
 
   return {
-    quote: computed(() => query.data.value ?? null),
+    quote: computed(() => (refusal.value ? null : (query.data.value ?? null))),
     /** The request the numbers on screen were asked for (what an order is placed from). */
     payload: computed(() => committed.value),
     /** Swaps in a fresh quote the server sent with a refused submit (it was computed from this very request). */
@@ -106,6 +109,7 @@ export function useCheckoutQuote(form: CheckoutFormState, enabled: Ref<boolean>)
     loading: computed(() => !query.data.value && (query.isPending.value || query.isFetching.value) && !query.error.value),
     fetching: computed(() => query.isFetching.value),
     failure,
+    failureLimits,
     retry: () => {
       commit();
       return query.refetch();

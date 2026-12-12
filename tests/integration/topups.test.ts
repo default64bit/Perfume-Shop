@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createMockGatewayState, createMockPaymentProvider } from "../../server/payments/mock-provider";
 import type { InitiateRequest, InitiateResult, PaymentProvider } from "../../server/payments/types";
 import { continueTopup, createTopup, type TopupDeps } from "../../server/services/topups.service";
+import { getWallet } from "../../server/services/wallet.service";
 import { createWalletFactory } from "../fixtures/wallet-factory";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
 
@@ -93,8 +94,10 @@ dbSuite("wallet top-ups", () => {
     });
 
     it.each([
-      [999, "too_small"],
       [0, "too_small"],
+      [1, "too_small"],
+      [50, "too_small"],
+      [999, "too_small"],
       [-5, "too_small"],
       [100_000_001, "too_large"],
     ])("refuses %s Toman as %s without creating anything or calling the provider", async (amountToman, code) => {
@@ -108,6 +111,31 @@ dbSuite("wallet top-ups", () => {
       const userId = await fx.user();
       await expect(create(userId, 1_000)).resolves.toBeDefined();
       await expect(create(userId, 100_000_000)).resolves.toBeDefined();
+    });
+
+    it("enforces a simulated provider's lowered ceiling and agrees with the wallet read", async () => {
+      const userId = await fx.user();
+      const loweredState = createMockGatewayState();
+      const lowered = createMockPaymentProvider(loweredState, undefined, { maxToman: 50_000 });
+      const topupLimits = { minToman: lowered.capabilities.minAmountToman, maxToman: lowered.capabilities.maxAmountToman };
+      const read = await getWallet({ db: fx.db, userId, now: () => clock, topupLimits });
+      expect(read.topupLimits).toEqual({ minToman: 1_000, maxToman: 50_000 });
+
+      const createLowered = (amountToman: number) => createTopup({ userId, amountToman, locale: "fa" }, { db: fx.db, provider: lowered, callbackUrl: CALLBACK, now: () => clock });
+      for (const [amount, code] of [
+        [0, "too_small"],
+        [1, "too_small"],
+        [50, "too_small"],
+        [999, "too_small"],
+        [50_001, "too_large"],
+      ] as const) {
+        expect(await failure(createLowered(amount))).toMatchObject({ statusCode: 400, data: { code: "validation_failed", fieldErrors: { amountToman: [code] } } });
+      }
+      expect(await count("SELECT count(*) FROM payment_intents")).toBe(0);
+      expect(loweredState.payments.size).toBe(0);
+
+      await expect(createLowered(1_000)).resolves.toBeDefined();
+      await expect(createLowered(50_000)).resolves.toBeDefined();
     });
   });
 

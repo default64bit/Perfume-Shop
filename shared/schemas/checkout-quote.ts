@@ -82,6 +82,8 @@ export interface CheckoutQuote {
   payableTotalToman: number;
   walletContributionToman: number;
   gatewayAmountToman: number;
+  /** The active gateway's inclusive bank-payment limits in integer Toman. */
+  gatewayLimits: { minToman: number; maxToman: number };
   /** Null while `fieldErrors` is not empty: nothing can be confirmed yet. */
   token: string | null;
   expiresAt: string | null;

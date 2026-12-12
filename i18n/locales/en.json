@@ -412,6 +412,7 @@
       "atBank": "To pay at the bank",
       "paidInFull": "Paid in full from your wallet",
       "walletFirst": "Your wallet is used first.",
+      "bankLimit": "Bank payment limit: {min} to {max} Toman.",
       "continue": "Continue to payment",
       "placeOrder": "Place order",
       "pricesChanged": "Prices changed since you added these items",
@@ -447,8 +448,8 @@
       "closed": "Ordering is temporarily unavailable. Your cart is saved.",
       "server": "We couldn't update your total.",
       "retry": "Retry",
-      "tooLarge": "Bank payments are limited to 100,000,000 Toman per order.",
-      "tooSmall": "This order is too small to pay at the bank. Add more items.",
+      "tooLarge": "Bank payments are limited to {max} Toman per order.",
+      "tooSmall": "Bank payments require at least {min} Toman. Add more items.",
       "openLimit": "You already have 3 orders waiting for payment. Pay or cancel one first.",
       "rateLimited": "You've placed too many orders in the last hour. Try again a little later.",
       "failed": "We couldn't place your order. Nothing was charged. Press again to retry."

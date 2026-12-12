@@ -9,6 +9,10 @@ Last updated: 2026-11-08
 
 The operator selects one gateway for new order payments and wallet top-ups. The first recorded attempt fixes the provider, including when initiation fails. Existing payments continue and return through their original gateway after a switch or rollback. Keep prior credentials until outstanding links, open payments and in-flight checks are accounted for. If credentials are unavailable, block continuation and review uncertain receipts individually. See [the switching decision](https://github.com/default64bit/Perfume-Shop/issues/459) and [the approved Zibal specification](https://github.com/default64bit/Perfume-Shop/issues/463).
 
+## Gateway amount limits (confirmed by the owner)
+
+Wallet top-ups and the bank-funded portion of checkout accept 1,000 through 100,000,000 integer Toman inclusive by default. A gateway adapter may declare a lower maximum (for Zibal, via optional server-only `NUXT_ZIBAL_MAX_AMOUNT_TOMAN`); Zarinpal remains unchanged. Both Add balance and checkout expose the active gateway's effective limits before payment and enforce them server-side. Fully wallet-funded orders settle atomically without a gateway, including totals below 1,000. For a total of at least 1,000 with a positive bank remainder below 1,000, the wallet contributes less so exactly 1,000 goes to the bank without changing the order total. Uncovered totals below the minimum (`order_amount_too_small`) and bank remainders above the effective ceiling (`gateway_amount_too_large`) are rejected before order creation, holds, discount reservations or redirects. See [the amount decision](https://github.com/default64bit/Perfume-Shop/issues/462).
+
 ## Confirmed decisions
 
 ### Product scope, market, and money

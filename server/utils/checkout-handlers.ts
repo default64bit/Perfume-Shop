@@ -4,7 +4,7 @@ import { quoteCheckout } from "../services/checkout-quote.service";
 import { getPaymentOutcome } from "../services/order-outcome.service";
 import { cancelPendingOrder, continueOrderPayment } from "../services/order-payment.service";
 import type { RedirectDeps } from "../services/payment-redirect.service";
-import { usePaymentProvider } from "./payments";
+import { usePaymentLimits, usePaymentProvider } from "./payments";
 import { resolveAuthSession } from "./auth-session";
 import { useDb } from "./db";
 
@@ -19,8 +19,8 @@ function payment(providerName?: string): RedirectDeps {
 export const checkoutHandlers = createCheckoutHandlers({
   resolveSession: resolveAuthSession,
   checkout: {
-    quote: (userId, input) => quoteCheckout({ db: useDb(), userId }, input),
-    placeOrder: (userId, input, correlationId) => placeOrder({ db: useDb(), userId, payment, ...(correlationId ? { correlationId } : {}) }, input),
+    quote: (userId, input) => quoteCheckout({ db: useDb(), userId, gatewayLimits: usePaymentLimits() }, input),
+    placeOrder: (userId, input, correlationId) => placeOrder({ db: useDb(), userId, payment, gatewayLimits: usePaymentLimits(), ...(correlationId ? { correlationId } : {}) }, input),
     paymentOutcome: (userId, orderId) => getPaymentOutcome({ db: useDb(), userId, orderId }),
     continuePayment: (userId, orderId) => continueOrderPayment({ db: useDb(), userId, orderId, payment }),
     cancelOrder: (userId, orderId, correlationId) => cancelPendingOrder({ db: useDb(), userId, orderId, ...(correlationId ? { correlationId } : {}) }),

@@ -48,10 +48,11 @@ interface Server {
   feeToman: number;
   thresholdToman: number;
   giftWrapFeeToman: number | null;
+  gatewayLimits: { minToman: number; maxToman: number };
   codes: Record<string, { percentage: number; error?: { code: string; minSubtotalToman?: number } }>;
   /** The percentage of the Promotion that wins a line (`perfumeId:ml`), when one does. */
   promotions: Record<string, number>;
-  failure: { status: number; code: string; current?: unknown } | null;
+  failure: { status: number; code: string; current?: unknown; gatewayLimits?: { minToman: number; maxToman: number } } | null;
   failOnce: { status: number; code: string } | null;
   /** What `POST /api/v1/me/orders` answers: a refusal, or the order when null. */
   orderFailure: { status: number; code: string; current?: unknown } | null;
@@ -75,6 +76,7 @@ const fresh = (): Server => ({
   feeToman: 50_000,
   thresholdToman: 2_000_000,
   giftWrapFeeToman: 30_000,
+  gatewayLimits: { minToman: 1_000, maxToman: 100_000_000 },
   promotions: {},
   codes: { HOUSE10: { percentage: 10 }, USEDUP: { percentage: 10, error: { code: "discount_used_up" } }, BIG: { percentage: 10, error: { code: "discount_below_minimum", minSubtotalToman: 9_000_000 } } },
   failure: null,
@@ -114,8 +116,11 @@ function fakeQuote(body: CheckoutQuoteRequest): CheckoutQuote {
   const discount = rule && !rule.error && eligible.length > 0
     ? { code: body.discountCode!.trim().toUpperCase(), percentage: rule.percentage, amountToman: discountAmount(qualifying, rule.percentage), qualifyingSubtotalToman: qualifying, appliedLineCount: eligible.length, lineCount: lines.length }
     : null;
-  const priced = priceOrder({ merchandiseToman: merchandise, discountToman: discount?.amountToman ?? 0, deliveryFeeToman: server.feeToman, freeDeliveryThresholdToman: server.thresholdToman, giftWrapFeeToman: body.giftWrap ? server.giftWrapFeeToman : null, availableToman: server.available });
-  if (!priced.ok) throw createError({ statusCode: 422, statusMessage: "x", data: { code: priced.code } });
+  const priced = priceOrder(
+    { merchandiseToman: merchandise, discountToman: discount?.amountToman ?? 0, deliveryFeeToman: server.feeToman, freeDeliveryThresholdToman: server.thresholdToman, giftWrapFeeToman: body.giftWrap ? server.giftWrapFeeToman : null, availableToman: server.available },
+    server.gatewayLimits,
+  );
+  if (!priced.ok) throw createError({ statusCode: 422, statusMessage: "x", data: { code: priced.code, gatewayLimits: server.gatewayLimits } });
   const fieldErrors: Record<string, string[]> = {};
   if (!body.givenName.trim()) fieldErrors.givenName = ["required"];
   if (!body.familyName.trim()) fieldErrors.familyName = ["required"];
@@ -136,6 +141,7 @@ function fakeQuote(body: CheckoutQuoteRequest): CheckoutQuote {
     payableTotalToman: priced.payableTotalToman,
     walletContributionToman: priced.walletContributionToman,
     gatewayAmountToman: priced.gatewayAmountToman,
+    gatewayLimits: server.gatewayLimits,
     token: clean ? `token-${tokenCounter}` : null,
     expiresAt: clean ? new Date(Date.now() + 300_000).toISOString() : null,
     fieldErrors,
@@ -164,7 +170,17 @@ registerEndpoint("/api/v1/me/checkout/quote", {
       server.failOnce = null;
       throw createError({ statusCode: failure.status, statusMessage: "x", data: { code: failure.code } });
     }
-    if (server.failure) throw createError({ statusCode: server.failure.status, statusMessage: "x", data: { code: server.failure.code, ...(server.failure.current ? { current: server.failure.current } : {}) } });
+    if (server.failure) {
+      throw createError({
+        statusCode: server.failure.status,
+        statusMessage: "x",
+        data: {
+          code: server.failure.code,
+          ...(server.failure.current ? { current: server.failure.current } : {}),
+          ...(server.failure.gatewayLimits ? { gatewayLimits: server.failure.gatewayLimits } : {}),
+        },
+      });
+    }
     return fakeQuote(body);
   },
 });
@@ -431,13 +447,35 @@ describe("checkout page", () => {
       await openCheckout();
       expect(text("[data-slot='checkout-paid-in-full']")).toBe("Paid in full from your wallet");
       expect($("[data-slot='checkout-bank']")).toBeNull();
+      expect($("[data-slot='checkout-gateway-limits']")).toBeNull();
       expect(text("[data-slot='checkout-submit']")).toBe("Place order");
     });
 
-    it("shows no wallet row without wallet funds", async () => {
+    it("shows no wallet row without wallet funds and displays the active gateway limits", async () => {
       await openCheckout();
       expect($("[data-slot='checkout-wallet']")).toBeNull();
       expect(value("[data-slot='checkout-bank']")).toBe("850000");
+      expect(text("[data-slot='checkout-gateway-limits']")).toBe("Bank payment limit: 1,000 to 100,000,000 Toman.");
+    });
+
+    it("shows the effective lowered ceiling in guidance and inline errors in both English LTR and Persian RTL", async () => {
+      server.gatewayLimits = { minToman: 1_000, maxToman: 900_000 };
+      await openCheckout([line(P1, 50, 2, 400_000)], "en");
+      expect(text("[data-slot='checkout-gateway-limits']")).toBe("Bank payment limit: 1,000 to 900,000 Toman.");
+
+      server.gatewayLimits = { minToman: 1_000, maxToman: 50_000 };
+      await openCheckout([line(P1, 50, 2, 400_000)], "en");
+      expect(text("[data-slot='checkout-too-large']")).toBe("Bank payments are limited to 50,000 Toman per order.");
+      expect($("[data-slot='checkout-submit']")!.hasAttribute("disabled")).toBe(true);
+
+      server.gatewayLimits = { minToman: 1_000, maxToman: 900_000 };
+      await openCheckout([line(P1, 50, 2, 400_000)], "fa");
+      expect(text("[data-slot='checkout-gateway-limits']")).toBe("محدودهٔ پرداخت بانکی: از ۱٬۰۰۰ تا ۹۰۰٬۰۰۰ تومان.");
+
+      server.gatewayLimits = { minToman: 1_000, maxToman: 50_000 };
+      await openCheckout([line(P1, 50, 2, 400_000)], "fa");
+      expect(text("[data-slot='checkout-too-large']")).toBe("پرداخت بانکی برای هر سفارش حداکثر ۵۰٬۰۰۰ تومان است.");
+      expect($("[data-slot='checkout-submit']")!.hasAttribute("disabled")).toBe(true);
     });
 
     it("shows the limit message and disables the button for a bank amount above 100,000,000", async () => {
@@ -447,10 +485,14 @@ describe("checkout page", () => {
       expect($("[data-slot='checkout-submit']")!.hasAttribute("disabled")).toBe(true);
     });
 
-    it("says the order is too small when the total is under 1,000 and the wallet cannot cover it", async () => {
-      server.failure = { status: 422, code: "order_amount_too_small" };
-      await openCheckout();
-      expect($("[data-slot='checkout-too-small']")).not.toBeNull();
+    it("says the order is too small with the minimum limit in English and Persian", async () => {
+      server.failure = { status: 422, code: "order_amount_too_small", gatewayLimits: { minToman: 1_000, maxToman: 50_000 } };
+      await openCheckout([line(P1, 50, 2, 400_000)], "en");
+      expect(text("[data-slot='checkout-too-small']")).toBe("Bank payments require at least 1,000 Toman. Add more items.");
+      expect($("[data-slot='checkout-submit']")!.hasAttribute("disabled")).toBe(true);
+
+      await openCheckout([line(P1, 50, 2, 400_000)], "fa");
+      expect(text("[data-slot='checkout-too-small']")).toBe("پرداخت بانکی حداقل ۱٬۰۰۰ تومان است. کالای بیشتری اضافه کنید.");
       expect($("[data-slot='checkout-submit']")!.hasAttribute("disabled")).toBe(true);
     });
   });

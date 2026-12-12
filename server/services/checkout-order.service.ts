@@ -1,5 +1,6 @@
 import type { Db } from "../database/types";
 import { CHECKOUT_ORDERS_PER_HOUR, CHECKOUT_OPEN_ORDER_LIMIT } from "../../shared/constants/payments";
+import { GATEWAY_LIMITS, type GatewayLimits } from "../../shared/utils/checkout-pricing";
 import { paymentDeadline } from "../../shared/utils/payment-deadline";
 import type { CheckoutOrderRequest, OrderCreatedResponse } from "../../shared/schemas/checkout-order";
 import type { CheckoutQuoteRequest } from "../../shared/schemas/checkout-quote";
@@ -42,6 +43,8 @@ export interface PlaceOrderDeps {
    * start failure and the order stays pending.
    */
   payment?: ResolveRedirect;
+  /** The active gateway's inclusive bank-payment limits; falls back to `payment().provider.capabilities` or the shop default. */
+  gatewayLimits?: Readonly<GatewayLimits>;
 }
 
 export interface PlacedOrder {
@@ -51,6 +54,19 @@ export interface PlacedOrder {
 }
 
 const HOUR_MS = 3_600_000;
+
+function resolveGatewayLimits(deps: PlaceOrderDeps): GatewayLimits {
+  if (deps.gatewayLimits) return { minToman: deps.gatewayLimits.minToman, maxToman: deps.gatewayLimits.maxToman };
+  if (deps.payment) {
+    try {
+      const { minAmountToman, maxAmountToman } = deps.payment().provider.capabilities;
+      return { minToman: minAmountToman, maxToman: maxAmountToman };
+    } catch {
+      return { ...GATEWAY_LIMITS };
+    }
+  }
+  return { ...GATEWAY_LIMITS };
+}
 
 type Outcome = { kind: "placed"; order: OrderCreatedResponse; bank: { orderId: string; locale: "fa" | "en" } | null } | { kind: "replay"; order: OrderCreatedResponse } | { kind: "expired" } | { kind: "stale" };
 
@@ -171,6 +187,7 @@ export async function placeOrder(deps: PlaceOrderDeps, input: CheckoutOrderReque
   const { token, ...quoteInput } = input;
   const at = (deps.now ?? (() => new Date()))();
   const tokenHash = hashQuoteToken(token);
+  const gatewayLimits = resolveGatewayLimits(deps);
 
   const outcome = await deps.db.transaction(async (tx): Promise<Outcome> => {
     await repository.lockUserOrders(tx, deps.userId);
@@ -191,7 +208,7 @@ export async function placeOrder(deps: PlaceOrderDeps, input: CheckoutOrderReque
     }
 
     if (at.getTime() >= quote.expiresAt.getTime()) return { kind: "expired" };
-    const evaluation = await evaluateCheckout({ db: tx, userId: deps.userId, now: at, lock: true }, quoteInput satisfies CheckoutQuoteRequest);
+    const evaluation = await evaluateCheckout({ db: tx, userId: deps.userId, now: at, lock: true, gatewayLimits }, quoteInput satisfies CheckoutQuoteRequest);
     if (Object.keys(evaluation.quote.fieldErrors).length > 0) throw validationFailed(evaluation.quote.fieldErrors);
     if (evaluation.fingerprint !== quote.fingerprint) return { kind: "stale" };
     const created = await createOrder(tx, deps, at, quote.id, evaluation);
@@ -201,7 +218,7 @@ export async function placeOrder(deps: PlaceOrderDeps, input: CheckoutOrderReque
   if (outcome.kind === "replay") return { replay: true, order: outcome.order };
   if (outcome.kind === "placed") return { replay: false, order: outcome.bank ? await withFirstRedirect(deps, outcome.order, outcome.bank.locale) : outcome.order };
   // The fresh quote is written after the rollback-free return, so it (and its token) persists.
-  const fresh = await quoteCheckout({ db: deps.db, userId: deps.userId, now: () => at, newToken: deps.newToken ?? newQuoteToken }, quoteInput);
+  const fresh = await quoteCheckout({ db: deps.db, userId: deps.userId, now: () => at, newToken: deps.newToken ?? newQuoteToken, gatewayLimits }, quoteInput);
   throw outcome.kind === "expired" ? quoteExpired(fresh as unknown as Record<string, unknown>) : quoteStale(fresh as unknown as Record<string, unknown>);
 }
 

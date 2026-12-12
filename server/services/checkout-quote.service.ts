@@ -10,7 +10,7 @@ import {
   type DiscountErrorCode,
   type QuoteLine,
 } from "../../shared/schemas/checkout-quote";
-import { discountAmount, priceOrder } from "../../shared/utils/checkout-pricing";
+import { discountAmount, GATEWAY_LIMITS, priceOrder, type GatewayLimits } from "../../shared/utils/checkout-pricing";
 import { deliveryConfigured } from "../../shared/utils/shop-settings";
 import { normalizeIranianMobile, normalizeIranianTelephone } from "../../shared/utils/phone";
 import * as addresses from "../repositories/addresses.repository";
@@ -37,6 +37,8 @@ export interface QuoteDeps {
   userId: string;
   now?: () => Date;
   newToken?: () => string;
+  /** The active gateway's inclusive bank-payment limits; defaults to 1,000–100,000,000 Toman. */
+  gatewayLimits?: Readonly<GatewayLimits>;
 }
 
 type DiscountOutcome = { discount: NonNullable<CheckoutQuote["discount"]> & { id: string }; error: null } | { discount: null; error: NonNullable<CheckoutQuote["discountError"]> } | { discount: null; error: null };
@@ -99,6 +101,8 @@ export interface EvaluateContext {
   now: Date;
   /** Order creation: read the wallet and the discount code under their row locks so the answer stays true until commit. */
   lock?: boolean;
+  /** The active gateway's inclusive bank-payment limits; defaults to 1,000–100,000,000 Toman. */
+  gatewayLimits?: Readonly<GatewayLimits>;
 }
 
 export interface Evaluation {
@@ -123,7 +127,7 @@ export interface Evaluation {
  * and a rejected code stay inside the quote; only unpurchasable lines, closed checkout, a foreign address or
  * the gateway limits reject it. Nothing the client sent prices anything.
  */
-export async function evaluateCheckout({ db, userId, now: issuedAt, lock = false }: EvaluateContext, input: CheckoutQuoteRequest): Promise<Evaluation> {
+export async function evaluateCheckout({ db, userId, now: issuedAt, lock = false, gatewayLimits }: EvaluateContext, input: CheckoutQuoteRequest): Promise<Evaluation> {
   // The cart's own rules.
   const keys = input.lines.map((line) => `${line.perfumeId}:${line.sizeMl}`);
   if (input.lines.length === 0 || input.lines.length > QUOTE_MAX_LINES || new Set(keys).size !== keys.length || input.lines.some((line) => line.quantity < 1 || line.quantity > 5 || line.sizeMl < 1)) throw cartInvalid();
@@ -208,15 +212,19 @@ export async function evaluateCheckout({ db, userId, now: issuedAt, lock = false
   const discount = await evaluateDiscount(db, userId, input.discountCode, basis, issuedAt, lock);
   const availableToman = (counters?.postedBalanceToman ?? 0) - (counters?.heldTotalToman ?? 0);
   const discountToman = discount.discount?.amountToman ?? 0;
-  const priced = priceOrder({
-    merchandiseToman,
-    discountToman,
-    deliveryFeeToman,
-    freeDeliveryThresholdToman: thresholdToman,
-    giftWrapFeeToman: input.giftWrap ? settings.giftWrapFeeToman : null,
-    availableToman,
-  });
-  if (!priced.ok) throw priced.code === "gateway_amount_too_large" ? gatewayAmountTooLarge() : orderAmountTooSmall();
+  const limits: GatewayLimits = { minToman: gatewayLimits?.minToman ?? GATEWAY_LIMITS.minToman, maxToman: gatewayLimits?.maxToman ?? GATEWAY_LIMITS.maxToman };
+  const priced = priceOrder(
+    {
+      merchandiseToman,
+      discountToman,
+      deliveryFeeToman,
+      freeDeliveryThresholdToman: thresholdToman,
+      giftWrapFeeToman: input.giftWrap ? settings.giftWrapFeeToman : null,
+      availableToman,
+    },
+    limits,
+  );
+  if (!priced.ok) throw priced.code === "gateway_amount_too_large" ? gatewayAmountTooLarge(limits) : orderAmountTooSmall(limits);
 
   const quote: CheckoutQuote = {
     lines: pricedLines,
@@ -239,6 +247,7 @@ export async function evaluateCheckout({ db, userId, now: issuedAt, lock = false
     payableTotalToman: priced.payableTotalToman,
     walletContributionToman: priced.walletContributionToman,
     gatewayAmountToman: priced.gatewayAmountToman,
+    gatewayLimits: limits,
     token: null,
     expiresAt: null,
     fieldErrors,
@@ -274,9 +283,9 @@ export async function evaluateCheckout({ db, userId, now: issuedAt, lock = false
  * The live checkout quote: the evaluation above plus a five-minute single-use token, stored as a hash,
  * bound to the evaluation's fingerprint. A quote with field errors carries no token.
  */
-export async function quoteCheckout({ db, userId, now = () => new Date(), newToken = newQuoteToken }: QuoteDeps, input: CheckoutQuoteRequest): Promise<CheckoutQuote> {
+export async function quoteCheckout({ db, userId, now = () => new Date(), newToken = newQuoteToken, gatewayLimits }: QuoteDeps, input: CheckoutQuoteRequest): Promise<CheckoutQuote> {
   const issuedAt = now();
-  const evaluation = await evaluateCheckout({ db, userId, now: issuedAt }, input);
+  const evaluation = await evaluateCheckout({ db, userId, now: issuedAt, gatewayLimits }, input);
   if (evaluation.fingerprint === null) return evaluation.quote;
   const token = newToken();
   const expiresAt = new Date(issuedAt.getTime() + QUOTE_TTL_MS);

@@ -80,9 +80,14 @@ export function createInertMockPaymentProvider(): PaymentProvider {
   };
 }
 
-export function createMockPaymentProvider(state: MockGatewayState = sharedMockGatewayState, random: () => string = () => Math.random().toString(36).slice(2, 10)): PaymentProvider & { state: MockGatewayState } {
+export function createMockPaymentProvider(
+  state: MockGatewayState = sharedMockGatewayState,
+  random: () => string = () => Math.random().toString(36).slice(2, 10),
+  limits?: { minToman?: number; maxToman?: number },
+): PaymentProvider & { state: MockGatewayState } {
   let issued = 0;
-  const { minToman, maxToman } = TOPUP_LIMITS;
+  const minToman = limits?.minToman ?? TOPUP_LIMITS.minToman;
+  const maxToman = limits?.maxToman ?? TOPUP_LIMITS.maxToman;
 
   return {
     name: "mock",
