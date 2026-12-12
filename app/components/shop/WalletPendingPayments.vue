@@ -14,7 +14,7 @@ const { t, locale } = useI18n();
 const actions = useTopupActions();
 // One row at a time is being sent to the bank; a row's failure stays on that row until it is retried.
 const busyId = ref<string | null>(null);
-const rowError = ref<Record<string, "notOpen" | "startFailed" | "network" | "failed">>({});
+const rowError = ref<Record<string, "notOpen" | "unavailable" | "startFailed" | "network" | "failed">>({});
 
 async function onContinue(id: string) {
   if (busyId.value) return;
@@ -48,6 +48,7 @@ const id = useId();
         <div class="flex min-w-0 flex-col gap-1">
           <p class="text-shop-ink text-lg font-medium"><bdi>{{ t("profile.wallet.amount", { amount: formatToman(topup.amountToman, digits) }) }}</bdi></p>
           <p v-if="topup.state === 'under_review'" data-slot="pending-note" class="text-shop-muted text-xs leading-snug">{{ t("profile.wallet.pending.reviewNote") }}</p>
+          <p v-else-if="!topup.canContinue" data-slot="pending-note" class="text-shop-muted text-xs leading-snug">{{ t("profile.wallet.pending.singleLinkNote") }}</p>
           <p v-if="rowError[topup.id]" data-slot="pending-error" :data-error="rowError[topup.id]" class="text-shop-destructive text-xs leading-snug" role="alert">
             {{ rowError[topup.id] === "notOpen" ? t("profile.wallet.continue.notOpen") : rowError[topup.id] === "startFailed" ? t("profile.wallet.topup.errors.startFailed") : t(`profile.wallet.topup.errors.${rowError[topup.id]}`) }}
           </p>

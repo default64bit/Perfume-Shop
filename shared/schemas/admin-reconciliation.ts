@@ -14,9 +14,16 @@ export type ReconciliationResolution = (typeof RECONCILIATION_RESOLUTIONS)[numbe
 export const NEEDS_REVIEW_REASONS = ["unknown", "late_success", "amount_mismatch", "duplicate_success"] as const satisfies readonly ReconciliationReason[];
 /** Zarinpal returns an unverified payment by itself, so these may be closed in bulk as "no money received". */
 export const LOW_RISK_REASONS = ["no_callback", "superseded_success"] as const satisfies readonly ReconciliationReason[];
+/** Providers whose unverified payments are confirmed to return automatically; standard Zibal IPG is excluded and requires individual review. */
+export const BULK_DISMISSIBLE_PROVIDERS = ["zarinpal", "mock"] as const;
 
-export const isNeedsReview = (reason: ReconciliationReason): boolean => (NEEDS_REVIEW_REASONS as readonly string[]).includes(reason);
-export const isLowRisk = (reason: ReconciliationReason): boolean => (LOW_RISK_REASONS as readonly string[]).includes(reason);
+export const isBulkDismissibleProvider = (provider: string | null | undefined): boolean =>
+  provider === undefined || provider === null || (BULK_DISMISSIBLE_PROVIDERS as readonly string[]).includes(provider);
+
+export const isLowRisk = (reason: ReconciliationReason, provider?: string | null): boolean =>
+  (LOW_RISK_REASONS as readonly string[]).includes(reason) && isBulkDismissibleProvider(provider);
+
+export const isNeedsReview = (reason: ReconciliationReason, provider?: string | null): boolean => !isLowRisk(reason, provider);
 
 export const RECONCILIATION_TABS = ["open", "resolved"] as const;
 export type ReconciliationTab = (typeof RECONCILIATION_TABS)[number];
@@ -52,6 +59,8 @@ export interface ReconciliationListItem {
   customer: { userId: string; name: string; phone: string };
   expectedAmountToman: number;
   authority: string | null;
+  /** The payment gateway for the attempt (e.g. `zarinpal`, `zibal`, `mock`). */
+  provider?: string;
   /** The order's state, or the top-up's status. */
   subjectState: string;
   /** The subject is still live, so the case cannot be resolved yet. */

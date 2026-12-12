@@ -19,7 +19,13 @@ interface Base {
  * active holds, from the account's two counters) and the top-ups still open or under review. A user
  * with no wallet row reads as zeros, and a read never creates the row.
  */
-export async function getWallet({ db, userId, now, topupLimits }: Base & { now: () => Date; topupLimits: { minToman: number; maxToman: number } }): Promise<WalletResponse> {
+export async function getWallet({
+  db,
+  userId,
+  now,
+  topupLimits,
+  maxRedirects = () => PAYMENT_MAX_REDIRECTS,
+}: Base & { now: () => Date; topupLimits: { minToman: number; maxToman: number }; maxRedirects?: (provider: string | null) => number }): Promise<WalletResponse> {
   // Lazily: a top-up past its deadline is expired (and its case opened) before it is shown as pending.
   await expireDueIntents({ db, now }, { userId });
   const [counters, pending] = await Promise.all([repository.findCounters(db, userId), repository.pendingTopups(db, userId, now())]);
@@ -35,8 +41,8 @@ export async function getWallet({ db, userId, now, topupLimits }: Base & { now: 
         amountToman: row.amountToman,
         state: row.underReview ? "under_review" : "waiting",
         deadlineAt: row.deadlineAt.toISOString(),
-        // The same rule the continue endpoint enforces: a redirect is left, and no unresolved payment is in flight.
-        canContinue: !row.underReview && row.redirectCount < PAYMENT_MAX_REDIRECTS && !row.verifying,
+        // The same rule the continue endpoint enforces: a redirect is left for this provider, and no unresolved payment is in flight.
+        canContinue: !row.underReview && row.redirectCount < maxRedirects(row.provider) && !row.verifying,
       }),
     ),
     topupLimits: { minToman: topupLimits.minToman, maxToman: topupLimits.maxToman },

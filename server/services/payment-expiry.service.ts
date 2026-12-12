@@ -43,7 +43,7 @@ export async function expireDueIntents(deps: { db: Db; now: () => Date }, scope:
       let unknown = 0;
       for (const candidate of await repository.unresolvedCurrentAttempts(tx, expiredIds)) {
         const reason = candidate.verificationStarted ? "unknown" : "no_callback";
-        await raiseCaseAttention(tx, await repository.openExpiryCase(tx, { intentId: candidate.intentId, intentKind: "wallet_topup", attemptId: candidate.attemptId, amountToman: candidate.amountToman, reason }));
+        await raiseCaseAttention(tx, await repository.openExpiryCase(tx, { intentId: candidate.intentId, intentKind: "wallet_topup", attemptId: candidate.attemptId, amountToman: candidate.amountToman, reason }), candidate.provider);
         if (reason === "unknown") unknown += 1;
         else noCallback += 1;
       }

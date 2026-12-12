@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { quoteCheckout } from "../../server/services/checkout-quote.service";
 import { createPromotion } from "../../server/services/admin-promotions.service";
+import { createMockGatewayState, createMockPaymentProvider } from "../../server/payments/mock-provider";
 import { placeOrder } from "../../server/services/checkout-order.service";
 import { promotionCreateSchema } from "../../shared/schemas/admin-promotions";
 import type { CheckoutQuoteRequest } from "../../shared/schemas/checkout-quote";
@@ -479,6 +480,130 @@ dbSuite("placing a wallet-only order", () => {
       const results = await Promise.allSettled(tokens3.map((token) => place(token)));
       expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
       expect(await count("orders")).toBe(10);
+    });
+  });
+
+  describe("gateway limits on order placement", () => {
+    const CALLBACK = "https://shop.test/api/v1/payments/callback/mock";
+
+    it("settles a fully wallet-funded order below 1,000 Toman without a gateway", async () => {
+      await setSettings(0, 1, null);
+      await fx.q("UPDATE perfume_size_prices SET price_toman = 600 WHERE perfume_id = $1", [perfumeId]);
+      await fx.q("UPDATE wallet_accounts SET posted_balance_toman = 600 WHERE user_id = $1", [userId]);
+      const single = { lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 600 }] };
+      const result = await quoteAndPlace(single);
+      expect(result.order.status).toBe("paid");
+      expect(await count("payment_intents")).toBe(0);
+      const [wallet] = await fx.q("SELECT posted_balance_toman, held_total_toman FROM wallet_accounts WHERE user_id = $1", [userId]);
+      expect(wallet).toEqual({ posted_balance_toman: "0", held_total_toman: "0" });
+    });
+
+    it("holds 9,000, leaves 950 available and requests 1,000 for a 10,000 order with 9,950 available", async () => {
+      await setSettings(0, 1, null);
+      await fx.q("UPDATE perfume_size_prices SET price_toman = 10_000 WHERE perfume_id = $1", [perfumeId]);
+      await fx.q("UPDATE wallet_accounts SET posted_balance_toman = 9_950 WHERE user_id = $1", [userId]);
+      const gateway = createMockGatewayState();
+      const provider = createMockPaymentProvider(gateway);
+      const single = { lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 10_000 }] };
+      const q = await quote(single);
+      expect(q).toMatchObject({ payableTotalToman: 10_000, walletContributionToman: 9_000, gatewayAmountToman: 1_000 });
+
+      const placed = await placeOrder(
+        { db: fx.db, userId, now: () => NOW, newToken, payment: () => ({ provider, callbackUrl: CALLBACK, now: () => NOW }) },
+        { ...request(single), token: q.token! },
+      );
+      expect(placed.order.status).toBe("pending_payment");
+      expect(placed.order.redirectUrl).toBeTruthy();
+
+      const [wallet] = await fx.q("SELECT posted_balance_toman, held_total_toman FROM wallet_accounts WHERE user_id = $1", [userId]);
+      expect(wallet).toEqual({ posted_balance_toman: "9950", held_total_toman: "9000" });
+      const [intent] = await fx.q("SELECT amount_toman FROM payment_intents WHERE order_id = $1", [placed.order.orderId]);
+      expect(intent.amount_toman).toBe("1000");
+    });
+
+    it("enforces a simulated provider's lowered ceiling even on a stale quote, creating no order, hold, reservation or redirect", async () => {
+      await setSettings(0, 1, null);
+      await fx.q("UPDATE perfume_size_prices SET price_toman = 80_000 WHERE perfume_id = $1", [perfumeId]);
+      await fx.q("UPDATE wallet_accounts SET posted_balance_toman = 20_000 WHERE user_id = $1", [userId]);
+      const { code } = await discountFactory().discount({ percentage: 10, maxRedemptions: 1 });
+      const single = { lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 80_000 }], discountCode: code };
+
+      // Quoted under default cap: 80,000 - 8,000 discount = 72,000 total; 20,000 wallet + 52,000 bank
+      const q = await quote(single);
+      expect(q).toMatchObject({ payableTotalToman: 72_000, walletContributionToman: 20_000, gatewayAmountToman: 52_000 });
+
+      // Now the active simulated provider has a lowered 50,000 ceiling -> 52,000 exceeds it
+      const gateway = createMockGatewayState();
+      const loweredProvider = createMockPaymentProvider(gateway, undefined, { maxToman: 50_000 });
+      const err = await failure(
+        placeOrder(
+          { db: fx.db, userId, now: () => NOW, newToken, payment: () => ({ provider: loweredProvider, callbackUrl: CALLBACK, now: () => NOW }) },
+          { ...request(single), token: q.token! },
+        ),
+      );
+      expect(err).toMatchObject({
+        statusCode: 422,
+        data: { code: "gateway_amount_too_large", gatewayLimits: { minToman: 1_000, maxToman: 50_000 } },
+      });
+      expect(await count("orders")).toBe(0);
+      expect(await count("wallet_holds")).toBe(0);
+      expect(await count("discount_reservations")).toBe(0);
+      expect(await count("payment_intents")).toBe(0);
+      expect(gateway.payments.size).toBe(0);
+
+      // Even an expired quote is rejected against the lowered ceiling before any order or fresh quote
+      const expiredErr = await failure(
+        placeOrder(
+          { db: fx.db, userId, now: () => new Date(NOW.getTime() + 6 * 60_000), newToken, payment: () => ({ provider: loweredProvider, callbackUrl: CALLBACK, now: () => NOW }) },
+          { ...request(single), token: q.token! },
+        ),
+      );
+      expect(expiredErr).toMatchObject({
+        statusCode: 422,
+        data: { code: "gateway_amount_too_large", gatewayLimits: { minToman: 1_000, maxToman: 50_000 } },
+      });
+      expect(await count("orders")).toBe(0);
+
+      // Adding 2,000 to wallet brings bank portion to exactly 50,000 -> accepted despite total 72,000 > 50,000
+      await fx.q("UPDATE wallet_accounts SET posted_balance_toman = 22_000 WHERE user_id = $1", [userId]);
+      const q2 = await quoteCheckout({ db: fx.db, userId, now: () => NOW, newToken, gatewayLimits: { minToman: 1_000, maxToman: 50_000 } }, request(single));
+      expect(q2).toMatchObject({ payableTotalToman: 72_000, walletContributionToman: 22_000, gatewayAmountToman: 50_000 });
+      const placed = await placeOrder(
+        { db: fx.db, userId, now: () => NOW, newToken, payment: () => ({ provider: loweredProvider, callbackUrl: CALLBACK, now: () => NOW }) },
+        { ...request(single), token: q2.token! },
+      );
+      expect(placed.order.status).toBe("pending_payment");
+      expect(placed.order.redirectUrl).toBeTruthy();
+      expect(gateway.payments.size).toBe(1);
+    });
+
+    it("rejects an uncovered total below 1,000 on placement before creating any order, hold, reservation or redirect", async () => {
+      await setSettings(0, 1, null);
+      await fx.q("UPDATE perfume_size_prices SET price_toman = 2_000 WHERE perfume_id = $1", [perfumeId]);
+      await fx.q("UPDATE wallet_accounts SET posted_balance_toman = 0 WHERE user_id = $1", [userId]);
+      const { code } = await discountFactory().discount({ percentage: 10, maxRedemptions: 1 });
+      const single = { lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 2_000 }], discountCode: code };
+      const q = await quote(single);
+
+      // Price drops to 999 after quote -> total 900 uncovered
+      await fx.q("UPDATE perfume_size_prices SET price_toman = 999 WHERE perfume_id = $1", [perfumeId]);
+      const gateway = createMockGatewayState();
+      const provider = createMockPaymentProvider(gateway);
+      const err = await failure(
+        placeOrder(
+          { db: fx.db, userId, now: () => NOW, newToken, payment: () => ({ provider, callbackUrl: CALLBACK, now: () => NOW }) },
+          { ...request(single), token: q.token! },
+        ),
+      );
+      expect(err).toMatchObject({
+        statusCode: 422,
+        data: { code: "order_amount_too_small", gatewayLimits: { minToman: 1_000, maxToman: 100_000_000 } },
+      });
+      expect(await count("orders")).toBe(0);
+      expect(await count("wallet_holds")).toBe(0);
+      expect(await count("discount_reservations")).toBe(0);
+      expect(await count("payment_intents")).toBe(0);
+      expect(gateway.payments.size).toBe(0);
     });
   });
 });

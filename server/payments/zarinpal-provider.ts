@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TOPUP_LIMITS } from "../../shared/constants/payments";
+import { PAYMENT_MAX_REDIRECTS, TOPUP_LIMITS } from "../../shared/constants/payments";
 import type { ZarinpalSettings } from "./config";
 import { isTomanAmount, type InitiateRequest, type InitiateResult, type ParsedCallback, type PaymentDiagnostic, type PaymentProvider, type PaymentResult, type VerifyRequest } from "./types";
 
@@ -18,6 +18,14 @@ const AUTHORITY = /^[AS][0-9A-Za-z]{35}$/;
 const DESCRIPTION_MAX = 500;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
+
+/** Parse a return even when the terminal credentials are unavailable for verification. */
+export function parseZarinpalCallback(query: Record<string, unknown>): ParsedCallback | null {
+  const authority = query.Authority;
+  if (typeof authority !== "string" || !AUTHORITY.test(authority)) return null;
+  const status = query.Status;
+  return { authority, reported: status === "OK" ? "ok" : status === "NOK" ? "nok" : "unknown" };
+}
 
 /** The hosted payment page for an authority, built from the configured host only, never from input. */
 export const startPayUrl = (authority: string, sandbox: boolean): string => `${sandbox ? HOSTS.sandbox : HOSTS.production}/pg/StartPay/${authority}`;
@@ -100,7 +108,7 @@ export function createZarinpalProvider(settings: ZarinpalSettings, deps: { fetch
 
   return {
     name: "zarinpal",
-    capabilities: { minAmountToman: minToman, maxAmountToman: maxToman, invalidatesSupersededAuthority: false },
+    capabilities: { minAmountToman: minToman, maxAmountToman: maxToman, invalidatesSupersededAuthority: false, maxRedirects: PAYMENT_MAX_REDIRECTS },
 
     async initiate(request: InitiateRequest): Promise<InitiateResult> {
       if (!isTomanAmount(request.amountToman) || request.amountToman < minToman || request.amountToman > maxToman || !isHttpUrl(request.callbackUrl)) {
@@ -124,12 +132,7 @@ export function createZarinpalProvider(settings: ZarinpalSettings, deps: { fetch
       return { ok: true, provider: "zarinpal", authority, redirectUrl: startPayUrl(authority, settings.sandbox) };
     },
 
-    parseCallback(query: Record<string, unknown>): ParsedCallback | null {
-      const authority = query?.Authority;
-      if (typeof authority !== "string" || !AUTHORITY.test(authority)) return null;
-      const status = query.Status;
-      return { authority, reported: status === "OK" ? "ok" : status === "NOK" ? "nok" : "unknown" };
-    },
+    parseCallback: parseZarinpalCallback,
 
     async verify(request: VerifyRequest): Promise<PaymentResult> {
       if (typeof request.authority !== "string" || !AUTHORITY.test(request.authority)) return outcome(request, "unknown", "unmatched");

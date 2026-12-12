@@ -1,4 +1,4 @@
-import { TOPUP_LIMITS } from "../../shared/constants/payments";
+import { PAYMENT_MAX_REDIRECTS, TOPUP_LIMITS } from "../../shared/constants/payments";
 import { isTomanAmount, type InitiateRequest, type InitiateResult, type ParsedCallback, type PaymentProvider, type PaymentResult, type VerifyRequest } from "./types";
 
 // The scripted dev adapter (`mock`): the local and test default. It speaks no network protocol; a
@@ -67,7 +67,7 @@ export function createInertMockPaymentProvider(): PaymentProvider {
   const { minToman, maxToman } = TOPUP_LIMITS;
   return {
     name: "mock",
-    capabilities: { minAmountToman: minToman, maxAmountToman: maxToman, invalidatesSupersededAuthority: false },
+    capabilities: { minAmountToman: minToman, maxAmountToman: maxToman, invalidatesSupersededAuthority: false, maxRedirects: PAYMENT_MAX_REDIRECTS },
     async initiate(): Promise<InitiateResult> {
       return { ok: false, provider: "mock", diagnostic: "provider_error" };
     },
@@ -80,14 +80,21 @@ export function createInertMockPaymentProvider(): PaymentProvider {
   };
 }
 
-export function createMockPaymentProvider(state: MockGatewayState = sharedMockGatewayState, random: () => string = () => Math.random().toString(36).slice(2, 10)): PaymentProvider & { state: MockGatewayState } {
+export function createMockPaymentProvider(
+  state: MockGatewayState = sharedMockGatewayState,
+  random: () => string = () => Math.random().toString(36).slice(2, 10),
+  limits?: { minToman?: number; maxToman?: number; maxRedirects?: number; verifyOnFailure?: boolean },
+): PaymentProvider & { state: MockGatewayState } {
   let issued = 0;
-  const { minToman, maxToman } = TOPUP_LIMITS;
+  const minToman = limits?.minToman ?? TOPUP_LIMITS.minToman;
+  const maxToman = limits?.maxToman ?? TOPUP_LIMITS.maxToman;
+  const maxRedirects = limits?.maxRedirects ?? PAYMENT_MAX_REDIRECTS;
+  const verifyOnFailure = limits?.verifyOnFailure ?? false;
 
   return {
     name: "mock",
     state,
-    capabilities: { minAmountToman: minToman, maxAmountToman: maxToman, invalidatesSupersededAuthority: false },
+    capabilities: { minAmountToman: minToman, maxAmountToman: maxToman, invalidatesSupersededAuthority: false, maxRedirects, ...(verifyOnFailure ? { verifyOnFailure: true } : {}) },
 
     async initiate(request: InitiateRequest): Promise<InitiateResult> {
       const refuse = (): InitiateResult => ({ ok: false, provider: "mock", diagnostic: "invalid_request" });

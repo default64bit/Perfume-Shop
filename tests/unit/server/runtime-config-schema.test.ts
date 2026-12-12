@@ -216,4 +216,29 @@ describe("validateRuntimeConfig payment provider (payments spec, ADR-0021)", () 
     expect(JSON.stringify(issues)).not.toContain(secret);
     expect(formatIssues(issues)).not.toContain(secret);
   });
+
+  it("accepts zibal in production with an opaque merchant id and no Zarinpal credentials, and refuses blank or test merchant ids", () => {
+    const zibalProd = valid({
+      payment: { provider: "zibal" },
+      zarinpal: { merchantId: "", sandbox: false, timeoutMs: 10_000 },
+      zibal: { merchantId: "opaque-zibal-merchant-999", maxAmountToman: "", timeoutMs: 10_000 },
+    });
+    expect(paths(zibalProd)).toEqual([]);
+
+    for (const merchantId of ["", "   ", "zibal", "ZIBAL", "has space"]) {
+      expect(
+        paths(valid({ payment: { provider: "zibal" }, zarinpal: { merchantId: "", sandbox: false, timeoutMs: 10_000 }, zibal: { merchantId, maxAmountToman: "", timeoutMs: 10_000 } })),
+        merchantId,
+      ).toEqual(["zibal.merchantId"]);
+    }
+
+    // Optional lowered ceiling must be an integer within 1,000–100,000,000 Toman
+    expect(paths(valid({ payment: { provider: "zibal" }, zarinpal: { merchantId: "", sandbox: false, timeoutMs: 10_000 }, zibal: { merchantId: "opaque-zibal-merchant-999", maxAmountToman: "50000000", timeoutMs: 10_000 } }))).toEqual([]);
+    for (const badCap of ["999", "100000001", "5000.5", "abc", "-1"]) {
+      expect(
+        paths(valid({ payment: { provider: "zibal" }, zarinpal: { merchantId: "", sandbox: false, timeoutMs: 10_000 }, zibal: { merchantId: "opaque-zibal-merchant-999", maxAmountToman: badCap, timeoutMs: 10_000 } })),
+        badCap,
+      ).toEqual(["zibal.maxAmountToman"]);
+    }
+  });
 });

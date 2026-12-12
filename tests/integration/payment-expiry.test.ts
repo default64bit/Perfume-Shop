@@ -129,7 +129,7 @@ dbSuite("payment-intent expiry", () => {
     it("opens no_callback for a redirected top-up with no processable callback, on its current attempt", async () => {
       const userId = await fx.user();
       const { id } = await start(userId, 80_000);
-      await continueTopup({ userId, intentId: id }, topupDeps()); // attempt 2 is current; attempt 1 is superseded
+      await continueTopup({ userId, intentId: id }, { ...topupDeps(), payment: topupDeps }); // attempt 2 is current; attempt 1 is superseded
       clock = minutes(60);
       expect(await run()).toEqual({ expired: 1, noCallbackCases: 1, unknownCases: 0 });
       const [one, two] = await attempts(id);
@@ -249,7 +249,7 @@ dbSuite("payment-intent expiry", () => {
       const userId = await fx.user();
       const { id } = await start(userId);
       clock = minutes(26);
-      expect(await failure(continueTopup({ userId, intentId: id }, topupDeps()))).toMatchObject({ statusCode: 409, data: { code: "topup_not_open" } });
+      expect(await failure(continueTopup({ userId, intentId: id }, { ...topupDeps(), payment: topupDeps }))).toMatchObject({ statusCode: 409, data: { code: "topup_not_open" } });
       expect((await intentRow(id)).status).toBe("expired");
       expect(await cases(id)).toHaveLength(1);
       expect(await attempts(id)).toHaveLength(1);

@@ -1,8 +1,10 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createMockGatewayState, createMockPaymentProvider, type MockScenario } from "../../server/payments/mock-provider";
+import { createZibalProvider } from "../../server/payments/zibal-provider";
 import type { PaymentProvider, PaymentResult, VerifyRequest } from "../../server/payments/types";
-import { handlePaymentCallback, type TopupCallbackDeps } from "../../server/services/payment-callback.service";
+import { createZibalFake } from "../payments/zibal-fake";
+import { handleGatewayReturn, handlePaymentCallback, type TopupCallbackDeps } from "../../server/services/payment-callback.service";
 import { continueTopup, createTopup, getTopupResult, type TopupDeps } from "../../server/services/topups.service";
 import { createWalletFactory } from "../fixtures/wallet-factory";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
@@ -71,6 +73,70 @@ dbSuite("top-up callback and settlement", () => {
   const totalLedgerEntries = async () => Number((await fx.q("SELECT count(*) FROM wallet_ledger_entries"))[0].count);
   const result = (userId: string, intentId: string) => getTopupResult({ userId, intentId }, { db: fx.db, now: () => clock });
   const failure = (promise: Promise<unknown>) => promise.then(() => null, (error: { statusCode: number; data: { code: string } }) => error);
+
+  it("continues and credits the correct top-up across a switch and rollback with colliding authorities", async () => {
+    const userId = await fx.user();
+    const inner = createMockPaymentProvider(createMockGatewayState(), () => "switch");
+    const other = createMockPaymentProvider(createMockGatewayState(), () => "switch");
+    const second: PaymentProvider = {
+      ...other,
+      name: "second",
+      async initiate(request) { return { ...await other.initiate(request), provider: "second" }; },
+      async verify(request) { return { ...await other.verify(request), provider: "second" }; },
+    };
+    provider = inner;
+    let active: PaymentProvider = provider;
+    const payment = (name?: string) => {
+      const selected = name === "mock" ? provider : name === "second" ? second : active;
+      return { provider: selected, callbackUrl: `https://shop.test/api/v1/payments/callback/${selected.name}`, now: () => clock };
+    };
+    const create = (amountToman: number) => createTopup({ userId, amountToman, locale: "en" }, { db: fx.db, ...payment() });
+    const first = await create(150_000);
+    active = second;
+    const next = await create(200_000);
+    expect(authorityOf(first.redirectUrl)).toBe(authorityOf(next.redirectUrl));
+
+    const continueWith = (id: string) => continueTopup({ userId, intentId: id }, { db: fx.db, now: () => clock, payment });
+    const firstContinuation = await continueWith(first.id);
+    active = provider;
+    const secondContinuation = await continueWith(next.id);
+    expect(authorityOf(firstContinuation.redirectUrl)).toBe(authorityOf(secondContinuation.redirectUrl));
+
+    const deliver = (name: string, url: string) => handleGatewayReturn(name, { Authority: authorityOf(url), Status: "OK" }, {
+      db: fx.db, now: () => clock, resolveProvider: (gatewayName) => payment(gatewayName).provider,
+    });
+    const results = await Promise.all([
+      deliver("second", secondContinuation.redirectUrl),
+      deliver("mock", firstContinuation.redirectUrl),
+      deliver("second", secondContinuation.redirectUrl),
+    ]);
+    expect(results.map(({ location }) => location)).toEqual([
+      `/en/profile/wallet?topup=${next.id}`, `/en/profile/wallet?topup=${first.id}`, `/en/profile/wallet?topup=${next.id}`,
+    ]);
+    expect(await result(userId, first.id)).toMatchObject({ outcome: "succeeded" });
+    expect(await result(userId, next.id)).toMatchObject({ outcome: "succeeded" });
+    expect(await totalLedgerEntries()).toBe(2);
+    expect(Number((await wallet(userId)).posted_balance_toman)).toBe(350_000);
+  });
+
+  it("blocks continuation and reviews a matched receipt when the original credentials are missing", async () => {
+    const userId = await fx.user();
+    const { id, authority } = await start(userId, 150_000, "en");
+    const payment = () => { throw new Error("Unavailable"); };
+    const continueWith = (owner: string) => continueTopup({ userId: owner, intentId: id }, { db: fx.db, now: () => clock, payment });
+    await expect(continueWith(await fx.user())).rejects.toMatchObject({ statusCode: 404 });
+    await expect(continueWith(userId)).rejects.toMatchObject({ statusCode: 503, data: { code: "payment_unavailable" } });
+    const deliver = () => handleGatewayReturn("mock", { Authority: authority, Status: "OK" }, {
+      db: fx.db, now: () => clock, resolveProvider: () => ({ name: "mock", parseCallback: provider.parseCallback }),
+    });
+    for (const reply of await Promise.all([deliver(), deliver()])) expect(reply.location).toBe(`/en/profile/wallet?topup=${id}`);
+    expect(await result(userId, id)).toMatchObject({ outcome: "under_review" });
+    expect(await cases(id)).toHaveLength(1);
+    expect(await attempts(id)).toHaveLength(1);
+    expect(await totalLedgerEntries()).toBe(0);
+    expect(verifyCalls).toHaveLength(0);
+    await expect(start(userId)).resolves.toHaveProperty("authority");
+  });
 
   describe("a verified success", () => {
     it("credits the wallet once in one commit: wallet row, ledger entry, attempt and intent, then redirects to the wallet page", async () => {
@@ -238,7 +304,7 @@ dbSuite("top-up callback and settlement", () => {
       expect(await cases(id)).toEqual([]);
       expect((await result(userId, id)).outcome).toBe("not_completed");
 
-      const next = await continueTopup({ userId, intentId: id }, topupDeps());
+      const next = await continueTopup({ userId, intentId: id }, { ...topupDeps(), payment: topupDeps });
       const rows = await attempts(id);
       expect(rows.map((row) => [row.sequence, row.status, row.is_current])).toEqual([[1, "failed", false], [2, "redirected", true]]);
       expect(next.redirectUrl.endsWith(rows[1].authority)).toBe(true);
@@ -276,7 +342,7 @@ dbSuite("top-up callback and settlement", () => {
       expect(verifyCalls).toHaveLength(1);
       expect(await cases(id)).toEqual([]);
       // The shopper can start again with a remaining redirect.
-      await expect(continueTopup({ userId, intentId: id }, topupDeps())).resolves.toBeDefined();
+      await expect(continueTopup({ userId, intentId: id }, { ...topupDeps(), payment: topupDeps })).resolves.toBeDefined();
     });
   });
 
@@ -310,7 +376,7 @@ dbSuite("top-up callback and settlement", () => {
       const { id, authority } = await start(userId);
       script(authority, "unknown");
       await returnFromGateway(authority);
-      expect(await failure(continueTopup({ userId, intentId: id }, topupDeps()))).toMatchObject({ statusCode: 409, data: { code: "topup_not_open" } });
+      expect(await failure(continueTopup({ userId, intentId: id }, { ...topupDeps(), payment: topupDeps }))).toMatchObject({ statusCode: 409, data: { code: "topup_not_open" } });
       expect(await attempts(id)).toHaveLength(1);
     });
 
@@ -361,7 +427,7 @@ dbSuite("top-up callback and settlement", () => {
     it("a callback for a superseded authority is recorded, never verified, and a success on it opens superseded_success", async () => {
       const userId = await fx.user();
       const { id, authority: first } = await start(userId);
-      const next = await continueTopup({ userId, intentId: id }, topupDeps());
+      const next = await continueTopup({ userId, intentId: id }, { ...topupDeps(), payment: topupDeps });
       clock = new Date(T0.getTime() + 60_000);
       const { location } = await returnFromGateway(first, "OK");
       expect(location).toBe(`/profile/wallet?topup=${id}`);
@@ -390,7 +456,7 @@ dbSuite("top-up callback and settlement", () => {
     it("a NOK on a superseded authority is recorded without a case", async () => {
       const userId = await fx.user();
       const { id, authority: first } = await start(userId);
-      await continueTopup({ userId, intentId: id }, topupDeps());
+      await continueTopup({ userId, intentId: id }, { ...topupDeps(), payment: topupDeps });
       await returnFromGateway(first, "NOK");
       expect(await cases(id)).toEqual([]);
       expect((await attempts(id))[0]).toMatchObject({ status: "superseded" });
@@ -403,7 +469,7 @@ dbSuite("top-up callback and settlement", () => {
         const userId = await fx.user();
         const { id, authority } = await start(userId);
         verifyDelayMs = 20;
-        const [, proceeded] = await Promise.all([returnFromGateway(authority), failure(continueTopup({ userId, intentId: id }, topupDeps()))]);
+        const [, proceeded] = await Promise.all([returnFromGateway(authority), failure(continueTopup({ userId, intentId: id }, { ...topupDeps(), payment: topupDeps }))]);
         const rows = await attempts(id);
         const first = rows[0];
         if (verifyCalls.some((call) => call.attemptId === first.id)) {
@@ -542,7 +608,7 @@ dbSuite("top-up callback and settlement", () => {
       expect(verifyCalls).toHaveLength(1);
       expect(await totalLedgerEntries()).toBe(0);
       expect((await result(userId, id)).outcome).toBe("pending");
-      expect(await failure(continueTopup({ userId, intentId: id }, topupDeps()))).toMatchObject({ statusCode: 409 });
+      expect(await failure(continueTopup({ userId, intentId: id }, { ...topupDeps(), payment: topupDeps }))).toMatchObject({ statusCode: 409 });
     });
   });
 
@@ -596,6 +662,78 @@ dbSuite("top-up callback and settlement", () => {
       await returnFromGateway(authority, scenario === "nok" ? "NOK" : "OK");
       expect(await totalLedgerEntries()).toBe(0);
       expect(await fx.q("SELECT 1 FROM wallet_accounts")).toEqual([]);
+    });
+  });
+
+  describe("unsigned callback policy (verifyOnFailure + attemptId correlation)", () => {
+    it("verifies an unsigned failure signal once, rejects mismatched attemptId, and never triggers a second verify on later signals", async () => {
+      const userId = await fx.user();
+      const state = createMockGatewayState();
+      const base = createMockPaymentProvider(state, undefined, { maxRedirects: 1, verifyOnFailure: true });
+      const verified: VerifyRequest[] = [];
+      const simZibal: PaymentProvider = {
+        ...base,
+        name: "zibal",
+        parseCallback(query) {
+          const authority = typeof query.trackId === "string" ? query.trackId : null;
+          const attemptId = typeof query.orderId === "string" ? query.orderId : undefined;
+          if (!authority) return null;
+          return { authority, reported: query.success === "1" ? "ok" : query.success === "0" ? "nok" : "unknown", attemptId };
+        },
+        async verify(req) {
+          verified.push(req);
+          return base.verify(req);
+        },
+      };
+
+      const created = await createTopup({ userId, amountToman: 75_000, locale: "fa" }, { db: fx.db, provider: simZibal, callbackUrl: "https://shop.test/api/v1/payments/callback/zibal", now: () => clock });
+      const authority = authorityOf(created.redirectUrl);
+      const [attempt] = await attempts(created.id);
+
+      // Mismatched attemptId is ignored without consuming verification
+      await handlePaymentCallback({ trackId: authority, success: "0", orderId: "wrong-attempt-id" }, { db: fx.db, provider: simZibal, now: () => clock });
+      expect(verified).toHaveLength(0);
+
+      // Matching unsigned failure signal (success=0) triggers exactly one verification (simulated as success -> credits once)
+      state.script(authority, "success");
+      await Promise.all([
+        handlePaymentCallback({ trackId: authority, success: "0", orderId: attempt!.id }, { db: fx.db, provider: simZibal, now: () => clock }),
+        handlePaymentCallback({ trackId: authority, success: "1", orderId: attempt!.id }, { db: fx.db, provider: simZibal, now: () => clock }),
+      ]);
+      expect(verified).toHaveLength(1);
+      expect(await wallet(userId)).toMatchObject({ posted_balance_toman: "75000" });
+
+      // If an early failure verified as failed and a later success signal arrives, open one unknown case without a second verify
+      const created2 = await createTopup({ userId, amountToman: 50_000, locale: "fa" }, { db: fx.db, provider: simZibal, callbackUrl: "https://shop.test/api/v1/payments/callback/zibal", now: () => clock });
+      const auth2 = authorityOf(created2.redirectUrl);
+      const [attempt2] = await attempts(created2.id);
+      state.script(auth2, "failed");
+      await handlePaymentCallback({ trackId: auth2, success: "0", orderId: attempt2!.id }, { db: fx.db, provider: simZibal, now: () => clock });
+      expect(verified).toHaveLength(2);
+      await handlePaymentCallback({ trackId: auth2, success: "1", orderId: attempt2!.id }, { db: fx.db, provider: simZibal, now: () => clock });
+      expect(verified).toHaveLength(2);
+      expect(await cases(created2.id)).toMatchObject([{ reason: "unknown", status: "open" }]);
+    });
+
+    it("completes a full Zibal wallet top-up with HTTP fake, including return after switching active gateway", async () => {
+      const userId = await fx.user();
+      const zibalFake = createZibalFake({ largeIds: true });
+      const zibal = createZibalProvider({ merchantId: "zibal-test-merchant", maxAmountToman: 500_000, timeoutMs: 100 }, { fetch: zibalFake.fetch });
+
+      const created = await createTopup({ userId, amountToman: 200_000, locale: "fa" }, { db: fx.db, provider: zibal, callbackUrl: "https://shop.test/api/v1/payments/callback/zibal", now: () => clock });
+      expect(created.redirectUrl).toMatch(/^https:\/\/gateway\.zibal\.ir\/start\/9007199254740993001$/);
+      const [attempt] = await attempts(created.id);
+      const trackId = attempt!.authority as string;
+
+      // Return after switching active gateway back to mock: callback still resolves Zibal and credits once
+      const { location } = await handleGatewayReturn("zibal", { trackId, success: "1", orderId: attempt!.id }, {
+        db: fx.db,
+        now: () => clock,
+        resolveProvider: (name) => (name === "zibal" ? zibal : provider),
+      });
+      expect(location).toBe(`/profile/wallet?topup=${created.id}`);
+      expect(await wallet(userId)).toMatchObject({ posted_balance_toman: "200000" });
+      expect((await result(userId, created.id)).outcome).toBe("succeeded");
     });
   });
 });

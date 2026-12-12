@@ -1,5 +1,10 @@
-/** The bank's amount limits for one order payment (checkout spec "Gateway limits on the split"; the Zarinpal adapter's range). */
-export const GATEWAY_LIMITS = { minToman: 1_000, maxToman: 100_000_000 } as const;
+export interface GatewayLimits {
+  minToman: number;
+  maxToman: number;
+}
+
+/** The default inclusive bank amount limits for one order payment (1,000–100,000,000 Toman). */
+export const GATEWAY_LIMITS: Readonly<GatewayLimits> = { minToman: 1_000, maxToman: 100_000_000 };
 
 /** `floor(merchandise * percentage / 100)` in integer Toman (discounts spec "Discount calculation"). */
 export const discountAmount = (merchandiseToman: number, percentage: number): number => Math.floor((merchandiseToman * percentage) / 100);
@@ -30,10 +35,11 @@ export type PricingResult =
 /**
  * The payable total and its wallet and bank split. Free delivery qualifies when merchandise after
  * discount reaches the threshold; delivery and gift wrap are never discounted. The wallet pays first;
- * a bank remainder of 1 to 999 Toman makes the wallet give way so exactly 1,000 goes to the bank; a
- * total under 1,000 that the wallet cannot cover, or a bank amount above 100,000,000, is refused.
+ * a positive bank remainder below `limits.minToman` makes the wallet give way so exactly
+ * `limits.minToman` goes to the bank without changing the order total; an uncovered total below
+ * `limits.minToman`, or a bank amount above `limits.maxToman`, is refused.
  */
-export function priceOrder(input: PricingInput): PricingResult {
+export function priceOrder(input: PricingInput, limits: Readonly<GatewayLimits> = GATEWAY_LIMITS): PricingResult {
   const afterDiscount = input.merchandiseToman - input.discountToman;
   const freeDelivery = afterDiscount >= input.freeDeliveryThresholdToman;
   const deliveryChargeToman = freeDelivery ? 0 : input.deliveryFeeToman;
@@ -42,11 +48,11 @@ export function priceOrder(input: PricingInput): PricingResult {
 
   let walletContributionToman = Math.min(Math.max(input.availableToman, 0), payableTotalToman);
   let gatewayAmountToman = payableTotalToman - walletContributionToman;
-  if (gatewayAmountToman > 0 && gatewayAmountToman < GATEWAY_LIMITS.minToman) {
-    if (payableTotalToman < GATEWAY_LIMITS.minToman) return { ok: false, code: "order_amount_too_small" };
-    gatewayAmountToman = GATEWAY_LIMITS.minToman;
+  if (gatewayAmountToman > 0 && gatewayAmountToman < limits.minToman) {
+    if (payableTotalToman < limits.minToman) return { ok: false, code: "order_amount_too_small" };
+    gatewayAmountToman = limits.minToman;
     walletContributionToman = payableTotalToman - gatewayAmountToman;
   }
-  if (gatewayAmountToman > GATEWAY_LIMITS.maxToman) return { ok: false, code: "gateway_amount_too_large" };
+  if (gatewayAmountToman > limits.maxToman) return { ok: false, code: "gateway_amount_too_large" };
   return { ok: true, deliveryChargeToman, freeDelivery, giftWrapToman, payableTotalToman, walletContributionToman, gatewayAmountToman };
 }

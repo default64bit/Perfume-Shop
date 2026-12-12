@@ -137,7 +137,7 @@ A wallet transaction an authorized admin posts by hand to add to or deduct from 
 _Avoid_: balance edit, manual top-up, correction
 
 **Payment**:
-The settlement of an order's full payable amount in one moment. It may use the wallet, the active provider adapter (Zarinpal in v1), or both together. Provider outcomes are normalized by the internal payment-provider contract; only verified, matched success settles an order.
+The settlement of an order's full payable amount in one moment. It may use the wallet, the payment’s original gateway (Zarinpal or Zibal), or both together. Provider outcomes are normalized by the internal payment-provider contract; only verified, matched success settles an order.
 _Avoid_: split payment, partial payment
 
 **Wallet hold**:

@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // Contract test for .github/workflows/release-images.yml (deployment spec "Registry and images", issue #8).
@@ -128,6 +130,72 @@ describe("copy-base-images.sh", () => {
   const prefix = "ghcr.io/default64bit/perfume-shop/base";
   const list = spawnSync("scripts/ops/copy-base-images.sh", ["--list", prefix], { encoding: "utf8" });
   const pairs = list.stdout.trim().split("\n").map((line) => line.split(" ") as [string, string]);
+
+  function mirror(initial: "present" | "missing" | "mismatch", copiedDigest: "pinned" | "wrong" = "pinned") {
+    const dir = mkdtempSync(join(tmpdir(), "copy-base-images-"));
+    try {
+      writeFileSync(join(dir, "pairs"), list.stdout);
+      writeFileSync(join(dir, "docker"), `#!/usr/bin/env bash
+      if [ "$1 $2 $3" = "buildx imagetools create" ]; then
+        echo "copy $5 $6"
+        if [ "$INITIAL_STATE" = present ]; then
+          echo "ERROR: unexpected status from HEAD request to https://registry-1.docker.io/v2/library/caddy/manifests/sha256:abc: 403 Forbidden" >&2
+          exit 1
+        fi
+        touch "$TEST_DIR/copied"
+        exit 0
+      fi
+      [ "$1 $2 $3" = "buildx imagetools inspect" ] || exit 2
+      while read -r source destination; do
+        [ "$4" = "$destination" ] || continue
+        if [ -e "$TEST_DIR/copied" ]; then
+          rm "$TEST_DIR/copied"
+          [ "$COPIED_DIGEST" = pinned ] || { echo wrong; exit 0; }
+        else
+          case "$INITIAL_STATE" in
+            missing) exit 1 ;;
+            mismatch) echo wrong; exit 0 ;;
+          esac
+        fi
+        echo "\${source##*@}"
+        exit 0
+      done < "$TEST_DIR/pairs"
+      exit 2
+      `, { mode: 0o755 });
+      return spawnSync("scripts/ops/copy-base-images.sh", [prefix], {
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          PATH: `${dir}:${process.env.PATH}`,
+          TEST_DIR: dir,
+          INITIAL_STATE: initial,
+          COPIED_DIGEST: copiedDigest,
+          GHCR_RETRY_DELAY_SECONDS: "0",
+        },
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it("reuses matching mirrors even when Docker Hub refuses manifest reads", () => {
+    const result = mirror("present");
+    expect(result.stderr).toBe("");
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toMatch(/^copy /m);
+  });
+
+  it.each(["missing", "mismatch"] as const)("copies and verifies %s mirrors", (initial) => {
+    const result = mirror(initial);
+    expect(result.status).toBe(0);
+    expect(result.stdout.match(/^copy .+$/gm)).toEqual(pairs.map(([source, dest]) => `copy ${dest} ${source}`));
+  });
+
+  it("fails if the copied image does not match the pin", () => {
+    const result = mirror("missing", "wrong");
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("digest mismatch");
+  });
 
   it("covers every base-file image and the Caddy base image, each pinned by digest", () => {
     expect(list.status).toBe(0);

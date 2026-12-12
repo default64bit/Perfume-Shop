@@ -80,4 +80,14 @@ describe("mock payment provider", () => {
     // The right identity still verifies once.
     expect((await provider.verify({ ...REQUEST, authority: issued.authority })).status).toBe("succeeded");
   });
+
+  it("supports a lowered ceiling in capabilities and initiation", async () => {
+    const provider = createMockPaymentProvider(createMockGatewayState(), undefined, { maxToman: 50_000 });
+    expect(provider.capabilities).toMatchObject({ minAmountToman: 1_000, maxAmountToman: 50_000 });
+    for (const bad of [0, 1, 50, 999, 50_001]) {
+      expect(await provider.initiate({ ...REQUEST, amountToman: bad })).toEqual({ ok: false, provider: "mock", diagnostic: "invalid_request" });
+    }
+    expect((await provider.initiate({ ...REQUEST, amountToman: 1_000 })).ok).toBe(true);
+    expect((await provider.initiate({ ...REQUEST, amountToman: 50_000 })).ok).toBe(true);
+  });
 });

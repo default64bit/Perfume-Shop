@@ -54,6 +54,15 @@ describe("ghcr-retry.sh", () => {
     expect(calls()).toBe(2);
   });
 
+  it("returns a Docker Hub manifest read denial without retrying", () => {
+    const { script, calls } = stub(1, "unexpected status from HEAD request to https://registry-1.docker.io/v2/library/caddy/manifests/sha256:abc: 403 Forbidden");
+    const result = run([script]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("registry-1.docker.io");
+    expect(result.stderr).not.toContain("retrying");
+    expect(calls()).toBe(1);
+  });
+
   it("gives up after the attempt limit with the command's exit status", () => {
     const { script, calls } = stub(10, denied);
     const result = run([script], { GHCR_RETRY_ATTEMPTS: "3" });

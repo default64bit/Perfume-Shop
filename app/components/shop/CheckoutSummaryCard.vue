@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CHIP_POP_MS, RING_FLASH_MS, SHAKE_MS, TOTAL_FLASH_MS } from "~~/shared/utils/checkout-motion";
+import { GATEWAY_LIMITS } from "~~/shared/utils/checkout-pricing";
 import { toLocaleDigits } from "~~/shared/utils/locale-digits";
 import { formatToman } from "~~/shared/utils/mega-menu";
 import ShopPriceRow from "~/components/shop/ShopPriceRow.vue";
@@ -26,6 +27,7 @@ const amount = (toman: number) => formatToman(toman, lang.value);
 const price = (toman: number) => t("cart.dropdown.price", { price: amount(toman) });
 const digits = (n: number) => toLocaleDigits(String(n), lang.value);
 const quote = ctx.quote;
+const limits = computed(() => quote.value?.gatewayLimits ?? ctx.quoteApi.failureLimits.value ?? GATEWAY_LIMITS);
 const notice = computed(() => {
   const value = ctx.notice.value;
   if (!value) return null;
@@ -221,6 +223,9 @@ const onKeydown = (event: KeyboardEvent) => {
         </div>
         <p v-else data-slot="checkout-paid-in-full" class="text-shop-ink font-medium">{{ t("checkout.summary.paidInFull") }}</p>
         <p v-if="quote.walletContributionToman > 0" class="text-shop-muted text-xs">{{ t("checkout.summary.walletFirst") }}</p>
+        <p v-if="quote.gatewayAmountToman > 0" data-slot="checkout-gateway-limits" class="text-shop-muted text-xs">
+          {{ t("checkout.summary.bankLimit", { min: amount(limits.minToman), max: amount(limits.maxToman) }) }}
+        </p>
       </div>
     </div>
 
@@ -228,8 +233,12 @@ const onKeydown = (event: KeyboardEvent) => {
     <div v-else-if="ctx.quoteApi.loading.value" data-slot="checkout-summary-loading" aria-hidden="true" class="flex flex-col gap-3">
       <Skeleton v-for="n in 4" :key="n" class="h-5 w-full" />
     </div>
-    <p v-else-if="ctx.quoteApi.failure.value === 'tooLarge'" role="alert" data-slot="checkout-too-large" class="text-shop-destructive text-sm">{{ t("checkout.errors.tooLarge") }}</p>
-    <p v-else-if="ctx.quoteApi.failure.value === 'tooSmall'" role="alert" data-slot="checkout-too-small" class="text-shop-destructive text-sm">{{ t("checkout.errors.tooSmall") }}</p>
+    <p v-else-if="ctx.quoteApi.failure.value === 'tooLarge'" role="alert" data-slot="checkout-too-large" class="text-shop-destructive text-sm">
+      {{ t("checkout.errors.tooLarge", { max: amount(limits.maxToman) }) }}
+    </p>
+    <p v-else-if="ctx.quoteApi.failure.value === 'tooSmall'" role="alert" data-slot="checkout-too-small" class="text-shop-destructive text-sm">
+      {{ t("checkout.errors.tooSmall", { min: amount(limits.minToman) }) }}
+    </p>
 
     <div class="max-lg:hidden"><CheckoutSubmit /></div>
   </section>

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createMockGatewayState, createMockPaymentProvider } from "../../server/payments/mock-provider";
 import type { InitiateRequest, InitiateResult, PaymentProvider } from "../../server/payments/types";
 import { continueTopup, createTopup, type TopupDeps } from "../../server/services/topups.service";
+import { getWallet } from "../../server/services/wallet.service";
 import { createWalletFactory } from "../fixtures/wallet-factory";
 import { dbSuite, useCatalogFixtures } from "./support/catalog-fixtures";
 
@@ -50,7 +51,7 @@ dbSuite("wallet top-ups", () => {
 
   const deps = (): TopupDeps => ({ db: fx.db, provider, callbackUrl: CALLBACK, now: () => clock });
   const create = (userId: string, amountToman = 150_000, locale: "fa" | "en" = "fa") => createTopup({ userId, amountToman, locale }, deps());
-  const proceed = (userId: string, intentId: string) => continueTopup({ userId, intentId }, deps());
+  const proceed = (userId: string, intentId: string) => continueTopup({ userId, intentId }, { ...deps(), payment: deps });
   const advance = (minutes: number) => {
     clock = new Date(clock.getTime() + minutes * 60_000);
   };
@@ -93,8 +94,10 @@ dbSuite("wallet top-ups", () => {
     });
 
     it.each([
-      [999, "too_small"],
       [0, "too_small"],
+      [1, "too_small"],
+      [50, "too_small"],
+      [999, "too_small"],
       [-5, "too_small"],
       [100_000_001, "too_large"],
     ])("refuses %s Toman as %s without creating anything or calling the provider", async (amountToman, code) => {
@@ -108,6 +111,31 @@ dbSuite("wallet top-ups", () => {
       const userId = await fx.user();
       await expect(create(userId, 1_000)).resolves.toBeDefined();
       await expect(create(userId, 100_000_000)).resolves.toBeDefined();
+    });
+
+    it("enforces a simulated provider's lowered ceiling and agrees with the wallet read", async () => {
+      const userId = await fx.user();
+      const loweredState = createMockGatewayState();
+      const lowered = createMockPaymentProvider(loweredState, undefined, { maxToman: 50_000 });
+      const topupLimits = { minToman: lowered.capabilities.minAmountToman, maxToman: lowered.capabilities.maxAmountToman };
+      const read = await getWallet({ db: fx.db, userId, now: () => clock, topupLimits });
+      expect(read.topupLimits).toEqual({ minToman: 1_000, maxToman: 50_000 });
+
+      const createLowered = (amountToman: number) => createTopup({ userId, amountToman, locale: "fa" }, { db: fx.db, provider: lowered, callbackUrl: CALLBACK, now: () => clock });
+      for (const [amount, code] of [
+        [0, "too_small"],
+        [1, "too_small"],
+        [50, "too_small"],
+        [999, "too_small"],
+        [50_001, "too_large"],
+      ] as const) {
+        expect(await failure(createLowered(amount))).toMatchObject({ statusCode: 400, data: { code: "validation_failed", fieldErrors: { amountToman: [code] } } });
+      }
+      expect(await count("SELECT count(*) FROM payment_intents")).toBe(0);
+      expect(loweredState.payments.size).toBe(0);
+
+      await expect(createLowered(1_000)).resolves.toBeDefined();
+      await expect(createLowered(50_000)).resolves.toBeDefined();
     });
   });
 
@@ -360,6 +388,37 @@ dbSuite("wallet top-ups", () => {
       expect(text).not.toMatch(/card|pan|merchant|secret|password/i);
       expect(attempt.provider_reference).toBeNull();
       expect(attempt.verified_at).toBeNull();
+    });
+  });
+
+  describe("single-link provider policy", () => {
+    it("allows one issued link per top-up, extends deadline once to 25 minutes, and blocks concurrent/repeat starts", async () => {
+      const userId = await fx.user();
+      const singleState = createMockGatewayState();
+      const single = createMockPaymentProvider(singleState, undefined, { maxRedirects: 1 });
+      const created = await createTopup({ userId, amountToman: 50_000, locale: "fa" }, { db: fx.db, provider: single, callbackUrl: CALLBACK, now: () => clock });
+      expect(created.redirectUrl).toBeTruthy();
+
+      const intent = await intentRow(created.id);
+      expect(intent.redirect_count).toBe(1);
+      expect(intent.deadline_at).toEqual(minutes(25));
+
+      // Wallet read reports canContinue: false for the single-link top-up
+      const read = await getWallet({ db: fx.db, userId, now: () => clock, topupLimits: { minToman: 1_000, maxToman: 100_000_000 }, maxRedirects: () => 1 });
+      expect(read.pendingTopups).toMatchObject([{ id: created.id, state: "waiting", canContinue: false }]);
+
+      // Concurrent continue attempts are both refused with topup_redirect_limit; no second link or deadline extension
+      const payment = () => ({ provider: single, callbackUrl: CALLBACK, now: () => clock });
+      const results = await Promise.allSettled([
+        continueTopup({ userId, intentId: created.id }, { db: fx.db, now: () => clock, payment }),
+        continueTopup({ userId, intentId: created.id }, { db: fx.db, now: () => clock, payment }),
+      ]);
+      for (const res of results) {
+        expect(res.status).toBe("rejected");
+        expect((res as PromiseRejectedResult).reason).toMatchObject({ statusCode: 409, data: { code: "topup_redirect_limit" } });
+      }
+      expect(singleState.payments.size).toBe(1);
+      expect((await intentRow(created.id)).deadline_at).toEqual(minutes(25));
     });
   });
 });

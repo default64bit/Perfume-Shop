@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockGatewayState, createMockPaymentProvider, type MockScenario } from "../../server/payments/mock-provider";
+import { createZibalProvider } from "../../server/payments/zibal-provider";
 import type { InitiateRequest, PaymentProvider, PaymentResult, VerifyRequest } from "../../server/payments/types";
+import { createZibalFake } from "../payments/zibal-fake";
 import { handlePaymentCallback } from "../../server/services/payment-callback.service";
 import { placeOrder } from "../../server/services/checkout-order.service";
 import { quoteCheckout } from "../../server/services/checkout-quote.service";
@@ -245,7 +247,7 @@ dbSuite("paying an order at the bank", () => {
       failInitiate = true;
       const order = await quoteAndPlace();
       failInitiate = false;
-      const result = await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment });
+      const result = await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment, now: () => clock });
       expect(result.redirectUrl).toContain("/");
       expect(await intentOf(order.orderId)).toMatchObject({ redirect_count: 1, status: "open" });
       const attempts = await attemptsOf(order.orderId);
@@ -257,10 +259,29 @@ dbSuite("paying an order at the bank", () => {
     });
   });
 
+  it("keeps the gateway of a failed first attempt after a switch", async () => {
+    failInitiate = true;
+    const order = await quoteAndPlace();
+    expect(order.paymentStartFailed).toBe(true);
+    failInitiate = false;
+    const currentGateway = { ...createMockPaymentProvider(createMockGatewayState()), name: "second" };
+    const result = await continueOrderPayment({
+      db: fx.db, userId, orderId: order.orderId, now: () => clock,
+      payment: (name) => ({ ...payment(), provider: name === provider.name ? provider : currentGateway }),
+    });
+    expect(initiateCalls).toHaveLength(2);
+    const authority = result.redirectUrl.split("/").pop()!;
+    expect(await handlePaymentCallback({ Authority: authority, Status: "OK" }, { ...callbackDeps(), provider: currentGateway }))
+      .toEqual({ location: "/profile/wallet" });
+    await Promise.all([returnFromGateway(authority), returnFromGateway(authority)]);
+    expect(verifyCalls).toHaveLength(1);
+    expect(await outcomeOf(order.orderId)).toMatchObject({ outcome: "paid" });
+  });
+
   describe("continuing a payment", () => {
     it("a second redirect supersedes the first, counts, and extends the deadline by 10 minutes", async () => {
       const order = await atTheBank();
-      const result = await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment });
+      const result = await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment, now: () => clock });
       const attempts = await attemptsOf(order.orderId);
       expect(attempts.map((a) => [a.sequence, a.status, a.is_current])).toEqual([[1, "superseded", false], [2, "redirected", true]]);
       expect(attempts[1]!.authority).toBe(authorityOf(result.redirectUrl));
@@ -271,19 +292,19 @@ dbSuite("paying an order at the bank", () => {
 
     it("refuses a fourth redirect, another shopper's order, a settled order and one past its deadline", async () => {
       const order = await atTheBank();
-      await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment });
-      await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment });
-      expect(await failure(continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment }))).toMatchObject({ statusCode: 409, data: { code: "order_redirect_limit" } });
+      await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment, now: () => clock });
+      await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment, now: () => clock });
+      expect(await failure(continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment, now: () => clock }))).toMatchObject({ statusCode: 409, data: { code: "order_redirect_limit" } });
       const stranger = await fx.user();
-      expect(await failure(continueOrderPayment({ db: fx.db, userId: stranger, orderId: order.orderId, payment }))).toMatchObject({ statusCode: 404 });
+      expect(await failure(continueOrderPayment({ db: fx.db, userId: stranger, orderId: order.orderId, payment, now: () => clock }))).toMatchObject({ statusCode: 404 });
       clock = new Date(T0.getTime() + 46 * 60_000);
-      expect(await failure(continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment }))).toMatchObject({ statusCode: 409 });
+      expect(await failure(continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment, now: () => clock }))).toMatchObject({ statusCode: 409 });
     });
 
     it("keeps the attempt it started failing from consuming a redirect", async () => {
       const order = await atTheBank();
       failInitiate = true;
-      expect(await failure(continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment }))).toMatchObject({ statusCode: 502, data: { code: "payment_start_failed" } });
+      expect(await failure(continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment, now: () => clock }))).toMatchObject({ statusCode: 502, data: { code: "payment_start_failed" } });
       const intent = await intentOf(order.orderId);
       expect(intent.redirect_count).toBe(1);
       const attempts = await attemptsOf(order.orderId);
@@ -441,7 +462,7 @@ dbSuite("paying an order at the bank", () => {
       expect(await casesOf(order.orderId)).toHaveLength(0);
       expect(await outcomeOf(order.orderId)).toMatchObject({ outcome: "not_completed", canContinue: true, startFailed: false });
       // And it can still be paid on a new redirect.
-      const again = await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment });
+      const again = await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment, now: () => clock });
       script(authorityOf(again.redirectUrl), "success");
       await returnFromGateway(authorityOf(again.redirectUrl));
       expect((await orderRow(order.orderId)).state).toBe("paid");
@@ -458,7 +479,7 @@ dbSuite("paying an order at the bank", () => {
   describe("returns that are never verified", () => {
     it("a callback on a superseded authority is recorded, not verified, and opens superseded_success when it says OK", async () => {
       const order = await atTheBank();
-      const second = await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment });
+      const second = await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment, now: () => clock });
       script(order.authority, "success");
       await returnFromGateway(order.authority);
       expect(verifyCalls).toHaveLength(0);
@@ -621,7 +642,7 @@ dbSuite("paying an order at the bank", () => {
       clock = T0;
       const again = await atTheBank();
       clock = minutesAfter(26);
-      expect(await failure(continueOrderPayment({ db: fx.db, userId, orderId: again.orderId, payment }))).toMatchObject({ statusCode: 409, data: { code: "order_not_payable" } });
+      expect(await failure(continueOrderPayment({ db: fx.db, userId, orderId: again.orderId, payment, now: () => clock }))).toMatchObject({ statusCode: 409, data: { code: "order_not_payable" } });
       expect((await orderRow(again.orderId)).state).toBe("expired");
 
       clock = T0;
@@ -849,14 +870,151 @@ dbSuite("paying an order at the bank", () => {
 
     it("continue payment after 3 redirects is refused with order_redirect_limit, and cancel still works", async () => {
       const order = await atTheBank();
-      await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment });
-      await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment });
-      expect(await failure(continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment }))).toMatchObject({ statusCode: 409, data: { code: "order_redirect_limit" } });
+      await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment, now: () => clock });
+      await continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment, now: () => clock });
+      expect(await failure(continueOrderPayment({ db: fx.db, userId, orderId: order.orderId, payment, now: () => clock }))).toMatchObject({ statusCode: 409, data: { code: "order_redirect_limit" } });
       expect(await outcomeOf(order.orderId)).toMatchObject({ canContinue: false, canCancel: true });
       await cancel(order.orderId);
       expect((await orderRow(order.orderId)).state).toBe("cancelled");
       // Only the current attempt is a candidate: the first two were superseded long before.
       expect((await casesOf(order.orderId)).map((row) => row.reason)).toEqual(["no_callback"]);
+    });
+
+    it("single-link provider: failed start consumes no redirect, concurrent retries issue at most one link, and definitive failure keeps order cancellable", async () => {
+      await fund(300_000);
+      const singleState = createMockGatewayState();
+      const innerSingle = createMockPaymentProvider(singleState, undefined, { maxRedirects: 1 });
+      let failFirst = true;
+      let issuedCalls = 0;
+      const singleProvider: PaymentProvider = {
+        ...innerSingle,
+        name: "single_link",
+        async initiate(req) {
+          issuedCalls += 1;
+          if (failFirst) {
+            failFirst = false;
+            return { ok: false, provider: "single_link", diagnostic: "timeout" };
+          }
+          return innerSingle.initiate(req);
+        },
+      };
+      const singlePayment = () => ({ provider: singleProvider, callbackUrl: CALLBACK, now: () => clock });
+      const singleOutcome = (orderId: string) => getPaymentOutcome({ db: fx.db, userId, orderId, now: () => clock, maxRedirects: () => 1 });
+
+      // First start fails: no redirect consumed, deadline stays +15 min, wallet hold stays intact, retryable
+      const token = (await quote()).token!;
+      const placed = await placeOrder({ db: fx.db, userId, now: () => clock, newToken, payment: singlePayment }, { ...request(), token });
+      expect(placed.order.paymentStartFailed).toBe(true);
+      const intentAfterFail = await intentRow(placed.order.orderId);
+      expect(intentAfterFail.redirect_count).toBe(0);
+      expect(intentAfterFail.deadline_at).toEqual(minutes(15));
+      expect(await walletRow()).toMatchObject({ held_total_toman: "300000" });
+      expect(await singleOutcome(placed.order.orderId)).toMatchObject({ outcome: "not_completed", startFailed: true, canContinue: true, canCancel: true });
+
+      // Two concurrent retries race under the intent lock: exactly one succeeds, deadline extends once to +25 min
+      const [r1, r2] = await Promise.allSettled([
+        continueOrderPayment({ db: fx.db, userId, orderId: placed.order.orderId, payment: singlePayment, now: () => clock }),
+        continueOrderPayment({ db: fx.db, userId, orderId: placed.order.orderId, payment: singlePayment, now: () => clock }),
+      ]);
+      const ok = [r1, r2].filter((r) => r.status === "fulfilled");
+      const rej = [r1, r2].filter((r): r is PromiseRejectedResult => r.status === "rejected");
+      expect(ok).toHaveLength(1);
+      expect(rej).toHaveLength(1);
+      expect(rej[0]!.reason).toMatchObject({ statusCode: 409, data: { code: "order_redirect_limit" } });
+      expect(issuedCalls).toBe(2);
+      const intentIssued = await intentRow(placed.order.orderId);
+      expect(intentIssued.redirect_count).toBe(1);
+      expect(intentIssued.deadline_at).toEqual(minutes(25));
+      expect(await singleOutcome(placed.order.orderId)).toMatchObject({ outcome: "pending", canContinue: false, canCancel: true });
+
+      // Another retry after issuance (or after a lost response) is refused without extending deadline
+      expect(await failure(continueOrderPayment({ db: fx.db, userId, orderId: placed.order.orderId, payment: singlePayment, now: () => clock }))).toMatchObject({
+        statusCode: 409,
+        data: { code: "order_redirect_limit" },
+      });
+      expect((await intentRow(placed.order.orderId)).deadline_at).toEqual(minutes(25));
+
+      // Cancel still releases the hold so the shopper can start a fresh checkout
+      await cancel(placed.order.orderId);
+      expect((await orderRow(placed.order.orderId)).state).toBe("cancelled");
+      expect(await walletRow()).toMatchObject({ held_total_toman: "0" });
+    });
+
+    it("Zibal checkout: settles mixed wallet + bank order once via HTTP fake, survives gateway switch, and protects ownership", async () => {
+      await fund(300_000);
+      const { code } = await createDiscountFactory(fx.q).discount({ percentage: 10, maxRedemptions: 1 });
+      const zibalFake = createZibalFake({ largeIds: true });
+      const zibal = createZibalProvider({ merchantId: "zibal-checkout-merchant", maxAmountToman: 600_000, timeoutMs: 100 }, { fetch: zibalFake.fetch });
+      const zibalPayment = () => ({ provider: zibal, callbackUrl: "https://shop.test/api/v1/payments/callback/zibal", now: () => clock });
+
+      // 800,000 merchandise - 80,000 discount + 50,000 delivery = 770,000 total; 300,000 wallet + 470,000 bank (fits 600,000 cap)
+      const q = await quoteCheckout({ db: fx.db, userId, now: () => clock, newToken, gatewayLimits: { minToman: 1_000, maxToman: 600_000 } }, request({ discountCode: code, locale: "fa" }));
+      expect(q).toMatchObject({ payableTotalToman: 770_000, walletContributionToman: 300_000, gatewayAmountToman: 470_000 });
+
+      const placed = await placeOrder({ db: fx.db, userId, now: () => clock, newToken, payment: zibalPayment }, { ...request({ discountCode: code, locale: "fa" }), token: q.token! });
+      expect(placed.order.status).toBe("pending_payment");
+      expect(placed.order.redirectUrl).toMatch(/^https:\/\/gateway\.zibal\.ir\/start\/9007199254740993001$/);
+
+      const [attempt] = await attemptsOf(placed.order.orderId);
+      expect(attempt).toMatchObject({ provider: "zibal", amount_toman: "470000" });
+
+      // Parallel callbacks (including unsigned failure + success) after switching active gateway back to mock: verifies once and settles once
+      const resolveAfterSwitch = (name: string) => (name === "zibal" ? zibal : provider);
+      const [cb1, cb2] = await Promise.all([
+        handleGatewayReturn("zibal", { trackId: attempt!.authority, success: "0", orderId: attempt!.id }, { db: fx.db, now: () => clock, resolveProvider: resolveAfterSwitch }),
+        handleGatewayReturn("zibal", { trackId: attempt!.authority, success: "1", orderId: attempt!.id }, { db: fx.db, now: () => clock, resolveProvider: resolveAfterSwitch }),
+      ]);
+      expect(cb1.location).toBe(`/checkout/result/${placed.order.orderId}`);
+      expect(cb2.location).toBe(`/checkout/result/${placed.order.orderId}`);
+      expect(zibalFake.calls.filter((c) => c.url.endsWith("/v1/verify"))).toHaveLength(1);
+
+      expect((await orderRow(placed.order.orderId)).state).toBe("paid");
+      expect(await debits(placed.order.orderId)).toHaveLength(1);
+      expect(await walletRow()).toMatchObject({ posted_balance_toman: "0", held_total_toman: "0" });
+      expect(await count("notification_outbox")).toBe(1);
+      expect(await getPaymentOutcome({ db: fx.db, userId, orderId: placed.order.orderId, now: () => clock, maxRedirects: () => 1 })).toMatchObject({
+        outcome: "paid",
+        payableTotalToman: 770_000,
+        walletToman: 300_000,
+        canContinue: false,
+      });
+
+      // Another shopper cannot read the order outcome (404)
+      const stranger = await fx.user();
+      expect(await failure(getPaymentOutcome({ db: fx.db, userId: stranger, orderId: placed.order.orderId, now: () => clock }))).toMatchObject({ statusCode: 404 });
+    });
+
+    it("Zibal checkout: early 202 enters individual review, and cancellation/expiry releases wallet hold and discount reservation without reopening", async () => {
+      await fund(300_000);
+      const { code } = await createDiscountFactory(fx.q).discount({ percentage: 10, maxRedemptions: 1 });
+      const zibalFake = createZibalFake();
+      const zibal = createZibalProvider({ merchantId: "zibal-checkout-merchant", maxAmountToman: 100_000_000, timeoutMs: 100 }, { fetch: zibalFake.fetch });
+      const zibalPayment = () => ({ provider: zibal, callbackUrl: "https://shop.test/api/v1/payments/callback/zibal", now: () => clock });
+
+      const q = await quote({ discountCode: code });
+      const placed = await placeOrder({ db: fx.db, userId, now: () => clock, newToken, payment: zibalPayment }, { ...request({ discountCode: code }), token: q.token! });
+      const [attempt] = await attemptsOf(placed.order.orderId);
+      zibalFake.script(attempt!.authority as string, "early_202");
+
+      await handleGatewayReturn("zibal", { trackId: attempt!.authority, success: "0", orderId: attempt!.id }, { db: fx.db, now: () => clock, resolveProvider: () => zibal });
+      expect(await getPaymentOutcome({ db: fx.db, userId, orderId: placed.order.orderId, now: () => clock, maxRedirects: () => 1 })).toMatchObject({
+        outcome: "under_review",
+        canContinue: false,
+        canCancel: true,
+      });
+      expect((await casesOf(placed.order.orderId)).map((r) => r.reason)).toEqual(["unknown"]);
+
+      // Cancelling releases hold and discount reservation while keeping the reconciliation case separate
+      await cancel(placed.order.orderId);
+      expect((await orderRow(placed.order.orderId)).state).toBe("cancelled");
+      expect(await walletRow()).toMatchObject({ posted_balance_toman: "300000", held_total_toman: "0" });
+      expect(await count("discount_reservations", "status = 'released'")).toBe(1);
+
+      // A late success signal after cancellation never reopens the order or triggers a second verify
+      zibalFake.script(attempt!.authority as string, "ok");
+      await handleGatewayReturn("zibal", { trackId: attempt!.authority, success: "1", orderId: attempt!.id }, { db: fx.db, now: () => clock, resolveProvider: () => zibal });
+      expect((await orderRow(placed.order.orderId)).state).toBe("cancelled");
+      expect(zibalFake.calls.filter((c) => c.url.endsWith("/v1/verify"))).toHaveLength(1);
     });
   });
 });

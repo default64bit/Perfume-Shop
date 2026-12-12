@@ -15,7 +15,7 @@ Let the shop settle every payment the system could not settle by itself, from me
 ## Terms
 
 - **Needs review:** `unknown`, `late_success`, `amount_mismatch`, `duplicate_success` cases; money may have been kept.
-- **Likely returned automatically:** `no_callback` and `superseded_success` cases; Zarinpal returns unverified payments by itself.
+- **Likely returned automatically:** `no_callback` and `superseded_success` cases for Zarinpal, which returns unverified payments by itself. Uncertain standard Zibal IPG cases require individual review.
 
 ## Requirements
 

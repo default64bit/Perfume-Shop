@@ -6,10 +6,10 @@ import { CircleAlert, Undo2 } from "@lucide/vue";
 import { Badge } from "@/components/ui/badge";
 import { isNeedsReview, type ReconciliationReason } from "~~/shared/schemas/admin-reconciliation";
 
-const props = defineProps<{ reason: ReconciliationReason }>();
+const props = defineProps<{ reason: ReconciliationReason; provider?: string }>();
 const { t } = useI18n();
 const key = computed(() => props.reason.replace(/_(\w)/g, (_, c: string) => c.toUpperCase()));
-const alert = computed(() => isNeedsReview(props.reason));
+const alert = computed(() => isNeedsReview(props.reason, props.provider));
 </script>
 
 <template>

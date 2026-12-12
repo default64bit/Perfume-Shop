@@ -3,7 +3,7 @@
 # Sources: the `image:` lines of compose.yaml (shared base file) and ops/caddy/base-images.txt (the stock Caddy image).
 # A version bump is therefore one tag-plus-digest edit in those files; this script follows it.
 #   copy-base-images.sh --list <dest-prefix>   print "<source> <destination>" pairs, copy nothing
-#   copy-base-images.sh <dest-prefix>          copy and verify the destination digest equals the pinned digest
+#   copy-base-images.sh <dest-prefix>          verify each mirror, copying only if needed
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -21,6 +21,13 @@ while IFS= read -r ref; do
   name="${nametag%:*}"; tag="${nametag##*:}"
   dest="${prefix}/${name##*/}:${tag}"
   if [ "$mode" = list ]; then echo "$ref $dest"; continue; fi
+
+  if actual=$(docker buildx imagetools inspect "$dest" --format '{{.Manifest.Digest}}' 2>/dev/null) && [ "$actual" = "$digest" ]; then
+    echo "already mirrored $dest@$digest"
+    continue
+  fi
+
+  echo "mirroring $ref -> $dest"
   # A new package can deny its first push until GHCR links it to the repository; ghcr-retry.sh retries that only.
   scripts/ops/ghcr-retry.sh docker buildx imagetools create --tag "$dest" "$ref"
   actual=$(docker buildx imagetools inspect "$dest" --format '{{.Manifest.Digest}}')

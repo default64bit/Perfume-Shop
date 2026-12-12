@@ -25,6 +25,7 @@ export type TopupContinueOutcome =
   /** The top-up is over, belongs to nobody, or has no redirect left: the wallet is refreshed. */
   | { status: "not_open" }
   | { status: "start_failed" }
+  | { status: "unavailable" }
   | { status: "unauthenticated" }
   | { status: "network" }
   | { status: "failed" };
@@ -52,6 +53,7 @@ export function useTopupActions() {
       if (parsed.network) return { status: "network" };
       if (parsed.status === 400) {
         const code = parseFieldErrors(error).amountToman?.[0];
+        if (code === "too_small" || code === "too_large") void refreshWallet();
         return { status: "invalid", error: code === "too_small" ? "too_small" : code === "too_large" ? "too_large" : "required" };
       }
       if (parsed.code === "topup_open_limit") {
@@ -76,7 +78,8 @@ export function useTopupActions() {
         void refreshWallet();
         return { status: "not_open" };
       }
-      if (parsed.code === "payment_start_failed" || parsed.code === "payment_unavailable") return { status: "start_failed" };
+      if (parsed.code === "payment_unavailable") return { status: "unavailable" };
+      if (parsed.code === "payment_start_failed") return { status: "start_failed" };
       return { status: "failed" };
     }
   }

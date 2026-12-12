@@ -7,7 +7,7 @@ import { cancelIntent, hasVerificationAwaitingOutcome, hasVerificationInProgress
 import { DomainError, orderNotCancellable, orderNotPayable, orderRedirectLimit, paymentInProgress } from "../utils/domain-errors";
 import { endPendingOrder } from "./order-ending.service";
 import { expireDueIntents } from "./payment-expiry.service";
-import { startRedirect, type RedirectDeps } from "./payment-redirect.service";
+import { startRedirect, type ResolveRedirect } from "./payment-redirect.service";
 
 const notFound = () => new DomainError(404, "Not Found", "order_not_found");
 const startFailed = () => new DomainError(502, "Bad Gateway", "payment_start_failed");
@@ -17,7 +17,7 @@ export interface ContinueDeps {
   userId: string;
   orderId: string;
   /** Built when a redirect has to start; a provider that cannot be built reads as a failed start. */
-  payment: () => RedirectDeps;
+  payment: ResolveRedirect;
   /** The clock for lazy expiry; the redirect's own clock comes from `payment`. */
   now?: () => Date;
 }
@@ -30,29 +30,26 @@ export interface ContinueDeps {
  * or a verification is taken that could still be a payment) or when three redirects are used. If the provider
  * cannot start it nothing is consumed: the attempt is `failed` and the shopper keeps the remaining redirects.
  */
-export async function continueOrderPayment({ db, userId, orderId, payment, now }: ContinueDeps): Promise<{ redirectUrl: string }> {
+export async function continueOrderPayment({ db, userId, orderId, payment, now = () => new Date() }: ContinueDeps): Promise<{ redirectUrl: string }> {
   const owned = await findOwnedOrder(db, userId, orderId);
   if (!owned) throw notFound();
-  let redirectDeps: RedirectDeps | null;
-  try {
-    redirectDeps = payment();
-  } catch {
-    redirectDeps = null;
-  }
   // Lazily: an order past its time is ended before anything else is asked of it.
-  await expireDueIntents({ db, now: now ?? redirectDeps?.now ?? (() => new Date()) }, { userId, orderId });
+  await expireDueIntents({ db, now }, { userId, orderId });
   const outcome = await db.transaction(async (tx) => {
     const intent = await repository.lockOrderIntent(tx, orderId);
     // The state is read under the intent's lock: a settlement or cancellation that won the race is seen.
     const current = await findOwnedOrder(tx, userId, orderId);
     if (!intent || intent.userId !== userId || !current || current.state !== "pending_payment") throw orderNotPayable();
-    if (intent.status !== "open" || intent.deadlineAt <= (redirectDeps?.now() ?? new Date())) throw orderNotPayable();
+    if (intent.status !== "open" || intent.deadlineAt <= now()) throw orderNotPayable();
     if (intent.redirectCount >= PAYMENT_MAX_REDIRECTS) throw orderRedirectLimit();
     if (await hasVerificationInProgress(tx, intent.id)) throw orderNotPayable();
-    if (!redirectDeps) return { ok: false as const };
-    return startRedirect(tx, redirectDeps, intent, { keyPrefix: "order", description: intent.locale === "fa" ? "پرداخت سفارش" : "Order payment", cancelIntentOnFirstFailure: false });
+    return startRedirect(tx, payment, intent, { keyPrefix: "order", description: intent.locale === "fa" ? "پرداخت سفارش" : "Order payment", cancelIntentOnFirstFailure: false });
   });
-  if (!outcome.ok) throw startFailed();
+  if (!outcome.ok) {
+    if (outcome.limitReached) throw orderRedirectLimit();
+    if (outcome.unavailable) throw new DomainError(503, "Service Unavailable", "payment_unavailable");
+    throw startFailed();
+  }
   return { redirectUrl: outcome.redirectUrl };
 }
 

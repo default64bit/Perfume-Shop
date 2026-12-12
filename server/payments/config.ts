@@ -1,11 +1,15 @@
+import { TOPUP_LIMITS } from "../../shared/constants/payments";
+
 // Payment-provider configuration (payments spec "Zarinpal request, verification and result mapping";
 // ADR-0014). Pure and dependency-free so startup validation and the adapters read it one way. The
 // merchant id is a server-only secret: nothing here ever returns it in a message.
 
-export const PAYMENT_PROVIDER_NAMES = ["mock", "zarinpal"] as const;
+export const PAYMENT_PROVIDER_NAMES = ["mock", "zarinpal", "zibal"] as const;
 
 export const DEFAULT_ZARINPAL_TIMEOUT_MS = 10_000;
 export const ZARINPAL_TIMEOUT_RANGE_MS = { min: 1_000, max: 60_000 } as const;
+export const DEFAULT_ZIBAL_TIMEOUT_MS = 10_000;
+export const ZIBAL_TIMEOUT_RANGE_MS = { min: 1_000, max: 60_000 } as const;
 
 /** A Zarinpal merchant id is a UUID (the sandbox accepts any UUID). */
 export const MERCHANT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -59,5 +63,52 @@ export function zarinpalSettings(config: { zarinpal?: { merchantId?: unknown; sa
     merchantId: typeof raw?.merchantId === "string" ? raw.merchantId.trim() : "",
     sandbox: isSandboxFlag(raw?.sandbox),
     timeoutMs: raw?.timeoutMs === undefined || raw.timeoutMs === "" ? DEFAULT_ZARINPAL_TIMEOUT_MS : (parseZarinpalTimeout(raw.timeoutMs) ?? DEFAULT_ZARINPAL_TIMEOUT_MS),
+  };
+}
+
+/** `NUXT_ZIBAL_TIMEOUT_MS`: whole milliseconds within 1,000–60,000, or null when invalid. */
+export function parseZibalTimeout(value: unknown): number | null {
+  const parsed = typeof value === "number" ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : Number.NaN;
+  return Number.isInteger(parsed) && parsed >= ZIBAL_TIMEOUT_RANGE_MS.min && parsed <= ZIBAL_TIMEOUT_RANGE_MS.max ? parsed : null;
+}
+
+/**
+ * `NUXT_ZIBAL_MAX_AMOUNT_TOMAN`: optional lower merchant ceiling in integer Toman within the shop
+ * range (1,000–100,000,000). Blank or unset defaults to 100,000,000; an invalid non-blank value returns null.
+ */
+export function parseZibalMaxAmountToman(value: unknown): number | null {
+  if (value === undefined || value === null || (typeof value === "string" && value.trim() === "")) return TOPUP_LIMITS.maxToman;
+  const parsed = typeof value === "number" ? value : typeof value === "string" && /^\d+$/.test(value.trim()) ? Number(value.trim()) : Number.NaN;
+  return Number.isInteger(parsed) && parsed >= TOPUP_LIMITS.minToman && parsed <= TOPUP_LIMITS.maxToman ? parsed : null;
+}
+
+export interface ZibalSettings {
+  merchantId: string;
+  maxAmountToman: number;
+  timeoutMs: number;
+}
+
+/** Zibal's public test merchant id (`zibal`); refused in production. */
+export function isZibalTestMerchantId(merchantId: string): boolean {
+  return merchantId.trim().toLowerCase() === "zibal";
+}
+
+/**
+ * Valid opaque Zibal merchant identifier: non-empty without whitespace or control characters.
+ * Does not impose Zarinpal UUID rules.
+ */
+// eslint-disable-next-line no-control-regex
+const ZIBAL_MERCHANT_PATTERN = /^[^\s\u0000-\u001f\u007f-\u009f]{1,128}$/;
+export function isValidZibalMerchantId(merchantId: string): boolean {
+  return ZIBAL_MERCHANT_PATTERN.test(merchantId.trim());
+}
+
+/** The Zibal settings from runtime config, with documented defaults (100,000,000 Toman cap, 10 s timeout). Never throws. */
+export function zibalSettings(config: { zibal?: { merchantId?: unknown; maxAmountToman?: unknown; timeoutMs?: unknown } } | undefined): ZibalSettings {
+  const raw = config?.zibal;
+  return {
+    merchantId: typeof raw?.merchantId === "string" ? raw.merchantId.trim() : "",
+    maxAmountToman: parseZibalMaxAmountToman(raw?.maxAmountToman) ?? TOPUP_LIMITS.maxToman,
+    timeoutMs: raw?.timeoutMs === undefined || raw.timeoutMs === "" ? DEFAULT_ZIBAL_TIMEOUT_MS : (parseZibalTimeout(raw.timeoutMs) ?? DEFAULT_ZIBAL_TIMEOUT_MS),
   };
 }

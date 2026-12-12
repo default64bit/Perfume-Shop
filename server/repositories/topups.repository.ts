@@ -17,6 +17,7 @@ export interface IntentRow {
 export interface AttemptRow {
   id: string;
   sequence: number;
+  provider: string;
   status: string;
   isCurrent: boolean;
   authority: string | null;
@@ -87,6 +88,7 @@ export async function cancelIntent(db: Executor, id: string) {
 const attemptColumns = {
   id: paymentAttempts.id,
   sequence: paymentAttempts.sequence,
+  provider: paymentAttempts.provider,
   status: paymentAttempts.status,
   isCurrent: paymentAttempts.isCurrent,
   authority: paymentAttempts.authority,

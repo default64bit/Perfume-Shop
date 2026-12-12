@@ -11,11 +11,12 @@ const orderId = computed(() => String(route.params.orderId ?? ""));
 const result = usePaymentOutcome(orderId);
 const payment = usePaymentContinue(orderId);
 // Why Continue payment / Try again did not lead to the bank, shown on the card.
-const continueError = ref<"startFailed" | "failed" | "notPayable" | null>(null);
+const continueError = ref<"startFailed" | "unavailable" | "failed" | "notPayable" | null>(null);
 async function continuePayment() {
   continueError.value = null;
   const outcome = await payment.start();
   if (outcome.status === "start_failed") continueError.value = "startFailed";
+  else if (outcome.status === "unavailable") continueError.value = "unavailable";
   else if (outcome.status === "failed") continueError.value = "failed";
   else if (outcome.status === "not_payable") {
     // The order moved on (ended, or a payment is being checked): show it as it is now.

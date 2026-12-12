@@ -363,11 +363,71 @@ dbSuite("checkout quote", () => {
     it("rejects a bank amount above 100,000,000 and a total under 1,000 the wallet cannot cover", async () => {
       await fx.q("UPDATE perfume_size_prices SET price_toman = 100_000_001 WHERE perfume_id = $1", [perfumeId]);
       await setSettings(0, 1, null);
-      expect(await failure(quote({ lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 1 }] }))).toMatchObject({ statusCode: 422, data: { code: "gateway_amount_too_large" } });
+      expect(await failure(quote({ lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 1 }] }))).toMatchObject({
+        statusCode: 422,
+        data: { code: "gateway_amount_too_large", gatewayLimits: { minToman: 1_000, maxToman: 100_000_000 } },
+      });
       await fx.q("UPDATE perfume_size_prices SET price_toman = 600 WHERE perfume_id = $1", [perfumeId]);
-      expect(await failure(quote({ lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 1 }] }))).toMatchObject({ statusCode: 422, data: { code: "order_amount_too_small" } });
+      expect(await failure(quote({ lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 1 }] }))).toMatchObject({
+        statusCode: 422,
+        data: { code: "order_amount_too_small", gatewayLimits: { minToman: 1_000, maxToman: 100_000_000 } },
+      });
       await fund(600);
-      expect(await quote({ lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 600 }] })).toMatchObject({ payableTotalToman: 600, walletContributionToman: 600, gatewayAmountToman: 0 });
+      expect(await quote({ lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 600 }] })).toMatchObject({
+        payableTotalToman: 600,
+        walletContributionToman: 600,
+        gatewayAmountToman: 0,
+        gatewayLimits: { minToman: 1_000, maxToman: 100_000_000 },
+      });
+    });
+
+    it("adjusts a 10,000 order with 9,950 available to hold 9,000 and request 1,000, and covers boundary remainders", async () => {
+      await setSettings(0, 1, null);
+      await fx.q("UPDATE perfume_size_prices SET price_toman = 10_000 WHERE perfume_id = $1", [perfumeId]);
+      const single = { lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 10_000 }] };
+
+      // 0 remainder -> fully wallet-funded
+      await fund(10_000);
+      expect(await quote(single)).toMatchObject({ payableTotalToman: 10_000, walletContributionToman: 10_000, gatewayAmountToman: 0 });
+
+      // 1, 50, 999, 1,000 remainders -> wallet gives way so exactly 1,000 goes to the bank, total stays 10,000
+      for (const remainder of [1, 50, 999, 1_000]) {
+        await fx.q("UPDATE wallet_accounts SET posted_balance_toman = $2 WHERE user_id = $1", [userId, 10_000 - remainder]);
+        expect(await quote(single)).toMatchObject({ payableTotalToman: 10_000, walletContributionToman: 9_000, gatewayAmountToman: 1_000 });
+      }
+    });
+
+    it("exposes and enforces a lowered gateway ceiling on the bank portion only", async () => {
+      const lowered = { minToman: 1_000, maxToman: 50_000 };
+      const quoteLowered = (overrides: Partial<CheckoutQuoteRequest>) =>
+        quoteCheckout({ db: fx.db, userId, now: () => NOW, newToken: () => `token-${(tokens += 1)}`, gatewayLimits: lowered }, request(overrides));
+      await setSettings(0, 1, null);
+
+      // Exactly at lowered ceiling: accepted and reports lowered gatewayLimits
+      await fx.q("UPDATE perfume_size_prices SET price_toman = 50_000 WHERE perfume_id = $1", [perfumeId]);
+      expect(await quoteLowered({ lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 50_000 }] })).toMatchObject({
+        payableTotalToman: 50_000,
+        walletContributionToman: 0,
+        gatewayAmountToman: 50_000,
+        gatewayLimits: lowered,
+      });
+
+      // One above lowered ceiling: rejected with gateway_amount_too_large and lowered gatewayLimits
+      await fx.q("UPDATE perfume_size_prices SET price_toman = 50_001 WHERE perfume_id = $1", [perfumeId]);
+      expect(await failure(quoteLowered({ lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 50_001 }] }))).toMatchObject({
+        statusCode: 422,
+        data: { code: "gateway_amount_too_large", gatewayLimits: lowered },
+      });
+
+      // Higher total accepted when wallet brings the bank portion within the lowered ceiling
+      await fx.q("UPDATE perfume_size_prices SET price_toman = 80_000 WHERE perfume_id = $1", [perfumeId]);
+      await fund(30_000);
+      expect(await quoteLowered({ lines: [{ perfumeId, sizeMl: 50, quantity: 1, lastSeenPriceToman: 80_000 }] })).toMatchObject({
+        payableTotalToman: 80_000,
+        walletContributionToman: 30_000,
+        gatewayAmountToman: 50_000,
+        gatewayLimits: lowered,
+      });
     });
   });
 

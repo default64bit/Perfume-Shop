@@ -44,3 +44,13 @@ export function parseMissingCount(error: unknown): number | null {
   const raw = (error as { data?: { data?: { missingCount?: unknown } } } | null)?.data?.data?.missingCount;
   return typeof raw === "number" && Number.isInteger(raw) && raw >= 0 ? raw : null;
 }
+
+/** `data.gatewayLimits` of a `422 gateway_amount_too_large` or `order_amount_too_small` body, or null. */
+export function parseGatewayLimits(error: unknown): { minToman: number; maxToman: number } | null {
+  const raw = (error as { data?: { data?: { gatewayLimits?: unknown } } } | null)?.data?.data?.gatewayLimits;
+  if (typeof raw !== "object" || raw === null) return null;
+  const { minToman, maxToman } = raw as { minToman?: unknown; maxToman?: unknown };
+  if (typeof minToman !== "number" || typeof maxToman !== "number") return null;
+  if (!Number.isSafeInteger(minToman) || !Number.isSafeInteger(maxToman) || minToman < 1 || maxToman < minToman) return null;
+  return { minToman, maxToman };
+}

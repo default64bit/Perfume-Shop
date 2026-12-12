@@ -67,6 +67,7 @@ export async function expireIntents(db: Executor, ids: string[], now: Date): Pro
 export interface CaseCandidate {
   intentId: string;
   attemptId: string;
+  provider: string;
   amountToman: number;
   /** The verification was taken and nothing was recorded. */
   verificationStarted: boolean;
@@ -83,6 +84,7 @@ export async function unresolvedCurrentAttempts(db: Executor, intentIds: string[
     .select({
       intentId: paymentAttempts.intentId,
       attemptId: paymentAttempts.id,
+      provider: paymentAttempts.provider,
       amountToman: paymentAttempts.amountToman,
       verificationStarted: sql<boolean>`${paymentAttempts.verificationStartedAt} IS NOT NULL`,
     })

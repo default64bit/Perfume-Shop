@@ -199,6 +199,34 @@ describe("checkout result page", () => {
       expect($("[data-slot='result-view-order']")).not.toBeNull();
     });
 
+    it("single-link pending and failed states show deadline, original-tab/fresh-checkout guidance, and Cancel order in English and Persian", async () => {
+      // Single-link pending: shows deadline, directs to original bank tab, offers Cancel order
+      outcome = paid({ outcome: "pending", deadlineAt: deadline, canContinue: false, canCancel: true, walletToman: 0 });
+      await openResult("en");
+      expect(text("[data-slot='result-body']")).toContain(formatTime(deadline, "en"));
+      expect(text("[data-slot='result-body']")).toContain("original bank tab");
+      expect($("[data-slot='result-cancel']")).not.toBeNull();
+      expect($("[data-slot='result-pay-again']")).toBeNull();
+
+      await openResult("fa");
+      expect(text("[data-slot='result-body']")).toContain(formatTime(deadline, "fa"));
+      expect($("[data-slot='result-cancel']")).not.toBeNull();
+
+      // Single-link definitive failure: no Continue payment, keeps Cancel order, explains fresh checkout
+      outcome = waiting({ canContinue: false, canCancel: true });
+      await openResult("en");
+      expect($("[data-slot='result-pay-again']")).toBeNull();
+      expect($("[data-slot='result-cancel']")).not.toBeNull();
+      expect(text("[data-slot='result-body']")).toContain("fresh checkout");
+
+      // Under review: warns against paying again without promising automatic reversal
+      outcome = paid({ outcome: "under_review", canContinue: false, canCancel: false, walletToman: 0 });
+      await openResult("en");
+      expect(text("[data-slot='result-body']")).toContain("do not pay again");
+      await openResult("fa");
+      expect(text("[data-slot='result-body']")).toContain("دوباره پرداخت نکنید");
+    });
+
     it("a refused retry says why: still not started, or no longer payable (and the card is read again)", async () => {
       outcome = waiting({ startFailed: true });
       await openResult();

@@ -13,6 +13,15 @@ describe("case types", () => {
     expect(["unknown", "late_success", "amount_mismatch", "duplicate_success"].every((r) => isNeedsReview(r as never))).toBe(true);
     expect(["no_callback", "superseded_success"].every((r) => isLowRisk(r as never))).toBe(true);
   });
+
+  it("excludes uncertain Zibal cases (including no_callback and superseded_success) from low-risk bulk dismissal", () => {
+    for (const reason of RECONCILIATION_REASONS) {
+      expect(isLowRisk(reason, "zibal"), reason).toBe(false);
+      expect(isNeedsReview(reason, "zibal"), reason).toBe(true);
+    }
+    expect(isLowRisk("no_callback", "zarinpal")).toBe(true);
+    expect(isLowRisk("superseded_success", "zarinpal")).toBe(true);
+  });
 });
 
 describe("list query", () => {

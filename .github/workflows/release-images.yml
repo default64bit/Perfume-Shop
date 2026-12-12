@@ -62,7 +62,7 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Copy pinned base images to GHCR
+      - name: Ensure pinned base images are mirrored in GHCR
         run: scripts/ops/copy-base-images.sh "${{ steps.names.outputs.base }}"
       - name: Check whether the SHA images already exist
         id: existing
@@ -136,7 +136,7 @@ jobs:
 
   deploy:
     name: Queue the production Deployment
-    # Only after CI (or its manual skip), the base-image copy and all image pushes (the publish job) succeeded. Tag runs create none.
+    # Only after CI (or its manual skip) and the publish job succeeded. Tag runs create none.
     needs: [ci, publish]
     if: ${{ !cancelled() && needs.publish.result == 'success' && (needs.ci.result == 'success' || needs.ci.result == 'skipped') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master' }}
     runs-on: ${{ inputs.runner || 'ubuntu-24.04' }}

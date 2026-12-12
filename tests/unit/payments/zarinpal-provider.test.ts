@@ -38,7 +38,7 @@ describe("Zarinpal declaration", () => {
   it("declares the gateway's limits in integer Toman and that it cannot invalidate an earlier authority", () => {
     const { provider } = make();
     expect(provider.name).toBe("zarinpal");
-    expect(provider.capabilities).toEqual({ minAmountToman: 1_000, maxAmountToman: 100_000_000, invalidatesSupersededAuthority: false });
+    expect(provider.capabilities).toEqual({ minAmountToman: 1_000, maxAmountToman: 100_000_000, invalidatesSupersededAuthority: false, maxRedirects: 3 });
   });
 });
 

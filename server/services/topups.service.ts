@@ -6,7 +6,7 @@ import type { PaymentProvider } from "../payments/types";
 import * as repository from "../repositories/topups.repository";
 import { DomainError, tooManyRequests, validationFailed } from "../utils/domain-errors";
 import { expireDueIntents } from "./payment-expiry.service";
-import { startRedirect, type Started } from "./payment-redirect.service";
+import { startRedirect, type ResolveRedirect, type Started } from "./payment-redirect.service";
 
 // Starting and continuing a wallet top-up (wallet spec "The top-up lifecycle"; payments spec). The
 // service owns the rules: the amount limits come from the provider's declared capabilities, the caps
@@ -30,8 +30,8 @@ const notFound = () => new DomainError(404, "Not Found", "topup_not_found");
 const descriptionFor = (locale: "fa" | "en") => (locale === "fa" ? "شارژ کیف پول" : "Wallet top-up");
 
 /** One redirect of a top-up (the shared starter): a first start that fails cancels the top-up. */
-const redirect = (tx: Executor, deps: TopupDeps, intent: repository.IntentRow) =>
-  startRedirect(tx, deps, intent, { keyPrefix: "topup", description: descriptionFor(intent.locale), cancelIntentOnFirstFailure: true });
+const redirect = (tx: Executor, payment: ResolveRedirect, intent: repository.IntentRow) =>
+  startRedirect(tx, payment, intent, { keyPrefix: "topup", description: descriptionFor(intent.locale), cancelIntentOnFirstFailure: true });
 
 /**
  * Starts a top-up: validates the amount against the adapter's limits, enforces at most 3 open
@@ -60,7 +60,7 @@ export async function createTopup(args: { userId: string; amountToman: number; l
     }
 
     const intent = await repository.insertIntent(tx, { userId: args.userId, amountToman: args.amountToman, locale: args.locale, createdAt: at, deadlineAt: paymentDeadline(at, 0) });
-    return { id: intent.id, started: await redirect(tx, deps, intent) };
+    return { id: intent.id, started: await redirect(tx, () => deps, intent) };
   });
 
   // The failure is committed (the attempt and the cancelled intent stay on record) before it is reported.
@@ -75,7 +75,7 @@ export async function createTopup(args: { userId: string; amountToman: number; l
  * the provider cannot start it nothing is consumed: the attempt is `failed` and the previous one
  * stays current, so the shopper keeps the remaining redirects.
  */
-export async function continueTopup(args: { userId: string; intentId: string }, deps: TopupDeps): Promise<TopupRedirectResponse> {
+export async function continueTopup(args: { userId: string; intentId: string }, deps: Pick<TopupDeps, "db" | "now"> & { payment: ResolveRedirect }): Promise<TopupRedirectResponse> {
   await expireDueIntents(deps, { userId: args.userId, intentId: args.intentId }); // lazily: a due top-up is expired before it is touched
   const outcome = await deps.db.transaction(async (tx): Promise<Started> => {
     const intent = await repository.lockOwnedTopup(tx, args.userId, args.intentId);
@@ -85,9 +85,13 @@ export async function continueTopup(args: { userId: string; intentId: string }, 
     // Once the current attempt's verification is taken and its payment has not definitively failed, a
     // new redirect could pay twice: the shopper waits for the outcome (or an admin resolves it).
     if (await repository.hasVerificationInProgress(tx, intent.id)) throw new DomainError(409, "Conflict", "topup_not_open");
-    return redirect(tx, deps, intent);
+    return redirect(tx, deps.payment, intent);
   });
-  if (!outcome.ok) throw startFailed();
+  if (!outcome.ok) {
+    if (outcome.limitReached) throw new DomainError(409, "Conflict", "topup_redirect_limit");
+    if (outcome.unavailable) throw new DomainError(503, "Service Unavailable", "payment_unavailable");
+    throw startFailed();
+  }
   return { redirectUrl: outcome.redirectUrl };
 }
 

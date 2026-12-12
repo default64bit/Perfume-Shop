@@ -8,6 +8,7 @@ export type ContinueOutcome =
   | { status: "not_payable" }
   /** The gateway could not start the payment: nothing was charged and no redirect was used. */
   | { status: "start_failed" }
+  | { status: "unavailable" }
   | { status: "failed" };
 
 /**
@@ -29,6 +30,7 @@ export function usePaymentContinue(orderId: MaybeRefOrGetter<string>) {
     } catch (error) {
       const { status, code } = parseApiError(error);
       if (status === 409 || status === 404 || code === "order_not_payable" || code === "order_redirect_limit") return { status: "not_payable" };
+      if (code === "payment_unavailable") return { status: "unavailable" };
       if (code === "payment_start_failed") return { status: "start_failed" };
       return { status: "failed" };
     }

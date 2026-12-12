@@ -75,8 +75,8 @@ const list = useReconciliationList(state);
 const total = computed(() => list.data.value?.total ?? 0);
 const needsReviewCount = computed(() => list.data.value?.needsReviewCount);
 const items = computed(() => list.data.value?.items ?? []);
-const reviewRows = computed(() => items.value.filter((row) => isNeedsReview(row.reason)));
-const lowRiskRows = computed(() => items.value.filter((row) => !isNeedsReview(row.reason)));
+const reviewRows = computed(() => items.value.filter((row) => isNeedsReview(row.reason, row.provider)));
+const lowRiskRows = computed(() => items.value.filter((row) => !isNeedsReview(row.reason, row.provider)));
 watch(
   () => list.data.value,
   (data) => {
@@ -155,7 +155,7 @@ const columnsFor = (group: Group): ColumnDef<DataTableFeatures, ReconciliationLi
     {
       id: "type",
       header: t("admin.reconciliation.columns.type"),
-      cell: ({ row }) => h("button", { type: "button", class: "focus-visible:ring-ring/50 rounded-md text-start outline-none focus-visible:ring-3", "data-case-open": row.original.id, "aria-label": t("admin.reconciliation.columns.open", { type: t(`admin.reconciliation.types.${camel(row.original.reason)}`) }), onClick: (event: Event) => { stop(event); openFromRow(row.original.id); } }, [h(AdminReconciliationTypeBadge, { reason: row.original.reason })]),
+      cell: ({ row }) => h("button", { type: "button", class: "focus-visible:ring-ring/50 rounded-md text-start outline-none focus-visible:ring-3", "data-case-open": row.original.id, "aria-label": t("admin.reconciliation.columns.open", { type: t(`admin.reconciliation.types.${camel(row.original.reason)}`) }), onClick: (event: Event) => { stop(event); openFromRow(row.original.id); } }, [h(AdminReconciliationTypeBadge, { reason: row.original.reason, provider: row.original.provider })]),
     },
     {
       id: "opened",

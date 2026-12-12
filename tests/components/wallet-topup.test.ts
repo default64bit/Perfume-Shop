@@ -141,17 +141,26 @@ describe.each(["en", "fa"] as const)("Add balance dialog (%s)", (locale) => {
   });
 
   it("uses the limits the wallet read reports", async () => {
-    wallet = { ...balance(), topupLimits: { minToman: 5_000, maxToman: 20_000 } };
+    wallet = { ...balance(), topupLimits: { minToman: 1_000, maxToman: 50_000 } };
     const wrapper = await openWallet(locale);
     await openAddBalance(wrapper);
-    expect(q('[data-slot="text-field-helper"]')!.textContent).toContain(digitsOf("5,000", locale));
-    await typeAmount("4999");
+    expect(q('[data-slot="text-field-helper"]')!.textContent).toContain(digitsOf("1,000", locale));
+    expect(q('[data-slot="text-field-helper"]')!.textContent).toContain(digitsOf("50,000", locale));
+    for (const small of ["1", "50", "999"]) {
+      await typeAmount(small);
+      await submit();
+      expect(fieldError()).toContain(digitsOf("1,000", locale));
+    }
+    await typeAmount("0");
     await submit();
-    expect(fieldError()).toContain(digitsOf("5,000", locale));
+    expect(fieldError()).toBe(i18n().t("profile.wallet.topup.errors.required"));
+    await typeAmount("50001");
+    await submit();
+    expect(fieldError()).toContain(digitsOf("50,000", locale));
     expect(creates).toEqual([]);
-    await typeAmount("20001");
+    await typeAmount("50000");
     await submit();
-    expect(fieldError()).toContain(digitsOf("20,000", locale));
+    expect(creates).toEqual([{ amountToman: 50_000, locale }]);
   });
 
   it("is a centered dialog at lg and up and a bottom drawer below", async () => {
@@ -353,7 +362,7 @@ describe.each(["en", "fa"] as const)("Continue payment on pending rows (%s)", (l
 
   it.each([
     [502, "payment_start_failed", "start_failed"],
-    [503, "payment_unavailable", "start_failed"],
+    [503, "payment_unavailable", "unavailable"],
     [500, "internal_error", "failed"],
   ])("shows %s %s on that row only and lets the shopper retry", async (status, code, key) => {
     wallet = balance([pending(), pending({ id: OTHER, amountToman: 100_000 })]);
