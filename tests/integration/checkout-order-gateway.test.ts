@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMockGatewayState, createMockPaymentProvider, type MockScenario } from "../../server/payments/mock-provider";
+import { createZibalProvider } from "../../server/payments/zibal-provider";
 import type { InitiateRequest, PaymentProvider, PaymentResult, VerifyRequest } from "../../server/payments/types";
+import { createZibalFake } from "../payments/zibal-fake";
 import { handlePaymentCallback } from "../../server/services/payment-callback.service";
 import { placeOrder } from "../../server/services/checkout-order.service";
 import { quoteCheckout } from "../../server/services/checkout-quote.service";
@@ -936,6 +938,83 @@ dbSuite("paying an order at the bank", () => {
       await cancel(placed.order.orderId);
       expect((await orderRow(placed.order.orderId)).state).toBe("cancelled");
       expect(await walletRow()).toMatchObject({ held_total_toman: "0" });
+    });
+
+    it("Zibal checkout: settles mixed wallet + bank order once via HTTP fake, survives gateway switch, and protects ownership", async () => {
+      await fund(300_000);
+      const { code } = await createDiscountFactory(fx.q).discount({ percentage: 10, maxRedemptions: 1 });
+      const zibalFake = createZibalFake({ largeIds: true });
+      const zibal = createZibalProvider({ merchantId: "zibal-checkout-merchant", maxAmountToman: 600_000, timeoutMs: 100 }, { fetch: zibalFake.fetch });
+      const zibalPayment = () => ({ provider: zibal, callbackUrl: "https://shop.test/api/v1/payments/callback/zibal", now: () => clock });
+
+      // 800,000 merchandise - 80,000 discount + 50,000 delivery = 770,000 total; 300,000 wallet + 470,000 bank (fits 600,000 cap)
+      const q = await quoteCheckout({ db: fx.db, userId, now: () => clock, newToken, gatewayLimits: { minToman: 1_000, maxToman: 600_000 } }, request({ discountCode: code, locale: "fa" }));
+      expect(q).toMatchObject({ payableTotalToman: 770_000, walletContributionToman: 300_000, gatewayAmountToman: 470_000 });
+
+      const placed = await placeOrder({ db: fx.db, userId, now: () => clock, newToken, payment: zibalPayment }, { ...request({ discountCode: code, locale: "fa" }), token: q.token! });
+      expect(placed.order.status).toBe("pending_payment");
+      expect(placed.order.redirectUrl).toMatch(/^https:\/\/gateway\.zibal\.ir\/start\/9007199254740993001$/);
+
+      const [attempt] = await attemptsOf(placed.order.orderId);
+      expect(attempt).toMatchObject({ provider: "zibal", amount_toman: "470000" });
+
+      // Parallel callbacks (including unsigned failure + success) after switching active gateway back to mock: verifies once and settles once
+      const resolveAfterSwitch = (name: string) => (name === "zibal" ? zibal : provider);
+      const [cb1, cb2] = await Promise.all([
+        handleGatewayReturn("zibal", { trackId: attempt!.authority, success: "0", orderId: attempt!.id }, { db: fx.db, now: () => clock, resolveProvider: resolveAfterSwitch }),
+        handleGatewayReturn("zibal", { trackId: attempt!.authority, success: "1", orderId: attempt!.id }, { db: fx.db, now: () => clock, resolveProvider: resolveAfterSwitch }),
+      ]);
+      expect(cb1.location).toBe(`/checkout/result/${placed.order.orderId}`);
+      expect(cb2.location).toBe(`/checkout/result/${placed.order.orderId}`);
+      expect(zibalFake.calls.filter((c) => c.url.endsWith("/v1/verify"))).toHaveLength(1);
+
+      expect((await orderRow(placed.order.orderId)).state).toBe("paid");
+      expect(await debits(placed.order.orderId)).toHaveLength(1);
+      expect(await walletRow()).toMatchObject({ posted_balance_toman: "0", held_total_toman: "0" });
+      expect(await count("notification_outbox")).toBe(1);
+      expect(await getPaymentOutcome({ db: fx.db, userId, orderId: placed.order.orderId, now: () => clock, maxRedirects: () => 1 })).toMatchObject({
+        outcome: "paid",
+        payableTotalToman: 770_000,
+        walletToman: 300_000,
+        canContinue: false,
+      });
+
+      // Another shopper cannot read the order outcome (404)
+      const stranger = await fx.user();
+      expect(await failure(getPaymentOutcome({ db: fx.db, userId: stranger, orderId: placed.order.orderId, now: () => clock }))).toMatchObject({ statusCode: 404 });
+    });
+
+    it("Zibal checkout: early 202 enters individual review, and cancellation/expiry releases wallet hold and discount reservation without reopening", async () => {
+      await fund(300_000);
+      const { code } = await createDiscountFactory(fx.q).discount({ percentage: 10, maxRedemptions: 1 });
+      const zibalFake = createZibalFake();
+      const zibal = createZibalProvider({ merchantId: "zibal-checkout-merchant", maxAmountToman: 100_000_000, timeoutMs: 100 }, { fetch: zibalFake.fetch });
+      const zibalPayment = () => ({ provider: zibal, callbackUrl: "https://shop.test/api/v1/payments/callback/zibal", now: () => clock });
+
+      const q = await quote({ discountCode: code });
+      const placed = await placeOrder({ db: fx.db, userId, now: () => clock, newToken, payment: zibalPayment }, { ...request({ discountCode: code }), token: q.token! });
+      const [attempt] = await attemptsOf(placed.order.orderId);
+      zibalFake.script(attempt!.authority as string, "early_202");
+
+      await handleGatewayReturn("zibal", { trackId: attempt!.authority, success: "0", orderId: attempt!.id }, { db: fx.db, now: () => clock, resolveProvider: () => zibal });
+      expect(await getPaymentOutcome({ db: fx.db, userId, orderId: placed.order.orderId, now: () => clock, maxRedirects: () => 1 })).toMatchObject({
+        outcome: "under_review",
+        canContinue: false,
+        canCancel: true,
+      });
+      expect((await casesOf(placed.order.orderId)).map((r) => r.reason)).toEqual(["unknown"]);
+
+      // Cancelling releases hold and discount reservation while keeping the reconciliation case separate
+      await cancel(placed.order.orderId);
+      expect((await orderRow(placed.order.orderId)).state).toBe("cancelled");
+      expect(await walletRow()).toMatchObject({ posted_balance_toman: "300000", held_total_toman: "0" });
+      expect(await count("discount_reservations", "status = 'released'")).toBe(1);
+
+      // A late success signal after cancellation never reopens the order or triggers a second verify
+      zibalFake.script(attempt!.authority as string, "ok");
+      await handleGatewayReturn("zibal", { trackId: attempt!.authority, success: "1", orderId: attempt!.id }, { db: fx.db, now: () => clock, resolveProvider: () => zibal });
+      expect((await orderRow(placed.order.orderId)).state).toBe("cancelled");
+      expect(zibalFake.calls.filter((c) => c.url.endsWith("/v1/verify"))).toHaveLength(1);
     });
   });
 });
