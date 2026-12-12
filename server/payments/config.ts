@@ -88,6 +88,21 @@ export interface ZibalSettings {
   timeoutMs: number;
 }
 
+/** Zibal's public test merchant id (`zibal`); refused in production. */
+export function isZibalTestMerchantId(merchantId: string): boolean {
+  return merchantId.trim().toLowerCase() === "zibal";
+}
+
+/**
+ * Valid opaque Zibal merchant identifier: non-empty without whitespace or control characters.
+ * Does not impose Zarinpal UUID rules.
+ */
+// eslint-disable-next-line no-control-regex
+const ZIBAL_MERCHANT_PATTERN = /^[^\s\u0000-\u001f\u007f-\u009f]{1,128}$/;
+export function isValidZibalMerchantId(merchantId: string): boolean {
+  return ZIBAL_MERCHANT_PATTERN.test(merchantId.trim());
+}
+
 /** The Zibal settings from runtime config, with documented defaults (100,000,000 Toman cap, 10 s timeout). Never throws. */
 export function zibalSettings(config: { zibal?: { merchantId?: unknown; maxAmountToman?: unknown; timeoutMs?: unknown } } | undefined): ZibalSettings {
   const raw = config?.zibal;

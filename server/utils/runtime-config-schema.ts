@@ -3,7 +3,7 @@ import { SMS_TEMPLATE_CONFIG_KEYS } from "../../shared/constants/notification-ca
 import { parseKavenegarTimeout } from "../notifications/kavenegar";
 import { allowMockSmsInProduction } from "../notifications/providers";
 import { parseFieldKeys } from "./field-encryption";
-import { allowMockPaymentInProduction, effectivePaymentProvider, isSandboxFlag, MERCHANT_ID_PATTERN, parseZarinpalTimeout, parseZibalMaxAmountToman, parseZibalTimeout } from "../payments/config";
+import { allowMockPaymentInProduction, effectivePaymentProvider, isSandboxFlag, isValidZibalMerchantId, isZibalTestMerchantId, MERCHANT_ID_PATTERN, parseZarinpalTimeout, parseZibalMaxAmountToman, parseZibalTimeout } from "../payments/config";
 
 // Startup validation of server runtime configuration (ADR-0014). Pure and side-effect free so it can
 // be unit tested; `server/plugins/validate-env.ts` decides whether issues are fatal. Issue messages
@@ -165,12 +165,18 @@ function validatePaymentConfig(config: unknown, appEnv: unknown): RuntimeConfigI
     return issues;
   }
   if (provider === "mock") issues.push({ path: "payment.provider", message: "the mock payment adapter is refused in production" });
-  else if (provider !== "zarinpal") issues.push({ path: "payment.provider", message: "must be a supported payment provider (zarinpal)" });
+  else if (provider !== "zarinpal" && provider !== "zibal") issues.push({ path: "payment.provider", message: "must be a supported payment provider (zarinpal or zibal)" });
   if (isSandboxFlag(zarinpal?.sandbox)) issues.push({ path: "zarinpal.sandbox", message: "the Zarinpal sandbox is refused in production" });
   if (provider === "zarinpal") {
     const merchantId = typeof zarinpal?.merchantId === "string" ? zarinpal.merchantId.trim() : "";
     if (!merchantId) issues.push({ path: "zarinpal.merchantId", message: "is required in production" });
     else if (!MERCHANT_ID_PATTERN.test(merchantId)) issues.push({ path: "zarinpal.merchantId", message: "must be a merchant id (a UUID)" });
+  }
+  if (provider === "zibal") {
+    const merchantId = typeof zibal?.merchantId === "string" ? zibal.merchantId.trim() : "";
+    if (!merchantId) issues.push({ path: "zibal.merchantId", message: "is required in production" });
+    else if (isZibalTestMerchantId(merchantId)) issues.push({ path: "zibal.merchantId", message: "the Zibal test merchant id is refused in production" });
+    else if (!isValidZibalMerchantId(merchantId)) issues.push({ path: "zibal.merchantId", message: "must be a valid opaque merchant id without whitespace or control characters" });
   }
   return issues;
 }

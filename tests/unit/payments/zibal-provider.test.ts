@@ -137,12 +137,17 @@ describe("Zibal adapter", () => {
     expect(parseZibalCallback({ trackId: "abc", success: "1", orderId: "attempt-1" })).toBeNull();
   });
 
-  it("selects zibal in non-production with optional lowered cap and keeps production gated", () => {
-    const provider = resolvePaymentProvider("zibal", "test", { zibal: { merchantId: "zibal", maxAmountToman: "250000" } });
-    expect(provider.name).toBe("zibal");
-    expect(provider.capabilities.maxAmountToman).toBe(250_000);
+  it("selects zibal in non-production and production with real opaque merchant id, refusing blank, invalid cap, and test id in production", () => {
+    const testProvider = resolvePaymentProvider("zibal", "test", { zibal: { merchantId: "zibal", maxAmountToman: "250000" } });
+    expect(testProvider.name).toBe("zibal");
+    expect(testProvider.capabilities.maxAmountToman).toBe(250_000);
+
+    const prodProvider = resolvePaymentProvider("zibal", "production", { zibal: { merchantId: "opaque-real-merchant-token-64", maxAmountToman: "" } });
+    expect(prodProvider.name).toBe("zibal");
+    expect(prodProvider.capabilities.maxAmountToman).toBe(100_000_000);
+
     expect(() => resolvePaymentProvider("zibal", "test", { zibal: { merchantId: "" } })).toThrow(/NUXT_ZIBAL_MERCHANT_ID/);
     expect(() => resolvePaymentProvider("zibal", "test", { zibal: { merchantId: "zibal", maxAmountToman: "500" } })).toThrow(/NUXT_ZIBAL_MAX_AMOUNT_TOMAN/);
-    expect(() => resolvePaymentProvider("zibal", "production", { zibal: { merchantId: "zibal" } })).toThrow(/production/i);
+    expect(() => resolvePaymentProvider("zibal", "production", { zibal: { merchantId: "zibal" } })).toThrow(/test merchant/i);
   });
 });

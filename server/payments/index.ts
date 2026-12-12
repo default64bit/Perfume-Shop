@@ -1,4 +1,4 @@
-import { allowMockPaymentInProduction, effectivePaymentProvider, parseZibalMaxAmountToman, PAYMENT_PROVIDER_NAMES, zarinpalSettings, zibalSettings } from "./config";
+import { allowMockPaymentInProduction, effectivePaymentProvider, isValidZibalMerchantId, isZibalTestMerchantId, parseZibalMaxAmountToman, PAYMENT_PROVIDER_NAMES, zarinpalSettings, zibalSettings } from "./config";
 import { createInertMockPaymentProvider, createMockPaymentProvider } from "./mock-provider";
 import { createZarinpalProvider } from "./zarinpal-provider";
 import { createZibalProvider } from "./zibal-provider";
@@ -41,12 +41,16 @@ export function resolvePaymentProvider(
     return createZarinpalProvider(settings, deps);
   }
   if (selected === "zibal") {
-    if (appEnv === "production") throw new Error("Zibal is not yet enabled in production; set NUXT_PAYMENT_PROVIDER=zarinpal.");
     if (parseZibalMaxAmountToman(config?.zibal?.maxAmountToman) === null) {
       throw new Error("NUXT_ZIBAL_MAX_AMOUNT_TOMAN must be an integer between 1,000 and 100,000,000.");
     }
     const settings = zibalSettings(config);
-    if (!settings.merchantId) throw new Error("NUXT_ZIBAL_MERCHANT_ID is not configured; the Zibal adapter cannot start a payment.");
+    if (!settings.merchantId || !isValidZibalMerchantId(settings.merchantId)) {
+      throw new Error("NUXT_ZIBAL_MERCHANT_ID is not configured; the Zibal adapter cannot start a payment.");
+    }
+    if (appEnv === "production" && isZibalTestMerchantId(settings.merchantId)) {
+      throw new Error("The Zibal test merchant id is not allowed in production.");
+    }
     return createZibalProvider(settings, deps);
   }
   throw new Error(`Unknown NUXT_PAYMENT_PROVIDER "${selected}". Supported: ${PAYMENT_PROVIDER_NAMES.join(", ")}.`);
