@@ -3,7 +3,7 @@ import { SMS_TEMPLATE_CONFIG_KEYS } from "../../shared/constants/notification-ca
 import { parseKavenegarTimeout } from "../notifications/kavenegar";
 import { allowMockSmsInProduction } from "../notifications/providers";
 import { parseFieldKeys } from "./field-encryption";
-import { allowMockPaymentInProduction, effectivePaymentProvider, isSandboxFlag, MERCHANT_ID_PATTERN, parseZarinpalTimeout } from "../payments/config";
+import { allowMockPaymentInProduction, effectivePaymentProvider, isSandboxFlag, MERCHANT_ID_PATTERN, parseZarinpalTimeout, parseZibalMaxAmountToman, parseZibalTimeout } from "../payments/config";
 
 // Startup validation of server runtime configuration (ADR-0014). Pure and side-effect free so it can
 // be unit tested; `server/plugins/validate-env.ts` decides whether issues are fatal. Issue messages
@@ -140,10 +140,20 @@ function validateSmsTemplates(config: unknown): RuntimeConfigIssue[] {
  */
 function validatePaymentConfig(config: unknown, appEnv: unknown): RuntimeConfigIssue[] {
   const issues: RuntimeConfigIssue[] = [];
-  const { payment, zarinpal } = (config ?? {}) as { payment?: { provider?: unknown; allowMockInProduction?: unknown }; zarinpal?: { merchantId?: unknown; sandbox?: unknown; timeoutMs?: unknown } };
+  const { payment, zarinpal, zibal } = (config ?? {}) as {
+    payment?: { provider?: unknown; allowMockInProduction?: unknown };
+    zarinpal?: { merchantId?: unknown; sandbox?: unknown; timeoutMs?: unknown };
+    zibal?: { merchantId?: unknown; maxAmountToman?: unknown; timeoutMs?: unknown };
+  };
 
   if (zarinpal && zarinpal.timeoutMs !== undefined && zarinpal.timeoutMs !== "" && parseZarinpalTimeout(zarinpal.timeoutMs) === null) {
     issues.push({ path: "zarinpal.timeoutMs", message: "must be a whole number of milliseconds between 1000 and 60000" });
+  }
+  if (zibal && zibal.timeoutMs !== undefined && zibal.timeoutMs !== "" && parseZibalTimeout(zibal.timeoutMs) === null) {
+    issues.push({ path: "zibal.timeoutMs", message: "must be a whole number of milliseconds between 1000 and 60000" });
+  }
+  if (zibal && parseZibalMaxAmountToman(zibal.maxAmountToman) === null) {
+    issues.push({ path: "zibal.maxAmountToman", message: "must be an integer between 1000 and 100000000 Toman" });
   }
   if (appEnv !== "production") return issues;
 

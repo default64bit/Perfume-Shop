@@ -13,6 +13,10 @@ export type ContractScenario = "success" | "failed" | "unknown" | "amount_mismat
 export interface ContractDriver {
   provider: PaymentProvider;
   arrange(scenario: ContractScenario, context: { authority: string; amountToman: number }): void | Promise<void>;
+  /** Builds a callback query for this provider's native parameter names (defaults to `{ Authority, Status }`). */
+  callbackQuery?: (authority: string, reported: "ok" | "nok" | unknown) => Record<string, unknown>;
+  /** Whether the provider maps any verify response to definite `failed` (false when uncertain results require individual review). */
+  supportsDefiniteVerifyFailure?: boolean;
 }
 
 const REQUEST: InitiateRequest = {
@@ -110,8 +114,9 @@ export function describeProviderContract(name: string, makeDriver: () => Contrac
       it("treats an unrecognized or missing status as unknown, not as success", async () => {
         const driver = makeDriver();
         const { authority } = await initiated(driver);
+        const build = driver.callbackQuery ?? ((auth: string, status: unknown) => ({ Authority: auth, Status: status }));
         for (const Status of ["", "ok-ish", "SUCCESS", undefined, 1, null]) {
-          expect(driver.provider.parseCallback({ Authority: authority, Status })?.reported, String(Status)).toBe("unknown");
+          expect(driver.provider.parseCallback(build(authority, Status))?.reported, String(Status)).toBe("unknown");
         }
       });
 
@@ -126,7 +131,8 @@ export function describeProviderContract(name: string, makeDriver: () => Contrac
       it("parses a duplicate callback the same way every time (it is pure)", async () => {
         const driver = makeDriver();
         const { authority } = await initiated(driver);
-        const query = { Authority: authority, Status: "OK" };
+        const build = driver.callbackQuery ?? ((auth: string, status: unknown) => ({ Authority: auth, Status: status === "ok" ? "OK" : status === "nok" ? "NOK" : status }));
+        const query = build(authority, "ok");
         expect(driver.provider.parseCallback(query)).toEqual(driver.provider.parseCallback(query));
       });
     });
@@ -150,7 +156,14 @@ export function describeProviderContract(name: string, makeDriver: () => Contrac
       });
 
       it("a definite failure is failed and carries no reference", async () => {
-        const { result } = await verifyAs(makeDriver(), "failed");
+        const driver = makeDriver();
+        if (driver.supportsDefiniteVerifyFailure === false) {
+          const { result } = await verifyAs(driver, "failed");
+          expect(result.status).toBe("unknown");
+          expect(result.providerReference).toBeNull();
+          return;
+        }
+        const { result } = await verifyAs(driver, "failed");
         expect(result).toMatchObject({ status: "failed", providerReference: null, diagnostic: "provider_failed" });
       });
 

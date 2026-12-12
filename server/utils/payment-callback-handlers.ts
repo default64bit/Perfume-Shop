@@ -1,5 +1,6 @@
 import { defineEventHandler, getQuery, getRouterParam, sendRedirect, setResponseHeader } from "h3";
 import { parseZarinpalCallback } from "../payments/zarinpal-provider";
+import { parseZibalCallback } from "../payments/zibal-provider";
 import { handleGatewayReturn, type CallbackProvider } from "../services/payment-callback.service";
 import { useDb } from "./db";
 import { requestLogger } from "./logger";
@@ -10,7 +11,9 @@ function callbackProvider(name: string): CallbackProvider | null {
     return usePaymentProvider(name);
   } catch {
     // A known gateway can still correlate a receipt even when it cannot verify it.
-    return name === "zarinpal" ? { name, parseCallback: parseZarinpalCallback } : null;
+    if (name === "zarinpal") return { name, parseCallback: parseZarinpalCallback };
+    if (name === "zibal") return { name, parseCallback: parseZibalCallback };
+    return null;
   }
 }
 

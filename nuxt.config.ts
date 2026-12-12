@@ -210,6 +210,14 @@ export default defineNuxtConfig({
       // Per-call HTTP timeout (NUXT_ZARINPAL_TIMEOUT_MS); calls are never retried automatically.
       timeoutMs: 10000,
     },
+    zibal: {
+      // Server-only opaque merchant id (NUXT_ZIBAL_MERCHANT_ID); never logged or exposed.
+      merchantId: "",
+      // Optional lower merchant ceiling in integer Toman (NUXT_ZIBAL_MAX_AMOUNT_TOMAN); blank defaults to 100,000,000.
+      maxAmountToman: "",
+      // Per-call HTTP timeout (NUXT_ZIBAL_TIMEOUT_MS, 1000-60000 ms); calls are never retried automatically.
+      timeoutMs: 10000,
+    },
     public: {
       siteUrl: "",
       mediaBaseUrl: "",

@@ -1,7 +1,9 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createMockGatewayState, createMockPaymentProvider, type MockScenario } from "../../server/payments/mock-provider";
+import { createZibalProvider } from "../../server/payments/zibal-provider";
 import type { PaymentProvider, PaymentResult, VerifyRequest } from "../../server/payments/types";
+import { createZibalFake } from "../payments/zibal-fake";
 import { handleGatewayReturn, handlePaymentCallback, type TopupCallbackDeps } from "../../server/services/payment-callback.service";
 import { continueTopup, createTopup, getTopupResult, type TopupDeps } from "../../server/services/topups.service";
 import { createWalletFactory } from "../fixtures/wallet-factory";
@@ -711,6 +713,27 @@ dbSuite("top-up callback and settlement", () => {
       await handlePaymentCallback({ trackId: auth2, success: "1", orderId: attempt2!.id }, { db: fx.db, provider: simZibal, now: () => clock });
       expect(verified).toHaveLength(2);
       expect(await cases(created2.id)).toMatchObject([{ reason: "unknown", status: "open" }]);
+    });
+
+    it("completes a full Zibal wallet top-up with HTTP fake, including return after switching active gateway", async () => {
+      const userId = await fx.user();
+      const zibalFake = createZibalFake({ largeIds: true });
+      const zibal = createZibalProvider({ merchantId: "zibal-test-merchant", maxAmountToman: 500_000, timeoutMs: 100 }, { fetch: zibalFake.fetch });
+
+      const created = await createTopup({ userId, amountToman: 200_000, locale: "fa" }, { db: fx.db, provider: zibal, callbackUrl: "https://shop.test/api/v1/payments/callback/zibal", now: () => clock });
+      expect(created.redirectUrl).toMatch(/^https:\/\/gateway\.zibal\.ir\/start\/9007199254740993001$/);
+      const [attempt] = await attempts(created.id);
+      const trackId = attempt!.authority as string;
+
+      // Return after switching active gateway back to mock: callback still resolves Zibal and credits once
+      const { location } = await handleGatewayReturn("zibal", { trackId, success: "1", orderId: attempt!.id }, {
+        db: fx.db,
+        now: () => clock,
+        resolveProvider: (name) => (name === "zibal" ? zibal : provider),
+      });
+      expect(location).toBe(`/profile/wallet?topup=${created.id}`);
+      expect(await wallet(userId)).toMatchObject({ posted_balance_toman: "200000" });
+      expect((await result(userId, created.id)).outcome).toBe("succeeded");
     });
   });
 });
