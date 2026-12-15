@@ -31,16 +31,20 @@ describe("landing hero", () => {
     await useNuxtApp().$i18n.setLocale("fa");
   });
 
-  it("shows the fixed copy and a CTA to the Popular sort through the shared route helper (fa)", async () => {
+  it("shows the fixed copy and the search bar in place of the old CTA (fa)", async () => {
     const wrapper = await mount({ slides: [card(1)] });
-    expect(wrapper.find("h1").text()).toBe("شیوه‌ای آرام‌تر برای ماندگار کردن یک خاطره");
-    const cta = wrapper.find('a[data-slot="hero-cta"]');
-    expect(cta.attributes("href")).toBe("/shop?sort=popular");
+    expect(wrapper.find("h1").text()).toBe("عطرتو پیدا کن");
+    expect(wrapper.find('a[data-slot="hero-cta"]').exists()).toBe(false);
+    const form = wrapper.find('form[role="search"]');
+    expect(form.exists()).toBe(true);
+    expect(form.attributes("action")).toBe("/shop");
+    expect(wrapper.find('input[role="combobox"]').exists()).toBe(true);
   });
 
-  it("links the CTA to /en/shop?sort=popular under en", async () => {
+  it("targets /en/shop from the hero search form under en", async () => {
     const wrapper = await mount({ slides: [card(1)] }, "/en");
-    expect(wrapper.find('a[data-slot="hero-cta"]').attributes("href")).toBe("/en/shop?sort=popular");
+    expect(wrapper.find('a[data-slot="hero-cta"]').exists()).toBe(false);
+    expect(wrapper.find('form[role="search"]').attributes("action")).toBe("/en/shop");
   });
 
   it("renders each slide as a link to its perfume page with name and the localized From price (fa)", async () => {
@@ -92,12 +96,12 @@ describe("landing hero", () => {
     }
   });
 
-  it("exposes a labelled carousel region and shows Prev/Next/Pause only when there is more to scroll", async () => {
+  it("exposes a labelled carousel region, shows Prev/Next only when scrollable, and renders no Pause/Play button", async () => {
     const many = await mount({ slides: cards(6) }); // the test viewport is desktop: 5 fit
     expect(many.find('[aria-roledescription="carousel"]').exists()).toBe(true);
     expect(many.find('[data-slot="hero-prev"]').exists()).toBe(true);
     expect(many.find('[data-slot="hero-next"]').exists()).toBe(true);
-    expect(many.find('[data-slot="hero-playpause"]').exists()).toBe(true);
+    expect(many.find('[data-slot="hero-playpause"]').exists()).toBe(false);
     mounted.splice(0).forEach((w) => w.unmount());
     const single = await mount({ slides: cards(3) }); // fewer than fit: a static row
     expect(single.find('[data-slot="hero-prev"]').exists()).toBe(false);
@@ -105,24 +109,16 @@ describe("landing hero", () => {
     expect(single.find('[data-slot="hero-playpause"]').exists()).toBe(false);
   });
 
-  it("toggles Pause/Play with an accurate label and pressed state", async () => {
-    const wrapper = await mount({ slides: cards(6) });
-    const button = wrapper.find('[data-slot="hero-playpause"]');
-    expect(button.attributes("aria-label")).toBe("توقف نمایش خودکار");
-    await button.trigger("click");
-    expect(wrapper.find('[data-slot="hero-playpause"]').attributes("aria-label")).toBe("پخش خودکار");
-  });
-
-  it("keeps the heading and CTA and shows a localized empty message when there are no perfumes", async () => {
+  it("keeps the heading and search bar and shows a localized empty message when there are no perfumes", async () => {
     const wrapper = await mount({ slides: [] });
-    expect(wrapper.find('a[data-slot="hero-cta"]').exists()).toBe(true);
+    expect(wrapper.find('form[role="search"]').exists()).toBe(true);
     expect(wrapper.find('[data-slot="hero-empty"]').text()).not.toBe("");
     expect(wrapper.find('[aria-roledescription="carousel"]').exists()).toBe(false);
   });
 
   it("shows an error with Retry in place of the carousel when the hero section failed, and emits retry", async () => {
     const wrapper = await mount({ slides: [], status: "failed" });
-    expect(wrapper.find('a[data-slot="hero-cta"]').exists()).toBe(true);
+    expect(wrapper.find('form[role="search"]').exists()).toBe(true);
     expect(wrapper.find('[data-slot="hero-error"]').exists()).toBe(true);
     await wrapper.find('[data-slot="hero-retry"]').trigger("click");
     expect(wrapper.emitted("retry")).toHaveLength(1);

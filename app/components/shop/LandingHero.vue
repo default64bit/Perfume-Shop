@@ -1,17 +1,13 @@
 <script setup lang="ts">
-import {
-  IconChevronLeft,
-  IconChevronRight,
-  IconPlayerPause,
-  IconPlayerPlay,
-} from "@tabler/icons-vue";
+import { IconChevronLeft, IconChevronRight } from "@tabler/icons-vue";
 import { useMediaQuery } from "@vueuse/core";
 import type { PerfumeCard } from "~~/shared/schemas/perfume-card";
 import { formatToman } from "~~/shared/utils/mega-menu";
+import LandingSearch from "~/components/shop/LandingSearch.vue";
 import ShopFromPrice from "~/components/shop/ShopFromPrice.vue";
 import type { UnwrapRefCarouselApi } from "~/components/ui/carousel/interface";
 
-// Landing hero (landing spec): fixed copy and CTA above an arch-image carousel of perfumes. The
+// Landing hero (landing spec): fixed copy and search bar above an arch-image carousel of perfumes. The
 // slides arrive from the landing feed; this component owns presentation and playback only.
 const props = defineProps<{
   slides: PerfumeCard[];
@@ -66,7 +62,7 @@ function onKeydownCapture(event: KeyboardEvent) {
 <template>
   <section class="px-4 pt-4 md:px-6" aria-labelledby="landing-hero-title">
     <div
-      class="bg-shop-inverse text-shop-inverse-ink rounded-shop-panel shadow-xl relative overflow-hidden px-4 pt-6 pb-8 text-center md:px-16 md:py-16"
+      class="bg-shop-inverse text-shop-inverse-ink rounded-shop-panel shadow-xl relative px-4 pt-6 pb-8 text-center md:px-16 md:py-16"
     >
       <p
         class="rounded-shop-pill mx-auto inline-block border border-current/25 px-3 py-1 text-xs"
@@ -82,13 +78,7 @@ function onKeydownCapture(event: KeyboardEvent) {
       <p class="mx-auto mt-2 max-w-xl text-[13px] leading-snug opacity-75 md:mt-4 md:text-base md:leading-normal">
         {{ t("landing.hero.subline") }}
       </p>
-      <NuxtLink
-        data-slot="hero-cta"
-        :to="routes.shopPopular()"
-        class="bg-shop-inverse-ink text-shop-inverse rounded-shop-pill focus-visible:ring-shop-inverse-ink mt-4 inline-flex h-10.25 items-center justify-center px-6 text-sm font-medium outline-none hover:opacity-90 md:mt-8 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-shop-inverse"
-      >
-        {{ t("landing.hero.cta") }}
-      </NuxtLink>
+      <LandingSearch class="mt-4 md:mt-8" />
 
       <div
         v-if="status === 'ok' && slides.length > 0"
@@ -197,25 +187,6 @@ function onKeydownCapture(event: KeyboardEvent) {
             </IconButton>
           </template>
         </div>
-        <IconButton
-          v-if="scrollable && autoplay.canAutoplay.value"
-          data-slot="hero-playpause"
-          :label="
-            autoplay.userPaused.value
-              ? t('landing.hero.play')
-              : t('landing.hero.pause')
-          "
-          :aria-pressed="autoplay.userPaused.value"
-          class="bg-shop-surface text-shop-ink mx-auto mt-6"
-          @click="autoplay.toggle"
-        >
-          <IconPlayerPlay
-            v-if="autoplay.userPaused.value"
-            aria-hidden="true"
-            class="size-5"
-          />
-          <IconPlayerPause v-else aria-hidden="true" class="size-5" />
-        </IconButton>
       </div>
 
       <div

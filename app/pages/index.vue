@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The fixed landing page (landing spec): hero, Offers, search, Popular, Why us, Notes, FAQ. The feed is
+// The fixed landing page (landing spec): hero (with search and carousel), Offers, Popular, Why us, Notes, FAQ. The feed is
 // prefetched on the server so every section that comes from it is in the shared-cached HTML.
 // Sections arrive ticket by ticket; the ones not built yet are simply absent, never placeholders.
 const landing = useLandingFeed();
@@ -40,9 +40,6 @@ const faqEntries = computed(() => {
     />
     <!-- Hydrated with the page (its ticker and autoplay start after hydration). -->
     <LandingOffers v-if="offers" :ticker="offers.ticker" :banners="offers.banners" />
-    <!-- Below the fold: server-rendered, hydrated when scrolled into view. -->
-    <!-- A real GET form, so it works before hydration; it hydrates as soon as it is visible. -->
-    <LazyLandingSearch hydrate-on-visible />
     <!-- Hydrated with the page, not lazily: Reka's generated tab ids differ between server and a lazily
          hydrated client, which breaks aria-labelledby between tabs and panels. -->
     <LandingPopular :initial="popularInitial" />

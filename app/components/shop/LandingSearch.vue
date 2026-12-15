@@ -204,7 +204,7 @@ function onKeydown(event: KeyboardEvent) {
 </script>
 
 <template>
-  <div v-hydrated class="mx-auto w-full max-w-4xl px-4 py-6 md:px-10">
+  <div v-hydrated class="text-shop-ink mx-auto w-full max-w-2xl text-start">
     <ScrollLock :locked="expanded" />
     <div
       v-if="expanded"
@@ -235,7 +235,12 @@ function onKeydown(event: KeyboardEvent) {
             @submit.prevent="go(routes.shopSearch(typed))"
           >
             <div
-              class="border-shop-ink bg-shop-surface focus-within:ring-shop-ring rounded-shop-pill flex h-14 items-center gap-3 border-2 ps-5 pe-1.5 focus-within:ring-2 transition-all ring-offset-shop-bg"
+              class="border-shop-ink bg-shop-surface rounded-shop-pill flex h-14 items-center gap-3 border-2 ps-5 pe-1.5 transition-all focus-within:ring-2"
+              :class="
+                expanded
+                  ? 'focus-within:ring-shop-ring ring-offset-shop-bg'
+                  : 'focus-within:ring-shop-inverse-ink focus-within:ring-offset-2 focus-within:ring-offset-shop-inverse'
+              "
             >
               <IconSearch
                 aria-hidden="true"
@@ -265,7 +270,7 @@ function onKeydown(event: KeyboardEvent) {
               />
               <button
                 type="submit"
-                class="bg-shop-inverse text-shop-inverse-ink rounded-shop-pill h-10 shrink-0 px-5 text-sm font-medium"
+                class="bg-shop-inverse text-shop-inverse-ink rounded-shop-pill focus-visible:ring-shop-ring h-10 shrink-0 px-5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-shop-surface"
               >
                 {{ t("landing.search.submit") }}
               </button>
@@ -286,7 +291,7 @@ function onKeydown(event: KeyboardEvent) {
 
         <div
           v-if="visible"
-          class="bg-shop-surface border-shop-line rounded-shop-card shadow-shop-md overflow-hidden border"
+          class="bg-shop-surface text-shop-ink border-shop-line rounded-shop-card shadow-shop-md overflow-hidden border"
           :class="
             expanded
               ? 'pointer-events-auto flex min-h-0 flex-col'
