@@ -14,7 +14,7 @@ This spec owns the **data, rules and public contracts** of shop content: About, 
 
 ### Requirement: Fixed page layouts; no general page builder
 
-The homepage layout and section order (hero carousel, search, Popular, Why us, Notes, FAQ) MUST be implemented as the fixed design specified by `.specs/landing/spec.md`. Admins MUST NOT be able to create arbitrary page layouts, move homepage sections, or add arbitrary widget types. Only the explicitly specified content fields and FAQ ordering are configurable. Dedicated About, Contact and policy page layouts are fixed in code; the approved content of About and the policies is editable through the constrained content editor, and the Contact page shows the configured contact details plus a message form.
+The homepage layout and section order (hero with search and carousel, Offers, Popular, Why us, Notes, FAQ) MUST be implemented as the fixed design specified by `.specs/landing/spec.md`. Admins MUST NOT be able to create arbitrary page layouts, move homepage sections, or add arbitrary widget types. Only the explicitly specified content fields and FAQ ordering are configurable. Dedicated About, Contact and policy page layouts are fixed in code; the approved content of About and the policies is editable through the constrained content editor, and the Contact page shows the configured contact details plus a message form.
 
 #### Scenario: Admin opens content management
 

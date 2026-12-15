@@ -20,16 +20,26 @@ describe("landing Why us section (Arches)", () => {
 
   it("shows the heading above exactly three points in Persian by default", async () => {
     const wrapper = await mount();
-    expect(wrapper.find("h2").text()).toBe("برای انتخابی آرام ساخته شده");
+    expect(wrapper.find("header p").text()).toBe("چرا پیدا");
+    expect(wrapper.find("h2").text()).toBe("انتخاب عطر، به سبک خودت");
     const points = wrapper.findAll("li");
     expect(points).toHaveLength(3);
-    expect(points[0]!.find("h3").text()).toBe("هر اندازه‌ای");
+    expect(points.map((p) => p.find("h3").text())).toEqual([
+      "به اندازه‌ای که می‌خوای",
+      "از رایحه‌ای که دوست داری شروع کن",
+      "متناسب با بودجه‌ات",
+    ]);
   });
 
   it("shows the English copy under en", async () => {
     const wrapper = await mount("/en");
-    expect(wrapper.find("h2").text()).toBe("Made to be chosen slowly");
-    expect(wrapper.findAll("h3").map((h) => h.text())).toEqual(["Every size", "Start from a note", "An order you can follow"]);
+    expect(wrapper.find("header p").text()).toBe("Why Peyda");
+    expect(wrapper.find("h2").text()).toBe("Choose a scent, your way");
+    expect(wrapper.findAll("h3").map((h) => h.text())).toEqual([
+      "Just the size you want",
+      "Start with a scent you love",
+      "To fit your budget",
+    ]);
   });
 
   it("shows one icon per badge and hides the decorative badges from assistive tech", async () => {

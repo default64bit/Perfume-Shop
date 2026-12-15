@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { IconFlower, IconPerfume, IconTruckDelivery } from "@tabler/icons-vue";
+import { IconFlower, IconPerfume, IconWallet } from "@tabler/icons-vue";
 
 // Landing "Why us" section, the owner-chosen Arches design: three arch-topped panels, the middle one
 // dropped on wider screens, each with a pastel icon badge. Copy is fixed i18n text. Every motion class
 // is `motion-safe:` so reduced motion keeps the section static.
 const { t } = useI18n();
-const points = [
+const points = computed(() => [
   {
     key: "sizes",
     icon: IconPerfume,
@@ -21,13 +21,13 @@ const points = [
     body: t("landing.whyUs.notes.body"),
   },
   {
-    key: "tracking",
-    icon: IconTruckDelivery,
+    key: "budget",
+    icon: IconWallet,
     tint: "bg-shop-tint-lavender",
-    title: t("landing.whyUs.tracking.title"),
-    body: t("landing.whyUs.tracking.body"),
+    title: t("landing.whyUs.budget.title"),
+    body: t("landing.whyUs.budget.body"),
   },
-];
+]);
 const list = ref<HTMLElement | null>(null);
 const { armed, revealed } = useRevealOnView(list);
 

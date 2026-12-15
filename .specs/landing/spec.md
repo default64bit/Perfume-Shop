@@ -6,7 +6,7 @@ Phase: **v1**. This feature is included in the first release.
 
 ## Purpose
 
-The public landing page has a fixed design and section order: **hero carousel, Offers, search, Popular, Why us, Notes, FAQ**, followed by the storefront footer. Offers is specified in `.specs/promotions/spec.md` and is omitted when nothing qualifies; search then sits directly under the hero. The page is not a general-purpose page builder. Search behavior is specified in `.specs/catalog-browsing/spec.md`; editable content and FAQ ordering are specified in `.specs/shop-content/spec.md`. The landing has no Best seller, Suggested, About-excerpt, category-link or contact section in v1 (Best seller and Suggested remain catalog sorts; About is reached through the shell navigation and footer; contact and social links live in the footer). Visual style follows Figma (file `CC2UAvtrSVZeDoH9pWni5m`, Landing frames `9:2` light and `10:2` dark); where this spec and Figma differ, this spec wins and the difference is recorded below.
+The public landing page has a fixed design and section order: **hero (with search and carousel), Offers, Popular, Why us, Notes, FAQ**, followed by the storefront footer. Offers is specified in `.specs/promotions/spec.md` and is omitted when nothing qualifies. The page is not a general-purpose page builder. Search behavior is specified in `.specs/catalog-browsing/spec.md`; editable content and FAQ ordering are specified in `.specs/shop-content/spec.md`. The landing has no Best seller, Suggested, About-excerpt, category-link or contact section in v1 (Best seller and Suggested remain catalog sorts; About is reached through the shell navigation and footer; contact and social links live in the footer). Visual style follows Figma (file `CC2UAvtrSVZeDoH9pWni5m`, Landing frames `9:2` light and `10:2` dark); where this spec and Figma differ, this spec wins and the difference is recorded below.
 
 ## Requirements
 
@@ -17,11 +17,11 @@ A guest MUST be able to open the landing page. Its layout and section order MUST
 #### Scenario: Guest opens landing
 
 - **WHEN** a guest opens the landing page
-- **THEN** the fixed landing layout is displayed using the active locale and theme, in the order hero, Offers, search, Popular, Why us, Notes, FAQ, with Offers omitted entirely when it has nothing to show
+- **THEN** the fixed landing layout is displayed using the active locale and theme, in the order hero (with search and carousel), Offers, Popular, Why us, Notes, FAQ, with Offers omitted entirely when it has nothing to show
 
 ### Requirement: Hero carousel
 
-The first region is a hero card containing a fixed badge, headline, subline and a "Shop the edit" button (fixed fa/en copy, not admin-editable) above a carousel of perfumes. The button links to the Popular catalog sort (`/shop?sort=popular`) through the shared catalog route helper.
+The first region is a hero card containing a fixed badge, headline, subline and the landing search bar (in place of the former "Shop the edit" button) above a carousel of perfumes.
 
 **Source.** The carousel lists up to 10 perfumes: `PopularRanking.top(10)` in rank order, then, when fewer than 10 perfumes are eligible, filled with the newest published perfumes (publication timestamp descending, then slug ascending) not already listed. This fill is a **hero-only exception** to the no-padding rule of `PopularRanking`; Popular sections, the mega-menu Popular panel and the Popular sort never use it. Drafts and archived perfumes MUST NOT appear. There is no admin interface to choose or reorder hero perfumes. This replaces the earlier "slider shows the newest published perfumes" rule.
 
@@ -29,9 +29,9 @@ The first region is a hero card containing a fixed badge, headline, subline and 
 
 **Layout.** A multi-up row that advances one slide at a time and loops: 5 slides visible at desktop, 3 at tablet, about 1.5 on mobile (the next slide peeks). Direction follows RTL/LTR.
 
-**Playback and accessibility.** Autoplay starts only after hydration and advances every 4 seconds. It pauses on hover, keyboard focus within the carousel, touch interaction and while the tab is hidden, and never runs under `prefers-reduced-motion`. A visible Pause/Play button stops and resumes autoplay. Previous/Next controls are always present and keyboard-operable. The region has carousel semantics and announces slide changes through a polite live region only while autoplay is off.
+**Playback and accessibility.** Autoplay starts only after hydration and advances every 4 seconds. It pauses on hover, keyboard focus within the carousel, touch interaction and while the tab is hidden, and never runs under `prefers-reduced-motion`. There is no Pause/Play button on the hero slider. Previous/Next controls are always present when scrollable and keyboard-operable. The region has carousel semantics and announces slide changes through a polite live region only while autoplay is off.
 
-**Edge states.** With fewer slides than fit the row, they render statically with no autoplay, arrows or Pause button. With no eligible perfumes, the hero card keeps its heading and button and the carousel row is replaced by a concise localized empty message. The slides are part of the server-rendered HTML; the first slide image is preloaded with high fetch priority, the others load lazily, and all images have fixed dimensions.
+**Edge states.** With fewer slides than fit the row, they render statically with no autoplay or arrows. With no eligible perfumes, the hero card keeps its heading and search bar and the carousel row is replaced by a concise localized empty message. The slides are part of the server-rendered HTML; the first slide image is preloaded with high fetch priority, the others load lazily, and all images have fixed dimensions.
 
 #### Scenario: Fewer than ten Popular perfumes
 
@@ -48,11 +48,11 @@ The first region is a hero card containing a fixed badge, headline, subline and 
 #### Scenario: No published perfumes
 
 - **WHEN** no published perfume exists
-- **THEN** the hero card shows its heading and button and a localized empty message in place of the carousel
+- **THEN** the hero card shows its heading and search bar and a localized empty message in place of the carousel
 
 ### Requirement: Landing search with live suggestions
 
-Directly below the hero the landing MUST show a search box that follows `.specs/catalog-browsing/spec.md` ("Landing search suggestions"). Typing shows an inline suggestion panel; the final option always navigates to the catalog search result page (`/shop?q=`).
+Inside the hero card, directly between the subline and the carousel (in place of the former "Shop the edit" button), the landing MUST show a search box that follows `.specs/catalog-browsing/spec.md` ("Landing search suggestions"). Typing shows an inline suggestion panel; the final option always navigates to the catalog search result page (`/shop?q=`).
 
 Below `lg` the search takes the screen while it is in use (owner request 2026-11-09): focusing the field blurs the page behind it, pins the field to the top of the visible viewport with a Cancel button beside it, and lists the suggestions below it within the room the on-screen keyboard leaves (the list scrolls inside that room). Cancel, Escape, a tap on the blurred page or a navigation closes it and returns the field to its place. The field stays the same element throughout, so focus and the keyboard are kept. Desktop is unchanged.
 
@@ -89,7 +89,7 @@ The Popular section has a fixed localized eyebrow and heading and four single-se
 
 ### Requirement: Why us section
 
-The section has a fixed localized eyebrow and heading («چرا این خانه» / "Why this house") above exactly three points: **Every size**, **Start from a note**, **An order you can follow**. Copy is fixed fa/en text in the i18n files and is not admin-editable (the Persian wording MUST be reviewed by a native speaker before release). The visual treatment is the "Arches" design: three arch-topped panels, the middle panel dropped lower for rhythm, each with a numbered arch badge and no icons, built from storefront tokens in light and dark. Hover lifts a panel 4 px; panels fade up in sequence on first view; both effects are disabled under `prefers-reduced-motion`. On mobile the panels stack in one column and the middle panel's offset is removed. The throwaway prototype is on branch `prototype/why-us`.
+The section has a fixed localized eyebrow and heading («چرا پیدا» / "Why Peyda") above exactly three points: **Just the size you want**, **Start with a scent you love**, **To fit your budget**. Copy is fixed fa/en text in the i18n files and is not admin-editable. The visual treatment is the "Arches" design: three arch-topped panels, the middle panel dropped lower for rhythm, each with an icon badge, built from storefront tokens in light and dark. Hover lifts a panel 4 px; panels fade up in sequence on first view; both effects are disabled under `prefers-reduced-motion`. On mobile the panels stack in one column and the middle panel's offset is removed. The throwaway prototype is on branch `prototype/why-us`.
 
 ### Requirement: Notes section
 
@@ -139,7 +139,7 @@ The landing gets its first-screen data from one aggregated public read, `GET /ap
 
 **Viewer data.** After hydration a signed-in visitor makes one private, `no-store` call returning which of the visible perfume ids are favorited (see catalog-browsing); guests make none.
 
-**Performance.** Only the hero is above the fold. Why us, Notes, FAQ and the search combobox are server-rendered but hydrate lazily when scrolled into view (Nuxt cannot combine on-visible with on-interaction, so the combobox hydrates on visibility; it is a real GET form, and text typed before hydration is kept). Popular hydrates with the page: lazily hydrating components that carry generated ids breaks server/client id agreement. Layout shift on the page stays within the CLS budget of ADR-0023.
+**Performance.** Only the hero (including the search combobox inside it) is above the fold and hydrates with the page (the combobox remains a real GET form, and text typed before hydration is kept). Why us, Notes and FAQ are server-rendered and hydrate lazily when scrolled into view. Popular hydrates with the page: lazily hydrating components that carry generated ids breaks server/client id agreement. Layout shift on the page stays within the CLS budget of ADR-0023.
 
 #### Scenario: One section fails
 
@@ -150,6 +150,7 @@ The landing gets its first-screen data from one aggregated public read, `GET /ap
 ## Figma differences recorded
 
 - Figma's "Why pick us" three plain numbered cards are replaced by the Arches design above (owner decision).
+- Figma's hero shows a "Shop the edit" button above the carousel and a separate search bar below the hero; the landing search bar replaces the "Shop the edit" button inside the hero card, and the hero slider omits the Pause/Play button (owner request).
 - Figma's hero shows a "From" pill on one arch only; this spec shows it on every slide.
 - Figma's Popular section has no "View all" control; this spec adds one.
 - Figma has no states for loading, empty, error, unavailable or reduced motion; they are completed from the closest existing patterns using shop tokens.

@@ -119,7 +119,7 @@ const popularCards = () =>
 
 for (const { path, dir, lang } of LOCALES) {
   test.describe(`landing ${path}`, () => {
-    test("renders the six sections in the fixed order with the right document direction", async ({ page }) => {
+    test("renders the sections in the fixed order with the search bar inside the hero and the right document direction", async ({ page }) => {
       await page.setViewportSize(DESKTOP);
       await open(page, path);
       await expect(page.locator("html")).toHaveAttribute("dir", dir);
@@ -129,6 +129,7 @@ for (const { path, dir, lang } of LOCALES) {
       for (const [name, selector] of [
         ["hero", "#landing-hero-title"],
         ["search", 'form[role="search"]'],
+        ["slide", 'a[data-slot="hero-slide"]'],
         ["popular", "#landing-popular-title"],
         ["whyUs", "#landing-why-us-title"],
         ["notes", "#landing-notes-title"],
@@ -140,11 +141,11 @@ for (const { path, dir, lang } of LOCALES) {
         tops[name] = box!.y + (await page.evaluate(() => window.scrollY));
       }
       const order = Object.entries(tops).sort((a, b) => a[1] - b[1]).map(([name]) => name);
-      expect(order).toEqual(["hero", "search", "popular", "whyUs", "notes", "faq", "footer"]);
+      expect(order).toEqual(["hero", "search", "slide", "popular", "whyUs", "notes", "faq", "footer"]);
       await expect(page.locator("h1")).toHaveCount(1);
     });
 
-    test("shows Offers between the hero and search when a Promotion is live, and each item opens the shop on it", async ({ page }) => {
+    test("shows Offers between the hero and Popular when a Promotion is live, and each item opens the shop on it", async ({ page }) => {
       const [promotion] = await seed.query(
         `INSERT INTO promotions (title_fa, title_en, percentage, starts_at, ends_at, enabled, show_in_marquee, show_as_banner, target_kind)
          VALUES ($1, $2, 25, now() - interval '1 hour', now() + interval '1 hour', true, true, true, 'all') RETURNING id`,
@@ -156,9 +157,9 @@ for (const { path, dir, lang } of LOCALES) {
         await hydrateEverything(page);
         const offers = page.locator('[data-slot="landing-offers"]');
         await expect(offers).toBeVisible();
-        const [hero, offersBox, search] = await Promise.all([page.locator("#landing-hero-title").boundingBox(), offers.boundingBox(), page.locator('form[role="search"]').boundingBox()]);
+        const [hero, offersBox, popular] = await Promise.all([page.locator("#landing-hero-title").boundingBox(), offers.boundingBox(), page.locator("#landing-popular-title").boundingBox()]);
         expect(hero!.y).toBeLessThan(offersBox!.y);
-        expect(offersBox!.y).toBeLessThan(search!.y);
+        expect(offersBox!.y).toBeLessThan(popular!.y);
         const link = offers.locator('[data-slot="offers-banner"]').first();
         await expect(link).toHaveAttribute("href", new RegExp(`promotion=${promotion!.id}`));
         await expect(offers.locator('[data-slot="offers-ticker-playpause"]')).toBeVisible();
@@ -222,28 +223,22 @@ test.describe("hero carousel", () => {
     });
   const same = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(3);
 
-  test("autoplays every four seconds and a visible control pauses and resumes it", async ({ page }) => {
+  test("autoplays every four seconds with no Pause/Play button", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await open(page, "/en");
-    await expect(page.locator('[data-slot="hero-playpause"]')).toBeVisible();
+    await expect(page.locator('[data-slot="hero-next"]')).toBeVisible();
+    await expect(page.locator('[data-slot="hero-playpause"]')).toHaveCount(0);
     const start = await offset(page);
     await page.waitForTimeout(4600);
     const moved = await offset(page);
     expect(Math.abs(moved - start)).toBeGreaterThan(20);
-    await page.locator('[data-slot="hero-playpause"]').click();
-    await expect(page.locator('[data-slot="hero-playpause"]')).toHaveAttribute("aria-pressed", "true");
-    await page.mouse.move(5, 5); // leave the carousel so only the user's pause is in effect
-    await page.waitForTimeout(600);
-    const paused = await offset(page);
-    await page.waitForTimeout(4600);
-    same(await offset(page), paused);
     await expect(page.locator('[role="group"][aria-roledescription="slide"]').first()).toBeVisible();
   });
 
   test("pauses while hovered", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await open(page, "/en");
-    await expect(page.locator('[data-slot="hero-playpause"]')).toBeVisible();
+    await expect(page.locator('[data-slot="hero-next"]')).toBeVisible();
     await page.locator('[aria-roledescription="carousel"]').hover();
     await page.waitForTimeout(600);
     const held = await offset(page);
@@ -251,7 +246,7 @@ test.describe("hero carousel", () => {
     same(await offset(page), held);
   });
 
-  test("never autoplays under reduced motion and offers no Pause/Play control", async ({ page }) => {
+  test("never autoplays under reduced motion", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize(DESKTOP);
     await open(page, "/en");
@@ -266,8 +261,8 @@ test.describe("hero carousel", () => {
     await page.setViewportSize(DESKTOP);
     for (const [path, nextKey, prevKey] of [["/", "ArrowLeft", "ArrowRight"], ["/en", "ArrowRight", "ArrowLeft"]] as const) {
       await open(page, path);
-      await page.locator('[data-slot="hero-playpause"]').click(); // stop autoplay so only keys move it
-      await page.locator('[aria-roledescription="carousel"]').focus();
+      await expect(page.locator('[data-slot="hero-next"]')).toBeVisible();
+      await page.locator('[aria-roledescription="carousel"]').focus(); // focus inside pauses autoplay so only keys move it
       await page.mouse.move(5, 5);
       const start = await offset(page);
       await page.keyboard.press(nextKey);
@@ -280,13 +275,14 @@ test.describe("hero carousel", () => {
     }
   });
 
-  test("slides link to their perfume page with a From price, and the CTA opens the Popular sort", async ({ page }) => {
+  test("slides link to their perfume page with a From price, and the hero shows the search bar instead of the old CTA", async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await open(page, "/en");
     const slide = page.locator('a[data-slot="hero-slide"]').first();
     await expect(slide).toHaveAttribute("href", /^\/en\/perfume\/e2e-landing-/);
     await expect(slide).toContainText("From");
-    await expect(page.locator('a[data-slot="hero-cta"]')).toHaveAttribute("href", "/en/shop?sort=popular");
+    await expect(page.locator('a[data-slot="hero-cta"]')).toHaveCount(0);
+    await expect(page.locator('section[aria-labelledby="landing-hero-title"] form[role="search"]')).toBeVisible();
     // The unavailable perfume is among the newest ten and is labelled instead of showing a price.
     await expect(page.locator('a[data-slot="hero-slide"]', { hasText: "Unavailable" })).toHaveCount(1);
   });

@@ -62,14 +62,14 @@ The catalog cursor carries the evaluation instant of the first batch. Later batc
 
 ### Requirement: Landing Offers
 
-The landing order is hero, Offers, search, Popular, Why us, Notes, FAQ. Offers sits under the hero and is omitted entirely, with no error and no retry, when it fails or when both lists are empty. Search sits under Offers, or under the hero when Offers is omitted.
+The landing order is hero (containing search and the carousel), Offers, Popular, Why us, Notes, FAQ. Offers sits under the hero and is omitted entirely, with no error and no retry, when it fails or when both lists are empty.
 
 Offers has a ticker and a banner pair. Each list holds at most 10 active Promotions that have the matching display switch on and for which the catalog would list at least one perfume, ordered by percentage descending, soonest end, then id. A ticker item is the title only and is a link. It scrolls with the reading direction, pauses on hover and focus, has Pause/Play, and under reduced motion is a static wrapped list with no Pause control. The duplicated loop text is hidden from assistive technology. Banners are two equal panels from the `md` breakpoint up and one panel on a smaller screen. Each is a link. An image shows the large percentage, title, and optional subtitle over the image; no image uses a token-coloured panel with the percentage centered. Banners advance every 4 seconds after hydration, pause on hover, focus, touch, a hidden tab, and Pause, and do not autoplay under reduced motion. Previous and Next step one Promotion at a time. A slide change is announced only while autoplay is off. Only the non-empty part renders when just one switch has items. Banner images are lazy and fixed-size. The section hydrates with the page.
 
 #### Scenario: Nothing to advertise
 
 - **WHEN** no Promotion qualifies for either list
-- **THEN** the landing has no Offers heading and no reserved space, and search sits under the hero
+- **THEN** the landing has no Offers heading and no reserved space, and Popular sits directly under the hero
 
 ### Requirement: Cart, quote, and discount codes
 

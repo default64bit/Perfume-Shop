@@ -4523,33 +4523,30 @@
       "percent": "{percent}%"
     },
     "whyUs": {
-      "sectionLabel": "Why this house",
-      "eyebrow": "Why this house",
-      "title": "Made to be chosen slowly",
+      "sectionLabel": "Why Peyda",
+      "eyebrow": "Why Peyda",
+      "title": "Choose a scent, your way",
       "sizes": {
-        "title": "Every size",
-        "body": "Ten millilitres through one hundred, and any size the house adds later. A bottle is never hidden for lack of stock."
+        "title": "Just the size you want",
+        "body": "Want to try a new scent or keep your favorite for everyday wear? From small bottles to full sizes, pick the size that fits your needs."
       },
       "notes": {
-        "title": "Start from a note",
-        "body": "Lemon, rose, oud, mint. Pick the note that comes to mind, then open the perfumes that carry it."
+        "title": "Start with a scent you love",
+        "body": "Rose, vanilla, lemon, or oud? Pick your favorite notes and discover perfumes that feature them."
       },
-      "tracking": {
-        "title": "An order you can follow",
-        "body": "Pay in one step. Then watch it move from paid to delivered, and choose gift wrap before it leaves."
+      "budget": {
+        "title": "To fit your budget",
+        "body": "You don't have to pick the most expensive option to wear a scent you love. At Peyda, we offer perfumes across a range of prices and qualities so you can choose what suits both your taste and your budget."
       }
     },
     "hero": {
       "badge": "The house edit",
       "headline": "A quieter way to wear a memory",
       "subline": "Browse by note, mood, and bottle size. Every scent is ready, in every size we pour.",
-      "cta": "Shop the edit",
       "carouselLabel": "Popular perfumes",
       "slideLabel": "{index} of {total}",
       "prev": "Previous perfumes",
       "next": "Next perfumes",
-      "pause": "Pause autoplay",
-      "play": "Start autoplay",
       "fromPrice": "From {price} Toman",
       "unavailable": "Unavailable",
       "empty": "No perfumes to show yet.",
