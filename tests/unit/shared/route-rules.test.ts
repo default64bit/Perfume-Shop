@@ -61,11 +61,15 @@ describe("route rules", () => {
     }
   });
 
-  it("leaves the shop pages to the shop page cache: Nitro's URL-hash key would store every query variant", () => {
+  it("leaves the shop and blog pages to their own bounded caches: Nitro's URL-hash key would store every query variant or stale 200s", () => {
     const shop = SEO_PAGES.find((page) => page.name === "shop");
+    const blog = SEO_PAGES.find((page) => page.name === "blog");
     expect(shop?.ownCache).toBe(true);
-    for (const path of ["/shop", "/shop/**", "/en/shop", "/en/shop/**"]) expect(rules[path]).toEqual({ ssr: true });
-    for (const page of SEO_PAGES.filter((entry) => entry.name !== "shop")) expect(page.ownCache).toBeFalsy();
+    expect(blog?.ownCache).toBe(true);
+    for (const path of ["/shop", "/shop/**", "/en/shop", "/en/shop/**", "/blog", "/blog/**", "/en/blog", "/en/blog/**"]) {
+      expect(rules[path]).toEqual({ ssr: true });
+    }
+    for (const page of SEO_PAGES.filter((entry) => entry.name !== "shop" && entry.name !== "blog")) expect(page.ownCache).toBeFalsy();
   });
 
   it("serves private pages uncached, private and noindex", () => {
@@ -108,6 +112,9 @@ describe("apiCacheControlFor", () => {
     expect(apiCacheControlFor("/api/v1/public/about")).toBe(PUBLIC_API_CACHE_CONTROL);
     expect(apiCacheControlFor("/api/v1/admin/shop-content/about")).toBe(PRIVATE_CACHE_CONTROL);
     expect(apiCacheControlFor("/api/v1/catalog/menu")).toBe(PUBLIC_API_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/public/blog/articles")).toBe(PUBLIC_API_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/public/blog/articles/winter-guide")).toBe(PUBLIC_API_CACHE_CONTROL);
+    expect(apiCacheControlFor("/api/v1/admin/blog/articles")).toBe(PRIVATE_CACHE_CONTROL);
   });
 
   it("keeps the Contact form endpoints private: the token and the submit are never shared-cached", () => {

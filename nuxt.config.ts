@@ -231,6 +231,9 @@ export default defineNuxtConfig({
       // Enamad trust-seal badge in the footer (id and code from the seal's embed snippet). Blank omits the badge.
       enamadSealId: "",
       enamadSealCode: "",
+      // Google Search Console & Bing Webmaster Tools site verification meta tags (blank omits the tag).
+      googleSiteVerification: "",
+      bingSiteVerification: "",
     },
   },
 
@@ -245,9 +248,17 @@ export default defineNuxtConfig({
     automaticTwitterTags: false,
   },
 
-  // Perfume pages are dynamic: the source lists every published perfume's current slug (both locales).
+  // Dynamic sitemap: published Perfumes plus published Blog listing, category, and Article URLs (60 s TTL).
   sitemap: {
     sources: ["/api/__sitemap__/urls"],
+    cacheMaxAgeSeconds: 60,
+  },
+
+  // Open robots.txt (`.specs/seo-and-performance/spec.md`): allow Googlebot, Bingbot, and OAI-SearchBot
+  // (`blockAiBots: false`) and never emit `/admin` paths (`disallowNonIndexableRoutes: false`).
+  robots: {
+    blockAiBots: false,
+    disallowNonIndexableRoutes: false,
   },
 
   i18n: {

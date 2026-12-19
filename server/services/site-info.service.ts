@@ -1,5 +1,6 @@
 import type { Db } from "../database/types";
 import { siteInfoSchema, type SiteInfo } from "../../shared/schemas/site-info";
+import * as publicBlogRepo from "../repositories/public-blog.repository";
 import * as repository from "../repositories/site-info.repository";
 
 export interface SiteInfoSource {
@@ -14,6 +15,7 @@ export interface SiteInfoSource {
   } | null;
   links: { group: string; platform: string; url: string; position: number }[];
   faqCount: number;
+  hasBlogArticles?: { fa: boolean; en: boolean };
 }
 
 const clean = (value: string | null | undefined) => value?.trim() || undefined;
@@ -53,14 +55,16 @@ export function toSiteInfo(source: SiteInfoSource): SiteInfo {
       links: { ...(messaging.length && { messaging }), ...(social.length && { social }) },
     }),
     hasFaqs: source.faqCount > 0,
+    hasBlogArticles: source.hasBlogArticles ?? { fa: false, en: false },
   });
 }
 
 export async function getSiteInfo(deps: { db: Db }): Promise<SiteInfo> {
-  const [contact, links, faqCount] = await Promise.all([
+  const [contact, links, faqCount, hasBlogArticles] = await Promise.all([
     repository.findContact(deps.db),
     repository.listContactLinks(deps.db),
     repository.countFaqs(deps.db),
+    publicBlogRepo.hasPublishedBlogArticlesByLocale(deps.db),
   ]);
-  return toSiteInfo({ contact, links, faqCount });
+  return toSiteInfo({ contact, links, faqCount, hasBlogArticles });
 }

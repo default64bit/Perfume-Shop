@@ -33,6 +33,7 @@ export const SEO_PAGES: readonly PageRule[] = [
   { name: "policy", path: "/policies/**" },
   { name: "shop", path: "/shop/**", ownCache: true },
   { name: "perfume", path: "/perfume/**" },
+  { name: "blog", path: "/blog/**", ownCache: true },
 ];
 
 /** Server-rendered per request, never cached, never indexed. */
@@ -57,6 +58,7 @@ export const PUBLIC_API_ALLOWLIST: readonly string[] = [
   // requests carrying `q`, `priceMin`, `priceMax`, `size` or `promotion` (see `shopApiCacheControl`).
   "/api/v1/catalog/perfumes",
   "/api/v1/catalog/filter-options",
+  "/api/v1/public/blog/articles",
 ];
 
 /**
@@ -64,7 +66,11 @@ export const PUBLIC_API_ALLOWLIST: readonly string[] = [
  * detail is `/api/v1/catalog/perfumes/{slug}` and its verified reviews are
  * `/api/v1/catalog/perfumes/{slug}/reviews`; nothing else below the slug is public here.
  */
-export const PUBLIC_API_PATTERN_RULES: readonly string[] = ["/api/v1/catalog/perfumes/*", "/api/v1/catalog/perfumes/*/reviews"];
+export const PUBLIC_API_PATTERN_RULES: readonly string[] = [
+  "/api/v1/catalog/perfumes/*",
+  "/api/v1/catalog/perfumes/*/reviews",
+  "/api/v1/public/blog/articles/*",
+];
 
 /** Always private, even if a handler forgets to say so. */
 export const PRIVATE_API_PATTERNS: readonly string[] = ["/api/_auth/**", "/api/v1/auth/**"];
