@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { siteInfoSchema } from "../../../shared/schemas/site-info";
 import { toSiteInfo, type SiteInfoSource } from "../../../server/services/site-info.service";
 
-const empty: SiteInfoSource = { contact: null, links: [], faqCount: 0 };
+const empty: SiteInfoSource = { contact: null, links: [], faqCount: 0, hasBlogArticles: { fa: false, en: false } };
+const noBlog = { fa: false, en: false };
 const contact = (overrides: Partial<NonNullable<SiteInfoSource["contact"]>> = {}) => ({
   supportPhone: null,
   supportEmail: null,
@@ -16,19 +17,20 @@ const contact = (overrides: Partial<NonNullable<SiteInfoSource["contact"]>> = {}
 });
 
 describe("toSiteInfo", () => {
-  it("is just hasFaqs:false when nothing is configured", () => {
-    expect(toSiteInfo(empty)).toEqual({ hasFaqs: false });
+  it("is just hasFaqs:false and hasBlogArticles:{fa:false,en:false} when nothing is configured", () => {
+    expect(toSiteInfo(empty)).toEqual({ hasFaqs: false, hasBlogArticles: noBlog });
   });
 
   it("returns only the phone when only a phone is configured", () => {
     expect(toSiteInfo({ ...empty, contact: contact({ supportPhone: "02112345678" }) })).toEqual({
       contact: { phone: "02112345678" },
       hasFaqs: false,
+      hasBlogArticles: noBlog,
     });
   });
 
   it("treats blank strings as unset and omits an empty contact", () => {
-    expect(toSiteInfo({ ...empty, contact: contact({ supportPhone: "  ", businessHoursEn: "" }) })).toEqual({ hasFaqs: false });
+    expect(toSiteInfo({ ...empty, contact: contact({ supportPhone: "  ", businessHoursEn: "" }) })).toEqual({ hasFaqs: false, hasBlogArticles: noBlog });
   });
 
   it("omits a locale that is missing and never substitutes the other one", () => {
@@ -38,7 +40,7 @@ describe("toSiteInfo", () => {
 
   it("serves the maps link only while an address exists", () => {
     const maps = "https://maps.example/p/1";
-    expect(toSiteInfo({ ...empty, contact: contact({ mapsUrl: maps }) })).toEqual({ hasFaqs: false });
+    expect(toSiteInfo({ ...empty, contact: contact({ mapsUrl: maps }) })).toEqual({ hasFaqs: false, hasBlogArticles: noBlog });
     expect(toSiteInfo({ ...empty, contact: contact({ mapsUrl: maps, physicalAddressEn: "Tehran" }) }).contact).toEqual({ address: { en: "Tehran" }, mapsUrl: maps });
     expect(toSiteInfo({ ...empty, contact: contact({ mapsUrl: maps, physicalAddressFa: "تهران" }) }).contact).toEqual({ address: { fa: "تهران" }, mapsUrl: maps });
   });
@@ -69,7 +71,11 @@ describe("toSiteInfo", () => {
 
   it("omits links entirely when every link is invalid", () => {
     const info = toSiteInfo({ ...empty, links: [{ group: "social", platform: "X", url: "ftp://x", position: 0 }] });
-    expect(info).toEqual({ hasFaqs: false });
+    expect(info).toEqual({ hasFaqs: false, hasBlogArticles: noBlog });
+  });
+
+  it("exposes per-locale hasBlogArticles flags", () => {
+    expect(toSiteInfo({ ...empty, hasBlogArticles: { fa: true, en: false } }).hasBlogArticles).toEqual({ fa: true, en: false });
   });
 
   it("always satisfies the shared response schema", () => {

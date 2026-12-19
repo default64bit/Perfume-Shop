@@ -5,7 +5,7 @@ import type { PermissionKey } from "../constants/permissions";
 // record still exists. Everything else (brands, scent notes, occasions, discounts, Telegram, every `*.delete`, unknown
 // keys) has no link.
 export type AuditLookupType = "user" | "role" | "order" | "perfume";
-export type AuditLinkKind = "product" | "order" | "wallet" | "user" | "role" | "case" | "review" | "settings" | "prices";
+export type AuditLinkKind = "product" | "order" | "wallet" | "user" | "role" | "case" | "review" | "settings" | "prices" | "article";
 
 export interface AuditOpenLink {
   kind: AuditLinkKind;
@@ -54,6 +54,8 @@ export function auditOpenLinkOf(action: string, entityType: string, entityId: st
       return { kind: "settings", path: "/admin/shop-settings", permission: "view-shop-settings", lookup: null };
     case "bottle-size":
       return action === "bottle-size.prices" && id ? { kind: "prices", path: `/admin/bottle-sizes/${id}/prices`, permission: "manage-bottle-sizes", lookup: null } : null;
+    case "blog_article":
+      return id ? { kind: "article", path: `/admin/blog/${id}`, permission: "manage-blog", lookup: null } : null;
     default:
       return null;
   }

@@ -70,8 +70,20 @@ dbSuite("admin media uploads", () => {
     expect((await rejection(readMediaFile(deps(), "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"))).statusCode).toBe(404);
   });
 
+  it("stores a blog upload in the private bucket with purpose='blog' and caps its longest side at 1600 px", async () => {
+    const landscape = await uploadStagedImage(deps(), { userId }, { purpose: "blog", body: await jpeg(2400, 1200) });
+    expect([landscape.width, landscape.height]).toEqual([1600, 800]);
+    const portrait = await uploadStagedImage(deps(), { userId }, { purpose: "blog", body: await jpeg(1200, 2400) });
+    expect([portrait.width, portrait.height]).toEqual([800, 1600]);
+    const rows = await fx.q("SELECT bucket, purpose, width, height FROM media_objects ORDER BY created_at");
+    expect(rows).toEqual([
+      { bucket: "private", purpose: "blog", width: 1600, height: 800 },
+      { bucket: "private", purpose: "blog", width: 800, height: 1600 },
+    ]);
+  });
+
   describe("resolving a staged object for an owner", () => {
-    const upload = async (purpose: "brand" | "scent-note" | "product" = "brand", by = userId) =>
+    const upload = async (purpose: "brand" | "scent-note" | "product" | "blog" = "brand", by = userId) =>
       (await uploadStagedImage(deps(), { userId: by }, { purpose, body: await jpeg() })).id;
     const resolve = (id: string, over: Partial<Parameters<typeof resolveStagedMedia>[1]> = {}) =>
       resolveStagedMedia(fx.db, { mediaObjectId: id, purpose: "brand", actorUserId: userId, ...over });
@@ -108,6 +120,25 @@ dbSuite("admin media uploads", () => {
       expect((await rejection(resolve(id))).data.code).toBe("media_invalid");
       const [brand] = await fx.q("SELECT id FROM brands WHERE name_en = 'Taken'");
       await expect(resolve(id, { owner: { kind: "brand", id: brand!.id as string } })).resolves.toMatchObject({ attached: true });
+    });
+
+    it("resolves blog cover and inline images for the owning article and refuses reuse by another article", async () => {
+      const other = await fx.user();
+      const coverId = await upload("blog", other);
+      const inlineId = await upload("blog", other);
+      const stagedBrand = await upload("brand", userId);
+      const [articleA] = await fx.q("INSERT INTO blog_articles (title_en, cover_media_object_id) VALUES ('Article A', $1) RETURNING id", [coverId]);
+      const [articleB] = await fx.q("INSERT INTO blog_articles (title_en) VALUES ('Article B') RETURNING id");
+      await fx.q("INSERT INTO blog_article_media (article_id, locale, media_object_id) VALUES ($1, 'fa', $2), ($1, 'en', $2)", [articleA!.id, inlineId]);
+
+      // Wrong purpose while staged is refused.
+      expect((await rejection(resolve(stagedBrand, { purpose: "blog", owner: { kind: "blog-article", id: articleA!.id as string } }))).data.code).toBe("media_invalid");
+      // Same article may re-save both its cover and its inline image (even when uploaded by another admin).
+      await expect(resolve(coverId, { purpose: "blog", owner: { kind: "blog-article", id: articleA!.id as string } })).resolves.toMatchObject({ id: coverId, attached: true });
+      await expect(resolve(inlineId, { purpose: "blog", owner: { kind: "blog-article", id: articleA!.id as string } })).resolves.toMatchObject({ id: inlineId, attached: true });
+      // Another article cannot steal either image.
+      expect((await rejection(resolve(coverId, { purpose: "blog", owner: { kind: "blog-article", id: articleB!.id as string } }))).data.code).toBe("media_invalid");
+      expect((await rejection(resolve(inlineId, { purpose: "blog", owner: { kind: "blog-article", id: articleB!.id as string } }))).data.code).toBe("media_invalid");
     });
   });
 });

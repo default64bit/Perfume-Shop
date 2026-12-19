@@ -135,6 +135,36 @@ Core Web Vitals (LCP, CLS, INP) MUST be acceptance criteria on relevant specs, n
 - **WHEN** a spec covers a public product, category, or landing page
 - **THEN** LCP, CLS, and INP are part of that spec's acceptance criteria
 
+### Requirement: Blog SEO, crawlers, sitemap, structured data, caching and site verification
+
+*(Added 2026-12-19, wayfinder map GitHub #473, tickets #474, #478, #479.)*
+
+- **URLs, canonicals and pagination:** `/blog` and `/en/blog` (listing), `/blog/category/{slug}` and `/en/blog/category/{slug}` (clean indexable category hubs backed by `blog_category_slugs` 301 redirects on rename), and `/blog/{slug}` and `/en/blog/{slug}` (Article pages backed by `article_slugs` 301 redirects on published slug rename) are server-rendered SEO pages. Listing and category pages use crawlable numbered `<NuxtLink>` pagination (`?page=2+`: 19 items on page 1 with the lead card, 18 on pages 2+); `?page=2+` is self-canonical and `index,follow`, while page 1 canonicalizes to the clean path without `?page=1`. An empty `/blog` or empty category page in the active locale renders `noindex,follow`. Any unknown query parameter (e.g. `?utm_source=x`) canonicalizes to the clean URL (or clean `?page=N`) and emits `X-Robots-Tag: noindex, follow` via a `beforeResponse` hook (overriding `@nuxtjs/robots`'s default header).
+- **Reciprocal `hreflang`:** Published bilingual Articles emit absolute self-canonical plus reciprocal `hreflang="fa-IR"` (`/blog/{slug}`), `hreflang="en"` (`/en/blog/{slug}`), and `hreflang="x-default"` (`/blog/{slug}`). A single-locale published Article emits self-canonical only and **no** `hreflang` pointing to the unpublished `404` sibling. Blog listing and category pages emit reciprocal `fa-IR` / `en` / `x-default` `hreflang` on page 1 whenever both locales are indexable.
+- **Automatic sitemap (`/sitemap.xml`):** `server/api/__sitemap__/urls.ts` lists `/blog` and `/en/blog` (each locale once ≥ 1 Article is published there), `/blog/category/{slug}` and `/en/blog/category/{slug}` (only while ≥ 1 Article is published in that category and locale), and every published Article locale URL with `lastmod = contentUpdatedAt.toISOString()`. Bilingual Articles emit explicit `alternatives` (`fa-IR`, `en`, `x-default`); single-locale Articles pass absolute `loc` + explicit `_sitemap` so `@nuxtjs/sitemap` never generates broken/self-only `<xhtml:link>` tags or false cross-pairings. Drafts, unpublished locales, deleted Articles, historical slugs, `?page=2+`, and query variants are never listed. `sitemap.cacheMaxAgeSeconds` MUST be set to **60 seconds**.
+- **Crawler access (`robots.txt`):** `@nuxtjs/robots` MUST keep `blockAiBots: false` (its built-in list blocks `OAI-SearchBot`) and `disallowNonIndexableRoutes: false` (would emit `Disallow: /admin/*`, violating the admin 404 gate). `/robots.txt` MUST allow `Googlebot`, `Bingbot`, and `OAI-SearchBot` to crawl all public storefront and blog routes (`User-agent: * / Disallow:` + `Sitemap:`) and MUST NEVER mention `/admin`.
+- **Structured data:** Published Article pages emit manual JSON-LD (`shared/utils/blog-jsonld.ts`, escaping `<` as `\u003c`, CSP-safe under ADR-0025) for **`BlogPosting`** (`headline`, `description`, `image`, `datePublished`, `dateModified`, `inLanguage`, `articleSection`, `author`/`publisher` as Peyda `Organization`, `mainEntityOfPage`) and **`BreadcrumbList`** (`Home › Blog › Category › Article`). Blog listing and category pages emit **`BreadcrumbList`**.
+- **Bounded `ownCache` and 301 redirect headers:** `/blog/**` and `/en/blog/**` use `ownCache: true` in `shared/utils/route-rules.ts` backed by a bounded in-process LRU cache (60 s TTL, normalized canonical key, caching `200` only) that is **explicitly evicted on every admin Blog Article or Category mutation** (mitigating Nitro `2.13.4` stale-200 retention on unpublish/delete). Dynamic blog `301` slug redirects run in server middleware before rendering and MUST emit `Cache-Control: public, max-age=300` (preventing RFC 9110 indefinite browser redirect caching on reclaimed slugs).
+- **Core Web Vitals:** Article cover images render eagerly (`fetchpriority="high"`, explicit width/height, reserved aspect box); inline article images use `loading="lazy"` with explicit dimensions.
+- **Google Search Console & Bing Webmaster Tools verification:** Optional runtime public env vars `NUXT_PUBLIC_GOOGLE_SITE_VERIFICATION` (`<meta name="google-site-verification" content="...">`, for GSC URL-prefix property; Domain properties use DNS TXT) and `NUXT_PUBLIC_BING_SITE_VERIFICATION` (`<meta name="msvalidate.01" content="...">`) are trimmed and omitted when blank, following `NUXT_PUBLIC_ENAMAD_CODE`.
+
+#### Scenario: OAI-SearchBot and Googlebot crawlability
+
+- **WHEN** a client requests `/robots.txt`
+- **THEN** both `Googlebot` and `OAI-SearchBot` are allowed on `/` and `/blog`, the `Sitemap:` directive is present, and `/admin` does not appear anywhere in the response
+
+#### Scenario: Single-locale Article hreflang and sitemap
+
+- **GIVEN** an Article is published in `fa` only (`en` is `draft`)
+- **WHEN** `/blog/{slug}` and `/sitemap.xml` are generated
+- **THEN** `/blog/{slug}` emits a self-canonical and no `hreflang` link to `/en/blog/{slug}`
+- **AND** `/sitemap.xml` includes `/blog/{slug}` without an `/en/blog/{slug}` alternate
+
+#### Scenario: Verification meta tags configured vs blank
+
+- **WHEN** `NUXT_PUBLIC_GOOGLE_SITE_VERIFICATION` and `NUXT_PUBLIC_BING_SITE_VERIFICATION` are set, and then when both are blank
+- **THEN** `<meta name="google-site-verification">` and `<meta name="msvalidate.01">` render in `<head>` only when configured and are omitted when blank
+
 
 ## Privacy, browser storage, and notice UX
 

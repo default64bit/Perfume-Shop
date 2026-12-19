@@ -1,40 +1,31 @@
 <!--
 Sync Impact Report
-Version change: 3.4.0 → 3.5.0
+Version change: 3.5.0 → 3.6.0
 Modified principles:
-  VI (separate shadcn-vue admin presentation from Figma storefront design system;
-      define composition, token, dark-mode, Figma-governance, and no-hardcoded-style rules)
-  XII (constrained bilingual public content; notifications are not business state;
-       Telegram admin alerts require verified phone ownership)
+  XII (explicitly authorize the structured v1 Blog — Articles and flat Blog categories
+       stored as strict Zod-validated ProseMirror JSON AST and rendered via native Vue
+       components without v-html per ADR-0035 — while keeping the homepage layout fixed,
+       forbidding a general page builder, and keeping About/FAQ/Policies constrained)
 Modified technology/design governance:
-  ADR-0012 is accepted with isolated admin/storefront theme contracts
+  ADR-0035 accepted as companion to ADR-0028 for blog rich-text AST storage and rendering
 Updated specifications and supporting documents:
-  .specs/design-system/spec.md
-  .specs/design-system/component-architecture.md
-  .specs/design-system/token-implementation.md
-  .specs/design-system/component-inventory.md
+  .specs/blog/spec.md
+  .specs/admin-blog/spec.md
+  .specs/seo-and-performance/spec.md
+  .specs/storefront-shell/spec.md
+  .specs/admin-shell/spec.md
+  .specs/admin-accounts/spec.md
+  .specs/admin-media/spec.md
+  .specs/admin-audit-log/spec.md
   .specs/decision-log.md
-  AGENTS.md
   CONTEXT.md
-  docs/adr/0012-ui-tailwind-shadcn-vue.md
+  AGENTS.md
+  docs/adr/0035-blog-rich-text-json-ast-and-vue-renderer.md
   docs/adr/README.md
-  docs/architecture.md
-  docs/adr/0022-notification-delivery-and-telegram-admin-alerts.md
-  .specs/shop-content/spec.md
-  .specs/notifications/spec.md
-  .specs/landing/spec.md
-  .specs/profile/spec.md
-  .specs/orders/spec.md
-  .specs/shop-settings/spec.md
-  SPECIFICATION_HANDOFF.md
-  SPEC_REVISION_NOTES.md
-Rationale: The product owner selected isolated default shadcn-vue styling for the admin
-and a separate Figma-derived design system for the storefront. The change prevents
-Figma token import from unintentionally restyling admin screens, defines the Vue
-component composition boundary, and makes light/dark modes and token ownership explicit.
-Version 3.5.0 adds approved v1 governance for constrained bilingual public content and
-customer/admin notification delivery without turning either into an unrestricted CMS or
-allowing notification-transport failures to change business state.
+  docs/architecture/data-model.md
+Rationale: The product owner approved a lightweight v1 editorial Blog controlled from the
+admin panel (wayfinder map #473) to attract organic Google and AI-search traffic without
+turning the storefront into a general page builder or loosening About/Policy constraints.
 -->
 
 # Perfume Retailer Constitution
@@ -267,11 +258,11 @@ calls stay on same-origin `/api/v1/...` URLs in either architecture.
 
 ### XII. Constrained Public Content and Reliable Notifications
 
-Public content MUST be managed only through explicitly specified, typed admin forms. V1 MUST NOT introduce a general-purpose page builder. User-visible content must be localized where its spec requires Persian and English, and rich-text content must be sanitized before public rendering. Missing optional contact/configuration values MUST be omitted rather than invented.
+Public content MUST be managed only through explicitly specified, typed admin forms. V1 MUST NOT introduce a general-purpose page builder or alter the fixed homepage section order. User-visible content must be localized where its spec requires Persian and English; About and policy rich-text content MUST be sanitized before public rendering (ADR-0028), and Blog **Articles** MUST follow the strict Zod-validated ProseMirror JSON AST and native Vue rendering contract (ADR-0035, zero `v-html`). Missing optional contact/configuration values MUST be omitted rather than invented.
 
 Notifications are supporting delivery mechanisms, not the source of business truth. An SMS, Telegram, or in-system notification failure MUST NOT roll back a paid order, approved cancellation, refund, or other committed domain transition. Notification events must be idempotent and must not leak secrets, full refund destinations, or unnecessary personal information. Admin Telegram subscription requires verified phone ownership and active admin authorization; the bot itself MUST NOT grant admin-panel access.
 
-Detailed requirements live in `.specs/shop-content/spec.md` and `.specs/notifications/spec.md`.
+Detailed requirements live in `.specs/shop-content/spec.md`, `.specs/blog/spec.md`, `.specs/admin-blog/spec.md`, and `.specs/notifications/spec.md`.
 
 ## Technology Stack (locked for v1)
 
@@ -362,7 +353,7 @@ Feature behavior that used to sit in this file now lives in the specs listed in
 the sync report. Those specs keep the original requirements. They do not replace
 this constitution.
 
-**Version**: 3.5.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-10-16
+**Version**: 3.6.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-12-19
 
 ## Additional v1 domain contracts
 
@@ -373,7 +364,7 @@ this constitution.
 
 ## Public content and notification contracts
 
-- `.specs/shop-content/spec.md` owns the limited bilingual About, FAQ, policy, contact, and social configuration behavior. The homepage layout/order is fixed; do not implement a general page builder.
+- `.specs/shop-content/spec.md` owns the limited bilingual About, FAQ, policy, contact, and social configuration behavior. `.specs/blog/spec.md` and `.specs/admin-blog/spec.md` own the structured v1 editorial Blog (Articles and flat Blog categories) under ADR-0035. The homepage layout/order is fixed; do not implement a general page builder.
 - `.specs/notifications/spec.md` owns customer order SMS, admin in-system notification queues, and Telegram Bot subscriptions. OTP stays in `.specs/authentication/spec.md`. Notification transport must not control or roll back domain state.
 - All new Telegram subscriptions must verify the sender owns the shared phone contact and that the canonical phone maps to an active admin account. A typed phone alone cannot authorize subscription.
 

@@ -22,6 +22,7 @@ export const siteInfoSchema = z.object({
     })
     .optional(),
   hasFaqs: z.boolean(),
+  hasBlogArticles: z.object({ fa: z.boolean(), en: z.boolean() }),
 });
 
 export type SiteInfo = z.infer<typeof siteInfoSchema>;

@@ -31,6 +31,8 @@ const RESPONSE_SCHEMAS = new Set([
   "admin-dashboard:topPerfumesSchema",
   "admin-notifications:inboxItemSchema",
   "admin-notifications:inboxListSchema",
+  "blog-public:publicBlogArticleDetailSchema",
+  "blog-public:publicBlogArticlesResponseSchema",
   "cart-check:cartCheckResultSchema",
   "catalog-list:catalogListPageSchema",
   "favorites:favoriteLookupResultSchema",
@@ -45,6 +47,19 @@ const RESPONSE_SCHEMAS = new Set([
 const UNCAPPED_REQUESTS = new Set([
   // Every current FAQ exactly once; the FAQ list has no specified maximum, so no cap is invented here.
   "admin-shop-content:faqOrderSchema",
+  // Blog bodies: ProseMirror node arrays are bounded by the whole-document 256 KiB serialized-JSON limit, 50,000 visible
+  // characters, 20 images and 10 Perfume cards enforced in `blogBodySchema`'s refinement (ADR-0035); a per-array cap would
+  // only duplicate that and reject valid long documents.
+  "admin-blog:adminBlogArticleCreateSchema",
+  "admin-blog:adminBlogArticleUpdateSchema",
+  "blog-body:blogBlockquoteNodeSchema",
+  "blog-body:blogBodySchema",
+  "blog-body:blogBulletListNodeSchema",
+  "blog-body:blogHeadingNodeSchema",
+  "blog-body:blogListItemNodeSchema",
+  "blog-body:blogOrderedListNodeSchema",
+  "blog-body:blogParagraphNodeSchema",
+  "blog-body:blogTopLevelNodeSchema",
 ]);
 
 const schemaDir = join(__dirname, "../../../shared/schemas");

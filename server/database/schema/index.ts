@@ -3,6 +3,7 @@ export * from "./identity";
 export * from "./catalog";
 export * from "./engagement";
 export * from "./content";
+export * from "./blog";
 export * from "./orders";
 export * from "./payments";
 export * from "./wallet";

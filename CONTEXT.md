@@ -259,6 +259,15 @@ _Avoid_: scattered style literal
 **Shop content**: The small, constrained set of editable bilingual About content, FAQ entries/order, policy-page copy, contact fields, and social links. Page layouts and the homepage's section order are fixed in code; there is no general page builder.
 _Avoid_: page builder, arbitrary CMS widgets
 
+**Blog**: The storefront editorial section (`/blog`, `/en/blog`) publishing fragrance education and perfume buying guides in Persian and English, attributed to Peyda rather than individual authors.
+_Avoid_: journal (as a domain term), news, magazine
+
+**Article**: One bilingual editorial piece in the Blog, holding paired Persian and English versions behind one shared URL slug, one Blog category, and one cover image, where each language publishes and unpublishes independently.
+_Avoid_: post, blog post, story
+
+**Blog category**: A flat editorial grouping of Articles with Persian and English names, distinct from Perfume brands, scent notes, and occasions. An Article belongs to at most one Blog category, which is required to publish and deletable only while no Article references it.
+_Avoid_: tag, topic, catalog category
+
 **Contact message**: A short message a guest or logged-in user sends the shop from the Contact page (given name, family name, phone, text). It is `new` until an admin marks it `handled`; the shop answers outside the app, never in it. Its personal details are removed after a fixed retention period, leaving only metadata. It raises one admin notification that never carries the sender's details.
 _Avoid_: support ticket, inquiry, chat
 

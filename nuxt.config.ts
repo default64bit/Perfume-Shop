@@ -99,6 +99,10 @@ export default defineNuxtConfig({
     "/api/v1/admin/catalog-import/**": {
       security: { xssValidator: false, requestSizeLimiter: { maxRequestSizeInBytes: 100 * 1024 * 1024, maxUploadFileRequestInBytes: 100 * 1024 * 1024 } },
     },
+    // Blog bodies are stored as strict Zod-validated ProseMirror JSON AST (ADR-0035, zero v-html).
+    // Turn off nuxt-security's generic XSS filter here so benign `<`/`>` text inside JSON bodies
+    // reaches the strict AST validator (which rejects disallowed nodes/marks/URLs with 422).
+    "/api/v1/admin/blog/**": { security: { xssValidator: false } },
     "/api/v1/auth/otp/**": { security: { rateLimiter: { tokensPerInterval: 20, interval: 60_000 } } },
     // Suggestions are read as the shopper types (one request per debounced pause), so the per-IP
     // limit is generous but bounded.
@@ -227,6 +231,9 @@ export default defineNuxtConfig({
       // Enamad trust-seal badge in the footer (id and code from the seal's embed snippet). Blank omits the badge.
       enamadSealId: "",
       enamadSealCode: "",
+      // Google Search Console & Bing Webmaster Tools site verification meta tags (blank omits the tag).
+      googleSiteVerification: "",
+      bingSiteVerification: "",
     },
   },
 
@@ -241,9 +248,17 @@ export default defineNuxtConfig({
     automaticTwitterTags: false,
   },
 
-  // Perfume pages are dynamic: the source lists every published perfume's current slug (both locales).
+  // Dynamic sitemap: published Perfumes plus published Blog listing, category, and Article URLs (60 s TTL).
   sitemap: {
     sources: ["/api/__sitemap__/urls"],
+    cacheMaxAgeSeconds: 60,
+  },
+
+  // Open robots.txt (`.specs/seo-and-performance/spec.md`): allow Googlebot, Bingbot, and OAI-SearchBot
+  // (`blockAiBots: false`) and never emit `/admin` paths (`disallowNonIndexableRoutes: false`).
+  robots: {
+    blockAiBots: false,
+    disallowNonIndexableRoutes: false,
   },
 
   i18n: {

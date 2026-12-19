@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ConfigProvider } from "reka-ui";
 import type { RouteLocationNormalized } from "vue-router";
+import { buildVerificationMetaTags } from "~~/shared/utils/site-verification";
 import { Toaster } from "@/components/ui/sonner";
 import "vue-sonner/style.css";
 
@@ -8,9 +9,14 @@ const { surface, direction } = useRootAttributes();
 const colorMode = useColorMode();
 useFontPreload();
 
-// Enamad (Iran's e-commerce trust seal) verifies the site through this meta tag; blank config omits it.
-const enamadCode = useRuntimeConfig().public.enamadCode;
-if (enamadCode) useHead({ meta: [{ name: "enamad", content: enamadCode }] });
+// Enamad, Google Search Console, and Bing Webmaster Tools site verification meta tags; blank config omits each tag.
+const publicConfig = useRuntimeConfig().public;
+const verificationMeta = buildVerificationMetaTags({
+  enamadCode: publicConfig.enamadCode,
+  googleSiteVerification: publicConfig.googleSiteVerification,
+  bingSiteVerification: publicConfig.bingSiteVerification,
+});
+if (verificationMeta.length > 0) useHead({ meta: verificationMeta.map(({ name, content }) => ({ name, content })) });
 
 // While the product dialog is open the address is the perfume's, but the page behind it stays the
 // one it was opened from (so its batches, scroll offset and filters are untouched): the router's

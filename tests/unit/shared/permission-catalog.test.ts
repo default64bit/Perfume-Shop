@@ -22,8 +22,8 @@ const keys = (...list: PermissionKey[]) => new Set(list);
 const sorted = (list: Iterable<string>) => [...list].sort();
 
 describe("permission catalog completeness", () => {
-  it("has 39 keys in 8 groups, each key in exactly one group", () => {
-    expect(PERMISSION_KEYS).toHaveLength(39);
+  it("has 40 keys in 8 groups, each key in exactly one group", () => {
+    expect(PERMISSION_KEYS).toHaveLength(40);
     expect(PERMISSION_GROUP_IDS).toHaveLength(8);
     expect(PERMISSION_GROUPS.map((group) => group.id)).toEqual([...PERMISSION_GROUP_IDS]);
     const grouped = PERMISSION_GROUPS.flatMap((group) => group.keys);
@@ -95,7 +95,7 @@ describe("prerequisite closure", () => {
     direct(["view-wallet-transactions", "adjust-wallets"], "view-wallets");
     direct(["resolve-payment-reconciliation"], "view-payment-reconciliation");
     direct(["manage-delivery-settings", "manage-gift-wrap-settings"], "view-shop-settings");
-    const withNone: PermissionKey[] = ["manage-bottle-sizes", "manage-brands", "manage-scent-notes", "manage-occasions", "manage-discounts", "moderate-reviews", "manage-shop-content", "view-audit-log"];
+    const withNone: PermissionKey[] = ["manage-bottle-sizes", "manage-brands", "manage-scent-notes", "manage-occasions", "manage-discounts", "moderate-reviews", "manage-shop-content", "manage-blog", "view-audit-log"];
     withNone.forEach((key) => expect(PERMISSION_PREREQUISITES[key]).toEqual([]));
   });
 });

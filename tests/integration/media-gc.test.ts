@@ -98,6 +98,27 @@ dbSuite("media garbage collection", () => {
       expect(storage.has("public", m.key)).toBe(true);
     });
 
+    it("a blog article's cover image and inline images (including private draft ones), until the article is deleted", async () => {
+      const cover = await media("private", longAgo, "blog-cover");
+      const inline = await media("private", longAgo, "blog-inline");
+      const [article] = await fx.q(
+        "INSERT INTO blog_articles (title_en, cover_media_object_id) VALUES ('Winter Guide', $1) RETURNING id",
+        [cover.id],
+      );
+      await fx.q("INSERT INTO blog_article_media (article_id, locale, media_object_id) VALUES ($1, 'fa', $2)", [article!.id, inline.id]);
+      expect(await run()).toMatchObject({ deleted: 0 });
+      expect(await rows()).toEqual([cover.key, inline.key].sort());
+      expect(storage.has("private", cover.key)).toBe(true);
+      expect(storage.has("private", inline.key)).toBe(true);
+
+      // Once the article is hard-deleted, `blog_article_media` cascades and both become reclaimable.
+      await fx.q("DELETE FROM blog_articles WHERE id = $1", [article!.id]);
+      expect(await run()).toMatchObject({ deleted: 2, storageFailures: 0 });
+      expect(await rows()).toEqual([]);
+      expect(storage.has("private", cover.key)).toBe(false);
+      expect(storage.has("private", inline.key)).toBe(false);
+    });
+
     it("and removes only the unreferenced ones when both kinds exist", async () => {
       const kept = await media("public", longAgo);
       await fx.q("INSERT INTO brands (name_en, image_media_object_id, image_alt_fa, image_alt_en, search_text) VALUES ('B', $1, 'a', 'a', 'b')", [kept.id]);

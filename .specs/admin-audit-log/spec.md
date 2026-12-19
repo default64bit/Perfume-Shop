@@ -170,6 +170,19 @@ Their entities are `shop_about` (id `1`), `shop_contact` (id `1`) and `contact_m
 | Merchandising | `faq.delete` | FAQ question deleted | پرسش متداول حذف شد |
 | Merchandising | `faq.reorder` | FAQ reordered | ترتیب پرسش‌های متداول تغییر کرد |
 
+**Blog keys** (added 2026-12-19, `.specs/admin-blog/spec.md`): eight keys under **Merchandising**, entities `blog_category` and `blog_article`. Safe summaries carry only metadata (`nameEn`, `slug`, `previousSlug`, `locale`, `changedFields`, `wasPublishedLocales`) and NEVER store Article prose or rich-text JSON. Non-delete `blog_article.*` events carry an Open link to `/admin/blog/{id}` (gated by `manage-blog`); `blog_category.*` and `*.delete` events have no Open link.
+
+| Group | Key | `en` label | `fa` label (drafted, unapproved) |
+| --- | --- | --- | --- |
+| Merchandising | `blog_category.create` | Blog category created | دسته‌بندی بلاگ ایجاد شد |
+| Merchandising | `blog_category.update` | Blog category updated | دسته‌بندی بلاگ ویرایش شد |
+| Merchandising | `blog_category.delete` | Blog category deleted | دسته‌بندی بلاگ حذف شد |
+| Merchandising | `blog_article.create` | Blog article created | مقاله بلاگ ایجاد شد |
+| Merchandising | `blog_article.update` | Blog article updated | مقاله بلاگ ویرایش شد |
+| Merchandising | `blog_article.publish` | Blog article published | مقاله بلاگ منتشر شد |
+| Merchandising | `blog_article.unpublish` | Blog article unpublished | انتشار مقاله بلاگ لغو شد |
+| Merchandising | `blog_article.delete` | Blog article deleted | مقاله بلاگ حذف شد |
+
 **Future keys.** Policy keys (`.specs/shop-content/spec.md`) are not named by any spec and not written by any code yet; the future effort that builds them adds its keys to the registry under **Merchandising** with `en` and `fa` labels; until then they show as Other.
 
 **Registry test.** A unit test fails if any entry lacks a group among the five, or a non-empty label in `en.json` or `fa.json`; it also fails if the key set no longer contains the 62 keys above (the four Shop content keys are additional). The Action group filter is derived from the registry (a group selects its exact keys); no key list is duplicated elsewhere.
@@ -293,7 +306,8 @@ The whole card is the click target of an animated **Details panel**; the Details
 | `review.*` | `/admin/reviews?review={id}` |
 | `shop_settings.*` | `/admin/shop-settings` |
 | `bottle-size.prices` | `/admin/bottle-sizes/{id}/prices` |
-| brand, scent-note, occasion, other bottle-size keys, `discount.*`, `promotion.create`, `telegram-binding.*`, `admin_notification_preference.update`, every `*.delete`, unknown keys | none (list-only pages, deleted records or no page) |
+| `blog_article.create`, `blog_article.update`, `blog_article.publish`, `blog_article.unpublish` | `/admin/blog/{id}` |
+| brand, scent-note, occasion, other bottle-size keys, `discount.*`, `promotion.create`, `blog_category.*`, `telegram-binding.*`, `admin_notification_preference.update`, every `*.delete`, unknown keys | none (list-only pages, deleted records or no page) |
 
 English links use the `/en` prefix.
 

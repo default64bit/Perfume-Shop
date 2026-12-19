@@ -5,19 +5,21 @@ import PillNav, {
 import ShopLogo from "~/components/design-system/ShopLogo.vue";
 import { activeNavItem } from "~~/shared/utils/nav";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const route = useRoute();
 const routes = useShopRoutes();
 const error = useError();
 const overlays = useHeaderOverlayStore();
+const lang = computed(() => (locale.value === "en" ? "en" : "fa"));
 // The scrim covers the whole page, header included; the control that opened the overlay sits above it.
 const scrimmed = computed(
   () => overlays.active === "cart" || overlays.active === "avatar",
 );
 
-// FAQ shows only when site-info reports FAQs; a failed feed hides it, loading reserves its space.
+// FAQ and Blog show only when site-info reports them for the active locale; a failed feed hides them, loading reserves space.
 const siteInfo = useSiteInfo();
 const hasFaqs = computed(() => siteInfo.visibility.value.faq);
+const hasBlog = computed(() => siteInfo.visibility.value.blog[lang.value]);
 
 const items = computed<PillNavItem[]>(() => {
   // Error pages (including 404 on an otherwise valid-looking path) activate nothing.
@@ -35,6 +37,16 @@ const items = computed<PillNavItem[]>(() => {
       to: routes.shop(),
       active: active === "shop",
     },
+    ...(hasBlog.value
+      ? [
+          {
+            key: "blog",
+            label: t("nav.blog"),
+            to: routes.blog(),
+            active: active === "blog",
+          },
+        ]
+      : []),
     {
       key: "about",
       label: t("nav.about"),

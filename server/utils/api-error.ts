@@ -18,6 +18,9 @@ export interface ApiErrorBody {
     usedCount?: number;
     /** `phone_in_use`: the account that already has the phone. */
     userId?: string;
+    /** `in_use` on a role / blog category: how many records still reference it. */
+    memberCount?: number;
+    articleCount?: number;
     /** A bulk reconciliation refusal names the case it stopped at; `case_subject_live` says when the subject ends. */
     caseId?: string;
     deadlineAt?: string;
@@ -116,6 +119,7 @@ export function toApiErrorBody(error: unknown): ApiErrorBody {
       : undefined;
   const usedCount = statusCode < 500 && typeof data.usedCount === "number" && Number.isInteger(data.usedCount) && data.usedCount >= 0 ? data.usedCount : undefined;
   const memberCount = statusCode < 500 && typeof data.memberCount === "number" && Number.isInteger(data.memberCount) && data.memberCount >= 0 ? data.memberCount : undefined;
+  const articleCount = statusCode < 500 && typeof data.articleCount === "number" && Number.isInteger(data.articleCount) && data.articleCount >= 0 ? data.articleCount : undefined;
   const userId = statusCode < 500 && typeof data.userId === "string" && /^[0-9a-f-]{36}$/i.test(data.userId) ? data.userId : undefined;
   const caseId = statusCode < 500 && typeof data.caseId === "string" && /^[0-9a-f-]{36}$/i.test(data.caseId) ? data.caseId : undefined;
   const deadlineAt = statusCode < 500 && typeof data.deadlineAt === "string" && !Number.isNaN(Date.parse(data.deadlineAt)) ? data.deadlineAt : undefined;
@@ -145,6 +149,7 @@ export function toApiErrorBody(error: unknown): ApiErrorBody {
       ...(usedCount !== undefined ? { usedCount } : {}),
       ...(userId ? { userId } : {}),
       ...(memberCount !== undefined ? { memberCount } : {}),
+      ...(articleCount !== undefined ? { articleCount } : {}),
       ...(caseId ? { caseId } : {}),
       ...(deadlineAt ? { deadlineAt } : {}),
       ...(current ? { current } : {}),

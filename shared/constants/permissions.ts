@@ -44,6 +44,7 @@ export const PERMISSION_KEYS = [
   "manage-discounts",
   "moderate-reviews",
   "manage-shop-content",
+  "manage-blog",
   // Settings/audit
   "view-shop-settings",
   "manage-delivery-settings",
