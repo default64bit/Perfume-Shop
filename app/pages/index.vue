@@ -22,7 +22,10 @@ const popularInitial = computed(() => {
 // Offers is omitted entirely (no heading, no space, no retry) when it failed or both lists are empty.
 const offers = computed(() => {
   const section = landing.section("offers");
-  return section.status === "ok" && (section.data.ticker.length > 0 || section.data.banners.length > 0) ? section.data : null;
+  return section.status === "ok" &&
+    (section.data.ticker.length > 0 || section.data.banners.length > 0)
+    ? section.data
+    : null;
 });
 const faqEntries = computed(() => {
   const section = landing.section("faq");
@@ -39,7 +42,11 @@ const faqEntries = computed(() => {
       @retry="landing.retry()"
     />
     <!-- Hydrated with the page (its ticker and autoplay start after hydration). -->
-    <LandingOffers v-if="offers" :ticker="offers.ticker" :banners="offers.banners" />
+    <LandingOffers
+      v-if="offers"
+      :ticker="offers.ticker"
+      :banners="offers.banners"
+    />
     <!-- Hydrated with the page, not lazily: Reka's generated tab ids differ between server and a lazily
          hydrated client, which breaks aria-labelledby between tabs and panels. -->
     <LandingPopular :initial="popularInitial" />
