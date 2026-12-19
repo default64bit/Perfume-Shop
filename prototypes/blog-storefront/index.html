@@ -1,0 +1,1463 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Peyda Blog Storefront Prototype — Variants A / B / C</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: "Vazirmatn", "Inter", system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Peyda storefront tokens — exact values from app/assets/css/tailwind.css */
+    .proto-root {
+      --shop-bg: #f3f1ee;
+      --shop-surface: #ffffff;
+      --shop-ink: #161616;
+      --shop-muted: #6e6964;
+      --shop-line: #e4e0da;
+      --shop-inverse: #161616;
+      --shop-inverse-ink: #ffffff;
+      --shop-soft: #f7f5f2;
+      --shop-tint-rose: #f5d9d6;
+      --shop-tint-sage: #d9e8d8;
+      --shop-tint-lavender: #e3dff3;
+      --shop-accent-sage: #3a7247;
+      --shop-accent-amber: #8a5b00;
+      --shop-accent-rose: #b4415a;
+      --shop-destructive: #9c3b32;
+      --shop-radius-card: 16px;
+      --shop-radius-panel: 28px;
+      --shop-radius-pill: 999px;
+      --shop-shadow-sm: 0 4px 12px rgb(0 0 0 / 0.08);
+      --shop-shadow-md: 0 8px 24px rgb(0 0 0 / 0.14);
+      color: var(--shop-ink);
+    }
+    .proto-root[data-theme="dark"] {
+      --shop-bg: #0e0e0e;
+      --shop-surface: #171717;
+      --shop-ink: #f6f3ee;
+      --shop-muted: #a39e96;
+      --shop-line: #2c2c2c;
+      --shop-inverse: #f6f3ee;
+      --shop-inverse-ink: #161616;
+      --shop-soft: #22201e;
+      --shop-tint-rose: #3d2826;
+      --shop-tint-sage: #24332a;
+      --shop-tint-lavender: #2c2940;
+      --shop-accent-sage: #9ccfa6;
+      --shop-accent-amber: #e6c06a;
+      --shop-accent-rose: #f2a0b0;
+      --shop-destructive: #f0b4ae;
+    }
+
+    /* Top prototype control bar */
+    .proto-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      background: var(--shop-surface);
+      border: 1px solid var(--shop-line);
+      border-radius: 14px;
+      font-size: 12px;
+      direction: ltr;
+    }
+    .ctrl-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--shop-soft);
+      padding: 3px;
+      border-radius: 999px;
+      border: 1px solid var(--shop-line);
+    }
+    .ctrl-btn {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--shop-muted);
+      font: inherit;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 120ms, color 120ms;
+      white-space: nowrap;
+    }
+    .ctrl-btn:hover { color: var(--shop-ink); }
+    .ctrl-btn[aria-pressed="true"] {
+      background: var(--shop-inverse);
+      color: var(--shop-inverse-ink);
+    }
+    .state-chip {
+      font-size: 11px;
+      color: var(--shop-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: 2px 8px;
+      background: var(--shop-soft);
+      border-radius: 999px;
+      border: 1px solid var(--shop-line);
+    }
+
+    /* Preview stage */
+    .stage-wrap {
+      display: flex;
+      justify-content: center;
+    }
+    .stage {
+      width: 100%;
+      background: var(--shop-bg);
+      color: var(--shop-ink);
+      border: 1px solid var(--shop-line);
+      border-radius: 20px;
+      overflow: hidden;
+      transition: max-width 200ms ease;
+    }
+    .stage.mobile-frame {
+      max-width: 390px;
+      box-shadow: var(--shop-shadow-md);
+    }
+
+    /* Simulated Storefront Header */
+    .shop-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--shop-line);
+      background: var(--shop-bg);
+    }
+    .logo-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+    .logo-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--shop-inverse);
+      color: var(--shop-inverse-ink);
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .pill-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background: var(--shop-surface);
+      border: 1px solid var(--shop-line);
+      padding: 3px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+    .pill-item {
+      padding: 5px 11px;
+      border-radius: 999px;
+      color: var(--shop-muted);
+      font-weight: 500;
+      text-decoration: none;
+    }
+    .pill-item.active {
+      background: var(--shop-inverse);
+      color: var(--shop-inverse-ink);
+    }
+    .header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .icon-circle {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: 1px solid var(--shop-line);
+      background: var(--shop-surface);
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+    }
+    .login-pill {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--shop-line);
+      background: var(--shop-surface);
+      color: var(--shop-ink);
+      font-weight: 500;
+    }
+    .mobile-blog-link {
+      display: none;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--shop-inverse);
+      color: var(--shop-inverse-ink);
+    }
+    .stage.mobile-frame .pill-nav,
+    .stage.mobile-frame .header-actions { display: none; }
+    .stage.mobile-frame .mobile-blog-link { display: inline-flex; }
+
+    /* Content container */
+    .canvas {
+      padding: 24px 20px 32px;
+    }
+    .stage.mobile-frame .canvas {
+      padding: 18px 16px 28px;
+    }
+
+    /* Typography helpers */
+    .eyebrow {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--shop-muted);
+      letter-spacing: 0.02em;
+      margin: 0 0 6px;
+    }
+    .page-title {
+      font-size: 28px;
+      line-height: 1.2;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin: 0 0 8px;
+    }
+    .page-lead {
+      font-size: 14px;
+      line-height: 1.7;
+      color: var(--shop-muted);
+      margin: 0;
+      max-width: 540px;
+    }
+
+    /* Category chips */
+    .cat-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 18px 0 22px;
+    }
+    .cat-pill {
+      appearance: none;
+      border: 1px solid var(--shop-line);
+      background: var(--shop-surface);
+      color: var(--shop-muted);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .cat-pill.active {
+      background: var(--shop-inverse);
+      color: var(--shop-inverse-ink);
+      border-color: var(--shop-inverse);
+    }
+    .cat-tabs {
+      display: flex;
+      gap: 16px;
+      border-bottom: 1px solid var(--shop-line);
+      margin: 18px 0 22px;
+      overflow-x: auto;
+    }
+    .cat-tab {
+      appearance: none;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: transparent;
+      color: var(--shop-muted);
+      font: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 8px 2px 10px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cat-tab.active {
+      color: var(--shop-ink);
+      border-bottom-color: var(--shop-ink);
+    }
+
+    /* Editorial Art Thumbnail */
+    .art-box {
+      width: 100%;
+      overflow: hidden;
+      position: relative;
+      background: var(--shop-soft);
+      border: 1px solid var(--shop-line);
+    }
+    .art-box svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .ratio-16-10 { aspect-ratio: 16 / 10; }
+    .ratio-16-9 { aspect-ratio: 16 / 9; }
+    .ratio-4-3 { aspect-ratio: 4 / 3; }
+
+    .badge-cat {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--shop-soft);
+      border: 1px solid var(--shop-line);
+      color: var(--shop-ink);
+    }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 11.5px;
+      color: var(--shop-muted);
+    }
+    .card-link-hint {
+      cursor: pointer;
+    }
+
+    /* ===== VARIANT A: Editorial Magazine ===== */
+    .va-lead {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+      background: var(--shop-surface);
+      border: 1px solid var(--shop-line);
+      border-radius: var(--shop-radius-card);
+      padding: 14px;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+    .stage.mobile-frame .va-lead {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    .va-lead .art-box { border-radius: 10px; }
+    .va-lead h2 {
+      font-size: 19px;
+      line-height: 1.35;
+      margin: 10px 0 8px;
+      font-weight: 600;
+    }
+    .va-lead p {
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--shop-muted);
+      margin: 0 0 12px;
+    }
+    .va-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .stage.mobile-frame .va-grid { grid-template-columns: 1fr; }
+    .va-card {
+      background: var(--shop-surface);
+      border: 1px solid var(--shop-line);
+      border-radius: var(--shop-radius-card);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .va-card .art-box { border: 0; border-bottom: 1px solid var(--shop-line); }
+    .va-card-body {
+      padding: 12px 14px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+    }
+    .va-card h3 {
+      font-size: 14.5px;
+      line-height: 1.4;
+      margin: 2px 0 0;
+      font-weight: 600;
+    }
+    .va-card p {
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: var(--shop-muted);
+      margin: 0;
+    }
+
+    /* ===== VARIANT B: Minimalist Archival List ===== */
+    .vb-list {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--shop-line);
+    }
+    .vb-row {
+      display: grid;
+      grid-template-columns: 185px 1fr;
+      gap: 18px;
+      padding: 18px 0;
+      border-bottom: 1px solid var(--shop-line);
+      align-items: center;
+    }
+    .stage.mobile-frame .vb-row {
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .vb-row .art-box { border-radius: 12px; }
+    .vb-row h2 {
+      font-size: 17px;
+      line-height: 1.4;
+      margin: 6px 0;
+      font-weight: 600;
+    }
+    .vb-row p {
+      font-size: 13px;
+      line-height: 1.65;
+      color: var(--shop-muted);
+      margin: 0;
+    }
+
+    /* ===== VARIANT C: Large 2-Column Gallery ===== */
+    .vc-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 18px;
+    }
+    .stage.mobile-frame .vc-grid { grid-template-columns: 1fr; }
+    .vc-card {
+      background: var(--shop-surface);
+      border: 1px solid var(--shop-line);
+      border-radius: 20px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .vc-card .art-box { border-radius: 12px; }
+    .vc-card h2 {
+      font-size: 16.5px;
+      line-height: 1.4;
+      margin: 0;
+      font-weight: 600;
+    }
+    .vc-card p {
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--shop-muted);
+      margin: 0;
+    }
+
+    /* Crawlable numbered pagination */
+    .pagination {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 1px solid var(--shop-line);
+      font-size: 12.5px;
+    }
+    .page-btn {
+      min-width: 34px;
+      height: 34px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid var(--shop-line);
+      background: var(--shop-surface);
+      color: var(--shop-ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 500;
+    }
+    .page-btn.current {
+      background: var(--shop-inverse);
+      color: var(--shop-inverse-ink);
+      border-color: var(--shop-inverse);
+    }
+    .page-btn.disabled {
+      opacity: 0.45;
+    }
+
+    /* ===== ARTICLE READING VIEWS ===== */
+    .breadcrumb {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--shop-muted);
+      margin-bottom: 14px;
+    }
+    .breadcrumb strong { color: var(--shop-ink); font-weight: 500; }
+
+    /* Variant A Article: Centered Editorial */
+    .art-a-head {
+      max-width: 600px;
+      margin: 0 auto 18px;
+      text-align: center;
+    }
+    .art-a-head .breadcrumb,
+    .art-a-head .meta-row { justify-content: center; }
+    .art-a-head h1 {
+      font-size: 26px;
+      line-height: 1.3;
+      margin: 10px 0 10px;
+      font-weight: 600;
+    }
+    .art-a-head .lead {
+      font-size: 14.5px;
+      line-height: 1.75;
+      color: var(--shop-muted);
+      margin: 0 0 12px;
+    }
+    .art-a-cover {
+      max-width: 640px;
+      margin: 0 auto 24px;
+      border-radius: var(--shop-radius-card);
+    }
+    .art-a-prose {
+      max-width: 580px;
+      margin: 0 auto;
+    }
+
+    /* Variant B Article: Asymmetric Sticky Rail (About-page cadence) */
+    .art-b-top {
+      display: grid;
+      grid-template-columns: 1fr 220px;
+      gap: 20px;
+      align-items: start;
+      margin-bottom: 24px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--shop-line);
+    }
+    .stage.mobile-frame .art-b-top { grid-template-columns: 1fr; }
+    .art-b-top h1 {
+      font-size: 26px;
+      line-height: 1.3;
+      margin: 8px 0 10px;
+      font-weight: 600;
+    }
+    .art-b-top .lead {
+      font-size: 14px;
+      line-height: 1.75;
+      color: var(--shop-muted);
+      margin: 0;
+    }
+    .art-b-arch {
+      border-radius: 999px 999px 24px 24px;
+      aspect-ratio: 3 / 4;
+      max-width: 220px;
+    }
+    .stage.mobile-frame .art-b-arch {
+      aspect-ratio: 16 / 10;
+      border-radius: 16px;
+      max-width: 100%;
+    }
+    .art-b-body {
+      display: grid;
+      grid-template-columns: 155px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    .stage.mobile-frame .art-b-body { grid-template-columns: 1fr; gap: 14px; }
+    .art-b-rail {
+      font-size: 12px;
+      color: var(--shop-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-top: 4px;
+    }
+    .rail-item label {
+      display: block;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 2px;
+    }
+    .rail-item span { color: var(--shop-ink); font-weight: 500; }
+
+    /* Variant C Article: Split Framed Hero + Centered Prose */
+    .art-c-hero {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      align-items: center;
+      background: var(--shop-surface);
+      border: 1px solid var(--shop-line);
+      border-radius: 22px;
+      padding: 18px;
+      margin-bottom: 24px;
+    }
+    .stage.mobile-frame .art-c-hero { grid-template-columns: 1fr; }
+    .art-c-hero h1 {
+      font-size: 23px;
+      line-height: 1.32;
+      margin: 8px 0 8px;
+      font-weight: 600;
+    }
+    .art-c-hero .lead {
+      font-size: 13.5px;
+      line-height: 1.7;
+      color: var(--shop-muted);
+      margin: 0 0 12px;
+    }
+    .art-c-hero .art-box { border-radius: 14px; }
+    .art-c-prose {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    /* Shared prose typography */
+    .prose {
+      font-size: 14.5px;
+      line-height: 1.9;
+      color: var(--shop-ink);
+    }
+    .prose p { margin: 0 0 14px; }
+    .prose h2 {
+      font-size: 19px;
+      line-height: 1.35;
+      font-weight: 600;
+      margin: 24px 0 10px;
+    }
+    .prose h3 {
+      font-size: 15.5px;
+      line-height: 1.4;
+      font-weight: 600;
+      margin: 18px 0 8px;
+    }
+    .prose ul {
+      margin: 0 0 16px;
+      padding-inline-start: 22px;
+    }
+    .prose li { margin-bottom: 6px; }
+    .prose a {
+      color: var(--shop-ink);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      font-weight: 500;
+    }
+    .prose blockquote {
+      margin: 18px 0;
+      padding: 10px 16px;
+      border-inline-start: 3px solid var(--shop-ink);
+      background: var(--shop-soft);
+      border-radius: 8px;
+      color: var(--shop-muted);
+      font-style: italic;
+    }
+    .prose figure {
+      margin: 20px 0;
+    }
+    .prose figure .art-box { border-radius: 14px; }
+    .prose figcaption {
+      font-size: 12px;
+      color: var(--shop-muted);
+      margin-top: 7px;
+      text-align: center;
+    }
+
+    /* ===== INLINE PERFUME CARDS (3 distinct styles matching A / B / C) ===== */
+    /* Style A: Horizontal Split Card */
+    .pcard-a {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--shop-surface);
+      border: 1px solid var(--shop-line);
+      border-radius: var(--shop-radius-card);
+      padding: 12px;
+      margin: 20px 0;
+    }
+    .pcard-thumb {
+      width: 68px;
+      height: 68px;
+      flex-shrink: 0;
+      border-radius: 12px;
+      background: var(--shop-soft);
+      border: 1px solid var(--shop-line);
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+    }
+    .pcard-info { flex: 1; min-width: 0; }
+    .pcard-brand { font-size: 11px; color: var(--shop-muted); font-weight: 500; }
+    .pcard-name { font-size: 14.5px; font-weight: 600; margin: 1px 0 4px; }
+    .pcard-price { font-size: 13px; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .pcard-old { font-size: 11.5px; color: var(--shop-muted); text-decoration: line-through; font-weight: 400; }
+    .pcard-badge {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--shop-tint-rose);
+      color: var(--shop-ink);
+    }
+    .pcard-unavail {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--shop-soft);
+      border: 1px solid var(--shop-line);
+      color: var(--shop-muted);
+    }
+    .pcard-cta {
+      flex-shrink: 0;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--shop-inverse);
+      color: var(--shop-inverse-ink);
+      font-size: 12px;
+      font-weight: 500;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .stage.mobile-frame .pcard-a { flex-wrap: wrap; }
+
+    /* Style B: Soft Borderless Tinted Strip */
+    .pcard-b {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--shop-soft);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin: 20px 0;
+    }
+    .pcard-b .pcard-cta {
+      background: var(--shop-surface);
+      color: var(--shop-ink);
+      border: 1px solid var(--shop-line);
+    }
+
+    /* Style C: Elevated Feature Callout */
+    .pcard-c {
+      display: grid;
+      grid-template-columns: 96px 1fr auto;
+      gap: 16px;
+      align-items: center;
+      background: var(--shop-surface);
+      border: 1px solid var(--shop-line);
+      border-radius: 20px;
+      padding: 14px;
+      margin: 22px 0;
+      box-shadow: var(--shop-shadow-sm);
+    }
+    .stage.mobile-frame .pcard-c { grid-template-columns: 72px 1fr; }
+    .stage.mobile-frame .pcard-c .pcard-cta { grid-column: 1 / -1; text-align: center; }
+    .pcard-c .pcard-thumb {
+      width: 96px;
+      height: 96px;
+      background: var(--shop-tint-sage);
+      border: 0;
+    }
+    .stage.mobile-frame .pcard-c .pcard-thumb { width: 72px; height: 72px; }
+
+    /* Nav preview section */
+    .nav-grid {
+      display: grid;
+      gap: 16px;
+    }
+    .nav-box {
+      background: var(--shop-surface);
+      border: 1px solid var(--shop-line);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .nav-box h3 {
+      margin: 0 0 10px;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .nav-box p {
+      margin: 8px 0 0;
+      font-size: 12px;
+      color: var(--shop-muted);
+      line-height: 1.6;
+    }
+    .footer-mock {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr 1fr 1fr;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--shop-muted);
+      background: var(--shop-bg);
+      padding: 14px;
+      border-radius: 12px;
+      border: 1px solid var(--shop-line);
+    }
+    .stage.mobile-frame .footer-mock { grid-template-columns: 1fr 1fr; }
+    .footer-mock h4 { margin: 0 0 6px; font-size: 12.5px; color: var(--shop-ink); }
+    .footer-mock div { line-height: 1.9; }
+    .hl-new {
+      color: var(--shop-ink);
+      font-weight: 700;
+      background: var(--shop-tint-sage);
+      padding: 1px 6px;
+      border-radius: 6px;
+    }
+
+    /* Floating Prototype Switcher (UI.md spec) */
+    .proto-switcher {
+      display: flex;
+      justify-content: center;
+      margin-top: 14px;
+      margin-bottom: 4px;
+      direction: ltr;
+    }
+    .switcher-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #161616;
+      color: #ffffff;
+      box-shadow: 0 10px 28px rgb(0 0 0 / 0.28);
+      border: 1px solid rgb(255 255 255 / 0.14);
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+    .sw-arrow {
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      border: 1px solid rgb(255 255 255 / 0.2);
+      background: rgb(255 255 255 / 0.08);
+      color: #ffffff;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+    }
+    .sw-arrow:hover { background: rgb(255 255 255 / 0.2); }
+    .sw-label { min-width: 195px; text-align: center; }
+  </style>
+</head>
+<body>
+  <div id="app" class="proto-root" data-theme="light">
+    <div class="proto-controls" role="toolbar" aria-label="Prototype controls">
+      <div class="ctrl-group" aria-label="View">
+        <button class="ctrl-btn" data-view="listing" aria-pressed="true">Listing</button>
+        <button class="ctrl-btn" data-view="article" aria-pressed="false">Article</button>
+        <button class="ctrl-btn" data-view="nav" aria-pressed="false">Nav &amp; Footer</button>
+      </div>
+      <div class="ctrl-group" aria-label="Language">
+        <button class="ctrl-btn" data-lang="fa" aria-pressed="true">فارسی RTL</button>
+        <button class="ctrl-btn" data-lang="en" aria-pressed="false">English LTR</button>
+      </div>
+      <div class="ctrl-group" aria-label="Theme">
+        <button class="ctrl-btn" data-theme="light" aria-pressed="true">Light</button>
+        <button class="ctrl-btn" data-theme="dark" aria-pressed="false">Dark</button>
+      </div>
+      <div class="ctrl-group" aria-label="Viewport">
+        <button class="ctrl-btn" data-vp="desktop" aria-pressed="true">Desktop</button>
+        <button class="ctrl-btn" data-vp="mobile" aria-pressed="false">Phone</button>
+      </div>
+      <span id="state-chip" class="state-chip"></span>
+    </div>
+
+    <div class="stage-wrap">
+      <div id="stage" class="stage"></div>
+    </div>
+
+    <div class="proto-switcher" role="region" aria-label="Variant switcher">
+      <div class="switcher-pill">
+        <button id="prev-var" class="sw-arrow" aria-label="Previous variant">←</button>
+        <span id="var-label" class="sw-label"></span>
+        <button id="next-var" class="sw-arrow" aria-label="Next variant">→</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const VARIANTS = [
+      { key: "A", name: "A (Editorial Magazine)" },
+      { key: "B", name: "B (Archival List & Sticky Rail)" },
+      { key: "C", name: "C (2-Col Gallery & Split Hero)" },
+    ];
+
+    const COPY = {
+      fa: {
+        dir: "rtl",
+        brand: "پیدا",
+        nav: { home: "خانه", shop: "فروشگاه", blog: "بلاگ", about: "درباره ما", faq: "سوالات متداول", login: "ورود" },
+        blogTitle: "مجله و راهنمای عطر پیدا",
+        blogLead: "آموزش‌های کاربردی، راهنمای انتخاب عطر برای هر فصل و شناخت نت‌های بویایی.",
+        cats: ["همه مطالب", "راهنمای خرید", "آموزش عطر", "عطرهای فصلی"],
+        prev: "قبلی",
+        next: "بعدی",
+        pages: ["۱", "۲", "۳"],
+        publishedLabel: "انتشار",
+        updatedLabel: "به‌روزرسانی",
+        backToBlog: "بازگشت به بلاگ",
+        viewPerfume: "مشاهده عطر",
+        unavailable: "ناموجود",
+        articles: [
+          {
+            cat: "راهنمای خرید",
+            date: "۲۴ آذر ۱۴۰۵",
+            updated: "۲۸ آذر ۱۴۰۵",
+            title: "راهنمای کامل انتخاب عطر زمستانی: از نت‌های چوبی تا کهربا",
+            excerpt: "چگونه عطری انتخاب کنیم که در هوای سرد ماندگاری بالا، پخش بوی متعادل و حس گرم و دعوت‌کننده داشته باشد.",
+            art: "amber",
+          },
+          {
+            cat: "آموزش عطر",
+            date: "۱۸ آذر ۱۴۰۵",
+            updated: "۱۸ آذر ۱۴۰۵",
+            title: "تفاوت ادو پرفیوم و ادو تویلت چیست و کدام برای شما مناسب‌تر است؟",
+            excerpt: "بررسی واقعی غلظت اسانس، ماندگاری روی پوست و زمان مناسب استفاده از هر غلظت بدون باورهای اشتباه.",
+            art: "sage",
+          },
+          {
+            cat: "عطرهای فصلی",
+            date: "۱۰ آذر ۱۴۰۵",
+            updated: "۱۲ آذر ۱۴۰۵",
+            title: "۵ نت کلیدی برای عطرهای روزانه در محیط کار",
+            excerpt: "اگر به‌دنبال رایحه‌ای تمیز، شیک و بدون ایجاد خستگی بویایی هستید، این پنج نت بهترین نقطه شروع هستند.",
+            art: "lavender",
+          },
+          {
+            cat: "راهنمای خرید",
+            date: "۳ آذر ۱۴۰۵",
+            updated: "۳ آذر ۱۴۰۵",
+            title: "چطور پیش از خرید حجم بالا، عطر را درست روی پوست تست کنیم؟",
+            excerpt: "چرا تست کاغذی کافی نیست و چگونه با حجم‌های ۱۰ و ۲۰ میل بهترین انتخاب را با هزینه کمتر انجام دهید.",
+            art: "rose",
+          },
+        ],
+        prose: {
+          p1: "در روزهای سرد سال، تبخیر مولکول‌های عطر روی پوست کندتر می‌شود. به همین دلیل رایحه‌های خیلی سبک مرکباتی که در تابستان می‌درخشند، در زمستان معمولاً زود محو می‌شوند و جای خود را به نت‌های گرم‌تر می‌دهند.",
+          h2a: "کدام خانواده‌های بویایی برای زمستان مناسب‌ترند؟",
+          p2: "اگر به‌دنبال عطری هستید که در فضای باز و مهمانی‌های شبانه حضور مشخصی داشته باشد، ترکیب ",
+          p2b: "وانیل، کهربا و چوب صندل",
+          p2c: " یکی از مطمئن‌ترین انتخاب‌هاست. همچنین می‌توانید کلکسیون ",
+          linkShop: "عطرهای گرم فروشگاه",
+          p2d: " را مستقیماً مرور کنید.",
+          quote: "«یک عطر زمستانی خوب نباید فضا را خفه کند؛ باید مانند یک پالتوی پشمی خوش‌دوخت، از فاصله نزدیک گرما و شخصیت داشته باشد.»",
+          h3a: "پیشنهاد اول برای شب‌های سرد",
+          p3: "اگر رایحه چوبی-کهربایی با شروعی ادویه‌ای می‌پسندید، تست حجم کوچک گزینه زیر نقطه شروع فوق‌العاده‌ای است:",
+          figcaption: "نت‌های کهربا، چوب صندل و ادویه‌های گرم در هوای سرد عمق بیشتری نشان می‌دهند.",
+          h2b: "سه نکته عملی برای ماندگاری بیشتر",
+          li1: "عطر را روی پوست مرطوب و نقاط نبض‌دار مثل مچ دست و کنار گردن اسپری کنید.",
+          li2: "از مالیدن مچ‌ها به هم خودداری کنید تا نت‌های ابتدایی آسیب نبینند.",
+          li3: "پیش از خرید حجم ۱۰۰ میل، یک بطری ۱۰ یا ۲۰ میل برای تست در موقعیت‌های مختلف امتحان کنید.",
+          p4: "همچنین اگر به رایحه‌های رز و عود علاقه‌مندید، این گزینه کلاسیک را در نظر بگیرید (در حال حاضر موقتاً ناموجود است):",
+        },
+        perfume1: {
+          brand: "بایردو · Byredo",
+          name: "عود ایمورتل (Oud Immortel)",
+          price: "از ۱,۲۸۰,۰۰۰ تومان",
+          oldPrice: "۱,۶۰۰,۰۰۰ تومان",
+          badge: "۲۰٪ تخفیف",
+          available: true,
+        },
+        perfume2: {
+          brand: "له لابو · Le Labo",
+          name: "رز ۳۱ (Rose 31)",
+          price: "از ۹۵۰,۰۰۰ تومان",
+          available: false,
+        },
+        navNotes: {
+          headerTitle: "هدر دسکتاپ و نوار بالای موبایل",
+          headerDesc: "در دسکتاپ «بلاگ» کنار «فروشگاه» و «درباره ما» در نوار قرصی قرار می‌گیرد (روی /blog/** فعال). در موبایل نوار ۴تایی پایین دست‌نخورده می‌ماند و یک لینک آرام «بلاگ» در انتهای نوار بالا اضافه می‌شود.",
+          footerTitle: "فوتر (ستون دسترسی سریع / Visit)",
+          footerDesc: "«بلاگ» به عنوان اولین لینک ستون Visit در دسکتاپ و موبایل نمایش داده می‌شود.",
+          footerShop: "فروشگاه",
+          footerVisit: "دسترسی",
+          footerAccount: "حساب کاربری",
+          footerAbout: "درباره خانه پیدا",
+          footerAboutText: "عطرهای اصیل در حجم‌های متنوع با ارسال به سراسر ایران.",
+        },
+      },
+      en: {
+        dir: "ltr",
+        brand: "Peyda",
+        nav: { home: "Home", shop: "Shop", blog: "Blog", about: "About", faq: "FAQ", login: "Login" },
+        blogTitle: "Peyda Fragrance Journal",
+        blogLead: "Practical buying guides, scent-note education, and seasonal picks to help you choose with confidence.",
+        cats: ["All articles", "Buying guides", "Fragrance basics", "Seasonal"],
+        prev: "Previous",
+        next: "Next",
+        pages: ["1", "2", "3"],
+        publishedLabel: "Published",
+        updatedLabel: "Updated",
+        backToBlog: "Back to blog",
+        viewPerfume: "View perfume",
+        unavailable: "Unavailable",
+        articles: [
+          {
+            cat: "Buying guides",
+            date: "Dec 15, 2026",
+            updated: "Dec 19, 2026",
+            title: "The Complete Winter Perfume Guide: From Woods to Amber",
+            excerpt: "How to choose a cold-weather fragrance with lasting depth, balanced projection, and unmistakable warmth.",
+            art: "amber",
+          },
+          {
+            cat: "Fragrance basics",
+            date: "Dec 9, 2026",
+            updated: "Dec 9, 2026",
+            title: "Eau de Parfum vs. Eau de Toilette: What Actually Matters",
+            excerpt: "A clear breakdown of oil concentration, skin longevity, and when a lighter concentration wins.",
+            art: "sage",
+          },
+          {
+            cat: "Seasonal",
+            date: "Dec 1, 2026",
+            updated: "Dec 3, 2026",
+            title: "5 Clean Scent Notes Built for Everyday Office Wear",
+            excerpt: "Polished, close-to-skin notes that stay fresh through long workdays without overwhelming the room.",
+            art: "lavender",
+          },
+          {
+            cat: "Buying guides",
+            date: "Nov 24, 2026",
+            updated: "Nov 24, 2026",
+            title: "How to Test a Perfume on Skin Before Committing to 100 ml",
+            excerpt: "Why paper blotters mislead and how starting with 10 ml or 20 ml bottles saves you from blind-buy regret.",
+            art: "rose",
+          },
+        ],
+        prose: {
+          p1: "Cold air slows down how perfume molecules evaporate off skin. Bright citrus openings that shine in July tend to vanish quickly in December, leaving room for deeper resinous and woody bases.",
+          h2a: "Which scent families perform best in winter?",
+          p2: "If you want noticeable presence outdoors and on winter evenings, pairing ",
+          p2b: "vanilla, amber, and sandalwood",
+          p2c: " is one of the most reliable places to start. You can also browse our ",
+          linkShop: "warm perfumes collection",
+          p2d: " directly in the shop.",
+          quote: "“A great winter fragrance never shouts across the room — it wraps around you like a tailored wool coat.”",
+          h3a: "Top pick for cold evenings",
+          p3: "If you enjoy smoky woods balanced by subtle spice, sampling a smaller bottle of the pick below is an effortless entry point:",
+          figcaption: "Amber, sandalwood, and warm spices unfold more gradually in cool temperatures.",
+          h2b: "Three practical tips for better longevity",
+          li1: "Apply to moisturized skin on pulse points such as wrists and sides of the neck.",
+          li2: "Avoid rubbing wrists together so delicate top notes stay intact.",
+          li3: "Wear a 10 ml or 20 ml bottle across two different settings before committing to 100 ml.",
+          p4: "And if spiced rose with woods is your style, keep an eye on this classic (currently unavailable):",
+        },
+        perfume1: {
+          brand: "Byredo",
+          name: "Oud Immortel",
+          price: "From 1,280,000 Toman",
+          oldPrice: "1,600,000 Toman",
+          badge: "20% off",
+          available: true,
+        },
+        perfume2: {
+          brand: "Le Labo",
+          name: "Rose 31",
+          price: "From 950,000 Toman",
+          available: false,
+        },
+        navNotes: {
+          headerTitle: "Desktop header & mobile top bar",
+          headerDesc: "Desktop adds Blog between Shop and About in PillNav (active on /blog/**). Mobile keeps the 4-tab bottom dock untouched and adds a quiet Blog link at the inline-end of MobileTopBar.",
+          footerTitle: "Footer (Visit column)",
+          footerDesc: "Blog sits first in the Visit column across both desktop and mobile.",
+          footerShop: "Shop",
+          footerVisit: "Visit",
+          footerAccount: "Account",
+          footerAbout: "About Peyda",
+          footerAboutText: "Curated perfumes in flexible bottle sizes delivered across Iran.",
+        },
+      },
+    };
+
+    function editorialSvg(kind) {
+      const palettes = {
+        amber: { bg: "#ebe3d5", a: "#c89b62", b: "#7b4e24", c: "#f6f0e6" },
+        sage: { bg: "#dde8dc", a: "#6f9c76", b: "#2d5238", c: "#f4f8f3" },
+        lavender: { bg: "#e4e0f2", a: "#8c7cc2", b: "#42346e", c: "#f5f3fb" },
+        rose: { bg: "#f4dcd8", a: "#cc7a74", b: "#7a3230", c: "#fdf5f4" },
+      };
+      const p = palettes[kind] || palettes.amber;
+      return `<svg viewBox="0 0 480 300" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true">
+        <rect width="480" height="300" fill="${p.bg}"/>
+        <circle cx="355" cy="95" r="88" fill="${p.a}" opacity="0.28"/>
+        <circle cx="135" cy="230" r="100" fill="${p.c}" opacity="0.65"/>
+        <rect x="200" y="96" width="80" height="126" rx="18" fill="${p.c}" stroke="${p.b}" stroke-width="2.5"/>
+        <rect x="224" y="64" width="32" height="32" rx="6" fill="${p.b}"/>
+        <rect x="216" y="138" width="48" height="44" rx="6" fill="${p.a}" opacity="0.35"/>
+        <line x1="226" y1="156" x2="254" y2="156" stroke="${p.b}" stroke-width="2"/>
+        <line x1="232" y1="166" x2="248" y2="166" stroke="${p.b}" stroke-width="2" opacity="0.7"/>
+      </svg>`;
+    }
+
+    function bottleThumbSvg(accent) {
+      return `<svg viewBox="0 0 80 80" width="54" height="54" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect x="22" y="25" width="36" height="45" rx="8" fill="#ffffff" stroke="${accent}" stroke-width="2"/>
+        <rect x="33" y="12" width="14" height="13" rx="3" fill="${accent}"/>
+        <rect x="28" y="38" width="24" height="18" rx="3" fill="${accent}" opacity="0.18"/>
+      </svg>`;
+    }
+
+    const state = {
+      variant: "A",
+      view: "listing",
+      lang: "fa",
+      theme: "light",
+      vp: "desktop",
+      catIdx: 0,
+    };
+
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      const qv = (sp.get("variant") || "").toUpperCase();
+      if (["A", "B", "C"].includes(qv)) state.variant = qv;
+    } catch {}
+
+    function syncUrl() {
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.set("variant", state.variant);
+        window.history.replaceState(null, "", u.toString());
+      } catch {}
+    }
+
+    function renderHeader(c) {
+      const navItems = [
+        { k: "home", label: c.nav.home },
+        { k: "shop", label: c.nav.shop },
+        { k: "blog", label: c.nav.blog, active: true },
+        { k: "about", label: c.nav.about },
+        { k: "faq", label: c.nav.faq },
+      ];
+      return `
+        <header class="shop-header">
+          <div class="logo-lockup">
+            <span class="logo-mark">P</span>
+            <span>${c.brand}</span>
+          </div>
+          <nav class="pill-nav" aria-label="Primary">
+            ${navItems.map(i => `<span class="pill-item${i.active ? " active" : ""}">${i.label}</span>`).join("")}
+          </nav>
+          <div class="header-actions">
+            <span class="icon-circle" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg></span>
+            <span class="login-pill">${c.nav.login}</span>
+          </div>
+          <span class="mobile-blog-link">${c.nav.blog}</span>
+        </header>
+      `;
+    }
+
+    function renderPerfumeCard(p, c, style) {
+      const cls = style === "B" ? "pcard-b" : style === "C" ? "pcard-c" : "pcard-a";
+      const priceHtml = p.available
+        ? `<div class="pcard-price">
+            <span>${p.price}</span>
+            ${p.oldPrice ? `<span class="pcard-old">${p.oldPrice}</span>` : ""}
+            ${p.badge ? `<span class="pcard-badge">${p.badge}</span>` : ""}
+          </div>`
+        : `<div class="pcard-price">
+            <span style="color:var(--shop-muted);font-weight:500">${p.price}</span>
+            <span class="pcard-unavail">${c.unavailable}</span>
+          </div>`;
+      return `
+        <aside class="${cls}" aria-label="${p.name}">
+          <div class="pcard-thumb">${bottleThumbSvg(p.available ? "#7b4e24" : "#88837c")}</div>
+          <div class="pcard-info">
+            <div class="pcard-brand">${p.brand}</div>
+            <div class="pcard-name">${p.name}</div>
+            ${priceHtml}
+          </div>
+          <span class="pcard-cta">${c.viewPerfume}</span>
+        </aside>
+      `;
+    }
+
+    function renderListing(c) {
+      const filtered = state.catIdx === 0
+        ? c.articles
+        : c.articles.filter(a => a.cat === c.cats[state.catIdx]);
+      const items = filtered.length ? filtered : c.articles;
+
+      const catControl = state.variant === "B"
+        ? `<div class="cat-tabs">${c.cats.map((cat, idx) => `<button class="cat-tab${idx === state.catIdx ? " active" : ""}" data-cat="${idx}">${cat}</button>`).join("")}</div>`
+        : `<div class="cat-bar">${c.cats.map((cat, idx) => `<button class="cat-pill${idx === state.catIdx ? " active" : ""}" data-cat="${idx}">${cat}</button>`).join("")}</div>`;
+
+      let body = "";
+      if (state.variant === "A") {
+        const [lead, ...rest] = items;
+        body = `
+          <article class="va-lead card-link-hint" data-open-article="1">
+            <div class="art-box ratio-16-10">${editorialSvg(lead.art)}</div>
+            <div>
+              <div class="meta-row"><span class="badge-cat">${lead.cat}</span><span>·</span><span>${lead.date}</span></div>
+              <h2>${lead.title}</h2>
+              <p>${lead.excerpt}</p>
+            </div>
+          </article>
+          <div class="va-grid">
+            ${rest.map(a => `
+              <article class="va-card card-link-hint" data-open-article="1">
+                <div class="art-box ratio-16-10">${editorialSvg(a.art)}</div>
+                <div class="va-card-body">
+                  <div class="meta-row"><span class="badge-cat">${a.cat}</span><span>${a.date}</span></div>
+                  <h3>${a.title}</h3>
+                  <p>${a.excerpt}</p>
+                </div>
+              </article>
+            `).join("")}
+          </div>
+        `;
+      } else if (state.variant === "B") {
+        body = `
+          <div class="vb-list">
+            ${items.map(a => `
+              <article class="vb-row card-link-hint" data-open-article="1">
+                <div class="art-box ratio-16-10">${editorialSvg(a.art)}</div>
+                <div>
+                  <div class="meta-row"><span class="badge-cat">${a.cat}</span><span>·</span><span>${a.date}</span></div>
+                  <h2>${a.title}</h2>
+                  <p>${a.excerpt}</p>
+                </div>
+              </article>
+            `).join("")}
+          </div>
+        `;
+      } else {
+        body = `
+          <div class="vc-grid">
+            ${items.map(a => `
+              <article class="vc-card card-link-hint" data-open-article="1">
+                <div class="art-box ratio-4-3">${editorialSvg(a.art)}</div>
+                <div class="meta-row"><span class="badge-cat">${a.cat}</span><span>·</span><span>${a.date}</span></div>
+                <h2>${a.title}</h2>
+                <p>${a.excerpt}</p>
+              </article>
+            `).join("")}
+          </div>
+        `;
+      }
+
+      return `
+        <div class="canvas">
+          <p class="eyebrow">${c.nav.blog}</p>
+          <h1 class="page-title">${c.blogTitle}</h1>
+          <p class="page-lead">${c.blogLead}</p>
+          ${catControl}
+          ${body}
+          <nav class="pagination" aria-label="Pagination">
+            <span class="page-btn disabled">${c.prev}</span>
+            <span class="page-btn current">${c.pages[0]}</span>
+            <span class="page-btn">${c.pages[1]}</span>
+            <span class="page-btn">${c.pages[2]}</span>
+            <span class="page-btn">${c.next}</span>
+          </nav>
+        </div>
+      `;
+    }
+
+    function renderProse(c, style) {
+      const pr = c.prose;
+      return `
+        <div class="prose">
+          <p>${pr.p1}</p>
+          <h2>${pr.h2a}</h2>
+          <p>${pr.p2}<strong>${pr.p2b}</strong>${pr.p2c}<a href="#shop">${pr.linkShop}</a>${pr.p2d}</p>
+          <blockquote>${pr.quote}</blockquote>
+          <h3>${pr.h3a}</h3>
+          <p>${pr.p3}</p>
+          ${renderPerfumeCard(c.perfume1, c, style)}
+          <figure>
+            <div class="art-box ratio-16-9">${editorialSvg("sage")}</div>
+            <figcaption>${pr.figcaption}</figcaption>
+          </figure>
+          <h2>${pr.h2b}</h2>
+          <ul>
+            <li>${pr.li1}</li>
+            <li>${pr.li2}</li>
+            <li>${pr.li3}</li>
+          </ul>
+          <p>${pr.p4}</p>
+          ${renderPerfumeCard(c.perfume2, c, style)}
+        </div>
+      `;
+    }
+
+    function renderArticle(c) {
+      const a = c.articles[0];
+      const crumb = `<nav class="breadcrumb"><span>${c.nav.home}</span><span>›</span><span>${c.nav.blog}</span><span>›</span><span>${a.cat}</span><span>›</span><strong>${a.title}</strong></nav>`;
+      const dates = `<span>${c.publishedLabel}: ${a.date}</span><span>·</span><span>${c.updatedLabel}: ${a.updated}</span>`;
+
+      if (state.variant === "A") {
+        return `
+          <article class="canvas">
+            <header class="art-a-head">
+              ${crumb}
+              <span class="badge-cat">${a.cat}</span>
+              <h1>${a.title}</h1>
+              <p class="lead">${a.excerpt}</p>
+              <div class="meta-row">${dates}</div>
+            </header>
+            <div class="art-box ratio-16-9 art-a-cover">${editorialSvg(a.art)}</div>
+            <div class="art-a-prose">${renderProse(c, "A")}</div>
+          </article>
+        `;
+      }
+      if (state.variant === "B") {
+        return `
+          <article class="canvas">
+            ${crumb}
+            <header class="art-b-top">
+              <div>
+                <span class="badge-cat">${a.cat}</span>
+                <h1>${a.title}</h1>
+                <p class="lead">${a.excerpt}</p>
+              </div>
+              <div class="art-box art-b-arch">${editorialSvg(a.art)}</div>
+            </header>
+            <div class="art-b-body">
+              <aside class="art-b-rail">
+                <div class="rail-item"><label>${c.publishedLabel}</label><span>${a.date}</span></div>
+                <div class="rail-item"><label>${c.updatedLabel}</label><span>${a.updated}</span></div>
+                <div class="rail-item"><label>${c.nav.blog}</label><span class="badge-cat">${a.cat}</span></div>
+              </aside>
+              <div>${renderProse(c, "B")}</div>
+            </div>
+          </article>
+        `;
+      }
+      return `
+        <article class="canvas">
+          ${crumb}
+          <header class="art-c-hero">
+            <div>
+              <span class="badge-cat">${a.cat}</span>
+              <h1>${a.title}</h1>
+              <p class="lead">${a.excerpt}</p>
+              <div class="meta-row">${dates}</div>
+            </div>
+            <div class="art-box ratio-4-3">${editorialSvg(a.art)}</div>
+          </header>
+          <div class="art-c-prose">${renderProse(c, "C")}</div>
+        </article>
+      `;
+    }
+
+    function renderNavPreview(c) {
+      const n = c.navNotes;
+      return `
+        <div class="canvas">
+          <div class="nav-grid">
+            <div class="nav-box">
+              <h3>${n.headerTitle}</h3>
+              <p>${n.headerDesc}</p>
+            </div>
+            <div class="nav-box">
+              <h3>${n.footerTitle}</h3>
+              <div class="footer-mock">
+                <div>
+                  <h4>${n.footerAbout}</h4>
+                  <div>${n.footerAboutText}</div>
+                </div>
+                <div>
+                  <h4>${n.footerShop}</h4>
+                  <div>Women / Men / Popular / Brands</div>
+                </div>
+                <div>
+                  <h4>${n.footerVisit}</h4>
+                  <div><span class="hl-new">${c.nav.blog}</span></div>
+                  <div>Notes</div>
+                  <div>${c.nav.faq}</div>
+                  <div>Contact</div>
+                </div>
+                <div>
+                  <h4>${n.footerAccount}</h4>
+                  <div>${c.nav.login}</div>
+                </div>
+              </div>
+              <p>${n.footerDesc}</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const c = COPY[state.lang];
+      const root = document.getElementById("app");
+      const stage = document.getElementById("stage");
+      document.documentElement.lang = state.lang;
+      document.documentElement.dir = c.dir;
+      root.dataset.theme = state.theme;
+      stage.dir = c.dir;
+      stage.classList.toggle("mobile-frame", state.vp === "mobile");
+
+      const content =
+        state.view === "listing" ? renderListing(c) :
+        state.view === "article" ? renderArticle(c) :
+        renderNavPreview(c);
+
+      stage.innerHTML = renderHeader(c) + content;
+
+      const curVar = VARIANTS.find(v => v.key === state.variant);
+      document.getElementById("var-label").textContent = curVar.name;
+      document.getElementById("state-chip").textContent =
+        `${state.variant} · ${state.view} · ${state.lang} (${c.dir.toUpperCase()}) · ${state.theme}`;
+
+      document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === state.view)));
+      document.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.lang === state.lang)));
+      document.querySelectorAll("[data-theme]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.theme === state.theme)));
+      document.querySelectorAll("[data-vp]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.vp === state.vp)));
+
+      stage.querySelectorAll("[data-cat]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.catIdx = Number(btn.dataset.cat);
+          render();
+        });
+      });
+      stage.querySelectorAll("[data-open-article]").forEach(el => {
+        el.addEventListener("click", () => {
+          state.view = "article";
+          render();
+        });
+      });
+    }
+
+    function stepVariant(delta) {
+      const idx = VARIANTS.findIndex(v => v.key === state.variant);
+      state.variant = VARIANTS[(idx + delta + VARIANTS.length) % VARIANTS.length].key;
+      syncUrl();
+      render();
+    }
+
+    document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { state.view = b.dataset.view; render(); }));
+    document.querySelectorAll("[data-lang]").forEach(b => b.addEventListener("click", () => { state.lang = b.dataset.lang; state.catIdx = 0; render(); }));
+    document.querySelectorAll("[data-theme]").forEach(b => b.addEventListener("click", () => { state.theme = b.dataset.theme; render(); }));
+    document.querySelectorAll("[data-vp]").forEach(b => b.addEventListener("click", () => { state.vp = b.dataset.vp; render(); }));
+    document.getElementById("prev-var").addEventListener("click", () => stepVariant(-1));
+    document.getElementById("next-var").addEventListener("click", () => stepVariant(1));
+
+    document.addEventListener("keydown", (e) => {
+      const tag = (e.target && e.target.tagName) || "";
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag) || (e.target && e.target.isContentEditable)) return;
+      if (e.key === "ArrowLeft") stepVariant(-1);
+      if (e.key === "ArrowRight") stepVariant(1);
+    });
+
+    render();
+  </script>
+</body>
+</html>
