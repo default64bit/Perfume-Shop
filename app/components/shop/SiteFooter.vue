@@ -4,13 +4,15 @@ import { enamadSeal, enamadSealImageUrl, enamadSealPageUrl } from "~~/shared/uti
 // Footer landmark (storefront-shell spec, "Footer"). Optional parts come from the site-info feed and
 // collapse without placeholders; while the feed is pending they render fixed-size skeletons. The
 // language and theme switches live in the base row and never depend on site-info.
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const routes = useShopRoutes();
 const dialog = useSignInDialog();
 const siteInfo = useSiteInfo();
 const signOutOpen = ref(false);
 
+const lang = computed(() => (locale.value === "en" ? "en" : "fa"));
 const visibility = siteInfo.visibility;
+const hasBlog = computed(() => visibility.value.blog[lang.value]);
 const loading = siteInfo.isLoading;
 const social = computed(() => siteInfo.info.value?.links?.social ?? []);
 const linkClass = "hover:text-shop-ink underline-offset-4 hover:underline";
@@ -54,6 +56,7 @@ const seal = enamadSeal(runtime.enamadSealId, runtime.enamadSealCode);
         <nav :aria-label="t('footer.visit')">
           <h2 class="text-shop-ink mb-3 font-semibold">{{ t("footer.visit") }}</h2>
           <ul class="grid gap-2">
+            <li v-if="!loading && hasBlog"><NuxtLink :to="routes.blog()" data-slot="footer-blog" :class="linkClass">{{ t("footer.blog") }}</NuxtLink></li>
             <li><NuxtLink :to="routes.shop()" :class="linkClass">{{ t("footer.notes") }}</NuxtLink></li>
             <li v-if="loading" aria-hidden="true"><span class="bg-shop-soft block h-5 w-24 motion-safe:animate-pulse rounded" /></li>
             <template v-else>

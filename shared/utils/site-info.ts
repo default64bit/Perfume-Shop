@@ -4,16 +4,21 @@ export interface SiteInfoVisibility {
   contact: boolean;
   social: boolean;
   faq: boolean;
+  blog: { fa: boolean; en: boolean };
 }
 
 /** What the shell shows. An absent feed (loading is handled by callers; failure) hides every optional part. */
 export function siteInfoVisibility(info: SiteInfo | undefined): SiteInfoVisibility {
-  if (!info) return { contact: false, social: false, faq: false };
+  if (!info) return { contact: false, social: false, faq: false, blog: { fa: false, en: false } };
   const c = info.contact;
   return {
     contact: !!(c && (c.phone || c.email || c.hours || c.address)) || !!info.links?.messaging?.length,
     social: !!info.links?.social?.length,
     faq: info.hasFaqs,
+    blog: {
+      fa: Boolean(info.hasBlogArticles?.fa),
+      en: Boolean(info.hasBlogArticles?.en),
+    },
   };
 }
 

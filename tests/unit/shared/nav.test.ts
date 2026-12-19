@@ -17,6 +17,12 @@ describe("activeNavItem", () => {
     ["/en/shop/x", "shop"],
     ["/perfume/oud-royal", "shop"],
     ["/en/perfume/oud-royal", "shop"],
+    ["/blog", "blog"],
+    ["/blog/", "blog"],
+    ["/blog/winter-guide", "blog"],
+    ["/blog/category/buying-guides", "blog"],
+    ["/en/blog", "blog"],
+    ["/en/blog/winter-guide", "blog"],
     ["/about", "about"],
     ["/en/about", "about"],
     ["/en/about/", "about"],
@@ -52,8 +58,10 @@ describe("activeTab", () => {
     expect(activeTab(path)).toBe(tab);
   });
 
-  it("never activates a tab on sign-in or error pages", () => {
+  it("never activates a tab on sign-in, blog, or error pages", () => {
     expect(activeTab("/sign-in")).toBeNull();
+    expect(activeTab("/blog")).toBeNull();
+    expect(activeTab("/en/blog/winter-guide")).toBeNull();
     expect(activeTab("/missing")).toBeNull();
   });
 });

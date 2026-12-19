@@ -242,6 +242,7 @@
     "mobile": "Mobile navigation",
     "home": "Home",
     "shop": "Shop",
+    "blog": "Blog",
     "about": "About",
     "faq": "FAQ",
     "cart": "Cart",
@@ -628,6 +629,7 @@
     "popular": "Popular",
     "brands": "Brands",
     "visit": "Visit",
+    "blog": "Blog",
     "notes": "Notes",
     "faq": "FAQ",
     "contact": "Contact",
@@ -5356,6 +5358,42 @@
         },
         "returnNote": "The shop confirmed your bank payment of {amount} Toman for this order and will return it."
       }
+    }
+  },
+  "blog": {
+    "breadcrumb": {
+      "label": "Breadcrumb"
+    },
+    "listing": {
+      "eyebrow": "Journal",
+      "heading": "Blog",
+      "lead": "Fragrance guides, scent notes, and perfume buying advice.",
+      "seoTitle": "Blog — Peyda Perfumes",
+      "seoDescription": "Fragrance guides, scent notes, and perfume buying advice from Peyda.",
+      "categoriesLabel": "Blog categories",
+      "allArticles": "All articles",
+      "error": "We couldn't load the articles.",
+      "emptyTitle": "No articles yet",
+      "emptyDescription": "New fragrance guides and stories will appear here soon.",
+      "backToShop": "Browse the shop"
+    },
+    "category": {
+      "eyebrow": "Blog category",
+      "seoTitle": "{name} — Blog — Peyda Perfumes",
+      "seoDescription": "Articles in {name} on the Peyda blog.",
+      "emptyTitle": "No articles in this category yet",
+      "emptyDescription": "Browse all articles or explore our perfume collection."
+    },
+    "pagination": {
+      "label": "Pagination",
+      "previous": "Previous",
+      "next": "Next"
+    },
+    "article": {
+      "published": "Published",
+      "updated": "Updated",
+      "viewPerfume": "View perfume",
+      "error": "We couldn't load this article."
     }
   }
 }

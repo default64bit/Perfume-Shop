@@ -1,5 +1,5 @@
-export type NavItem = "home" | "shop" | "about";
-export type TabItem = NavItem | "cart" | "profile";
+export type NavItem = "home" | "shop" | "blog" | "about";
+export type TabItem = Exclude<NavItem, "blog"> | "cart" | "profile";
 
 /** Path without locale prefix, query or hash, no trailing slash (the root is `/`). */
 function barePath(path: string): string {
@@ -19,6 +19,7 @@ export function activeNavItem(path: string): NavItem | null {
   const bare = barePath(path);
   if (bare === "/") return "home";
   if (isUnder(bare, "/shop") || isUnder(bare, "/perfume")) return "shop";
+  if (isUnder(bare, "/blog")) return "blog";
   if (bare === "/about") return "about";
   return null;
 }
@@ -28,7 +29,8 @@ export function activeTab(path: string): TabItem | null {
   const bare = barePath(path);
   if (isUnder(bare, "/cart") || isUnder(bare, "/checkout")) return "cart";
   if (isUnder(bare, "/profile")) return "profile";
-  return activeNavItem(path);
+  const nav = activeNavItem(path);
+  return nav === "blog" ? null : nav;
 }
 
 export const PROFILE_SECTIONS = ["account", "addresses", "wallet", "orders", "favorites"] as const;
