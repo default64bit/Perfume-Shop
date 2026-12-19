@@ -99,6 +99,10 @@ export default defineNuxtConfig({
     "/api/v1/admin/catalog-import/**": {
       security: { xssValidator: false, requestSizeLimiter: { maxRequestSizeInBytes: 100 * 1024 * 1024, maxUploadFileRequestInBytes: 100 * 1024 * 1024 } },
     },
+    // Blog bodies are stored as strict Zod-validated ProseMirror JSON AST (ADR-0035, zero v-html).
+    // Turn off nuxt-security's generic XSS filter here so benign `<`/`>` text inside JSON bodies
+    // reaches the strict AST validator (which rejects disallowed nodes/marks/URLs with 422).
+    "/api/v1/admin/blog/**": { security: { xssValidator: false } },
     "/api/v1/auth/otp/**": { security: { rateLimiter: { tokensPerInterval: 20, interval: 60_000 } } },
     // Suggestions are read as the shopper types (one request per debounced pause), so the per-IP
     // limit is generous but bounded.

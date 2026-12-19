@@ -17,6 +17,8 @@ export interface DomainErrorData {
   userId?: string;
   /** `in_use` on a role: how many accounts hold it. */
   memberCount?: number;
+  /** `in_use` on a blog category: how many articles reference it. */
+  articleCount?: number;
   /** `prices_incomplete`: published perfumes that lack the size's price. */
   missingCount?: number;
   /** `insufficient_funds`: the wallet's current available-to-spend amount. */
@@ -70,6 +72,9 @@ export const duplicateSize = () => new DomainError(409, "Conflict", "duplicate_s
 export const pricesIncomplete = (missingCount: number) => new DomainError(422, "Unprocessable Entity", "prices_incomplete", { missingCount });
 export const forbiddenSection = (sections: string[]) => new DomainError(403, "Forbidden", "forbidden_section", { sections });
 export const slugTaken = () => new DomainError(409, "Conflict", "slug_taken", { fieldErrors: { slug: ["slug_taken"] } });
+export const duplicateSlug = () => new DomainError(409, "Conflict", "duplicate_slug", { fieldErrors: { slug: ["duplicate_slug"] } });
+export const incompleteArticle = (missing: string[]) => new DomainError(422, "Unprocessable Entity", "incomplete_article", { missing });
+export const blogCategoryInUse = (articleCount: number) => new DomainError(409, "Conflict", "in_use", { articleCount });
 /** `current` names where the record is now (an order's `{ state }`) when a second actor lost the race. */
 export const invalidTransition = (current?: Record<string, unknown>) => new DomainError(409, "Conflict", "invalid_transition", current ? { current } : {});
 export const staleVersion = (current: Record<string, unknown>) => new DomainError(409, "Conflict", "stale_version", { current });
