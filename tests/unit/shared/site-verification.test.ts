@@ -23,6 +23,16 @@ describe("buildVerificationMetaTags", () => {
       { name: "msvalidate.01", content: "bing-token-xyz" },
     ]);
   });
+
+  it("handles numeric runtimeConfig values coerced by Nitro/destr (e.g. all-digit Enamad code)", () => {
+    expect(
+      buildVerificationMetaTags({
+        enamadCode: 12345678,
+        googleSiteVerification: null,
+        bingSiteVerification: undefined,
+      }),
+    ).toEqual([{ name: "enamad", content: "12345678" }]);
+  });
 });
 
 describe("crawler & sitemap guardrails in nuxt.config.ts", () => {
