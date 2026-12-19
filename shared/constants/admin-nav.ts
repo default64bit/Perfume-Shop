@@ -70,6 +70,7 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   item("discounts", "merchandising", 0, "manage-discounts"),
   item("reviews", "merchandising", 1, "moderate-reviews", "reviews", "pendingReviews"),
   item("shop-content", "merchandising", 2, "manage-shop-content", "shop-content", "newContactMessages"),
+  item("blog", "merchandising", 3, "manage-blog"),
   item("users", "people", 0, "view-users"),
   item("roles", "people", 1, "view-roles"),
   item("shop-settings", "system", 0, "view-shop-settings"),
