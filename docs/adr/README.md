@@ -48,8 +48,9 @@ An ADR captures one architecturally significant decision: the context, the choic
 | 0032 | Admin reordering uses Atlassian Pragmatic drag and drop with a Move menu | Accepted |
 | 0033 | Admin list card view is a presentation-only switch held in page memory | Accepted |
 | 0034 | Admin PWA per locale, browser Web Push as a channel, and a polled live inbox | Accepted |
+| 0035 | Blog rich-text storage as validated ProseMirror JSON AST with native Vue rendering (supplements 0028) | Accepted |
 
-All ADRs 0001–0034 are Accepted except ADR-0013, which ADR-0023 supersedes. ADR-0010 carries a dated amendment section (session read, lifecycle, cookie `Secure`). ADR-0003 is reconciled with ADR-0012: feature-oriented organization coexists with the dedicated `components/ui/`, `components/design-system/`, `components/shop/`, and `components/admin/` folders. ADR-0015 records GlitchTip as the selected self-hosted monitoring stack; ADR-0020 records Caddy/Let’s Encrypt and explicitly non-blocking optional external backups. Future changes to accepted decisions must be made by a new superseding ADR.
+All ADRs 0001–0035 are Accepted except ADR-0013, which ADR-0023 supersedes. ADR-0010 carries a dated amendment section (session read, lifecycle, cookie `Secure`). ADR-0003 is reconciled with ADR-0012: feature-oriented organization coexists with the dedicated `components/ui/`, `components/design-system/`, `components/shop/`, and `components/admin/` folders. ADR-0015 records GlitchTip as the selected self-hosted monitoring stack; ADR-0020 records Caddy/Let’s Encrypt and explicitly non-blocking optional external backups. Future changes to accepted decisions must be made by a new superseding ADR.
 
 ## Implementation references
 

@@ -222,3 +222,74 @@ One reviewed migration per build slice that needs it (`just db-generate <name>`,
 ## Refund eligibility invariant
 
 Ordinary in-app full refunds are only available for orders cancelled before shipment. There is no ordinary refund transition for `shipped` or `delivered`; post-shipment/delivery damage, replacement, and compensation requests are handled outside the application in v1. For eligible mixed-source orders, a full refund selects one destination for the entire payable amount (wallet credit OR manual card/IBAN transfer), never a source-by-source split. Reconciliation-only returns for actual late/duplicate gateway receipts remain separate records and do not change the original order to `refunded`.
+
+## Blog effort schema changes (wayfinder map GitHub #473, 2026-12-19)
+
+One reviewed migration (`just db-generate blog-schema`, SQL inspected, PostgreSQL integration tests). Follows `.specs/blog/spec.md`, `.specs/admin-blog/spec.md`, and ADR-0035. Schema lives in `server/database/schema/blog.ts` (re-exported from `index.ts`).
+
+- **Enums (`shared/constants/database-enums.ts` & `server/database/schema/enums.ts`):**
+  - `media_purpose`: add `'blog'` (`ALTER TYPE media_purpose ADD VALUE 'blog'`).
+  - `blog_locale_status`: new `pgEnum("blog_locale_status", ["draft", "published"])`.
+- **`blog_categories`:**
+  - `id` (`uuid`, PK default `uuidv7()`),
+  - `name_fa` (`text`, `NOT NULL`, `CHECK (btrim(name_fa) <> '' AND char_length(name_fa) <= 80)`),
+  - `name_en` (`text`, `NOT NULL`, `CHECK (btrim(name_en) <> '' AND char_length(name_en) <= 80)`),
+  - `slug` (`text`, `NOT NULL`, `CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) <= 80)`),
+  - `search_text` (`text`, `NOT NULL`, default `''`, `pg_trgm` GIN index `blog_categories_search_trgm_idx`),
+  - `created_at` (`timestamptz`, `NOT NULL`), `updated_at` (`timestamptz`, `NOT NULL`).
+  - Unique indexes: `blog_categories_name_en_unique` on `lower(btrim(name_en))`, `blog_categories_slug_unique` on `slug`.
+  - Composite FK `(id, slug) -> blog_category_slugs(category_id, slug)` (`ON DELETE RESTRICT`, matching `perfumes` / `perfume_slugs`).
+- **`blog_category_slugs`:**
+  - `id` (`uuid`, PK default `uuidv7()`),
+  - `category_id` (`uuid`, `NOT NULL`, FK → `blog_categories.id` `ON DELETE CASCADE`),
+  - `slug` (`text`, `NOT NULL`, `CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) <= 80)`),
+  - `is_current` (`boolean`, `NOT NULL`, default `true`),
+  - `created_at` (`timestamptz`, `NOT NULL`).
+  - Unique `blog_category_slugs_slug_unique` on `slug`; composite unique `(category_id, slug)`; partial unique `blog_category_slugs_one_current_unique` on `category_id WHERE is_current`.
+  - Non-current rows serve permanent `301` redirects to `/blog/category/{currentSlug}` (and `/en/blog/category/{currentSlug}`); self-reclaim flips the old row back to `is_current = true` inside one transaction.
+- **`blog_articles`:**
+  - `id` (`uuid`, PK default `uuidv7()`),
+  - Shared fields:
+    - `slug` (`text`, nullable while both locales are `draft`, `CHECK (slug IS NULL OR (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) <= 120))`),
+    - `category_id` (`uuid`, nullable on draft, FK → `blog_categories.id` `ON DELETE RESTRICT`),
+    - `cover_media_object_id` (`uuid`, nullable on draft, FK → `media_objects.id` `ON DELETE RESTRICT`),
+    - `ever_published` (`boolean`, `NOT NULL`, default `false` — tracks whether slug edits must preserve historical 301 rows),
+  - Persian (`fa`) locale fields:
+    - `status_fa` (`blog_locale_status`, `NOT NULL`, default `'draft'`),
+    - `title_fa` (`text`, nullable), `short_description_fa` (`text`, nullable),
+    - `seo_title_fa` (`text`, nullable), `meta_description_fa` (`text`, nullable),
+    - `cover_alt_fa` (`text`, nullable),
+    - `body_fa` (`jsonb`, nullable — strict ProseMirror JSON AST per ADR-0035),
+    - `published_at_fa` (`timestamptz`, nullable — set on first `fa` publish, preserved across edits/republishes),
+    - `content_updated_at_fa` (`timestamptz`, nullable — initialized to `published_at_fa`, bumped on published `fa` or shared-field edits),
+  - English (`en`) locale fields: exact mirror (`status_en`, `title_en`, `short_description_en`, `seo_title_en`, `meta_description_en`, `cover_alt_en`, `body_en`, `published_at_en`, `content_updated_at_en`),
+  - `search_text` (`text`, `NOT NULL`, default `''`, `pg_trgm` GIN index `blog_articles_search_trgm_idx`),
+  - `created_at` (`timestamptz`, `NOT NULL`), `updated_at` (`timestamptz`, `NOT NULL` — also used as optimistic concurrency token for `409 stale_content`).
+  - Constraints & indexes:
+    - `CHECK` `blog_articles_at_least_one_title`: `btrim(coalesce(title_fa, '')) <> '' OR btrim(coalesce(title_en, '')) <> ''`.
+    - `CHECK` `blog_articles_fa_published_complete`: `status_fa <> 'published' OR (slug IS NOT NULL AND category_id IS NOT NULL AND cover_media_object_id IS NOT NULL AND btrim(coalesce(title_fa, '')) <> '' AND btrim(coalesce(short_description_fa, '')) <> '' AND btrim(coalesce(cover_alt_fa, '')) <> '' AND body_fa IS NOT NULL AND published_at_fa IS NOT NULL AND content_updated_at_fa IS NOT NULL AND ever_published)`.
+    - `CHECK` `blog_articles_en_published_complete`: exact mirror for `en`.
+    - Unique index `blog_articles_slug_unique` on `slug` (`WHERE slug IS NOT NULL`).
+    - Composite FK `(id, slug) -> article_slugs(article_id, slug)` (`ON DELETE RESTRICT`, enforced when `slug IS NOT NULL`; note PostgreSQL `MATCH SIMPLE` skips the check while `slug IS NULL`).
+    - Public listing indexes: partial `blog_articles_fa_listing_idx` on `(published_at_fa DESC, id DESC) WHERE status_fa = 'published'`, partial `blog_articles_en_listing_idx` on `(published_at_en DESC, id DESC) WHERE status_en = 'published'`, category-filtered partial indexes on `(category_id, published_at_fa DESC, id DESC) WHERE status_fa = 'published'` and mirror for `en`.
+    - Admin list index: `blog_articles_updated_idx` on `(updated_at DESC, id DESC)`.
+- **`article_slugs`:**
+  - `id` (`uuid`, PK default `uuidv7()`),
+  - `article_id` (`uuid`, `NOT NULL`, FK → `blog_articles.id` `ON DELETE CASCADE`),
+  - `slug` (`text`, `NOT NULL`, `CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' AND char_length(slug) <= 120)`),
+  - `is_current` (`boolean`, `NOT NULL`, default `true`),
+  - `created_at` (`timestamptz`, `NOT NULL`).
+  - Unique `article_slugs_slug_unique` on `slug`; composite unique `(article_id, slug)`; partial unique `article_slugs_one_current_unique` on `article_id WHERE is_current`.
+  - Hard-deleting an Article clears `blog_articles.slug = NULL` first (or deletes in one transaction after breaking the FK) and cascades `article_slugs` rows, freeing its slugs.
+- **`blog_article_media`:**
+  - Composite PK `(article_id, locale, media_object_id)` where `locale` is `text` (`CHECK (locale IN ('fa', 'en'))`),
+  - `article_id` (`uuid`, `NOT NULL`, FK → `blog_articles.id` `ON DELETE CASCADE`),
+  - `media_object_id` (`uuid`, `NOT NULL`, FK → `media_objects.id` `ON DELETE RESTRICT`),
+  - Index `blog_article_media_media_idx` on `(media_object_id)`.
+  - Replaced transactionally from the validated ProseMirror JSON AST on every Article save; protects referenced inline images from `media-gc` and drives per-locale publish-time bucket promotion.
+- **`blog_article_perfumes`:**
+  - Composite PK `(article_id, locale, perfume_id)` where `locale` is `text` (`CHECK (locale IN ('fa', 'en'))`),
+  - `article_id` (`uuid`, `NOT NULL`, FK → `blog_articles.id` `ON DELETE CASCADE`),
+  - `perfume_id` (`uuid`, `NOT NULL`, FK → `perfumes.id` `ON DELETE RESTRICT`),
+  - Index `blog_article_perfumes_perfume_idx` on `(perfume_id)`.
+  - Replaced transactionally from `perfumeCard` nodes and `perfume` link marks in the validated AST on every save.

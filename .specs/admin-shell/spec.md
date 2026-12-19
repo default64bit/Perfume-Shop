@@ -378,6 +378,8 @@ The Brands, Scent notes, Occasions, Bottle sizes, Discounts (Codes and Promotion
 | Promotions | Tile card | the Promotion's image filling the top area behind the percentage (darkened for legibility; the section tint without an image), actions in the top corner, title, status badge, target, window |
 | Roles | Stat card | name (the whole card links to the role), "Super admin" badge, "N of M" permissions as the headline, members, "Updated" footer |
 | FAQ (Shop content, added 2026-11-03) | Row card, one column | drag grip, the position in the media tile, the question, a two-line answer excerpt, updated date, Move menu and actions. The FAQ list is never paginated, so it has no footer in either view (`.specs/admin-shop-content/spec.md` "FAQ tab") |
+| Blog articles (added 2026-12-19) | Row card | cover thumbnail (section icon without one), localized title (sibling fallback), monospace slug, category badge, separate `fa` and `en` Draft/Published badges, updated date, actions (`.specs/admin-blog/spec.md`) |
+| Blog categories (added 2026-12-19) | Stat card | Persian and English names, monospace slug, referencing Article count as the headline, updated date, actions (`.specs/admin-blog/spec.md`) |
 
 - RTL/LTR, digits, dates and both colour schemes follow the table; cards fit a 390 px screen without horizontal scrolling.
 - **Orders** uses the same switch with a different second view: **Table | Board** («جدول | تابلو»), with the same default and memory rules; the Board is specified in `.specs/admin-orders/spec.md` "Board view" (added 2026-11-08).
@@ -429,12 +431,13 @@ This replaces the earlier placeholder: the greeting card and its empty-state car
 | Merchandising | Discounts | `manage-discounts` |
 | Merchandising | Reviews | `moderate-reviews` |
 | Merchandising | Shop content | `manage-shop-content` |
+| Merchandising | Blog | `manage-blog` (`.specs/admin-blog/spec.md`, `IconArticle`) |
 | People | Users | `view-users` |
 | People | Roles | `view-roles` |
 | System | Shop settings | `view-shop-settings` |
 | System | Audit log | `view-audit-log` |
 
-(18 entries: the Dashboard plus 17 permission-gated ones; Reports added 2026-11-01. Group order: Dashboard, Catalog, Sales, Merchandising, People, System.)
+(19 entries: the Dashboard plus 18 permission-gated ones; Reports added 2026-11-01, Blog added 2026-12-19. Group order: Dashboard, Catalog, Sales, Merchandising, People, System.)
 
 The side menu MUST render only declared items that pass both filters:
 
