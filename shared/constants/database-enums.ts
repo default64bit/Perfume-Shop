@@ -17,7 +17,8 @@ export const PERFUME_AVAILABILITIES = ["available", "unavailable"] as const;
 export const PERFUME_GENDERS = ["women", "men", "both"] as const;
 export const PERFUME_TEMPERATURES = ["cold", "warm"] as const;
 export const MEDIA_BUCKETS = ["private", "public"] as const;
-export const MEDIA_PURPOSES = ["brand", "scent-note", "product", "about", "promotion"] as const;
+export const MEDIA_PURPOSES = ["brand", "scent-note", "product", "about", "promotion", "blog"] as const;
+export type MediaPurpose = (typeof MEDIA_PURPOSES)[number];
 export const PROMOTION_TARGET_KINDS = ["all", "perfume", "brand", "note", "occasion", "gender", "temperature"] as const;
 
 // Engagement
@@ -92,6 +93,8 @@ export const POLICY_PAGE_KEYS = [
 export const CONTACT_LINK_GROUPS = ["messaging", "social"] as const;
 export const CONTACT_MESSAGE_STATUSES = ["new", "handled"] as const;
 export type ContactMessageStatus = (typeof CONTACT_MESSAGE_STATUSES)[number];
+export const BLOG_LOCALE_STATUSES = ["draft", "published"] as const;
+export type BlogLocaleStatus = (typeof BLOG_LOCALE_STATUSES)[number];
 
 // Notifications and audit
 export const NOTIFICATION_CHANNELS = ["sms", "telegram", "push"] as const;

@@ -68,6 +68,9 @@ export function useCatalogFixtures() {
     await admin?.end();
   }, 30_000);
   beforeEach(async () => {
+    // Blog articles restrict perfume, category, and media deletes; clear them before catalog/media cleanup.
+    await pool.query("DELETE FROM blog_articles");
+    await pool.query("DELETE FROM blog_categories");
     // Orders are only created by tests that need an order line; their history table is append-only by trigger.
     for (const table of ["order_state_history", "order_items", "orders"]) {
       await pool.query(`ALTER TABLE ${table} DISABLE TRIGGER ALL`);

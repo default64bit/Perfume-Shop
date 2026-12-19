@@ -22,7 +22,7 @@ export const PERMISSION_GROUPS: readonly { id: PermissionGroupId; keys: readonly
     id: "money",
     keys: ["issue-refunds", "view-refund-destinations", "view-wallets", "view-wallet-transactions", "adjust-wallets", "view-payment-reconciliation", "resolve-payment-reconciliation"],
   },
-  { id: "merch", keys: ["manage-discounts", "moderate-reviews", "manage-shop-content"] },
+  { id: "merch", keys: ["manage-discounts", "moderate-reviews", "manage-shop-content", "manage-blog"] },
   { id: "settings", keys: ["view-shop-settings", "manage-delivery-settings", "manage-gift-wrap-settings", "view-audit-log"] },
 ];
 
@@ -72,6 +72,7 @@ export const PERMISSION_PREREQUISITES: Readonly<Record<PermissionKey, readonly P
   "manage-discounts": [],
   "moderate-reviews": [],
   "manage-shop-content": [],
+  "manage-blog": [],
   "view-shop-settings": [],
   "manage-delivery-settings": ["view-shop-settings"],
   "manage-gift-wrap-settings": ["view-shop-settings"],

@@ -1,4 +1,4 @@
-import { getRequestHeader } from "h3";
+import { getRequestHeader, setResponseStatus } from "h3";
 import { z } from "zod";
 import { MEDIA_PURPOSES } from "../../../../shared/constants/database-enums";
 import type { PermissionKey } from "../../../../shared/constants/permissions";
@@ -17,6 +17,7 @@ const PURPOSE_PERMISSION: Record<(typeof MEDIA_PURPOSES)[number], PermissionKey>
   product: "manage-product-images",
   about: "manage-shop-content",
   promotion: "manage-discounts",
+  blog: "manage-blog",
 };
 
 /**

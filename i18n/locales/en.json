@@ -2500,6 +2500,10 @@
           "label": "Manage shop content",
           "hint": "About, policies, FAQ and contact details."
         },
+        "manageBlog": {
+          "label": "Manage blog",
+          "hint": "Create, edit, publish and delete blog articles and categories."
+        },
         "viewShopSettings": {
           "label": "View shop settings",
           "hint": "Open delivery and gift-wrap settings read-only."
@@ -4332,6 +4336,14 @@
         "faqUpdate": "FAQ question updated",
         "faqDelete": "FAQ question deleted",
         "faqReorder": "FAQ reordered",
+        "blogCategoryCreate": "Blog category created",
+        "blogCategoryUpdate": "Blog category updated",
+        "blogCategoryDelete": "Blog category deleted",
+        "blogArticleCreate": "Blog article created",
+        "blogArticleUpdate": "Blog article updated",
+        "blogArticlePublish": "Blog article published",
+        "blogArticleUnpublish": "Blog article unpublished",
+        "blogArticleDelete": "Blog article deleted",
         "userCreate": "User created",
         "userUpdate": "User details updated",
         "userPromote": "User promoted to admin",
@@ -4385,7 +4397,8 @@
           "case": "Open payment case",
           "review": "Open review",
           "settings": "Open Shop settings",
-          "prices": "Open bottle size prices"
+          "prices": "Open bottle size prices",
+          "article": "Open article"
         }
       },
       "fields": {

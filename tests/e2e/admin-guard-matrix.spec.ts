@@ -166,12 +166,13 @@ const ENDPOINTS: Endpoint[] = [
   { file: "account/push-subscriptions/index.delete.ts", method: "DELETE", url: "/account/push-subscriptions", allowed: [], anyAdmin: true },
   { file: "account/push-subscriptions/[id].delete.ts", method: "DELETE", url: `/account/push-subscriptions/${ID}`, allowed: [], anyAdmin: true },
   { file: "account/push-subscriptions/[id]/test.post.ts", method: "POST", url: `/account/push-subscriptions/${ID}/test`, allowed: [], anyAdmin: true },
-  { file: "media/[id]/file.get.ts", method: "GET", url: `/media/${ID}/file`, allowed: ["view-products", BRANDS, NOTES, "manage-product-images", "manage-shop-content"] },
+  { file: "media/[id]/file.get.ts", method: "GET", url: `/media/${ID}/file`, allowed: ["view-products", BRANDS, NOTES, "manage-product-images", "manage-shop-content", "manage-blog"] },
   // The upload is gated by the permission of the record it is for.
   { file: "media.post.ts", method: "POST", url: "/media?purpose=brand", allowed: [BRANDS] },
   { file: "media.post.ts", method: "POST", url: "/media?purpose=scent-note", allowed: [NOTES] },
   { file: "media.post.ts", method: "POST", url: "/media?purpose=product", allowed: ["manage-product-images"] },
   { file: "media.post.ts", method: "POST", url: "/media?purpose=about", allowed: ["manage-shop-content"] },
+  { file: "media.post.ts", method: "POST", url: "/media?purpose=blog", allowed: ["manage-blog"] },
   // The import preview reads a multipart body; the guard is checked before the body is read.
   { file: "catalog-import/preview.post.ts", method: "POST", url: "/catalog-import/preview", allowed: ["import-catalog"] },
   { file: "catalog-import/template.get.ts", method: "GET", url: "/catalog-import/template", allowed: ["import-catalog"] },

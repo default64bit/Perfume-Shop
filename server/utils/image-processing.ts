@@ -10,6 +10,8 @@ const MAX_PIXELS = 40_000_000;
 const OUTPUT_LONGEST_SIDE = 2400;
 /** The About hero shows at most about 384 CSS px wide, so it is stored smaller (admin-media spec). */
 export const ABOUT_OUTPUT_LONGEST_SIDE = 1200;
+/** Blog article covers and inline images are capped at 1600 px on the longest side (admin-media spec). */
+export const BLOG_OUTPUT_LONGEST_SIDE = 1600;
 const EXTENSIONS: Record<ImageMime, "jpg" | "png" | "webp"> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 /** The real type from the first bytes. The claimed `Content-Type` is never consulted. */

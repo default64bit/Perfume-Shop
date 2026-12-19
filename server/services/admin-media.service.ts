@@ -3,7 +3,7 @@ import type { Db, Executor } from "../database/types";
 import * as repository from "../repositories/media.repository";
 import type { MediaOwner, MediaPurpose, MediaRecord } from "../repositories/media.repository";
 import { DomainError, mediaInvalid, tooManyRequests } from "../utils/domain-errors";
-import { ABOUT_OUTPUT_LONGEST_SIDE, processImage } from "../utils/image-processing";
+import { ABOUT_OUTPUT_LONGEST_SIDE, BLOG_OUTPUT_LONGEST_SIDE, processImage } from "../utils/image-processing";
 import type { ObjectStorage } from "../utils/object-storage";
 
 export const UPLOADS_PER_MINUTE = 30;
@@ -47,7 +47,8 @@ export async function uploadStagedImage(
  * the transaction of the record they belong to.
  */
 export async function stageImage(db: Executor, storage: ObjectStorage, actor: { userId: string }, input: { purpose: MediaPurpose; body: Buffer }): Promise<UploadedMedia & { objectKey: string }> {
-  const image = await processImage(input.body, input.purpose === "about" ? ABOUT_OUTPUT_LONGEST_SIDE : undefined);
+  const longestSide = input.purpose === "about" ? ABOUT_OUTPUT_LONGEST_SIDE : input.purpose === "blog" ? BLOG_OUTPUT_LONGEST_SIDE : undefined;
+  const image = await processImage(input.body, longestSide);
   const objectKey = `staging/${randomUUID()}.${image.ext}`;
   await storage.put("private", objectKey, image.buffer, image.mimeType);
   try {

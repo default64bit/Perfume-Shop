@@ -306,3 +306,8 @@ All English wording is a draft and every Persian string is an agent draft awaiti
 ## Filter carousels (shop filters, 2026-11-09)
 
 - `shop.catalog.filters.prev` and `shop.catalog.filters.next`: the accessible names of the Notes and Brands carousel arrows ("Previous {group}", "More {group}"). English and Persian are agent drafts awaiting owner approval.
+
+## Blog schema, permission and audit labels (issue #483; specs `admin-blog`, `admin-accounts`, `admin-audit-log`)
+
+- `admin.permissions.keys.manageBlog.label` and `.hint`: English and Persian ("Manage blog" / «مدیریت بلاگ») are agent drafts awaiting owner approval.
+- `admin.auditLog.actions.blogCategory*`, `admin.auditLog.actions.blogArticle*`, and `admin.auditLog.details.open.article`: English labels come from `.specs/admin-audit-log/spec.md`; the Persian labels («دسته‌بندی بلاگ …», «مقاله بلاگ …», «باز کردن مقاله») and "Open article" are agent drafts awaiting owner approval.
